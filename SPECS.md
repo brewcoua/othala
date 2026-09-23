@@ -4,11 +4,12 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: roadmap phase 2.** The CLI, the stow layer, `othala doctor`, the shell environment
+**Status: roadmap phase 3.** The CLI, the stow layer, `othala doctor`, the shell environment
 (zsh, starship, tmux, git, Neovim) and the look engine work: `othala look use` repaints
-Hyprland, foot, tmux, Neovim and the prompt from one resolved state. The shell backends, the
-switcher and the bootstrap are not implemented: for those, this document is still a contract,
-not a description of behaviour. §13 tracks what is done.
+Hyprland, foot, tmux, Neovim and the prompt from one resolved state. `othala shell use astral`
+installs the Quickshell shell — bar, launcher, notifications, OSD, lock screen and session
+menu. The switcher, the assets command and the bootstrap are not implemented: for those, this
+document is still a contract, not a description of behaviour. §13 tracks what is done.
 Read this document before adding a file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
@@ -74,7 +75,10 @@ othala/
 │   ├── wallpapers.json
 │   └── fonts.json
 ├── shells/                  # pluggable shell backends
-│   └── astral/{profile.json,stow/…,qml/{shell.qml,modules/,services/,components/}}
+│   └── astral/
+│       ├── profile.json     # what it is, what it needs, how to start it
+│       └── stow/astral/.config/quickshell/astral/
+│           └── {shell.qml,services/,components/,modules/}
 ├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
@@ -128,6 +132,15 @@ Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
 neither `stow/` nor the table above owns them.
 
+A backend may take over an application listed above. `astral` is its own notification daemon,
+its own launcher and its own lock screen, so `mako`, `fuzzel` and `hyprlock` must not run
+alongside it. Their emitters still render — they are the fallback when no backend is installed,
+and `othala shell use minimal` will want them — but the backend names what it replaces in
+`profile.json`, and `othala doctor` reports any of them found running. Two notification daemons
+is the case worth naming: neither can detect the other, the second to ask for the D-Bus name
+simply never receives anything, and the only symptom is notifications going somewhere nobody
+is looking.
+
 Hybrid includes always point at `~/.local/state/othala/generated/`, never at a path beside the
 config. That is a second line of defence: even if `--no-folding` were dropped, a generated file
 could not land in the repository.
@@ -176,7 +189,9 @@ Switching one is meant to read as a different rice, not a recolour.
     "bar": "top",                   // top | bottom | left | right
     "density": "comfortable",       // compact | comfortable
     "dock": false,
-    "bar_modules": ["workspaces", "window", "mpris", "tray", "audio", "battery", "clock"]
+    // "spacer" expands to fill; everything after one is pushed to the far end
+    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
+                    "tray", "audio", "battery", "notifications", "clock"]
   },
   "fonts": {
     "ui": "Rubik",
@@ -185,6 +200,13 @@ Switching one is meant to read as a different rice, not a recolour.
   }
 }
 ```
+
+`bar_modules` is a flat list, read left to right on a horizontal bar. The entry `spacer`
+expands to fill the space left over, which is how one list produces a left group, a centre
+group and a right group without a second schema; a bar with no spacer is simply left-aligned.
+The other names are `workspaces`, `window`, `mpris`, `tray`, `audio`, `battery`,
+`notifications` and `clock`. A backend warns on a name it does not implement and carries on,
+so a look is never unusable because a bar module is missing.
 
 `shape` and `fonts` are not decoration for the shell alone. They reach Hyprland (rounding,
 gaps, blur, border width), GTK and Qt (font, corner radius), and the terminal (font family and
@@ -286,7 +308,6 @@ path and its reload hook. Required emitters:
 |---|---|---|
 | `hypr` | `generated/hypr-look.lua` | `hyprctl reload` |
 | `hyprpaper` | `~/.config/hypr/hyprpaper.conf` | `hyprctl hyprpaper wallpaper` |
-| `quickshell` | `generated/shell.json` | none: QML binds to state directly |
 | `foot` | `generated/foot.ini` | none: applies to new windows; running windows keep their colours |
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
@@ -299,6 +320,10 @@ path and its reload hook. Required emitters:
 | `btop` | `generated/btop.theme` | restart required |
 | `bat` | `generated/bat.tmTheme` | none: read at launch |
 | `librewolf` | `generated/librewolf-vars.css` | restart required |
+
+There is deliberately no emitter for the shell. A backend reads
+`~/.local/state/othala/look.json` itself, so a fragment rendered for it would be a second copy
+of the file it is already watching, stale between the two writes (§4.3).
 
 Applications that cannot live-reload are listed as such deliberately. Do not claim a look
 switch is instant for them; document the restart.
@@ -418,26 +443,68 @@ confirmation, since it deletes data.
 A backend is a whole shell implementation. This axis is the escape hatch from lock-in, and it
 changes rarely. It is not the switcher.
 
-`shells/<name>/` contains:
+`shells/<name>/` contains exactly two things: `profile.json`, and `stow/`, its own stow
+directory. The implementation is inside the stow directory rather than beside it, so the files
+that run are the files in the checkout — for `astral`,
+`stow/astral/.config/quickshell/astral/`, which is what `qs -c astral` resolves to.
 
-- `profile.json`: `components` (bar, launcher, notifications, osd, lock, session, switcher),
-  `packages`, `exec_once` lines for Hyprland, and `start` / `stop` / `reload` commands;
-- `stow/`: its own stow directory of config packages;
-- implementation (for `astral`, `qml/`).
+`profile.json`:
 
-`othala shell use <name>` runs `stow -D` over the old backend's packages, stows the new one's,
-starts it, and regenerates `generated/hypr-shell.lua`. That file is the only place Hyprland
-learns which shell is running, which keeps `hyprland.lua` backend-agnostic. Because stow
-records exactly which links it created, the swap leaves no orphans.
+| Key | Meaning |
+|---|---|
+| `name`, `description` | What `othala shell list` prints |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher it provides |
+| `packages` | `packages/<name>.json` manifests it needs |
+| `stow` | Its stow packages. Defaults to every directory in its `stow/` |
+| `start`, `stop`, `reload` | Shell commands. Best-effort: none of them may fail a switch |
+| `programs` | Entries for the `othala` table in `hyprland.lua`, replacing the defaults |
+| `layer_rules` | `hl.layer_rule` entries matching the backend's own layershell namespaces |
+| `replaces` | Applications that must not run alongside it (§2.2) |
+
+`othala shell use <name>` runs `stow -D` over the old backend's packages, stows the new one's
+through the same conflict pre-pass as `othala link` (§2.3), regenerates
+`generated/hypr-shell.lua`, reloads Hyprland and starts it. Because stow records exactly which
+links it created, the swap leaves no orphans.
+
+`generated/hypr-shell.lua` is the only place Hyprland learns which shell is running, which
+keeps `hyprland.lua` and `conf.d/` backend-agnostic. It is written from `profile.json` and
+holds three things: the `othala` table overrides, the layer rules, and one
+`hl.on("hyprland.start", …)` that runs `start`. That handler does not displace the one in
+`conf.d/60-autostart.lua` — Hyprland keeps a vector of callbacks per event and runs all of
+them. It is written by `othala shell use`, not by an emitter, because it changes when the
+backend changes and emitters run on every look switch.
 
 ### 6.1 astral (primary)
 
-Quickshell and QML. Modules: bar, launcher, notification centre, OSD, dashboard, **switcher**,
-lockscreen, session menu. A `services/` layer isolates audio, network, battery, brightness,
-mpris and notifications from the UI.
+Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
+
+- `services/` — singletons, and the only things that talk to the outside world: `Look` (the
+  resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
+  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs`, `Session` and `Ui`
+  (what is currently open). No module reaches past them.
+- `components/` — `StyledText`, `Glyph`, `Surface`, `BarPill`, `Icons`.
+- `modules/` — `bar/` (one `PanelWindow` per monitor, contents from `layout.bar_modules`),
+  `launcher/`, `notifications/` (toasts and the centre), `osd/`, `lock/` and `session/`.
+
+The **switcher** and the dashboard are phase 4 and are not in this list yet.
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime
-through a `FileView`, so a look switch needs no QML reload.
+through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
+is the only file that reads it, and nothing else in the shell names a colour, a radius or a
+font. Every window maps transparent and draws its own background, because a surface that maps
+opaque can never become translucent afterwards and the look has not been read when the first
+window appears.
+
+Hyprland reaches the shell over Quickshell's IPC: `qs ipc call -c astral <target> <function>`,
+with targets `launcher`, `notifications`, `session`, `lock`, `audio` and `brightness`.
+`qs ipc show -c astral` lists them. The media keys route through `audio` and `brightness`
+rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
+unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
+
+Layer surfaces are namespaced `astral-bar`, `astral-launcher`, `astral-centre`,
+`astral-notifications`, `astral-osd` and `astral-session`, which is what the `layer_rules` in
+`profile.json` match on. Layer blur is still gated by `decoration:blur:enabled`, so the look's
+`shape.blur` governs it.
 
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
 caelestia IPC, no vendored QML.
@@ -463,7 +530,7 @@ consume the same emitters, and adding it must require no edit to `stow/hypr/`, `
 | `othala look wallpaper <path>` | Set wallpaper without changing look; re-derives colours when the look matches them to its wallpaper. Survives `reapply`. |
 | `othala look reapply` | Re-run emitters against the current state. Use after editing a scheme. |
 | `othala assets fetch\|verify\|prune` | §5.3. |
-| `othala shell list\|use <name>\|restart` | §6. |
+| `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala sync [pkg\|plugins\|all]` | Reconcile declared against installed. |
 | `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
 | `othala diff` | Report drift, change nothing. |
@@ -480,8 +547,10 @@ Nothing in either sets a colour, a gap, a radius or a font: that is the look's h
 
 `hyprland.lua` loads four things in this order, and the order is load-bearing:
 
-1. the `othala` table, naming the programs the binds launch (`terminal`, `menu`, `lock`,
-   `screenshot`);
+1. the `othala` table, naming every command the binds run: `terminal`, `menu`, `lock`,
+   `screenshot`, `session`, `notifications`, and the six media-key commands. `session` and
+   `notifications` are empty by default, and the binds that use them are registered only when a
+   backend fills them in — there is no standalone session menu to fall back to;
 2. `generated/hypr-shell.lua`, the shell backend, which may replace those names. It comes
    before the binds because `hl.bind` captures a command when the bind is registered, so a
    later change would not reach a bind already made;
@@ -693,6 +762,7 @@ symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
 |---|---|
 | `.ci/check-zsh.sh` | zsh parses, since shellcheck and shfmt cannot read it |
 | `.ci/check-lua.sh` | Lua parses. Hyprland and Neovim only report a syntax error when the session or the editor next starts, which is the worst possible moment |
+| `.ci/check-qml.sh` | QML parses. A backend that will not parse is a session with no bar, no launcher and no way to lock. Syntax only: qmllint cannot resolve Quickshell's modules, so its semantic warnings are all false and are filtered out. Skips loudly when qmllint is absent |
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
 | `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme and a wallpaper that exist; the manifest and the looks agree about each other |
 | `.ci/render-looks.sh` | Every emitter renders every look, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
@@ -717,7 +787,7 @@ Each phase has an explicit completion condition.
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
 | 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | done |
-| 3. astral | Bar, launcher, notifications and lock run as the daily shell | |
+| 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
 | 4. Switcher | A look change from inside the shell repaints without a restart | |
 | 5. Look library | Three or four complete looks over the existing wallpaper collection | |
 | 6. Browser, GTK, Qt | Application chrome follows the active look | |

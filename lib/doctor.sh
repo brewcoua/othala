@@ -69,7 +69,7 @@ doctor_check_links() {
             else
                 unlinked=$((unlinked + 1))
             fi
-        done < <(pkg_files "$pkg")
+        done < <(pkg_files "$OTHALA_STOW_DIR" "$pkg")
 
         if [ "$broken" -gt 0 ]; then
             doctor_problem "$pkg: $broken link(s) point at a missing file"
@@ -83,7 +83,7 @@ doctor_check_links() {
         if [ "$broken" -eq 0 ] && [ "$foreign" -eq 0 ] && [ "$unlinked" -eq 0 ]; then
             doctor_ok "$pkg: linked"
         fi
-    done < <(stow_packages)
+    done < <(stow_packages "$OTHALA_STOW_DIR")
 }
 
 # Vendor install scripts (rustup, bun, deno, nvm, the various curl | sh
@@ -145,6 +145,53 @@ doctor_check_look() {
     return 0
 }
 
+# The shell backend: is one installed, are its links in place, is it running,
+# and is anything it replaces running alongside it?
+doctor_check_shell() {
+    local name rel target pkg missing=0 stray
+    name="$(shell_active || true)"
+    if [ -z "$name" ]; then
+        doctor_note "no shell backend installed; run othala shell use astral"
+        return 0
+    fi
+    if ! shell_profile "$name" >/dev/null; then
+        doctor_problem "shell backend $name is recorded as active but shells/$name no longer exists"
+        return 0
+    fi
+    doctor_ok "shell backend $name"
+
+    while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        while IFS= read -r rel; do
+            target="$HOME/$rel"
+            is_repo_link "$target" && [ -e "$target" ] && continue
+            missing=$((missing + 1))
+        done < <(pkg_files "$(shell_stow_dir "$name")" "$pkg")
+    done < <(shell_packages "$name")
+    if [ "$missing" -gt 0 ]; then
+        doctor_problem "$name: $missing file(s) not linked; run othala shell use $name"
+    else
+        doctor_ok "$name: linked"
+    fi
+
+    if [ -r "$(shell_hypr_fragment)" ]; then
+        doctor_ok "Hyprland knows about $name ($(shell_hypr_fragment))"
+    else
+        doctor_problem "$(shell_hypr_fragment) is missing; run othala shell use $name"
+    fi
+
+    # Two notification daemons is not an error either can report: the second
+    # one to ask for the D-Bus name simply never receives anything, and the
+    # symptom is notifications silently going to the wrong place.
+    while IFS= read -r stray; do
+        [ -n "$stray" ] || continue
+        if pgrep -x "$stray" >/dev/null 2>&1; then
+            doctor_problem "$stray is running, and $name replaces it; stop and disable it"
+        fi
+    done < <(shell_query "$name" '.replaces // [] | .[]')
+    return 0
+}
+
 doctor_check_state() {
     if [ -f "$OTHALA_CONFIG_DIR/local.toml" ]; then
         doctor_ok "machine config at $OTHALA_CONFIG_DIR/local.toml"
@@ -160,6 +207,7 @@ cmd_doctor() {
     doctor_check_links
     doctor_check_installer_damage
     doctor_check_look
+    doctor_check_shell
     doctor_check_state
 
     if [ "$doctor_errors" -gt 0 ]; then

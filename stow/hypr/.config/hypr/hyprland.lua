@@ -7,14 +7,32 @@
 -- the .lua suffix and wildcards do not, matching Hyprland's own require
 -- tests (hyprtester/test.lua upstream).
 
--- Programs the keybinds launch. A shell backend may replace any of these, so
--- it is loaded before conf.d: hl.bind captures the command as it is
--- registered, and a later change would not reach a bind already made.
+-- Commands the keybinds run. A shell backend may replace any of these, so the
+-- table is defined before conf.d and the backend's fragment is loaded in
+-- between: hl.bind captures the command as it is registered, and a later
+-- change would not reach a bind already made.
+--
+-- Anything empty here has no default and is bound only when a backend fills
+-- it in: there is no standalone session menu or notification centre, so
+-- without a shell those keys do something simpler or nothing at all.
 othala = {
     terminal = "foot",
     menu = "fuzzel",
     lock = "hyprlock",
     screenshot = [[grim -g "$(slurp -d)" - | wl-copy && notify-send -t 1500 "Screenshot copied"]],
+
+    session = "",
+    notifications = "",
+
+    -- Media keys. A shell backend routes these through itself so that its
+    -- on-screen display sees the change; on its own, Hyprland talks to
+    -- wpctl and brightnessctl directly.
+    volume_up = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+",
+    volume_down = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+    mute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    mic_mute = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+    brightness_up = "brightnessctl -e4 -n2 set 5%+",
+    brightness_down = "brightnessctl -e4 -n2 set 5%-",
 }
 
 local generated = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state"))

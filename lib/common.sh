@@ -53,6 +53,12 @@ run() {
     "$@"
 }
 
+# True when there is a running Hyprland to talk to. Reload hooks and the shell
+# switcher both check first: neither may fail because nothing is running.
+have_hyprland() {
+    ensure_cmd hyprctl && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]
+}
+
 detect_os_id() {
     if [ -n "${OTHALA_OS_ID:-}" ]; then
         printf '%s\n' "$OTHALA_OS_ID"
