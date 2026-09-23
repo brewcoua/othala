@@ -15,6 +15,7 @@ export OTHALA_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/othala"
 export OTHALA_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/othala"
 export OTHALA_GENERATED_DIR="$OTHALA_STATE_DIR/generated"
 export OTHALA_BACKUP_DIR="$OTHALA_STATE_DIR/backup"
+export OTHALA_SHELL_STATE="$OTHALA_STATE_DIR/shell"
 
 # Set by the --dry-run flag. Every mutating command honours it.
 DRY_RUN="${DRY_RUN:-0}"

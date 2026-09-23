@@ -1,0 +1,38 @@
+{
+  "name": "minimal",
+  "description": "waybar, fuzzel, mako and hyprlock: separate programs, no shell of its own.",
+
+  "components": [
+    "bar",
+    "launcher",
+    "notifications",
+    "lock"
+  ],
+
+  "packages": [
+    "shell-minimal"
+  ],
+
+  "stow": [
+    "waybar"
+  ],
+
+  "start": "setsid -f waybar; setsid -f mako",
+  "stop": "pkill -x waybar; pkill -x mako; true",
+  "reload": "pkill -x -USR2 waybar; makoctl reload; true",
+
+  "layer_rules": [
+    {
+      "name": "waybar",
+      "match": "^waybar$",
+      "effects": {
+        "blur": true,
+        "ignore_alpha": 0.4
+      }
+    }
+  ],
+
+  "replaces": [
+    "qs"
+  ]
+}

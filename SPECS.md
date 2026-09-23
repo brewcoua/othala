@@ -75,10 +75,14 @@ othala/
 │   ├── wallpapers.json
 │   └── fonts.json
 ├── shells/                  # pluggable shell backends
-│   └── astral/
-│       ├── profile.json     # what it is, what it needs, how to start it
-│       └── stow/astral/.config/quickshell/astral/
-│           └── {shell.qml,services/,components/,modules/}
+│   ├── astral/
+│   │   ├── profile.json     # what it is, what it needs, how to start it
+│   │   └── stow/astral/.config/quickshell/astral/
+│   │       └── {shell.qml,services/,components/,modules/}
+│   └── minimal/
+│       ├── profile.json
+│       ├── emit/waybar.sh   # emitters only this backend needs (§6.2)
+│       └── stow/waybar/.config/waybar/modules.jsonc
 ├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
@@ -144,7 +148,11 @@ palette control and carry no asset, which is what `emit/qt.sh` writes.
 
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
-neither `stow/` nor the table above owns them.
+neither `stow/` nor the table above owns them. A backend that drives a program rather than
+drawing its own surfaces is the exception: `minimal` runs waybar, whose stylesheet is generated
+and whose `config.jsonc` is generated around a stowed `modules.jsonc`, by an emitter the
+backend ships itself (§6.2). The categories still hold; the files simply live under
+`shells/minimal/` instead of `stow/` and `emit/`.
 
 A backend may take over an application listed above. `astral` is its own notification daemon,
 its own launcher and its own lock screen, so `mako`, `fuzzel` and `hyprlock` must not run
@@ -335,6 +343,13 @@ its output paths and its reload hook. Required emitters:
 | `btop` | `generated/btop.theme` | restart required |
 | `bat` | `generated/bat.tmTheme` | none: read at launch |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
+
+A shell backend may ship emitters of its own, in `shells/<name>/emit/`, and othala runs them
+only while that backend is installed. `minimal` ships one: `waybar`, writing
+`~/.config/waybar/config.jsonc` and `style.css`, reloaded with `SIGUSR2`. Nothing else here
+uses waybar, and `emit/` is meant to hold what every machine needs whatever shell it runs, so
+putting it there would make the global set depend on one backend's choices. This is also what
+lets a backend be added without editing `emit/`, which §6.2 requires.
 
 There is deliberately no emitter for the shell. A backend reads
 `~/.local/state/othala/look.json` itself, so a fragment rendered for it would be a second copy
@@ -587,9 +602,9 @@ applying one, opening the switcher — works offline, by construction (§1, §4.
 A backend is a whole shell implementation. This axis is the escape hatch from lock-in, and it
 changes rarely. It is not the switcher.
 
-`shells/<name>/` contains exactly two things: `profile.json`, and `stow/`, its own stow
-directory. The implementation is inside the stow directory rather than beside it, so the files
-that run are the files in the checkout — for `astral`,
+`shells/<name>/` contains `profile.json` and `stow/`, its own stow directory, and may contain
+`emit/` (§3.5). The implementation is inside the stow directory rather than beside it, so the
+files that run are the files in the checkout — for `astral`,
 `stow/astral/.config/quickshell/astral/`, which is what `qs -c astral` resolves to.
 
 `profile.json`:
@@ -601,7 +616,7 @@ that run are the files in the checkout — for `astral`,
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `start`, `stop`, `reload` | Shell commands. Best-effort: none of them may fail a switch |
-| `programs` | Entries for the `othala` table in `hyprland.lua`, replacing the defaults |
+| `programs` | Entries for the `othala` table in `hyprland.lua`, replacing the defaults. Omitted by a backend that runs what Hyprland already defaults to |
 | `layer_rules` | `hl.layer_rule` entries matching the backend's own layershell namespaces |
 | `replaces` | Applications that must not run alongside it (§2.2) |
 
@@ -656,11 +671,38 @@ Layer surfaces are namespaced `astral-bar`, `astral-launcher`, `astral-centre`,
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
 caelestia IPC, no vendored QML.
 
-### 6.2 minimal (deferred)
+### 6.2 minimal
 
-waybar, fuzzel, mako, hyprlock. Its purpose is to prove the abstraction is real. It must
-consume the same emitters, and adding it must require no edit to `stow/hypr/`, `looks/`,
-`schemes/`, or `emit/`. Build it after `astral` works.
+waybar, fuzzel, mako and hyprlock: four separate programs, no shell of its own. Its purpose is
+to prove the abstraction is real, and it was built after `astral` worked, so that it had to fit
+an existing design rather than shape it.
+
+It provides bar, launcher, notifications and lock. There is no OSD, no session menu and no
+switcher: `othala look use` from a terminal is what switches a look under this backend, which
+is the same path §4.3 already requires the CLI to support headlessly.
+
+Three of its four programs are the ones every machine has anyway — `fuzzel`, `mako` and
+`hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
+emitters in `emit/` already render for every look. So `minimal` declares no `programs` at all:
+its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
+contains only waybar's layer rule and its start hook.
+
+waybar is the part that is genuinely new, and it is what makes the backend a real test rather
+than a formality:
+
+- `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
+  but no `var()`, so a radius or a font size cannot be reached through a variable the way
+  librewolf's can (§2.2).
+- `~/.config/waybar/config.jsonc` is generated too, but holds only what the look decides —
+  edge, height, spacing, margins — and pulls in the hand-written
+  `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
+  names no colour. waybar's `include` takes an absolute path, and the generated file is free to
+  spell one.
+- Both are written by `shells/minimal/emit/waybar.sh`, which reloads waybar with `SIGUSR2`.
+
+The test this backend exists to pass: adding it required no edit to `stow/hypr/`, `looks/`,
+`schemes/` or `emit/`. The one change outside `shells/` was to `lib/look.sh`, which learned that
+a backend may ship emitters — a generalisation of the mechanism, not a mention of `minimal`.
 
 ## 7. The othala CLI
 
@@ -939,7 +981,9 @@ the file is positional, so a short line recolours widgets at random rather than 
 both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
 profile in the throwaway `HOME`, since that emitter writes nothing without one. A look that
 matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
-absent.
+absent. Emitters a shell backend ships (§6.2) are run directly against the same state, so a
+look cannot become unrenderable under a backend nobody has installed on the machine running the
+check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON.
 
 Still missing, and owed by phase 8: a GitLab pipeline running `pre-commit run --all-files`, a
 markdown link check, and a check that every application in §2.2 appears in exactly one
@@ -958,5 +1002,5 @@ Each phase has an explicit completion condition.
 | 4. Switcher | A look change from inside the shell repaints without a restart | done |
 | 5. Look library | Three or four complete looks over the existing wallpaper collection | done |
 | 6. Browser, GTK, Qt | Application chrome follows the active look | done |
-| 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | |
+| 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | |

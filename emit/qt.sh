@@ -50,13 +50,6 @@ emit_render() {
     esac
 }
 
-qt_icon_theme() {
-    case "$(emit_get .variant dark)" in
-    light) printf 'Papirus-Light' ;;
-    *) printf 'Papirus-Dark' ;;
-    esac
-}
-
 qt_settings() {
     local tool="$1"
     emit_header '#'
@@ -64,7 +57,7 @@ qt_settings() {
 
 [Appearance]
 style=Fusion
-icon_theme=$(qt_icon_theme)
+icon_theme=$(emit_icon_theme)
 standard_dialogs=default
 custom_palette=true
 color_scheme_path=$(qt_config_dir "$tool")/colors/othala.conf
