@@ -133,9 +133,10 @@ choose between candidate source colours when it has no terminal to ask.
 
 Emitters never learn which source was used, and none of them branches on it.
 
-matugen is the only AUR dependency in the look path, so `aurora` is the look that fails first
-when it is missing. That is deliberate: the other three are unaffected, and the switcher lists
-`aurora` as broken rather than refusing to open.
+matugen is the only extra dependency in the look path — `extra/matugen`, listed in
+`packages/desktop.json` — so `aurora` is the look that fails first when it is missing. That is
+deliberate: the other three are unaffected, and the switcher lists `aurora` as broken rather
+than refusing to open.
 
 ## Resolution
 

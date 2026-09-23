@@ -27,12 +27,23 @@ fi
 . "$OTHALA_ROOT/lib/assets.sh"
 # shellcheck source=lib/shell.sh
 . "$OTHALA_ROOT/lib/shell.sh"
+# shellcheck source=lib/pkg.sh
+. "$OTHALA_ROOT/lib/pkg.sh"
+# shellcheck source=lib/system.sh
+. "$OTHALA_ROOT/lib/system.sh"
+# shellcheck source=lib/bootstrap.sh
+. "$OTHALA_ROOT/lib/bootstrap.sh"
 
 usage() {
     cat <<'EOF'
 usage: othala <command> [options] [arguments]
 
 implemented
+  bootstrap            provision this machine: packages, assets, links,
+                       plugins, looks, shell backend, system files, services,
+                       login shell.
+  sync [target]        reconcile what is declared against what is installed.
+                       Targets: pkg, plugins, all (default).
   link [pkg...]        link stow packages into $HOME, backing up whatever is
                        in the way. Defaults to every package.
   unlink <pkg...>      remove a package's links. --all removes every package.
@@ -40,6 +51,8 @@ implemented
                        index. See below.
   assets <subcommand>  fetch, verify, prune. See below.
   shell <subcommand>   list, use, show, restart, stop. See below.
+  system               copy the root-owned files under system/ into place with
+                       sudo, and enable the greeter. Copied, never linked.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
 
@@ -63,6 +76,14 @@ assets
   assets prune [--yes] delete local wallpapers the manifest does not describe,
                        after confirmation.
 
+sync
+  sync pkg [set...]    install the packages packages/*.json and local.toml
+                       declare and this machine is missing. Defaults to every
+                       set except the shell backends', plus the installed
+                       backend's own.
+  sync plugins         restore Neovim's plugins from lazy-lock.json and
+                       install tmux's with tpm.
+
 shell backends
   shell list           backends in the repository, marking the installed one.
   shell use <name>     unlink the old backend, link the new one, tell
@@ -72,8 +93,6 @@ shell backends
   shell stop           stop it and leave it stopped.
 
 planned (see SPECS.md §13)
-  bootstrap            provision a machine from scratch.
-  sync                 reconcile declared packages against installed ones.
   diff                 report drift without changing anything.
 
 options
@@ -82,6 +101,10 @@ options
 
 environment
   OTHALA_ROOT          repository checkout (default: parent of bin/).
+  OTHALA_LOOK          the look bootstrap applies, over local.toml's.
+  OTHALA_SHELL_BACKEND the backend bootstrap installs (default: astral).
+  OTHALA_AUR_HELPER    the AUR helper sync uses (default: paru, then yay).
+  OTHALA_NOCONFIRM=1   pass --noconfirm to pacman and the AUR helper.
 EOF
 }
 
@@ -114,9 +137,12 @@ main() {
     look) cmd_look "${args[@]}" ;;
     assets) cmd_assets "${args[@]}" ;;
     shell) cmd_shell "${args[@]}" ;;
+    system) cmd_system ;;
+    bootstrap) cmd_bootstrap ;;
+    sync) cmd_sync "${args[@]}" ;;
     doctor) cmd_doctor ;;
     help) usage ;;
-    bootstrap | sync | diff) not_implemented "$cmd" ;;
+    diff) not_implemented "$cmd" ;;
     *)
         log_error "unknown command: $cmd"
         usage >&2

@@ -183,6 +183,7 @@ shell_cmd_use() {
     local name="$1" previous
     shell_profile "$name" >/dev/null || die "unknown shell backend: $name"
     require_cmd stow
+    shell_install_packages "$name"
 
     local -a old=()
     previous="$(shell_active || true)"
@@ -220,26 +221,26 @@ shell_cmd_use() {
     fi
 
     log_info "shell backend $name installed"
-    shell_cmd_packages_note "$name"
 }
 
-# Packages are installed by othala bootstrap, which does not exist yet, so say
-# plainly what is still missing rather than pretending the switch is complete.
-shell_cmd_packages_note() {
-    local name="$1" manifest missing=0 pkg
-    while IFS= read -r manifest; do
-        [ -n "$manifest" ] || continue
-        [ -r "$OTHALA_ROOT/packages/$manifest.json" ] ||
-            die "$name declares package manifest $manifest, which does not exist"
-        while IFS= read -r pkg; do
-            [ -n "$pkg" ] || continue
-            if ensure_cmd pacman && ! pacman -Qq "$pkg" >/dev/null 2>&1; then
-                log_warn "$name needs $pkg, which is not installed (packages/$manifest.json)"
-                missing=$((missing + 1))
-            fi
-        done < <(jq -r '(.pacman // []) + (.aur // []) | .[]' "$OTHALA_ROOT/packages/$manifest.json")
-    done < <(shell_query "$name" '.packages // [] | .[]')
-    [ "$missing" -eq 0 ] || log_warn "install them, then run othala shell restart"
+# The backend's packages are its own: sync deliberately leaves the other
+# backends' sets alone (SPECS.md §6), so installing this one's is part of
+# switching to it. It runs before the links and the start hook, because the
+# hook calls a binary that has to exist by then.
+shell_install_packages() {
+    local name="$1" set
+    local -a sets=()
+    mapfile -t sets < <(shell_query "$name" '.packages // [] | .[]')
+    [ "${#sets[@]}" -gt 0 ] || return 0
+    for set in "${sets[@]}"; do
+        [ -r "$OTHALA_ROOT/packages/$set.json" ] ||
+            die "$name declares package manifest $set, which does not exist"
+    done
+    if ! ensure_cmd pacman; then
+        log_warn "no pacman on this machine; $name's packages (${sets[*]}) are not installed"
+        return 0
+    fi
+    pkg_sync_packages "${sets[@]}"
 }
 
 shell_cmd_restart() {

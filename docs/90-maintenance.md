@@ -11,13 +11,16 @@ do when nothing is broken.
 sudo pacman -Syu          # system packages
 paru -Sua                 # AUR packages, if any are installed
 git -C ~/cwd/othala pull  # the repository
+othala sync pkg           # install anything the repository has started declaring
 othala link               # link anything new, relink anything moved
 othala look reapply       # regenerate fragments against the current look
 othala doctor             # confirm the result
 ```
 
-Four of those six commands are idempotent no-ops when nothing changed, so the sequence is safe to
-run as a habit. `othala doctor` is the one that tells you whether it was needed.
+Five of those seven commands are idempotent no-ops when nothing changed, so the sequence is safe
+to run as a habit. `othala doctor` is the one that tells you whether it was needed — including
+whether `othala system`, which is not in the loop because the files under `system/` change about
+once a year, has fallen behind.
 
 ## Updating the repository
 
@@ -25,14 +28,20 @@ Pull, then make the checkout's new state real:
 
 ```sh
 git -C ~/cwd/othala pull
+othala sync pkg        # a package set gained an entry
 othala link            # a new stow package, or a file that moved between packages
 othala look reapply    # an emitter or a scheme changed
 othala shell restart   # a shell backend's QML or config changed
+othala system          # a root-owned file under system/ changed
 ```
 
-The three steps are separate because they answer different questions, and running the wrong one
+The five steps are separate because they answer different questions, and running the wrong one
 wastes time rather than causing harm:
 
+- **`othala sync pkg`** matters when `packages/*.json` changed. It installs what is declared and
+  missing and removes nothing — it cannot tell a package the repository used to declare from one
+  installed by hand, so pruning would be guesswork with root privileges. `pacman -Qdtq` is the
+  tool for that, by hand.
 - **`othala link`** matters when the set of *files* changed — a package was added, a file was
   renamed, a config moved from one package to another. stow only creates links for files that
   exist, so a file added upstream has no link until `link` runs again. `--restow` means running it
@@ -43,6 +52,11 @@ wastes time rather than causing harm:
   re-resolve the look, so overrides set with `othala look set` survive.
 - **`othala shell restart`** matters when the shell backend's own files changed. QML is read at
   start, so a repaint driven by `look.json` will not pick up new components.
+- **`othala system`** matters when anything under `system/` changed — today, the greeter's
+  configuration. These are the only files othala manages that are *not* symlinks, so a pull
+  updates the checkout and nothing else; the copy is a separate, deliberate step because it
+  writes to `/etc` as root ([SPECS.md](../SPECS.md) §2.4). It asks for a password and compares
+  before copying, so running it when nothing changed costs one line of output.
 
 Hand-written configs need nothing: they are symlinks, so a pull updates them in place. A zsh change
 lands at the next prompt, an nvim change at the next launch, a Hyprland change after
@@ -63,9 +77,15 @@ lazy.nvim's update checker is disabled ([22-neovim.md](22-neovim.md)), so plugin
 you decide they should. Committing `lazy-lock.json` is what makes a reset reproduce the plugin set
 that was last known to work; skipping the commit means the next machine gets whatever is current.
 
-**tmux** — `prefix + I` fetches new plugins, `prefix + U` updates them. tpm clones into
-`$TMUX_PLUGIN_MANAGER_PATH` under `XDG_DATA_HOME`, which is not tracked, so there is no lockfile
-to commit and a fresh machine installs whatever is current at bootstrap.
+**tmux** — `prefix + I` fetches new plugins, `prefix + U` updates them. tpm itself is cloned into
+`~/.config/tmux/plugins/tpm`, which `tmux.conf` pins with `TMUX_PLUGIN_MANAGER_PATH` instead of
+tpm's own `~/.tmux` default. None of it is tracked, so there is no lockfile to commit and a fresh
+machine installs whatever is current.
+
+`othala sync plugins` does both sides non-interactively: it restores Neovim's plugins from the
+committed `lazy-lock.json` — restore, not update, so a machine reproduces the set that was known
+to work — and clones tpm and runs its installer. It is what bootstrap calls, and the right command
+after a pull that changed the lockfile.
 
 Everything else — zsh completions and highlighting, starship, the CLI toolbelt, Hyprland, the
 Quickshell runtime — is a system package and moves with `pacman -Syu`.
@@ -88,6 +108,7 @@ What it checks, in order:
 | Look | the active look no longer exists; a fragment is missing | no look applied; `matugen` or `imagemagick` absent |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the looks name is missing |
 | Shell backend | recorded backend is gone; files not linked; `shell.conf` missing; a replaced daemon is running alongside | no backend installed |
+| System files | — | a file under `system/` is not installed or differs; `greetd.service` absent or not enabled |
 | State | — | no `local.toml` yet |
 
 Three of those deserve a note, because they catch things nothing else reports.
@@ -103,6 +124,11 @@ the diff is not yours, something wrote through a link. Move anything worth keepi
 **Wallpaper sizes, not checksums.** `doctor` is run often, and hashing a 113 MB collection costs
 half a second every time. It compares file sizes and points at `othala assets verify` for the
 thorough check. A size mismatch is reported as a problem precisely because it cannot be innocent.
+
+**System drift is a warning, never a problem.** `doctor` never uses sudo — it is run often and
+must not ask for a password — so it compares `/etc/greetd/config.toml` only when it can read it
+and says so when it cannot. A greeter that is not enabled is reported too: it means the next
+boot lands on a TTY, which is inconvenient rather than broken, and `othala system` fixes it.
 
 **A replaced daemon still running.** If the active backend declares it replaces `mako` and `mako`
 is running, that is a problem, not a warning: two notification daemons cannot both own the D-Bus
@@ -203,32 +229,17 @@ than the gate uses. A single hook can be run on its own: `.ci/check.sh shellchec
 
 The heaviest check is `.ci/render-looks.sh`, which renders every emitter against every look and
 fails on a missing role, an unparseable fragment or a wallpaper with no local file. It is why a
-broken emitter cannot reach a commit. In CI it skips looks that match their colours to a wallpaper,
-loudly, because `matugen` is an AUR package and the container has no AUR.
+broken emitter cannot reach a commit. In CI it skips looks that derive their colours from a
+wallpaper, loudly: the collection is not tracked, so the container has no image to derive them
+from.
 
 Commit messages use conventional-commit prefixes: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`.
 
 ## Not implemented yet
 
-`othala sync` and `othala diff` are specified in [SPECS.md](../SPECS.md) §7 and are **not
-written**. `bin/othala` reports them as planned rather than pretending. No roadmap phase claims
-them; they are the obvious next piece of work after phase 8.
-
-Until they exist, here is what they would do, done by hand.
-
-**`othala sync` — reconcile declared packages against installed ones:**
-
-```sh
-# declared but not installed
-comm -23 \
-  <(jq -r '.pacman[]' packages/*.json | sort -u) \
-  <(pacman -Qq | sort)
-
-# install the difference
-sudo pacman -S --needed - < <(jq -r '.pacman[]' packages/*.json | sort -u)
-```
-
-**`othala diff` — report drift, change nothing:**
+`othala diff` is specified in [SPECS.md](../SPECS.md) §7 and is **not written**. `bin/othala`
+reports it as planned rather than pretending. Everything it would report is already available,
+just not in one place:
 
 ```sh
 othala doctor                        # links, fragments, assets, backend

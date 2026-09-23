@@ -58,6 +58,12 @@ an application in two categories, a stowed or hybrid one with no package in `sto
 in `stow/` the table does not name, or a generated one that has a package — which would mean an
 emitter writing straight through a symlink into this repository.
 
+Files under `system/` are in none of the three and are not stow's business. They live outside
+`$HOME`, are owned by root, and `othala system` copies rather than links them — a root daemon
+must not read its configuration out of a directory the user can write (SPECS.md §2.4). Today
+that is the greeter's config and nothing else. Do not add them to the table; the check above
+would fail, correctly, on a category with no `stow/` package.
+
 Hybrid includes always point at `~/.local/state/othala/generated/`, never at a path beside the
 config. That is a second line of defence: even if `--no-folding` were dropped, a generated file
 still could not land in the working tree.

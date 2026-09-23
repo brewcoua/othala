@@ -15,6 +15,10 @@ Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 | [01-bootstrap.md](01-bootstrap.md) | What that script does, environment variables, re-running, recovery |
 | [02-stow.md](02-stow.md) | Package layout, the three file categories, conflicts and backups, adding and removing a package |
 
+The greeter — greetd and tuigreet, the one thing othala installs outside `$HOME` — is covered in
+[01-bootstrap.md](01-bootstrap.md), and its failure modes in
+[91-troubleshooting.md](91-troubleshooting.md).
+
 ## Looks and the shell
 
 | Document | Covers |
@@ -42,7 +46,6 @@ Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 
 ## Not written yet
 
-`install.sh` and `othala bootstrap` are specified in [`../SPECS.md`](../SPECS.md) §10 and not
-implemented; `othala sync` and `othala diff` are specified in §7 and not implemented.
-[01-bootstrap.md](01-bootstrap.md) and [90-maintenance.md](90-maintenance.md) document them
-anyway, each with the by-hand expansion that works today, and say plainly where the gap is.
+`othala diff` is specified in [`../SPECS.md`](../SPECS.md) §7 and not implemented.
+[90-maintenance.md](90-maintenance.md) says what it would report and which commands report it
+today. Everything else in the command contract exists.
