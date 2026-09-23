@@ -620,7 +620,7 @@ Secrets stay in `pass` backed by GPG, outside this repository. othala configures
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://codeberg.org/brewcoua/othala/raw/branch/master/install.sh | sh
+  https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
 `install.sh`:
@@ -669,8 +669,10 @@ Commits: conventional-commit prefixes, matching the existing `init:` style.
 ### 12.1 Running the checks
 
 `.pre-commit-config.yaml` is the gate and `.ci/check.sh` runs it over every file. The checks
-run before a commit rather than after a push: Codeberg's CI is thin, and a check that only
-runs once the work is published is a check that runs too late.
+run before a commit rather than after a push, so the feedback is immediate and nothing broken
+leaves the machine. GitLab can run the same hooks on a runner, since
+`pre-commit run --all-files` is the entire pipeline, but that is an addition rather than a
+replacement: the gate is here.
 
 ```sh
 uv tool install pre-commit   # git hooks need pre-commit on PATH, so install it
@@ -701,9 +703,10 @@ Neovim receives all 34 roles, that both Lua fragments parse and that starship ac
 configuration. A look that matches its colours to a wallpaper is skipped, loudly, when matugen
 or the wallpaper file is absent.
 
-Still missing, and owed by phase 8: a markdown link check, a check that every application in
-§2.2 appears in exactly one category, and a check that every font a look names exists in
-`assets/fonts.json`, which does not exist yet.
+Still missing, and owed by phase 8: a GitLab pipeline running `pre-commit run --all-files`, a
+markdown link check, a check that every application in §2.2 appears in exactly one category,
+and a check that every font a look names exists in `assets/fonts.json`, which does not exist
+yet.
 
 ## 13. Roadmap
 

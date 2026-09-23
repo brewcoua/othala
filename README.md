@@ -65,7 +65,7 @@ Once implemented, on a freshly installed Arch system:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://codeberg.org/brewcoua/othala/raw/branch/master/install.sh | sh
+  https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
 Getting to that point is documented in [`docs/00-arch-install.md`](docs/00-arch-install.md).

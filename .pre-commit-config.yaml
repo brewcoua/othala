@@ -1,5 +1,6 @@
-# Static checks, run on this machine rather than in CI: Codeberg's runners are
-# thin, and a check that only runs after a push is a check that runs too late.
+# Static checks, run on this machine rather than waiting on a runner: the
+# feedback is immediate and nothing broken leaves the machine. GitLab can run
+# the same hooks, since `pre-commit run --all-files` is the whole pipeline.
 #
 # Setup, once per checkout:
 #
