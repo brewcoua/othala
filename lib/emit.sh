@@ -84,7 +84,7 @@ emit_commit() {
 # running, so every hook checks first and stays quiet when there is nothing
 # to talk to.
 emit_have_hyprland() {
-    ensure_cmd hyprctl && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]
+    have_hyprland
 }
 
 emit_run() {

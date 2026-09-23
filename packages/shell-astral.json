@@ -1,0 +1,8 @@
+{
+  "description": "astral: othala's own Quickshell shell. Installed by `othala shell use astral`.",
+  "pacman": [
+    "quickshell",
+    "adwaita-icon-theme"
+  ],
+  "aur": []
+}

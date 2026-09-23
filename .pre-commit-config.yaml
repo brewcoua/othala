@@ -64,6 +64,13 @@ repos:
         language: script
         files: \.lua$
 
+      - id: qml-syntax
+        name: qml syntax
+        description: A shell backend that will not parse is a session with no bar and no lock.
+        entry: .ci/check-qml.sh
+        language: script
+        files: \.qml$
+
       - id: zsh-syntax
         name: zsh syntax
         description: shellcheck and shfmt skip zsh, so zsh -n stands in for them.

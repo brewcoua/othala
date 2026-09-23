@@ -23,6 +23,8 @@ fi
 . "$OTHALA_ROOT/lib/doctor.sh"
 # shellcheck source=lib/look.sh
 . "$OTHALA_ROOT/lib/look.sh"
+# shellcheck source=lib/shell.sh
+. "$OTHALA_ROOT/lib/shell.sh"
 
 usage() {
     cat <<'EOF'
@@ -33,6 +35,7 @@ implemented
                        in the way. Defaults to every package.
   unlink <pkg...>      remove a package's links. --all removes every package.
   look <subcommand>    list, use, show, wallpaper, reapply. See below.
+  shell <subcommand>   list, use, show, restart, stop. See below.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
 
@@ -43,10 +46,17 @@ looks
   look wallpaper <p>   swap the wallpaper of the active look.
   look reapply         re-run the emitters, after editing a scheme.
 
+shell backends
+  shell list           backends in the repository, marking the installed one.
+  shell use <name>     unlink the old backend, link the new one, tell
+                       Hyprland about it, start it.
+  shell show [name]    print a backend's profile.
+  shell restart        stop and start the installed backend.
+  shell stop           stop it and leave it stopped.
+
 planned (see SPECS.md §13)
   bootstrap            provision a machine from scratch.
   assets               fetch, verify and prune wallpapers and fonts.
-  shell                list, switch and restart shell backends.
   sync                 reconcile declared packages against installed ones.
   diff                 report drift without changing anything.
 
@@ -86,9 +96,10 @@ main() {
     link) cmd_link "${args[@]}" ;;
     unlink) cmd_unlink "${args[@]}" ;;
     look) cmd_look "${args[@]}" ;;
+    shell) cmd_shell "${args[@]}" ;;
     doctor) cmd_doctor ;;
     help) usage ;;
-    bootstrap | assets | shell | sync | diff) not_implemented "$cmd" ;;
+    bootstrap | assets | sync | diff) not_implemented "$cmd" ;;
     *)
         log_error "unknown command: $cmd"
         usage >&2

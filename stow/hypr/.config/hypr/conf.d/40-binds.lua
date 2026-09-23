@@ -12,10 +12,18 @@ hl.bind(mod .. " + Return", hl.dsp.exec_cmd(othala.menu))
 hl.bind(mod .. " + escape", hl.dsp.exec_cmd(othala.lock))
 hl.bind(mod .. " + n", hl.dsp.exec_cmd(othala.screenshot))
 
--- Session
+-- Session. With a shell backend installed, SHIFT+e opens its menu, which can
+-- still log out; without one it logs out directly.
 hl.bind(mod .. " + q", hl.dsp.window.close())
 hl.bind(mod .. " + SHIFT + c", hl.dsp.reload_config())
-hl.bind(mod .. " + SHIFT + e", hl.dsp.exit())
+if othala.session ~= "" then
+    hl.bind(mod .. " + SHIFT + e", hl.dsp.exec_cmd(othala.session))
+else
+    hl.bind(mod .. " + SHIFT + e", hl.dsp.exit())
+end
+if othala.notifications ~= "" then
+    hl.bind(mod .. " + SHIFT + n", hl.dsp.exec_cmd(othala.notifications))
+end
 
 -- Focus and move, home row and arrows alike
 local directions = {
@@ -86,13 +94,15 @@ hl.define_submap("resize", function()
     hl.bind("Return", hl.dsp.submap("reset"))
 end)
 
--- Audio, brightness and media, all of them usable while locked
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
+-- Audio, brightness and media, all of them usable while locked. The commands
+-- come from the othala table so that a shell backend can route them through
+-- its own on-screen display (SPECS.md §6.2).
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(othala.volume_up), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(othala.volume_down), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(othala.mute), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd(othala.mic_mute), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(othala.brightness_up), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(othala.brightness_down), { locked = true, repeating = true })
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })

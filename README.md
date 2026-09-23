@@ -5,10 +5,11 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 2.** The CLI, the stow layer, the shell environment and the look
-engine work: one command repaints Hyprland, foot, tmux, Neovim and the prompt together. The
-Quickshell desktop, the switcher and the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is
-the contract; read it before adding a file.
+**Status: roadmap phase 3.** The CLI, the stow layer, the shell environment, the look engine
+and the Quickshell desktop work: one command repaints Hyprland, foot, tmux, Neovim and the
+prompt together, and `othala shell use astral` installs the bar, launcher, notifications, lock
+screen and session menu. The switcher and the bootstrap do not exist yet.
+[`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -29,11 +30,12 @@ Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 From a checkout:
 
 ```sh
-bin/othala link           # symlink every stow package into $HOME
-bin/othala look list      # looks on this machine, marking the active one
+bin/othala link             # symlink every stow package into $HOME
+bin/othala look list        # looks on this machine, marking the active one
 bin/othala look use aurora
-bin/othala doctor         # check the checkout, its dependencies, links and fragments
-bin/othala unlink othala  # remove one package's links again
+bin/othala shell use astral # install the desktop shell and tell Hyprland about it
+bin/othala doctor           # check the checkout, its dependencies, links and fragments
+bin/othala unlink othala    # remove one package's links again
 ```
 
 `othala link` backs up anything already sitting at a target path to
@@ -53,11 +55,20 @@ applies to the next window. Three looks ship today, one of which derives its pal
 wallpaper with matugen. Until a look is applied, everything falls back to the terminal's own
 colours.
 
+**astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. Bar, launcher,
+notification centre and toasts, volume and brightness OSD, lock screen and session menu, all
+of them reading the same `look.json` as everything else, live, so a look switch repaints the
+shell without restarting it. It is a shell *backend*: `othala shell use <name>` unlinks the old
+one, links the new one and rewrites the single generated file that tells Hyprland which shell
+is running — nothing in `stow/hypr/`, `looks/` or `emit/` changes. Hyprland drives it over
+Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
+caelestia IPC, no vendored QML.
+
 Static checks run before a commit rather than in CI: `uv tool install pre-commit && pre-commit
 install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover shellcheck,
-shfmt, zsh and Lua syntax, and three rules this repository lives by: no colour literal in a
-tracked config, schemes and looks that agree with the wallpaper manifest, and every emitter
-rendering every look.
+shfmt, and zsh, Lua and QML syntax, plus three rules this repository lives by: no colour
+literal in a tracked config, schemes and looks that agree with the wallpaper manifest, and
+every emitter rendering every look.
 
 ## Quick start
 
