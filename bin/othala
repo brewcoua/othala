@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+#
+# othala - dotfiles, configuration and looks for Arch + Hyprland.
+# Command contract: SPECS.md §7. Roadmap: SPECS.md §13.
+set -eu
+
+# shellcheck source-path=SCRIPTDIR/..
+
+othala_self="$(readlink -f "$0")"
+OTHALA_ROOT="${OTHALA_ROOT:-$(dirname "$(dirname "$othala_self")")}"
+export OTHALA_ROOT
+
+if [ ! -r "$OTHALA_ROOT/lib/common.sh" ]; then
+    printf '%s\n' "error: no othala checkout at $OTHALA_ROOT (set OTHALA_ROOT)" >&2
+    exit 1
+fi
+
+# shellcheck source=lib/common.sh
+. "$OTHALA_ROOT/lib/common.sh"
+# shellcheck source=lib/link.sh
+. "$OTHALA_ROOT/lib/link.sh"
+# shellcheck source=lib/doctor.sh
+. "$OTHALA_ROOT/lib/doctor.sh"
+
+usage() {
+    cat <<'EOF'
+usage: othala <command> [options] [arguments]
+
+implemented
+  link [pkg...]        link stow packages into $HOME, backing up whatever is
+                       in the way. Defaults to every package.
+  unlink <pkg...>      remove a package's links. --all removes every package.
+  doctor               verify the checkout, dependencies and links.
+  help                 this text.
+
+planned (see SPECS.md §13)
+  bootstrap            provision a machine from scratch.
+  look                 list, switch, inspect and reapply looks.
+  assets               fetch, verify and prune wallpapers and fonts.
+  shell                list, switch and restart shell backends.
+  sync                 reconcile declared packages against installed ones.
+  diff                 report drift without changing anything.
+
+options
+  -n, --dry-run        describe what would change, change nothing.
+  -h, --help           this text.
+
+environment
+  OTHALA_ROOT          repository checkout (default: parent of bin/).
+EOF
+}
+
+not_implemented() {
+    die "$1 is not implemented yet; see the roadmap in SPECS.md §13"
+}
+
+main() {
+    local -a args=()
+    local arg cmd
+
+    for arg in "$@"; do
+        case "$arg" in
+        -n | --dry-run) DRY_RUN=1 ;;
+        -h | --help)
+            usage
+            return 0
+            ;;
+        *) args+=("$arg") ;;
+        esac
+    done
+    export DRY_RUN
+
+    cmd="${args[0]:-help}"
+    args=("${args[@]:1}")
+
+    case "$cmd" in
+    link) cmd_link "${args[@]}" ;;
+    unlink) cmd_unlink "${args[@]}" ;;
+    doctor) cmd_doctor ;;
+    help) usage ;;
+    bootstrap | look | assets | shell | sync | diff) not_implemented "$cmd" ;;
+    *)
+        log_error "unknown command: $cmd"
+        usage >&2
+        return 2
+        ;;
+    esac
+}
+
+main "$@"

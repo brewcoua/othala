@@ -1,0 +1,72 @@
+# shellcheck shell=bash
+#
+# Shared helpers. Logging block ported from the previous generation's
+# .chezmoitemplates/common.tmpl; paths follow SPECS.md §7.
+#
+# Sourced, never executed. OTHALA_ROOT must already be set.
+
+: "${OTHALA_ROOT:?OTHALA_ROOT must be set before sourcing lib/common.sh}"
+
+# Exported so emitters and reload hooks inherit them (SPECS.md §3.5).
+export OTHALA_STOW_DIR="$OTHALA_ROOT/stow"
+export OTHALA_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/othala"
+export OTHALA_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/othala"
+export OTHALA_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/othala"
+export OTHALA_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/othala"
+export OTHALA_GENERATED_DIR="$OTHALA_STATE_DIR/generated"
+export OTHALA_BACKUP_DIR="$OTHALA_STATE_DIR/backup"
+
+# Set by the --dry-run flag. Every mutating command honours it.
+DRY_RUN="${DRY_RUN:-0}"
+
+log_info() {
+    printf '%s\n' "info: $*" >&2
+}
+
+log_warn() {
+    printf '%s\n' "warn: $*" >&2
+}
+
+log_error() {
+    printf '%s\n' "error: $*" >&2
+}
+
+die() {
+    log_error "$*"
+    exit 1
+}
+
+require_cmd() {
+    command -v "$1" >/dev/null 2>&1 || die "required command missing: $1"
+}
+
+ensure_cmd() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+# Run a command, or describe it when --dry-run is in effect.
+run() {
+    if [ "$DRY_RUN" = 1 ]; then
+        log_info "would run: $*"
+        return 0
+    fi
+    "$@"
+}
+
+detect_os_id() {
+    if [ -n "${OTHALA_OS_ID:-}" ]; then
+        printf '%s\n' "$OTHALA_OS_ID"
+        return
+    fi
+    if [ -r /etc/os-release ]; then
+        # shellcheck disable=SC1091
+        . /etc/os-release
+        printf '%s\n' "${ID:-unknown}"
+        return
+    fi
+    printf '%s\n' "unknown"
+}
+
+is_arch() {
+    [ "$(detect_os_id)" = "arch" ]
+}

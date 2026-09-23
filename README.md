@@ -5,8 +5,9 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: specification only.** Nothing here is implemented yet. [`SPECS.md`](SPECS.md) is the
-contract; read it before adding a file.
+**Status: roadmap phase 0.** The CLI and the stow layer work; the look engine, the shell and
+the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is the contract; read it before adding a
+file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -21,6 +22,20 @@ provisioned from.
 
 Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 [caelestia](https://github.com/caelestia-dots/shell), dependent on none of it.
+
+## What works today
+
+From a checkout:
+
+```sh
+bin/othala link           # symlink every stow package into $HOME
+bin/othala doctor         # check the checkout, its dependencies and every link
+bin/othala unlink othala  # remove one package's links again
+```
+
+`othala link` backs up anything already sitting at a target path to
+`~/.local/state/othala/backup/<timestamp>/` before stow runs. Every command takes `--dry-run`.
+Needs `stow`, `git` and `jq`.
 
 ## Quick start
 

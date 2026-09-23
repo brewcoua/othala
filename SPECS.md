@@ -4,9 +4,10 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: specification only.** Nothing described here is implemented yet. This document is the
-contract that implementation must satisfy, not a description of existing behaviour. Read it
-before adding a file to this repository.
+**Status: roadmap phase 0.** The CLI scaffold, the stow layer (`othala link`, `othala unlink`)
+and `othala doctor` are implemented. Everything else here is still a contract that
+implementation must satisfy, not a description of existing behaviour; §13 tracks what is done.
+Read this document before adding a file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
 (chezmoi, Fedora, Sway, fish, at `codeberg.org/brewcoua/dotfiles`) is the migration source and
@@ -57,11 +58,12 @@ secret store.
 othala/
 ├── SPECS.md  README.md  install.sh
 ├── bin/othala               bin/oth -> othala
-├── lib/                     # common.sh link.sh look.sh shell.sh pkg.sh state.sh assets.sh
+├── lib/                     # common.sh link.sh doctor.sh look.sh shell.sh pkg.sh state.sh assets.sh
 ├── stow/                    # stow directory; one package per top-level entry
 │   ├── hypr/.config/hypr/…
 │   ├── zsh/{.zshenv,.config/zsh/…}
 │   ├── nvim/.config/nvim/…
+│   ├── othala/.local/bin/{othala,oth}   # the CLI on PATH
 │   └── foot/ tmux/ git/ starship/ btop/ bat/ yazi/ librewolf/
 ├── looks/<name>/look.json   # the switchable unit
 ├── schemes/<name>.json      # colour schemes, shared between looks
@@ -79,6 +81,9 @@ othala/
 `lib/common.sh` is a port of the helper block at
 `~/.local/share/chezmoi/home/.chezmoitemplates/common.tmpl`: `log_info`, `log_warn`,
 `log_error`, `die`, `require_cmd`, `ensure_cmd`. Reuse it rather than writing new logging.
+
+The `othala` package is the CLI itself: it links `~/.local/bin/othala` and `~/.local/bin/oth`
+back to `bin/`, so the checkout never has to be added to `PATH` by hand.
 
 ### 2.1 How stow is invoked
 
@@ -112,7 +117,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `git`, `yazi`, `zsh` |
+| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `yazi`, `zsh` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `btop`, `bat`, `librewolf` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `fuzzel`, `hyprlock` |
 
@@ -403,7 +408,7 @@ consume the same emitters, and adding it must require no edit to `stow/hypr/`, `
 |---|---|
 | `othala bootstrap` | packages, assets, link, render looks, shell backend, services, `chsh`. Composition only; no logic of its own. |
 | `othala link [pkg…] [--dry-run]` | Conflict pre-pass, then `stow --no-folding --restow`. Defaults to every package. `--dry-run` maps to stow's `-n -v`. |
-| `othala unlink [pkg…]` | `stow -D`. Leaves generated files and state alone. |
+| `othala unlink <pkg…>` | `stow -D`. Leaves generated files and state alone. Names are required; `--all` removes every package. |
 | `othala look list` | Looks available locally, marking the active one. |
 | `othala look use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
 | `othala look show [--json]` | Print the resolved state. |
@@ -554,7 +559,8 @@ piped to `sh`, `$0` is `sh` rather than a path;
 
 ## 12. Conventions and CI
 
-Shell: `set -eu`, shellcheck clean, shfmt formatted, functions over inline blocks.
+Shell: `set -eu`, shellcheck clean (`shellcheck -x`), `shfmt -i 4` formatted, functions over
+inline blocks.
 Naming: kebab-case files, `lower_snake` bash functions, `OTHALA_*` environment prefix.
 Commits: conventional-commit prefixes, matching the existing `init:` style.
 
@@ -570,14 +576,14 @@ CI runs shellcheck, shfmt, a markdown link check, and a container smoke test tha
 
 Each phase has an explicit completion condition.
 
-| Phase | Done when |
-|---|---|
-| 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package |
-| 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine |
-| 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim |
-| 3. astral | Bar, launcher, notifications and lock run as the daily shell |
-| 4. Switcher | A look change from inside the shell repaints without a restart |
-| 5. Look library | Three or four complete looks over the existing wallpaper collection |
-| 6. Browser, GTK, Qt | Application chrome follows the active look |
-| 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` |
-| 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 |
+| Phase | Done when | Status |
+|---|---|---|
+| 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
+| 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | |
+| 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | |
+| 3. astral | Bar, launcher, notifications and lock run as the daily shell | |
+| 4. Switcher | A look change from inside the shell repaints without a restart | |
+| 5. Look library | Three or four complete looks over the existing wallpaper collection | |
+| 6. Browser, GTK, Qt | Application chrome follows the active look | |
+| 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | |
+| 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | |
