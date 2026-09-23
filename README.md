@@ -5,10 +5,11 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 5.** The CLI, the stow layer, the shell environment, the look engine,
+**Status: roadmap phase 6.** The CLI, the stow layer, the shell environment, the look engine,
 the Quickshell desktop, the switcher and the look library work: `SUPER + o` opens a gallery over
 four complete looks and the whole wallpaper collection, hovering one repaints the shell under the
-cursor, and clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. The
+cursor, and clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. GTK, Qt and
+LibreWolf follow the same click, so application windows match the desktop around them. The
 bootstrap does not exist yet.
 [`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
 

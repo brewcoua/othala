@@ -61,7 +61,7 @@ secret store.
 othala/
 ├── SPECS.md  README.md  install.sh
 ├── bin/othala               bin/oth -> othala
-├── lib/                     # common.sh link.sh doctor.sh look.sh emit.sh shell.sh pkg.sh assets.sh
+├── lib/            # common.sh link.sh doctor.sh look.sh emit.sh gtk.sh shell.sh pkg.sh assets.sh
 ├── stow/                    # stow directory; one package per top-level entry
 │   ├── hypr/.config/hypr/…
 │   ├── zsh/{.zshenv,.config/zsh/…}
@@ -126,7 +126,21 @@ the contract.
 |---|---|---|
 | **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `yazi`, `zsh` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `btop`, `bat`, `librewolf` |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `fuzzel`, `hyprlock` |
+| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock` |
+
+Two entries have moved since this table was first written, both for the same reason — the
+category follows what the application's own configuration can do, not what would be tidy.
+
+`librewolf` is hybrid with the inclusion running backwards. A LibreWolf profile directory is
+named `<random>.<profile>`, so nothing inside it has a path stow could target: the generated
+`userChrome.css` is what lands in the profile, and it `@import`s the hand-written
+`~/.librewolf/chrome.css` that stow does own. Shape stays tracked and appearance stays
+generated, which is what §1's rule asks for; only the direction differs.
+
+Kvantum was listed as generated and is not managed at all. A Kvantum theme is a palette *and*
+an SVG sheet, so generating one from a look would mean vendoring SVGs to recolour — the kind of
+dependency this repository exists without (§1). qt5ct and qt6ct with the Fusion style give full
+palette control and carry no asset, which is what `emit/qt.sh` writes.
 
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
@@ -302,8 +316,8 @@ look missing `shape`, `fonts` or `layout` each abort before anything is written.
 
 ### 3.5 Emitters
 
-`emit/<app>.sh` reads the resolved state and writes one file. Each emitter declares its output
-path and its reload hook. Required emitters:
+`emit/<app>.sh` reads the resolved state and writes the files it owns. Each emitter declares
+its output paths and its reload hook. Required emitters:
 
 | Emitter | Output | Reload |
 |---|---|---|
@@ -313,14 +327,14 @@ path and its reload hook. Required emitters:
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
 | `nvim` | `generated/look.lua` | `nvim --server … --remote-expr` to each listening instance |
-| `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` | `gsettings set` poke |
-| `qt` | `~/.config/qt{5,6}ct/` | restart required, document it |
+| `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` and `gtk.css` | `gsettings set` poke, which the portal broadcasts to running applications |
+| `qt` | `~/.config/qt{5,6}ct/qt{5,6}ct.conf` and `colors/othala.conf` | none: Qt offers no way to push a palette into a running process; restart |
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
 | `fuzzel` | `~/.config/fuzzel/fuzzel.ini` | none: read at launch |
 | `hyprlock` | `~/.config/hypr/hyprlock.conf` | none: read at launch |
 | `btop` | `generated/btop.theme` | restart required |
 | `bat` | `generated/bat.tmTheme` | none: read at launch |
-| `librewolf` | `generated/librewolf-vars.css` | restart required |
+| `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 
 There is deliberately no emitter for the shell. A backend reads
 `~/.local/state/othala/look.json` itself, so a fragment rendered for it would be a second copy
@@ -329,8 +343,20 @@ of the file it is already watching, stale between the two writes (§4.3).
 Applications that cannot live-reload are listed as such deliberately. Do not claim a look
 switch is instant for them; document the restart.
 
-Each emitter is a standalone script taking a subcommand: `output` prints the path it owns,
-`emit [state.json]` renders it, `reload` fires the hook alone. `lib/emit.sh` supplies the
+An emitter may own several files: `output` prints one path per line, and `emit` renders each in
+turn, passing the path so the emitter knows which file it was asked for. It may also own none —
+`emit/librewolf.sh` has nothing to write until LibreWolf has created a profile, and a fresh
+machine is not a failure.
+
+Two omissions are deliberate and must not be quietly filled in. Qt fonts: qt5ct and qt6ct
+serialise them as `@Variant(...)` `QDataStream` blobs, which cannot be written by hand in any
+way that survives a Qt version bump, so Qt applications use the fontconfig default rather than
+the look's UI font. GTK 4 corner radius: libadwaita hard-codes its radii and exposes no
+colour-like override, so there is nothing to write that would not be a guess at a selector.
+GTK 3 does take the radius, through its `decoration` rule.
+
+Each emitter is a standalone script taking a subcommand: `output` prints the paths it owns,
+`emit [state.json]` renders them, `reload` fires the hook alone. `lib/emit.sh` supplies the
 runtime (`emit_color`, `emit_shape`, `emit_font`, `emit_header`, atomic writes, `--dry-run`),
 so an emitter is three functions and a `emit_run "$@"`. A reload hook must succeed when the
 application is not running: a look switch cannot fail because nothing was listening.
@@ -753,10 +779,20 @@ Port `config` verbatim. The alias set is long and deliberate. Keep GPG signing a
 `includeIf gitdir:~/cwd/tud/` identity split.
 
 ### librewolf
-`user.js` for privacy preferences, `chrome/userChrome.css` importing the generated colour
-variables, search engines, and `EXTENSIONS.md` listing the 16 extensions currently installed
-(uBlock Origin, SponsorBlock, DeArrow, Proton Pass, Multi-Account Containers, Facebook
-Container, Consent-O-Matic, and others). Profile data is never tracked.
+Two stowed files, both at fixed paths in `~/.librewolf`, because a profile directory is named
+`<random>.<profile>` and nothing inside it can be stowed. `librewolf.overrides.cfg` carries the
+preferences LibreWolf's own `librewolf.cfg` reads at startup — portal file dialogs, hardware
+video decoding, a new tab that is not a feed, and the
+`toolkit.legacyUserProfileCustomizations.stylesheets` toggle the next file needs. It replaces
+the `user.js` this section used to call for, which has nowhere to live. `chrome.css` is the
+browser chrome itself, written entirely in `var(--othala-*)`; `emit/librewolf.sh` generates the
+`userChrome.css` that defines those properties and imports it, into every profile
+`profiles.ini` names (§2.2).
+
+Still owed by phase 8: search engines, and `EXTENSIONS.md` listing the 16 extensions currently
+installed (uBlock Origin, SponsorBlock, DeArrow, Proton Pass, Multi-Account Containers,
+Facebook Container, Consent-O-Matic, and others). Profile data is never tracked, and no
+credential or account setting is ever written to a tracked file.
 
 ### CLI toolbelt
 eza, fzf, ripgrep, fd, zoxide, yazi, bat, btop, jq, croc, task, pass.
@@ -898,9 +934,12 @@ symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
 
 `.ci/render-looks.sh` is the smoke test this section used to describe. It checks that every
 fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
-Neovim receives all 34 roles, that both Lua fragments parse and that starship accepts the
-configuration. A look that matches its colours to a wallpaper is skipped, loudly, when matugen
-or the wallpaper file is absent.
+Neovim and LibreWolf receive all 34 roles, that each Qt palette is exactly 20 colours long —
+the file is positional, so a short line recolours widgets at random rather than failing — that
+both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
+profile in the throwaway `HOME`, since that emitter writes nothing without one. A look that
+matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
+absent.
 
 Still missing, and owed by phase 8: a GitLab pipeline running `pre-commit run --all-files`, a
 markdown link check, and a check that every application in §2.2 appears in exactly one
@@ -918,6 +957,6 @@ Each phase has an explicit completion condition.
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
 | 4. Switcher | A look change from inside the shell repaints without a restart | done |
 | 5. Look library | Three or four complete looks over the existing wallpaper collection | done |
-| 6. Browser, GTK, Qt | Application chrome follows the active look | |
+| 6. Browser, GTK, Qt | Application chrome follows the active look | done |
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | |

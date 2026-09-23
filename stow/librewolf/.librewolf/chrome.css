@@ -1,0 +1,81 @@
+/*
+ * LibreWolf browser chrome.
+ *
+ * Every colour, radius and font here is a custom property defined by
+ * userChrome.css, which othala generates into each profile from the active
+ * look (SPECS.md §3.5). This file is the shape; it holds no value of its own,
+ * and switching a look never rewrites it.
+ *
+ * Requires toolkit.legacyUserProfileCustomizations.stylesheets, set in
+ * librewolf.overrides.cfg beside this file.
+ */
+
+:root {
+  /* The window-wide theme Firefox derives most surfaces from. */
+  --lwt-accent-color: var(--othala-base) !important;
+  --lwt-accent-color-inactive: var(--othala-base) !important;
+  --lwt-text-color: var(--othala-on-surface) !important;
+  --lwt-tab-line-color: var(--othala-primary) !important;
+
+  --toolbar-bgcolor: var(--othala-surface) !important;
+  --toolbar-color: var(--othala-on-surface) !important;
+  --toolbar-field-background-color: var(--othala-overlay) !important;
+  --toolbar-field-color: var(--othala-on-surface) !important;
+  --toolbar-field-focus-background-color: var(--othala-overlay) !important;
+  --toolbar-field-focus-color: var(--othala-on-surface) !important;
+  --toolbar-field-border-color: var(--othala-border) !important;
+  --toolbar-field-focus-border-color: var(--othala-border-active) !important;
+
+  --tab-selected-bgcolor: var(--othala-surface-alt) !important;
+  --tab-selected-textcolor: var(--othala-on-surface) !important;
+  --button-hover-bgcolor: var(--othala-overlay) !important;
+  --button-active-bgcolor: var(--othala-surface-alt) !important;
+
+  --arrowpanel-background: var(--othala-surface-alt) !important;
+  --arrowpanel-color: var(--othala-on-surface) !important;
+  --arrowpanel-border-color: var(--othala-border) !important;
+  --panel-separator-color: var(--othala-border) !important;
+
+  --sidebar-background-color: var(--othala-surface) !important;
+  --sidebar-text-color: var(--othala-on-surface) !important;
+  --sidebar-border-color: var(--othala-border) !important;
+
+  --focus-outline-color: var(--othala-primary) !important;
+  --link-color: var(--othala-primary) !important;
+  --link-color-visited: var(--othala-accent) !important;
+}
+
+/* Corners and spacing follow the look, so a browser window is shaped like
+ * every other window on the desktop. */
+#navigator-toolbox {
+  font-family: var(--othala-font-ui) !important;
+  font-size: var(--othala-font-size) !important;
+  border-bottom: var(--othala-border-width) solid var(--othala-border) !important;
+}
+
+.tab-background {
+  border-radius: var(--othala-radius) var(--othala-radius) 0 0 !important;
+}
+
+#urlbar,
+#searchbar,
+#urlbar > .urlbar-input-container {
+  border-radius: var(--othala-radius) !important;
+}
+
+.panel-arrowcontent,
+#appMenu-popup .panel-arrowcontent {
+  border-radius: var(--othala-radius) !important;
+  padding: var(--othala-gap) !important;
+}
+
+#findbar,
+findbar {
+  background-color: var(--othala-surface) !important;
+  color: var(--othala-on-surface) !important;
+  border-top: var(--othala-border-width) solid var(--othala-border) !important;
+}
+
+#urlbar input[type="text"]::placeholder {
+  color: var(--othala-on-surface-dim) !important;
+}
