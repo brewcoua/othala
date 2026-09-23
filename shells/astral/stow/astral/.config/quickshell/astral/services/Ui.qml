@@ -15,13 +15,15 @@ Singleton {
     property bool launcher: false
     property bool centre: false
     property bool session: false
+    property bool switcher: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.session
+    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher
 
     function closeAll(): void {
         root.launcher = false;
         root.centre = false;
         root.session = false;
+        root.switcher = false;
     }
 
     function show(which: string): void {

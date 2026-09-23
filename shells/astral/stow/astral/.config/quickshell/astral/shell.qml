@@ -26,6 +26,7 @@ import qs.modules.lock
 import qs.modules.notifications
 import qs.modules.osd
 import qs.modules.session
+import qs.modules.switcher
 
 ShellRoot {
     // Quickshell watches its own sources and reloads on change. The config is
@@ -42,6 +43,7 @@ ShellRoot {
     Launcher {}
     Centre {}
     SessionMenu {}
+    Switcher {}
     Toasts {}
     Osd {}
     Lock {}
@@ -81,6 +83,22 @@ ShellRoot {
         // "clear" button does.
         function clear(): void {
             Notifs.clear();
+        }
+    }
+
+    IpcHandler {
+        target: "switcher"
+
+        function toggle(): void {
+            Ui.toggle("switcher");
+        }
+
+        function open(): void {
+            Ui.show("switcher");
+        }
+
+        function close(): void {
+            Ui.closeAll();
         }
     }
 

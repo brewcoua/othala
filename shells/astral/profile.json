@@ -1,6 +1,6 @@
 {
   "name": "astral",
-  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, lock screen and session menu.",
+  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, look switcher, lock screen and session menu.",
 
   "components": [
     "bar",
@@ -8,7 +8,8 @@
     "notifications",
     "osd",
     "lock",
-    "session"
+    "session",
+    "switcher"
   ],
 
   "packages": [
@@ -25,6 +26,7 @@
 
   "programs": {
     "menu": "qs ipc call -c astral launcher toggle",
+    "switcher": "qs ipc call -c astral switcher toggle",
     "lock": "qs ipc call -c astral lock lock",
     "session": "qs ipc call -c astral session toggle",
     "notifications": "qs ipc call -c astral notifications toggle",

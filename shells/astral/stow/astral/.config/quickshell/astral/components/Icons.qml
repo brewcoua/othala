@@ -35,6 +35,12 @@ QtObject {
     readonly property string close: ""
     readonly property string warning: ""
 
+    // The switcher.
+    readonly property string palette: ""
+    readonly property string check: ""
+    readonly property string undo: ""
+    readonly property string refresh: ""
+
     readonly property string play: ""
     readonly property string pause: ""
     readonly property string next: ""

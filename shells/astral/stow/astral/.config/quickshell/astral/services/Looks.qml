@@ -1,0 +1,189 @@
+pragma Singleton
+
+// The look catalogue, and the only place the shell runs the CLI.
+//
+// SPECS.md §4.3 keeps look resolution out of the shell: matugen, scheme
+// merging and override precedence live in lib/look.sh and nowhere else. The
+// switcher still has to show what every look would look like before it is
+// applied, so the CLI writes the answer down — ~/.local/state/othala/looks.json,
+// one fully resolved entry per look, rebuilt by `othala look index` and by
+// every apply. Reading it here makes a hover preview a binding rather than a
+// subprocess, over a file watched exactly the way Look.qml watches look.json.
+//
+// Applying is the other half. `othala look use` writes look.json, renders the
+// fragments and fires the reload hooks, and the shell repaints through
+// Look.qml for free. The shell never writes a fragment itself.
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Singleton {
+    id: root
+
+    readonly property string catalogPath: {
+        const state = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
+        return state + "/othala/looks.json";
+    }
+
+    property var data: null
+    readonly property bool ready: root.data !== null
+
+    // Entries are resolved looks, in the same shape as look.json minus
+    // applied_at, so any one of them can be handed straight to Look.preview.
+    readonly property var looks: root.ready ? (root.data.looks || []) : []
+    readonly property var schemes: root.ready ? (root.data.schemes || []) : []
+    readonly property var wallpapers: root.ready ? (root.data.wallpapers || []) : []
+
+    // Looks the CLI could not resolve, each with the reason. Shown rather
+    // than hidden: a look that quietly vanished from the switcher tells
+    // nobody that its wallpaper is missing.
+    readonly property var broken: root.ready ? (root.data.broken || []) : []
+
+    // The [overrides] sections of local.toml, which is what the Tweaks pane
+    // edits and the only part of that file othala writes.
+    readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
+    readonly property bool tweaked: Object.keys(root.overrides).length > 0
+
+    // One command at a time. A click that lands mid-apply replaces whatever
+    // was queued instead of interrupting the run: an apply is half a dozen
+    // emitters and a reload hook each, and killing it halfway leaves the
+    // fragments disagreeing with look.json.
+    property var queued: null
+    readonly property bool busy: proc.running || root.queued !== null
+
+    // The last failure, cleared by the next success, shown by the switcher.
+    property string error: ""
+
+    property bool rebuilt: false
+
+    function lookFor(id: string): var {
+        for (let i = 0; i < root.looks.length; i++) {
+            if (root.looks[i].look === id)
+                return root.looks[i];
+        }
+        return null;
+    }
+
+    function wallpaperFor(id: string): var {
+        for (let i = 0; i < root.wallpapers.length; i++) {
+            if (root.wallpapers[i].id === id)
+                return root.wallpapers[i];
+        }
+        return null;
+    }
+
+    // An override by dotted key, as `othala look set` names them, or
+    // undefined when that key is not overridden.
+    function tweak(key: string): var {
+        const parts = key.split(".");
+        let node = root.overrides;
+        for (let i = 0; i < parts.length; i++) {
+            if (node === null || typeof node !== "object" || !(parts[i] in node))
+                return undefined;
+            node = node[parts[i]];
+        }
+        return node;
+    }
+
+    function use(id: string): void {
+        root.request(["look", "use", id]);
+    }
+
+    function setWallpaper(path: string): void {
+        root.request(["look", "wallpaper", path]);
+    }
+
+    function set(key: string, value: var): void {
+        root.request(["look", "set", key, String(value)]);
+    }
+
+    function unset(key: string): void {
+        root.request(["look", "unset", key]);
+    }
+
+    function resetTweaks(): void {
+        root.request(["look", "unset", "--all"]);
+    }
+
+    function refresh(): void {
+        root.request(["look", "index"]);
+    }
+
+    function request(args: var): void {
+        if (proc.running) {
+            root.queued = args;
+            return;
+        }
+        root.queued = null;
+        proc.exec(["othala"].concat(args));
+    }
+
+    // The CLI logs to stderr with info:/warn:/error: prefixes; the last
+    // error: line is the one that stopped it.
+    function reason(text: string): string {
+        const lines = text.trim().split("\n");
+        for (let i = lines.length - 1; i >= 0; i--) {
+            if (lines[i].startsWith("error: "))
+                return lines[i].slice(7);
+        }
+        return "";
+    }
+
+    Process {
+        id: proc
+
+        // othala is linked to ~/.local/bin by `othala link`, the same way qs
+        // itself is found: a shell running without either on PATH has larger
+        // problems than the switcher.
+        stderr: StdioCollector {
+            id: errors
+        }
+
+        // Process ends both streams before it reports the exit, so this text
+        // is complete by the time onExited runs.
+        onExited: (code, status) => {
+            if (code === 0) {
+                root.error = "";
+            } else {
+                root.error = root.reason(errors.text) || ("othala exited " + code);
+                console.warn("astral: " + proc.command.join(" ") + ": " + root.error);
+            }
+
+            const next = root.queued;
+            root.queued = null;
+            if (next !== null)
+                proc.exec(["othala"].concat(next));
+        }
+    }
+
+    FileView {
+        id: file
+
+        path: root.catalogPath
+        watchChanges: true
+        printErrors: false
+
+        onFileChanged: this.reload()
+
+        onLoaded: {
+            try {
+                root.data = JSON.parse(this.text());
+            } catch (e) {
+                console.warn("astral: " + root.catalogPath + " is not valid JSON: " + e);
+                root.data = null;
+            }
+        }
+
+        onLoadFailed: {
+            root.data = null;
+            // The catalogue is derived data, so a missing one is a thing to
+            // build, not an error. Once: if othala cannot write it, showing
+            // the switcher empty beats spawning it on every reload.
+            if (!root.rebuilt) {
+                root.rebuilt = true;
+                root.request(["look", "index"]);
+            }
+        }
+    }
+}

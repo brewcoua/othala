@@ -1,0 +1,70 @@
+// One row of the Tweaks pane: a label, the values the key can be set to, and
+// the chip that drops the override again.
+//
+// Every chip goes through `othala look set` / `othala look unset`, so the
+// engine resolves the result exactly as it would from a terminal and the
+// shell repaints from the look.json that comes back.
+
+import QtQuick
+import qs.services
+import qs.components
+
+Item {
+    id: root
+
+    required property string label
+    required property string key
+
+    // [{ text, value }], in the order they should appear.
+    required property var options
+
+    property string fallback: "Look's own"
+
+    readonly property var current: Looks.tweak(root.key)
+
+    implicitHeight: Math.max(name.implicitHeight, chips.implicitHeight)
+
+    StyledText {
+        id: name
+
+        anchors.left: parent.left
+        anchors.top: parent.top
+        width: Math.round(Look.fontSize * 9)
+        height: Math.round(Look.fontSize * 2.6)
+        text: root.label
+        color: Look.c.on_surface_dim
+    }
+
+    Flow {
+        id: chips
+
+        anchors.left: name.right
+        anchors.leftMargin: Look.pad
+        anchors.right: parent.right
+        anchors.top: parent.top
+
+        spacing: Math.round(Look.pad / 2)
+
+        Repeater {
+            model: root.options
+
+            delegate: Chip {
+                id: option
+
+                required property var modelData
+
+                text: option.modelData.text
+                selected: root.current !== undefined && String(root.current) === String(option.modelData.value)
+
+                onClicked: Looks.set(root.key, option.modelData.value)
+            }
+        }
+
+        Chip {
+            text: root.fallback
+            selected: root.current === undefined
+
+            onClicked: Looks.unset(root.key)
+        }
+    }
+}

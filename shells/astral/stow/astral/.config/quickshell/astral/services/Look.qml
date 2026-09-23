@@ -26,42 +26,53 @@ Singleton {
         return state + "/othala/look.json";
     }
 
+    // The committed state, as written by `othala look use`.
     property var data: null
-    readonly property bool ready: data !== null
 
-    readonly property string lookName: ready ? data.name : "no look"
-    readonly property string variant: ready ? data.variant : "dark"
+    // What the switcher is hovering over, if anything. Assigning a catalogue
+    // entry here repaints the entire shell in that look without applying it,
+    // and clearing it snaps back to the committed state — which is all `Esc`
+    // in the switcher does (SPECS.md §4.2). Nothing else writes this, and it
+    // is never persisted: a preview that outlived the shell would be a look
+    // nobody could find in a file.
+    property var preview: null
+
+    readonly property var d: root.preview !== null ? root.preview : root.data
+    readonly property bool ready: root.d !== null
+
+    readonly property string lookName: ready ? root.d.name : "no look"
+    readonly property string variant: ready ? root.d.variant : "dark"
     readonly property bool dark: variant !== "light"
-    readonly property string wallpaper: (ready && data.wallpaper) ? data.wallpaper.path : ""
+    readonly property string wallpaper: (ready && root.d.wallpaper) ? (root.d.wallpaper.path || "") : ""
 
     // Colours, by role.
-    readonly property var c: ready ? data.colors : root.greys()
+    readonly property var c: ready ? root.d.colors : root.greys()
 
     // Shape. `alpha` rather than `opacity` because this is not an Item and the
     // name would read like one.
-    readonly property int radius: ready ? data.shape.radius : 0
-    readonly property int gap: ready ? data.shape.gap : 6
-    readonly property int border: ready ? data.shape.border : 1
-    readonly property bool blur: ready ? data.shape.blur : false
-    readonly property real alpha: ready ? data.shape.opacity : 1
+    readonly property int radius: ready ? root.d.shape.radius : 0
+    readonly property int gap: ready ? root.d.shape.gap : 6
+    readonly property int border: ready ? root.d.shape.border : 1
+    readonly property bool blur: ready ? root.d.shape.blur : false
+    readonly property real alpha: ready ? root.d.shape.opacity : 1
 
     // Fonts. The fallbacks are generic families, not a choice of typeface:
     // naming a real font here would be the tracked-config rule breaking.
-    readonly property string fontUi: ready ? data.fonts.ui : "sans-serif"
-    readonly property string fontMono: ready ? data.fonts.mono : "monospace"
-    readonly property int fontSize: ready ? data.fonts.size : 12
+    readonly property string fontUi: ready ? root.d.fonts.ui : "sans-serif"
+    readonly property string fontMono: ready ? root.d.fonts.mono : "monospace"
+    readonly property int fontSize: ready ? root.d.fonts.size : 12
 
     // Layout.
-    readonly property string barEdge: ready ? data.layout.bar : "top"
+    readonly property string barEdge: ready ? root.d.layout.bar : "top"
 
     // A vertical bar is a different layout, not a rotated one: the window
     // title and the media label have nowhere to go. Until astral has that
     // layout, `left` and `right` fall back to the top edge, loudly.
     readonly property bool barSupported: root.barEdge === "top" || root.barEdge === "bottom"
     readonly property string barAnchor: root.barSupported ? root.barEdge : "top"
-    readonly property string density: ready ? data.layout.density : "comfortable"
+    readonly property string density: ready ? root.d.layout.density : "comfortable"
     readonly property bool compact: root.density === "compact"
-    readonly property var barModules: ready ? data.layout.bar_modules : ["workspaces", "clock"]
+    readonly property var barModules: ready ? root.d.layout.bar_modules : ["workspaces", "clock"]
 
     // Derived spacing. Everything in the shell measures itself against these,
     // so density and font size move the whole layout together.
