@@ -101,6 +101,8 @@ Variants {
                             return battery;
                         case "notifications":
                             return bell;
+                        case "look":
+                            return look;
                         case "clock":
                             return clock;
                         case "spacer":
@@ -154,6 +156,12 @@ Variants {
             id: bell
 
             NotificationBell {}
+        }
+
+        Component {
+            id: look
+
+            LookModule {}
         }
 
         Component {

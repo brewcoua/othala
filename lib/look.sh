@@ -68,8 +68,13 @@ look_default() {
 # it, so othala parses the subset it documents (SPECS.md §9) rather than
 # taking a TOML library as a dependency: [section] and [a.b] headers, and
 # `key = value` where value is a string, a number, a boolean or a flat array.
+local_toml_file() {
+    printf '%s' "$OTHALA_CONFIG_DIR/local.toml"
+}
+
 local_toml_json() {
-    local file="$OTHALA_CONFIG_DIR/local.toml"
+    local file
+    file="$(local_toml_file)"
     if [ ! -r "$file" ]; then
         printf '{}'
         return 0
@@ -151,14 +156,30 @@ scheme_colors() {
 # Material 3 offers three accent hues, and othala's vocabulary has four, so
 # accent follows the tertiary tone. In a dark scheme the *_fixed_dim variants
 # collapse onto their base role, which is why accent is not primary_fixed_dim.
+#
+# The result is cached under ~/.cache/othala/matugen, keyed by the image, its
+# size and mtime, and the mode. Deriving a palette takes about a second per
+# wallpaper, and the switcher catalogue (§4.6) resolves every look at once:
+# without the cache, rebuilding it would stall on every matched look.
 matugen_colors() {
-    local image="$1" mode="$2" json
+    local image="$1" mode="$2" json cache=""
+
+    if ensure_cmd sha256sum; then
+        cache="$OTHALA_CACHE_DIR/matugen/$(printf '%s\n' "$image" "$mode" \
+            "$(stat -c '%Y:%s' "$image" 2>/dev/null || printf '?')" |
+            sha256sum | cut -c1-32).json"
+        if [ -r "$cache" ]; then
+            cat "$cache"
+            return 0
+        fi
+    fi
+
     require_cmd matugen
     json="$(matugen image "$image" --json hex --dry-run --quiet \
         --mode "$mode" --prefer saturation 2>/dev/null)" ||
         die "matugen could not derive colours from $image"
 
-    printf '%s' "$json" | jq -e --arg mode "$mode" '
+    json="$(printf '%s' "$json" | jq -e --arg mode "$mode" '
         .colors as $c
         | def pick($k): ($c[$k][$mode].color // error("matugen output has no \($k)"));
         {
@@ -179,7 +200,13 @@ matugen_colors() {
           border:         pick("outline_variant"),
           border_active:  pick("primary")
         } | with_entries(.value |= ascii_downcase)
-    ' || die "could not read matugen output for $image"
+    ')" || die "could not read matugen output for $image"
+
+    if [ -n "$cache" ]; then
+        mkdir -p "$(dirname "$cache")"
+        printf '%s' "$json" >"$cache.new" && mv -f "$cache.new" "$cache"
+    fi
+    printf '%s' "$json"
 }
 
 # --- wallpapers ------------------------------------------------------------
@@ -201,6 +228,51 @@ wallpaper_path() {
     return 1
 }
 
+# Thumbnails live in the cache, keyed by wallpaper id, because the switcher
+# opens over the whole collection at once and decoding the originals would
+# make the gallery wait on 100 MB of JPEG (SPECS.md §4.4).
+thumb_dir() {
+    printf '%s' "$OTHALA_CACHE_DIR/thumbs"
+}
+
+thumb_path() {
+    printf '%s' "$(thumb_dir)/$1.png"
+}
+
+# ImageMagick 7 calls it magick, 6 calls it convert. Neither being present is
+# not an error: the switcher falls back to the full-size image.
+thumb_tool() {
+    if ensure_cmd magick; then
+        printf 'magick'
+    elif ensure_cmd convert; then
+        printf 'convert'
+    else
+        return 1
+    fi
+}
+
+# thumb_build <id> <source>
+# Prints the thumbnail path, or fails silently when one cannot be made.
+thumb_build() {
+    local id="$1" src="$2" dest tool
+    dest="$(thumb_path "$id")"
+    if [ -f "$dest" ] && [ "$dest" -nt "$src" ]; then
+        printf '%s' "$dest"
+        return 0
+    fi
+    tool="$(thumb_tool)" || return 1
+    mkdir -p "$(thumb_dir)"
+    # [0] takes the first frame: an animated PNG would otherwise be written
+    # out as one file per frame, none of them at the path just promised.
+    "$tool" "${src}[0]" -auto-orient -thumbnail 480x270^ \
+        -gravity center -extent 480x270 -strip "$dest.new" 2>/dev/null || {
+        rm -f "$dest.new"
+        return 1
+    }
+    mv -f "$dest.new" "$dest"
+    printf '%s' "$dest"
+}
+
 # --- resolution ------------------------------------------------------------
 
 # look_resolve <name> [wallpaper-path]
@@ -213,7 +285,7 @@ look_resolve() {
 
     look_path="$(look_file "$name")" || die "no look named $name (try: othala look list)"
     look="$(cat "$look_path")"
-    overrides="$(local_toml_json | jq '.overrides // {}')"
+    overrides="$(look_overrides)"
     merged="$(printf '%s' "$look" |
         jq --argjson o "$(printf '%s' "$overrides" | jq 'del(.colors)')" '. * $o')"
 
@@ -356,7 +428,227 @@ look_apply() {
         log_info "would apply look $name"
         return 0
     fi
+    # The switcher shows what it would get, so the catalogue has to follow an
+    # override or a new look rather than waiting to be rebuilt by hand.
+    look_index_refresh
     log_info "look $name applied"
+}
+
+# --- the switcher catalogue ------------------------------------------------
+#
+# ~/.local/state/othala/looks.json is everything the switcher needs to draw
+# itself: every look resolved as though it had been applied, every scheme's
+# colours, every wallpaper on this machine, and the overrides currently in
+# force (SPECS.md §4.6).
+#
+# It exists because the shell may not run the look engine. Resolving a look
+# means reading the repository, possibly running matugen, and that is the
+# CLI's job — so the CLI resolves all of them once, into a file the shell
+# watches exactly the way it watches look.json. Hovering a card is then a
+# binding, not a subprocess.
+
+look_index_file() {
+    printf '%s' "$OTHALA_STATE_DIR/looks.json"
+}
+
+# A look that does not resolve is listed as broken rather than aborting the
+# build: one unusable look must not cost the switcher the other three.
+look_index_build() {
+    local dir name out err src thumb file variant
+    dir="$(mktemp -d "${TMPDIR:-/tmp}/othala-index.XXXXXX")"
+    : >"$dir/looks"
+    : >"$dir/schemes"
+    : >"$dir/wallpapers"
+    : >"$dir/broken"
+
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        if out="$(look_resolve "$name" 2>"$dir/err")"; then
+            src="$(printf '%s' "$out" | jq -r '.wallpaper.path // ""')"
+            thumb=""
+            if [ -n "$src" ] && [ -f "$src" ]; then
+                thumb="$(thumb_build "$(printf '%s' "$out" | jq -r '.wallpaper.id')" "$src" || true)"
+            fi
+            printf '%s' "$out" | jq -c --arg thumb "$thumb" '
+                del(.applied_at)
+                | .wallpaper.thumb = (if $thumb == "" then null else $thumb end)' >>"$dir/looks"
+        else
+            err="$(sed -n 's/^error: //p' "$dir/err" | tail -n 1)"
+            [ -n "$err" ] || err="does not resolve"
+            log_warn "look $name is not usable: $err"
+            jq -nc --arg look "$name" --arg error "$err" '{look: $look, error: $error}' >>"$dir/broken"
+        fi
+    done < <(look_names)
+
+    for file in "$OTHALA_ROOT"/schemes/*.json; do
+        [ -e "$file" ] || continue
+        name="$(basename "$file" .json)"
+        variant="$(jq -r '.variant // "dark"' "$file")"
+        if out="$(scheme_colors "$file" 2>/dev/null)"; then
+            jq -nc --arg scheme "$name" --arg variant "$variant" --argjson colors "$out" \
+                '{scheme: $scheme, variant: $variant, colors: $colors}' >>"$dir/schemes"
+        else
+            log_warn "scheme $name does not resolve; leaving it out of the catalogue"
+        fi
+    done
+
+    # Only wallpapers that are actually on this machine: the switcher offers
+    # nothing it cannot apply instantly (SPECS.md §4.5).
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        src="$(wallpaper_path "$name")" || continue
+        thumb="$(thumb_build "$name" "$src" || true)"
+        jq -nc --arg id "$name" --arg path "$src" --arg thumb "$thumb" \
+            --argjson meta "$(jq -c --arg id "$name" '.[$id]' "$(wallpaper_manifest)")" '
+            {
+              id: $id,
+              path: $path,
+              thumb: (if $thumb == "" then null else $thumb end),
+              looks: ($meta.looks // []),
+              attribution: ($meta.attribution // "")
+            }' >>"$dir/wallpapers"
+    done < <(jq -r 'keys[]' "$(wallpaper_manifest)")
+
+    jq -n \
+        --slurpfile looks "$dir/looks" \
+        --slurpfile schemes "$dir/schemes" \
+        --slurpfile wallpapers "$dir/wallpapers" \
+        --slurpfile broken "$dir/broken" \
+        --argjson overrides "$(look_overrides)" \
+        --arg generated "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" '
+        {
+          generated_at: $generated,
+          looks: $looks,
+          schemes: $schemes,
+          wallpapers: $wallpapers,
+          broken: $broken,
+          overrides: $overrides
+        }'
+
+    rm -rf "$dir"
+}
+
+look_write_index() {
+    local dest tmp
+    dest="$(look_index_file)"
+    if [ "$DRY_RUN" = 1 ]; then
+        log_info "would write $dest"
+        return 0
+    fi
+    mkdir -p "$(dirname "$dest")"
+    tmp="$dest.new"
+    look_index_build >"$tmp" || {
+        rm -f "$tmp"
+        die "could not build $dest"
+    }
+    mv -f "$tmp" "$dest"
+    log_info "wrote $dest"
+}
+
+# The catalogue is derived data, so it is rebuilt when anything it derives
+# from is newer. A stale one offers looks that no longer exist, which the
+# switcher can only discover by failing to apply one.
+look_index_stale() {
+    local index newer
+    index="$(look_index_file)"
+    [ -f "$index" ] || return 0
+    newer="$(find "$OTHALA_ROOT/looks" "$OTHALA_ROOT/schemes" \
+        "$OTHALA_ROOT/assets/wallpapers.json" "$(local_toml_file)" \
+        "$OTHALA_DATA_DIR/wallpapers" -newer "$index" -print -quit 2>/dev/null)"
+    [ -n "$newer" ]
+}
+
+look_index_refresh() {
+    look_index_stale || return 0
+    look_write_index
+}
+
+# --- overrides -------------------------------------------------------------
+#
+# The [overrides] sections of local.toml are the switcher's Tweaks pane, and
+# the only part of that file othala ever writes. Everything outside them is
+# copied through untouched, comments and ordering included; the override
+# sections themselves are regenerated, so a comment inside one is lost.
+
+look_overrides() {
+    local_toml_json | jq '.overrides // {}'
+}
+
+# local.toml with every [overrides] and [overrides.*] section removed.
+local_toml_without_overrides() {
+    local file
+    file="$(local_toml_file)"
+    [ -r "$file" ] || return 0
+    awk '
+        function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+        {
+            t = trim($0)
+            sub(/\r$/, "", t)
+            if (t ~ /^\[.*\]$/) {
+                name = substr(t, 2, length(t) - 2)
+                gsub(/[ \t"'"'"']/, "", name)
+                skip = (name == "overrides" || name ~ /^overrides\./)
+            }
+            if (!skip) print
+        }
+    ' "$file"
+}
+
+# An overrides object as TOML. Scalars and flat arrays go under [overrides];
+# one level of nesting becomes [overrides.<key>]. That is exactly the subset
+# local_toml_json reads back, and nothing deeper is accepted.
+overrides_to_toml() {
+    jq -r '
+        def pairs: to_entries | map(select(.value | type != "object"))
+                 | map("\(.key) = \(.value | tojson)");
+        (. | pairs) as $flat
+        | (to_entries | map(select(.value | type == "object"))) as $tables
+        | (if ($flat | length) > 0 then ["[overrides]"] + $flat else [] end)
+          + ($tables | map(["", "[overrides.\(.key)]"] + (.value | pairs)) | add // [])
+        # A table written first would carry the blank line that separates it
+        # from the one before, and there is nothing before it.
+        | (if .[0] == "" then .[1:] else . end)
+        | .[]
+    '
+}
+
+look_override_write() {
+    local overrides="$1" file body tmp
+    file="$(local_toml_file)"
+
+    printf '%s' "$overrides" | jq -e '
+        [to_entries[]
+         | if (.value | type) == "object"
+           then [.value | to_entries[] | .value | type]
+                | map(. == "object" or . == "null") | any | not
+           else (.value | type) != "null"
+           end] | all' >/dev/null ||
+        die "overrides must be scalars, flat arrays or one level of tables (SPECS.md §9)"
+
+    if [ "$DRY_RUN" = 1 ]; then
+        log_info "would write $file"
+        return 0
+    fi
+
+    body="$(local_toml_without_overrides || true)"
+    mkdir -p "$(dirname "$file")"
+    tmp="$file.new"
+    {
+        if [ -n "$body" ]; then
+            # Trailing blank lines would otherwise accumulate one per write.
+            printf '%s\n' "$body" |
+                awk '{ if ($0 ~ /^[ \t]*$/) { blanks++ } else { while (blanks-- > 0) print ""; blanks = 0; print } }'
+        else
+            printf '# othala machine configuration (SPECS.md §9).\n'
+            printf '# The [overrides] sections below are written by "othala look set".\n'
+        fi
+        if [ "$overrides" != "{}" ]; then
+            printf '\n'
+            printf '%s' "$overrides" | overrides_to_toml
+        fi
+    } >"$tmp"
+    mv -f "$tmp" "$file"
+    log_info "wrote $file"
 }
 
 # --- command ---------------------------------------------------------------
@@ -395,6 +687,55 @@ look_cmd_show() {
     ' "$state"
 }
 
+# othala look set <key> <value> [<key> <value>…]
+# Keys are paths under [overrides]: `scheme`, `match_wallpaper`,
+# `shape.radius`, `layout.bar`, `colors.primary`. A value that parses as JSON
+# is stored as that type, so `false` is a boolean and `4` a number; anything
+# else is a string, which is what makes `#ff0066` and a scheme name work.
+look_cmd_set() {
+    local overrides key value
+    [ $# -ge 2 ] && [ $(($# % 2)) -eq 0 ] ||
+        die "usage: othala look set <key> <value> [<key> <value>…]"
+
+    overrides="$(look_overrides)"
+    while [ $# -ge 2 ]; do
+        key="$1"
+        value="$2"
+        shift 2
+        case "$key" in
+        *[!a-z0-9_.]* | .* | *. | *..*)
+            die "not an override key: $key (see SPECS.md §9)"
+            ;;
+        esac
+        overrides="$(printf '%s' "$overrides" | jq --arg k "$key" --arg v "$value" '
+            setpath($k | split("."); ($v | try fromjson catch $v))')"
+    done
+
+    look_override_write "$overrides"
+    look_apply "$(look_default)" "$(look_wallpaper_override)"
+}
+
+look_cmd_unset() {
+    local overrides key
+    if [ "${1-}" = "--all" ]; then
+        overrides='{}'
+    else
+        [ $# -ge 1 ] || die "usage: othala look unset <key>… | --all"
+        overrides="$(look_overrides)"
+        for key in "$@"; do
+            # Dropping the last key of a table leaves an empty one behind,
+            # which would be written back as a [overrides.shape] header with
+            # nothing under it.
+            overrides="$(printf '%s' "$overrides" | jq --arg k "$key" '
+                delpaths([$k | split(".")])
+                | with_entries(select((.value | type) != "object" or (.value | length) > 0))')"
+        done
+    fi
+
+    look_override_write "$overrides"
+    look_apply "$(look_default)" "$(look_wallpaper_override)"
+}
+
 cmd_look() {
     require_cmd jq
     local sub="${1:-show}"
@@ -412,6 +753,11 @@ cmd_look() {
         [ $# -ge 1 ] || die "usage: othala look wallpaper <path>"
         look_apply "$(look_default)" "$1"
         ;;
-    *) die "unknown look subcommand: $sub (list, use, show, wallpaper, reapply)" ;;
+    set) look_cmd_set "$@" ;;
+    unset) look_cmd_unset "$@" ;;
+    index) look_write_index ;;
+    *)
+        die "unknown look subcommand: $sub (list, use, show, wallpaper, reapply, set, unset, index)"
+        ;;
     esac
 }

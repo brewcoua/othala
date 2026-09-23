@@ -142,6 +142,10 @@ doctor_check_look() {
             "$OTHALA_ROOT"/looks/*/look.json >/dev/null 2>&1; then
         doctor_note "matugen is not installed; looks that match colours to their wallpaper cannot be applied"
     fi
+
+    if ! thumb_tool >/dev/null; then
+        doctor_note "imagemagick is not installed; the switcher shows full-size wallpapers instead of thumbnails"
+    fi
     return 0
 }
 
