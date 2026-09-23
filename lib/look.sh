@@ -388,8 +388,21 @@ look_write_state() {
     printf '%s' "$dest"
 }
 
+# Every emitter that applies right now: the global ones, then any the active
+# shell backend ships (SPECS.md §6.2). A backend needs its own when the format
+# it configures cannot reach a generated file by itself — waybar's stylesheet
+# is GTK 3 CSS, which has @define-color but no var(), so a corner radius has
+# to be written into it. Backend emitters are invisible while their backend is
+# not installed, which is what lets one be added without editing emit/.
+#
+# Read straight from the state file rather than through lib/shell.sh: a look
+# switch must not drag the backend machinery in behind it.
 look_emitters() {
+    local backend=""
     find "$OTHALA_ROOT/emit" -maxdepth 1 -name '*.sh' -type f 2>/dev/null | sort
+    [ -r "$OTHALA_SHELL_STATE" ] && backend="$(tr -d '[:space:]' <"$OTHALA_SHELL_STATE")"
+    [ -n "$backend" ] || return 0
+    find "$OTHALA_ROOT/shells/$backend/emit" -maxdepth 1 -name '*.sh' -type f 2>/dev/null | sort
 }
 
 look_emit() {

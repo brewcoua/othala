@@ -14,7 +14,7 @@
 # That is the test of whether the abstraction is real.
 
 shell_state_file() {
-    printf '%s' "$OTHALA_STATE_DIR/shell"
+    printf '%s' "$OTHALA_SHELL_STATE"
 }
 
 shell_hypr_fragment() {
@@ -78,13 +78,18 @@ shell_render_hypr() {
         "-- written: $(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
         ""
 
-    printf '%s\n' \
-        "-- What the keybinds in conf.d/40-binds.lua run. Anything this table" \
-        "-- does not name keeps the default from hyprland.lua." \
-        ""
-    jq -r '.programs // {} | to_entries[] | "othala." + .key + " = " + (.value | @json)' "$profile"
+    # A backend that runs the same commands Hyprland already defaults to
+    # declares no programs at all, and then there is nothing to say here.
+    if [ "$(jq -r '.programs // {} | length' "$profile")" != 0 ]; then
+        printf '%s\n' \
+            "-- What the keybinds in conf.d/40-binds.lua run. Anything this table" \
+            "-- does not name keeps the default from hyprland.lua." \
+            ""
+        jq -r '.programs // {} | to_entries[] | "othala." + .key + " = " + (.value | @json)' "$profile"
+        printf '\n'
+    fi
 
-    printf '\n%s\n' "-- The backend's layer surfaces, matched on their layershell namespace."
+    printf '%s\n' "-- The backend's layer surfaces, matched on their layershell namespace."
     jq -r '
         .layer_rules // [] | .[] |
         "hl.layer_rule({",

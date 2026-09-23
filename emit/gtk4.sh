@@ -45,7 +45,7 @@ gtk4_settings() {
 
 [Settings]
 gtk-theme-name=Adwaita
-gtk-icon-theme-name=$(gtk_icon_theme)
+gtk-icon-theme-name=$(emit_icon_theme)
 gtk-font-name=$(emit_font ui) $(emit_font size)
 gtk-application-prefer-dark-theme=$(gtk_prefer_dark)
 gtk-enable-animations=true

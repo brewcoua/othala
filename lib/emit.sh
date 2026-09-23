@@ -60,6 +60,21 @@ emit_hex() {
     emit_color "$1" | tr -d '#'
 }
 
+# The look's opacity as two hex digits, for the formats that take a colour and
+# its alpha as one word: mako, fuzzel and hyprlock all do.
+emit_alpha() {
+    awk -v o="$(emit_get .shape.opacity 1)" 'BEGIN { printf "%02x", (o * 255) + 0.5 }'
+}
+
+# Icon themes are not part of a look, but they do have to follow its variant:
+# a light look with dark icons is the kind of mismatch nothing reports.
+emit_icon_theme() {
+    case "$(emit_get .variant dark)" in
+    light) printf 'Papirus-Light' ;;
+    *) printf 'Papirus-Dark' ;;
+    esac
+}
+
 emit_shape() { emit_get ".shape.$1"; }
 emit_layout() { emit_get ".layout.$1"; }
 emit_font() { emit_get ".fonts.$1"; }

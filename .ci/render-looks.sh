@@ -46,14 +46,19 @@ fail() {
     failures=$((failures + 1))
 }
 
-render() {
-    local look="$1"
+# Everything that touches the sandbox goes through here, so no run can reach
+# the real HOME by forgetting one variable.
+sandboxed() {
     env -u HYPRLAND_INSTANCE_SIGNATURE \
         HOME="$sandbox" \
         XDG_RUNTIME_DIR="$sandbox/run" \
         TMUX_TMPDIR="$sandbox/tmux" \
         PATH="$PATH" \
-        "$OTHALA_ROOT/bin/othala" look use "$look" >/dev/null 2>"$sandbox/err"
+        "$@"
+}
+
+render() {
+    sandboxed "$OTHALA_ROOT/bin/othala" look use "$1" >/dev/null 2>"$sandbox/err"
 }
 
 check_output() {
@@ -128,6 +133,32 @@ for look_file in "$OTHALA_ROOT"/looks/*/look.json; do
         grep -q "^@import url(\"file://$sandbox/.librewolf/chrome.css\");$" "$chrome" ||
             fail "$look: LibreWolf stylesheet does not import the hand-written chrome.css"
     }
+
+    # A shell backend may ship emitters of its own, and othala runs those only
+    # while that backend is installed (SPECS.md §6.2). Run them directly here:
+    # a look is not allowed to be unrenderable under a backend nobody happens
+    # to have installed on the machine running the check.
+    for emitter in "$OTHALA_ROOT"/shells/*/emit/*.sh; do
+        [ -e "$emitter" ] || continue
+        backend="$(basename "$(dirname "$(dirname "$emitter")")")"
+        if ! sandboxed "$emitter" emit "$generated/../look.json" >/dev/null 2>"$sandbox/err"; then
+            fail "$look: the $backend emitter $(basename "$emitter") failed"
+            sed 's/^/    /' "$sandbox/err" >&2
+            continue
+        fi
+        while IFS= read -r output || [ -n "$output" ]; do
+            [ -n "$output" ] || continue
+            check_output "$look" "$output" "$backend $(basename "$output")" || continue
+            # jsoncpp reads // comments and jq does not, so drop the banner
+            # before asking whether the rest is well-formed JSON.
+            case "$output" in
+            *.jsonc)
+                grep -v '^//' "$output" | jq -e . >/dev/null 2>&1 ||
+                    fail "$look: $backend $(basename "$output") is not valid JSON"
+                ;;
+            esac
+        done < <(sandboxed "$emitter" output)
+    done
 
     "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/look.lua" "$generated/hypr-look.lua" ||
         fail "$look: a generated Lua fragment does not parse"

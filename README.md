@@ -5,7 +5,7 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 6.** The CLI, the stow layer, the shell environment, the look engine,
+**Status: roadmap phase 7.** The CLI, the stow layer, the shell environment, the look engine,
 the Quickshell desktop, the switcher and the look library work: `SUPER + o` opens a gallery over
 four complete looks and the whole wallpaper collection, hovering one repaints the shell under the
 cursor, and clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. GTK, Qt and
@@ -76,6 +76,13 @@ the old one, links the new one and rewrites the single generated file that tells
 shell is running — nothing in `stow/hypr/`, `looks/` or `emit/` changes. Hyprland drives it over
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
 caelestia IPC, no vendored QML.
+
+**minimal** is the second backend, and the proof that the first one is replaceable: waybar,
+fuzzel, mako and hyprlock, four separate programs instead of a shell. `othala shell use
+minimal` unlinks astral and hands the same looks to waybar, which is repainted by an emitter
+the backend ships itself — adding it needed no change to `stow/hypr/`, `looks/`, `schemes/` or
+`emit/`. It has no switcher, so a look changes from the terminal, which is the same path the
+CLI already had to support over ssh.
 
 Static checks run before a commit rather than in CI: `uv tool install pre-commit && pre-commit
 install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover shellcheck,

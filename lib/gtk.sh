@@ -4,15 +4,6 @@
 # every colour name and agree about everything else, so the parts that would
 # otherwise be copied twice live here.
 
-# Papirus follows the look's variant. Anything else would leave a light look
-# with dark icons on the first switch and no way to tell why.
-gtk_icon_theme() {
-    case "$(emit_get .variant dark)" in
-    light) printf 'Papirus-Light' ;;
-    *) printf 'Papirus-Dark' ;;
-    esac
-}
-
 gtk_prefer_dark() {
     case "$(emit_get .variant dark)" in
     light) printf '0' ;;
@@ -44,7 +35,7 @@ gtk_gsettings_poke() {
     local iface=org.gnome.desktop.interface
     run gsettings set "$iface" color-scheme "$(gtk_color_scheme)" 2>/dev/null || true
     run gsettings set "$iface" gtk-theme Adwaita 2>/dev/null || true
-    run gsettings set "$iface" icon-theme "$(gtk_icon_theme)" 2>/dev/null || true
+    run gsettings set "$iface" icon-theme "$(emit_icon_theme)" 2>/dev/null || true
     run gsettings set "$iface" font-name "$(emit_font ui) $(emit_font size)" 2>/dev/null || true
     return 0
 }

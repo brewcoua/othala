@@ -1,0 +1,10 @@
+{
+  "description": "minimal: waybar plus the standalone launcher, notifier and lock screen. Installed by `othala shell use minimal`. All but waybar are already in desktop.json, because they are what a machine falls back to with no backend at all.",
+  "pacman": [
+    "fuzzel",
+    "hyprlock",
+    "mako",
+    "waybar"
+  ],
+  "aur": []
+}
