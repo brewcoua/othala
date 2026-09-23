@@ -23,6 +23,8 @@ fi
 . "$OTHALA_ROOT/lib/doctor.sh"
 # shellcheck source=lib/look.sh
 . "$OTHALA_ROOT/lib/look.sh"
+# shellcheck source=lib/assets.sh
+. "$OTHALA_ROOT/lib/assets.sh"
 # shellcheck source=lib/shell.sh
 . "$OTHALA_ROOT/lib/shell.sh"
 
@@ -36,6 +38,7 @@ implemented
   unlink <pkg...>      remove a package's links. --all removes every package.
   look <subcommand>    list, use, show, wallpaper, reapply, set, unset,
                        index. See below.
+  assets <subcommand>  fetch, verify, prune. See below.
   shell <subcommand>   list, use, show, restart, stop. See below.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
@@ -52,6 +55,14 @@ looks
   look unset <k>...    drop an override. --all drops every one.
   look index           rebuild the catalogue the switcher reads.
 
+assets
+  assets fetch [id...] download the wallpapers this machine is missing and
+                       verify every checksum. Defaults to the whole manifest.
+  assets verify [id..] report missing or corrupt wallpapers, and fonts the
+                       looks name but cannot render. Non-zero exit on problems.
+  assets prune [--yes] delete local wallpapers the manifest does not describe,
+                       after confirmation.
+
 shell backends
   shell list           backends in the repository, marking the installed one.
   shell use <name>     unlink the old backend, link the new one, tell
@@ -62,7 +73,6 @@ shell backends
 
 planned (see SPECS.md §13)
   bootstrap            provision a machine from scratch.
-  assets               fetch, verify and prune wallpapers and fonts.
   sync                 reconcile declared packages against installed ones.
   diff                 report drift without changing anything.
 
@@ -102,10 +112,11 @@ main() {
     link) cmd_link "${args[@]}" ;;
     unlink) cmd_unlink "${args[@]}" ;;
     look) cmd_look "${args[@]}" ;;
+    assets) cmd_assets "${args[@]}" ;;
     shell) cmd_shell "${args[@]}" ;;
     doctor) cmd_doctor ;;
     help) usage ;;
-    bootstrap | assets | sync | diff) not_implemented "$cmd" ;;
+    bootstrap | sync | diff) not_implemented "$cmd" ;;
     *)
         log_error "unknown command: $cmd"
         usage >&2

@@ -5,11 +5,11 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 4.** The CLI, the stow layer, the shell environment, the look engine,
-the Quickshell desktop and the switcher work: `SUPER + o` opens a gallery over every look,
-wallpaper and scheme on the machine, hovering one repaints the shell under the cursor, and
-clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. The bootstrap and the
-wallpaper fetcher do not exist yet.
+**Status: roadmap phase 5.** The CLI, the stow layer, the shell environment, the look engine,
+the Quickshell desktop, the switcher and the look library work: `SUPER + o` opens a gallery over
+four complete looks and the whole wallpaper collection, hovering one repaints the shell under the
+cursor, and clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. The
+bootstrap does not exist yet.
 [`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
@@ -35,6 +35,7 @@ bin/othala link             # symlink every stow package into $HOME
 bin/othala look list        # looks on this machine, marking the active one
 bin/othala look use aurora
 bin/othala look set shape.radius 4  # machine override, kept across look switches
+bin/othala assets fetch     # download the wallpapers this machine is missing, checksummed
 bin/othala shell use astral # install the desktop shell and tell Hyprland about it
 bin/othala doctor           # check the checkout, its dependencies, links and fragments
 bin/othala unlink othala    # remove one package's links again
@@ -53,9 +54,15 @@ repository.
 No tracked config holds a colour. `othala look use <name>` resolves a look into
 `~/.local/state/othala/look.json` and renders it into `~/.local/state/othala/generated/`, where
 every config picks it up: Hyprland and tmux reload in place, a running Neovim repaints, foot
-applies to the next window. Three looks ship today, one of which derives its palette from its
-wallpaper with matugen. Until a look is applied, everything falls back to the terminal's own
+applies to the next window. Until a look is applied, everything falls back to the terminal's own
 colours.
+
+Four looks ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (colours derived from
+its wallpaper with matugen) and `ember` (charcoal and firelight) — chosen to cover both
+variants, both colour sources, both bar edges and both densities, so nothing in the engine goes
+untested. `assets/wallpapers.json` describes all 23 wallpapers by checksum;
+`othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
+does not match, and it is the only command here that touches the network.
 
 **astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. Bar, launcher,
 notification centre and toasts, volume and brightness OSD, look switcher, lock screen and
@@ -63,9 +70,9 @@ session menu, all of them reading the same `look.json` as everything else, live,
 switch repaints the shell without restarting it. The switcher resolves nothing itself: the CLI
 writes a catalogue of every resolved look to `~/.local/state/othala/looks.json`, which is what
 makes hovering a card a repaint rather than a subprocess, and clicking one runs the same
-`othala look use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks the old
-one, links the new one and rewrites the single generated file that tells Hyprland which shell
-is running — nothing in `stow/hypr/`, `looks/` or `emit/` changes. Hyprland drives it over
+`othala look use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
+the old one, links the new one and rewrites the single generated file that tells Hyprland which
+shell is running — nothing in `stow/hypr/`, `looks/` or `emit/` changes. Hyprland drives it over
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
 caelestia IPC, no vendored QML.
 
