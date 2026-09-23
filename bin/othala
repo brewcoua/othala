@@ -34,7 +34,8 @@ implemented
   link [pkg...]        link stow packages into $HOME, backing up whatever is
                        in the way. Defaults to every package.
   unlink <pkg...>      remove a package's links. --all removes every package.
-  look <subcommand>    list, use, show, wallpaper, reapply. See below.
+  look <subcommand>    list, use, show, wallpaper, reapply, set, unset,
+                       index. See below.
   shell <subcommand>   list, use, show, restart, stop. See below.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
@@ -45,6 +46,11 @@ looks
   look show [--json]   print the resolved look.
   look wallpaper <p>   swap the wallpaper of the active look.
   look reapply         re-run the emitters, after editing a scheme.
+  look set <k> <v>...  override part of the look in local.toml, then apply.
+                       Keys: scheme, match_wallpaper, shape.radius,
+                       layout.bar, colors.primary and the like.
+  look unset <k>...    drop an override. --all drops every one.
+  look index           rebuild the catalogue the switcher reads.
 
 shell backends
   shell list           backends in the repository, marking the installed one.

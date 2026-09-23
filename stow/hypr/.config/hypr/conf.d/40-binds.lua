@@ -25,6 +25,12 @@ if othala.notifications ~= "" then
     hl.bind(mod .. " + SHIFT + n", hl.dsp.exec_cmd(othala.notifications))
 end
 
+-- The look switcher, ᛟ for othala. Only a shell backend has one: changing the
+-- look from a terminal is `othala look use <name>`.
+if othala.switcher ~= "" then
+    hl.bind(mod .. " + o", hl.dsp.exec_cmd(othala.switcher))
+end
+
 -- Focus and move, home row and arrows alike
 local directions = {
     h = "left",

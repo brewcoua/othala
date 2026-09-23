@@ -5,10 +5,11 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 3.** The CLI, the stow layer, the shell environment, the look engine
-and the Quickshell desktop work: one command repaints Hyprland, foot, tmux, Neovim and the
-prompt together, and `othala shell use astral` installs the bar, launcher, notifications, lock
-screen and session menu. The switcher and the bootstrap do not exist yet.
+**Status: roadmap phase 4.** The CLI, the stow layer, the shell environment, the look engine,
+the Quickshell desktop and the switcher work: `SUPER + o` opens a gallery over every look,
+wallpaper and scheme on the machine, hovering one repaints the shell under the cursor, and
+clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. The bootstrap and the
+wallpaper fetcher do not exist yet.
 [`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
@@ -33,6 +34,7 @@ From a checkout:
 bin/othala link             # symlink every stow package into $HOME
 bin/othala look list        # looks on this machine, marking the active one
 bin/othala look use aurora
+bin/othala look set shape.radius 4  # machine override, kept across look switches
 bin/othala shell use astral # install the desktop shell and tell Hyprland about it
 bin/othala doctor           # check the checkout, its dependencies, links and fragments
 bin/othala unlink othala    # remove one package's links again
@@ -56,9 +58,12 @@ wallpaper with matugen. Until a look is applied, everything falls back to the te
 colours.
 
 **astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. Bar, launcher,
-notification centre and toasts, volume and brightness OSD, lock screen and session menu, all
-of them reading the same `look.json` as everything else, live, so a look switch repaints the
-shell without restarting it. It is a shell *backend*: `othala shell use <name>` unlinks the old
+notification centre and toasts, volume and brightness OSD, look switcher, lock screen and
+session menu, all of them reading the same `look.json` as everything else, live, so a look
+switch repaints the shell without restarting it. The switcher resolves nothing itself: the CLI
+writes a catalogue of every resolved look to `~/.local/state/othala/looks.json`, which is what
+makes hovering a card a repaint rather than a subprocess, and clicking one runs the same
+`othala look use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks the old
 one, links the new one and rewrites the single generated file that tells Hyprland which shell
 is running — nothing in `stow/hypr/`, `looks/` or `emit/` changes. Hyprland drives it over
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
