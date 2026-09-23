@@ -1,0 +1,10 @@
+*.pyc
+.DS_Store
+.Python
+
+.idea
+.vscode
+
+/tmp
+
+**/.claude/settings.local.json

@@ -1,0 +1,22 @@
+{
+  "description": "Language toolchains and the LSP servers lua/plugins/lsp.lua enables. A server that is not installed never attaches, so this set is safe to trim.",
+  "pacman": [
+    "bash-language-server",
+    "clang",
+    "fnm",
+    "go",
+    "gopls",
+    "lua-language-server",
+    "nodejs",
+    "npm",
+    "pyright",
+    "python",
+    "rust-analyzer",
+    "rustup",
+    "svelte-language-server",
+    "taplo-cli",
+    "typescript-language-server",
+    "yaml-language-server"
+  ],
+  "aur": []
+}

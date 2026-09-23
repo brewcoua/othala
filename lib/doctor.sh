@@ -86,6 +86,31 @@ doctor_check_links() {
     done < <(stow_packages)
 }
 
+# Vendor install scripts (rustup, bun, deno, nvm, the various curl | sh
+# installers) append to shell rc files. Ours are symlinks into the checkout, so
+# an append edits tracked content. ZDOTDIR blunts this by moving the file zsh
+# actually reads, which turns most appends into a stray inert ~/.zshrc.
+doctor_check_installer_damage() {
+    local stray dirty line
+    if is_repo_link "$HOME/.zshenv"; then
+        for stray in .zshrc .zprofile .zlogin .zlogout; do
+            if [ -e "$HOME/$stray" ] && ! is_repo_link "$HOME/$stray"; then
+                doctor_note "$HOME/$stray exists, and zsh never reads it: ZDOTDIR points at \$HOME/.config/zsh. An installer most likely wrote it; move anything worth keeping into \$HOME/.config/zsh/conf.d/99-local.zsh and delete the file"
+            fi
+        done
+    fi
+
+    if [ -d "$OTHALA_ROOT/.git" ] && ensure_cmd git; then
+        dirty="$(git -C "$OTHALA_ROOT" status --porcelain -- stow 2>/dev/null || true)"
+        if [ -n "$dirty" ]; then
+            doctor_note "stow/ has uncommitted changes. If they are not yours, something wrote through a symlink:"
+            printf '%s\n' "$dirty" | while IFS= read -r line; do
+                log_warn "    $line"
+            done
+        fi
+    fi
+}
+
 doctor_check_state() {
     if [ -f "$OTHALA_CONFIG_DIR/local.toml" ]; then
         doctor_ok "machine config at $OTHALA_CONFIG_DIR/local.toml"
@@ -99,6 +124,7 @@ cmd_doctor() {
     doctor_check_repo
     doctor_check_platform
     doctor_check_links
+    doctor_check_installer_damage
     doctor_check_state
 
     if [ "$doctor_errors" -gt 0 ]; then

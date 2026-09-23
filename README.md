@@ -5,9 +5,9 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 0.** The CLI and the stow layer work; the look engine, the shell and
-the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is the contract; read it before adding a
-file.
+**Status: roadmap phase 1.** The CLI, the stow layer and the shell environment work; the look
+engine, the Quickshell desktop and the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is
+the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -36,6 +36,15 @@ bin/othala unlink othala  # remove one package's links again
 `othala link` backs up anything already sitting at a target path to
 `~/.local/state/othala/backup/<timestamp>/` before stow runs. Every command takes `--dry-run`.
 Needs `stow`, `git` and `jq`.
+
+Linkable today: `zsh` (with starship, no plugin manager), `tmux`, `git`, `nvim` (own Lua
+config on lazy.nvim) and `othala` itself. `packages/base.json` and `packages/dev.json` list
+what they need, all from the Arch repositories: no vendor install script ever runs, because
+those append to rc files that are symlinks into this repository.
+
+Colour is absent on purpose. Every one of those configs reads its palette from
+`~/.local/state/othala/generated/`, which the look engine fills in phase 2; until then they
+fall back to the terminal's own colours.
 
 ## Quick start
 

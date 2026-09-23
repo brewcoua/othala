@@ -4,9 +4,10 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: roadmap phase 0.** The CLI scaffold, the stow layer (`othala link`, `othala unlink`)
-and `othala doctor` are implemented. Everything else here is still a contract that
-implementation must satisfy, not a description of existing behaviour; §13 tracks what is done.
+**Status: roadmap phase 1.** The CLI, the stow layer and `othala doctor` work, and the shell
+environment (zsh, starship, tmux, git, Neovim, the toolbelt) is written and linkable. The look
+engine, the shell backends and the bootstrap are not implemented: for those, this document is
+still a contract, not a description of behaviour. §13 tracks what is done.
 Read this document before adding a file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
@@ -131,9 +132,10 @@ could not land in the repository.
 
 Before adding an emitter for a new application, confirm which category it belongs to by
 checking whether its config format supports an include directive. `foot` has `include=`,
-Hyprland has `source =`, tmux has `source-file`, starship has no include but its palette can be
-supplied as a separate TOML that othala concatenates at render time. `mako` has none, which is
-why it is fully generated.
+Hyprland has `source =`, tmux has `source-file`, starship has no include at all: its config
+ends with an `# othala:palette` marker, and the emitter copies everything above that marker
+into the state directory followed by the active look's palette. `mako` has none and no marker
+trick either, which is why it is fully generated.
 
 ### 2.3 Conflicts and backups
 
@@ -248,7 +250,7 @@ path and its reload hook. Required emitters:
 | `quickshell` | `generated/shell.json` | none: QML binds to state directly |
 | `foot` | `generated/foot.ini` | none: applies to new windows; running windows keep their colours |
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
-| `starship` | `generated/starship-palette.toml` | none: applies to the next prompt |
+| `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
 | `nvim` | `generated/look.lua` | `nvim --server … --remote-send` to each listening instance |
 | `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` | `gsettings set` poke |
 | `qt` | `~/.config/qt{5,6}ct/` | restart required, document it |
@@ -439,15 +441,33 @@ the resize mode.
 `zsh-autosuggestions`, `zsh-syntax-highlighting` and `zsh-completions` are Arch packages,
 sourced directly from `/usr/share`. Nothing to update, nothing to vendor.
 
-Numbered `conf.d/*.zsh` mirroring the fish layout being replaced: `10-paths`, `20-gpg`,
-`30-node`, `40-alias`, `45-tools`, `50-prompt`. Port from
+Numbered `conf.d/*.zsh` mirroring the fish layout being replaced: `20-gpg`, `30-node`,
+`40-alias`, `45-tools`, `50-prompt`, `60-plugins`. PATH and exported environment move up into
+`~/.zshenv`, so non-interactive shells get them too; `conf.d` is interactive-only. Port from
 `~/.local/share/chezmoi/home/dot_config/private_fish/`: the conditional PATH blocks, the
 GPG-agent-as-SSH-agent setup (`GPG_TTY`, `SSH_AUTH_SOCK` from `gpgconf --list-dirs`), fzf,
 zoxide and eza integration, the `y` yazi-cd wrapper, and XDG history paths. fish abbreviations
 become plain aliases.
 
+**Install from the repositories, never from a vendor script.** `curl | sh` installers
+(rustup, bun, deno, nvm and friends) append their own lines to whatever rc file they find.
+Those files are symlinks into this repository, so an append edits tracked content. Three things
+keep that from happening, in order:
+
+1. every tool in `packages/*.json` comes from `pacman`, so the installers are never run;
+2. `ZDOTDIR` means a naive append to `~/.zshrc` produces a stray file zsh does not read;
+3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `stow/`.
+
+When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
+--no-modify-path`, `fnm install --skip-shell`) and put the line it wanted into
+`~/.config/zsh/conf.d/99-local.zsh`, which is machine-local and outside the repository.
+
 ### starship
-Replaces tide. `[palettes.othala]` comes from the generated fragment.
+Replaces tide: two lines, sparse, dotted connection to a right-hand side carrying the language
+versions and a 12-hour clock. Style strings name roles from §3.2, never colours. The stowed
+config ends with a fallback `[palettes.othala]` mapping each role to a terminal colour, so the
+prompt is themed by the terminal palette before any look is applied; from the `# othala:palette`
+marker down is what the emitter replaces.
 
 ### Neovim
 `init.lua`; `lua/core/{options,keymaps,autocmds}.lua`;
@@ -458,6 +478,10 @@ avoiding caelestia applies equally to LazyVim.
 Keep the habits from the current `init.vim`: `;` opens the file finder, `<C-h/j/k/l>` moves
 between windows, relative numbers on, `F11` toggles spell. Drop vim-plug, NERDTree, lightline
 and the manual gruvbox pinning.
+
+`lazy-lock.json` is stowed, so `:Lazy update` writes straight into the working tree. That is
+the point, and it is also why `othala doctor` reports uncommitted changes under `stow/` as a
+note rather than a problem: after updating plugins, commit the lockfile.
 
 ### Terminal
 foot is primary, including the `--server` plus systemd socket arrangement already in use.
@@ -579,7 +603,7 @@ Each phase has an explicit completion condition.
 | Phase | Done when | Status |
 |---|---|---|
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
-| 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | |
+| 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
 | 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | |
 | 4. Switcher | A look change from inside the shell repaints without a restart | |
