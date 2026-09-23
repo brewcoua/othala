@@ -4,10 +4,11 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: roadmap phase 1.** The CLI, the stow layer and `othala doctor` work, and the shell
-environment (zsh, starship, tmux, git, Neovim, the toolbelt) is written and linkable. The look
-engine, the shell backends and the bootstrap are not implemented: for those, this document is
-still a contract, not a description of behaviour. §13 tracks what is done.
+**Status: roadmap phase 2.** The CLI, the stow layer, `othala doctor`, the shell environment
+(zsh, starship, tmux, git, Neovim) and the look engine work: `othala look use` repaints
+Hyprland, foot, tmux, Neovim and the prompt from one resolved state. The shell backends, the
+switcher and the bootstrap are not implemented: for those, this document is still a contract,
+not a description of behaviour. §13 tracks what is done.
 Read this document before adding a file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
@@ -59,7 +60,7 @@ secret store.
 othala/
 ├── SPECS.md  README.md  install.sh
 ├── bin/othala               bin/oth -> othala
-├── lib/                     # common.sh link.sh doctor.sh look.sh shell.sh pkg.sh state.sh assets.sh
+├── lib/                     # common.sh link.sh doctor.sh look.sh emit.sh shell.sh pkg.sh assets.sh
 ├── stow/                    # stow directory; one package per top-level entry
 │   ├── hypr/.config/hypr/…
 │   ├── zsh/{.zshenv,.config/zsh/…}
@@ -120,7 +121,7 @@ the contract.
 |---|---|---|
 | **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `yazi`, `zsh` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `btop`, `bat`, `librewolf` |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `fuzzel`, `hyprlock` |
+| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `Kvantum`, `fuzzel`, `hyprlock` |
 
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
@@ -132,10 +133,11 @@ could not land in the repository.
 
 Before adding an emitter for a new application, confirm which category it belongs to by
 checking whether its config format supports an include directive. `foot` has `include=`,
-Hyprland has `source =`, tmux has `source-file`, starship has no include at all: its config
-ends with an `# othala:palette` marker, and the emitter copies everything above that marker
-into the state directory followed by the active look's palette. `mako` has none and no marker
-trick either, which is why it is fully generated.
+Hyprland configures in Lua as of 0.56 and includes with `require`, tmux has `source-file`,
+starship has no include at all: its config ends with an `# othala:palette` marker, and the
+emitter copies everything above that marker into the state directory followed by the active
+look's palette. `mako` and `hyprpaper` have neither an include nor a marker trick, which is why
+they are fully generated.
 
 ### 2.3 Conflicts and backups
 
@@ -159,7 +161,8 @@ Switching one is meant to read as a different rice, not a recolour.
 // looks/nocturne/look.json
 {
   "name": "Nocturne",
-  "scheme": "nocturne-dark",        // schemes/nocturne-dark.json, or "auto" to derive from wallpaper
+  "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
+  "match_wallpaper": false,         // true derives the accent roles from the wallpaper (§3.3)
   "wallpaper": "wallhaven-ml9g38",  // id in assets/wallpapers.json
   "shape": {
     "radius": 16,                   // px, corner rounding
@@ -188,8 +191,9 @@ size). An emitter that ignores them produces a look that only half applies.
 
 ### 3.2 Colour schemes and the role vocabulary
 
-`schemes/<name>.json` carries a raw `palette` and a `roles` map, where a role references a
-palette key rather than repeating a hex value. This indirection is inherited from
+`schemes/<name>.json` carries a `variant` (`dark` or `light`), a raw `palette` and a `roles`
+map, where a role references a palette key rather than repeating a hex value. A role may also
+carry a literal `#rrggbb`, for the one-off colour that belongs to no palette entry. This indirection is inherited from
 `home/.chezmoidata/20-themes.yaml` in the previous repository and is kept because it makes a
 scheme editable in one place.
 
@@ -221,23 +225,56 @@ produces an unreadable widget somewhere nobody looks.
 
 ### 3.3 Two colour sources, one output
 
-`"scheme": "<name>"` reads a curated file. `"scheme": "auto"` runs
-[matugen](https://github.com/InioX/matugen) against the look's wallpaper and normalises the
-result into the same role map. Emitters never learn which was used, and no emitter branches on
-it. The switcher exposes this as a per-look "match colours to wallpaper" toggle.
+Every look names a curated scheme. `"match_wallpaper": true` additionally runs
+[matugen](https://github.com/InioX/matugen) over the look's wallpaper and overlays the result
+onto that scheme. Emitters never learn which was used, and no emitter branches on it. The
+switcher exposes this as the per-look "match colours to wallpaper" toggle.
+
+It is an overlay rather than a replacement because matugen does not produce the whole
+vocabulary. It supplies the fifteen Material 3 roles (`base` through `border_active`, minus
+`success` and `warning`); the scheme underneath keeps `success`, `warning` and `ansi0`-`ansi15`.
+Terminal colours in particular must not come from matugen: its `base16` block is derived from
+the same tonal palettes as everything else, and renders as sixteen near-greys, which would
+leave red and green indistinguishable in a terminal.
+
+Material 3 offers three accent hues where othala's vocabulary has four, so `accent` follows the
+tertiary tone. `matugen --prefer saturation` is passed because matugen refuses to choose
+between candidate source colours when it has no terminal to ask.
 
 ### 3.4 Resolution
 
 ```
 looks/<name>/look.json
-  → schemes/<name>.json  or  matugen(wallpaper)
-    → ~/.config/othala/local.toml overrides
-      → per-app overrides
+  → [overrides] from ~/.config/othala/local.toml, merged over the look
+    → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
+      → [overrides.colors] from local.toml
         → ~/.local/state/othala/look.json      (canonical resolved state)
 ```
 
-`look.json` in the state directory is the only thing downstream consumers read. It contains
-resolved colours (hex, no references), shape, layout, fonts, and the absolute wallpaper path.
+Overrides are merged into the look *before* the scheme is read, so `[overrides] scheme = …`
+picks a different scheme and `[overrides.shape] radius = 4` reshapes every look on this
+machine. `[overrides.colors]` is applied afterwards, since it overrides the scheme's output
+rather than the look's input.
+
+`look.json` in the state directory is the only thing downstream consumers read:
+
+```jsonc
+{
+  "look": "nocturne", "name": "Nocturne",
+  "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
+  "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
+  "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },   // every role, resolved to hex
+  "shape": { … }, "layout": { … }, "fonts": { … },
+  "applied_at": "2026-09-23T13:11:35Z"
+}
+```
+
+`wallpaper.override` records that the path came from `othala look wallpaper <file>` rather than
+from the look, so `othala look reapply` keeps it instead of snapping back.
+
+Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
+exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
+look missing `shape`, `fonts` or `layout` each abort before anything is written.
 
 ### 3.5 Emitters
 
@@ -246,12 +283,13 @@ path and its reload hook. Required emitters:
 
 | Emitter | Output | Reload |
 |---|---|---|
-| `hypr` | `generated/hypr.conf` | `hyprctl reload` |
+| `hypr` | `generated/hypr-look.lua` | `hyprctl reload` |
+| `hyprpaper` | `~/.config/hypr/hyprpaper.conf` | `hyprctl hyprpaper wallpaper` |
 | `quickshell` | `generated/shell.json` | none: QML binds to state directly |
 | `foot` | `generated/foot.ini` | none: applies to new windows; running windows keep their colours |
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
-| `nvim` | `generated/look.lua` | `nvim --server … --remote-send` to each listening instance |
+| `nvim` | `generated/look.lua` | `nvim --server … --remote-expr` to each listening instance |
 | `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` | `gsettings set` poke |
 | `qt` | `~/.config/qt{5,6}ct/` | restart required, document it |
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
@@ -264,13 +302,20 @@ path and its reload hook. Required emitters:
 Applications that cannot live-reload are listed as such deliberately. Do not claim a look
 switch is instant for them; document the restart.
 
+Each emitter is a standalone script taking a subcommand: `output` prints the path it owns,
+`emit [state.json]` renders it, `reload` fires the hook alone. `lib/emit.sh` supplies the
+runtime (`emit_color`, `emit_shape`, `emit_font`, `emit_header`, atomic writes, `--dry-run`),
+so an emitter is three functions and a `emit_run "$@"`. A reload hook must succeed when the
+application is not running: a look switch cannot fail because nothing was listening.
+
 ### 3.6 Checklists
 
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
 `othala look reapply`. Run the CI role check locally.
 
-**Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme or `"auto"`.
-Reference a wallpaper id that exists in `assets/wallpapers.json`. Run `othala look use <name>`.
+**Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme, and set
+`match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
+exists in `assets/wallpapers.json`. Run `othala look use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
 stowed config and a package under `stow/`. Write `emit/<app>.sh` with an output path and a
@@ -380,8 +425,8 @@ changes rarely. It is not the switcher.
 - implementation (for `astral`, `qml/`).
 
 `othala shell use <name>` runs `stow -D` over the old backend's packages, stows the new one's,
-starts it, and regenerates `~/.config/hypr/shell.conf`. That file is the only place Hyprland
-learns which shell is running, which keeps `hyprland.conf` backend-agnostic. Because stow
+starts it, and regenerates `generated/hypr-shell.lua`. That file is the only place Hyprland
+learns which shell is running, which keeps `hyprland.lua` backend-agnostic. Because stow
 records exactly which links it created, the swap leaves no orphans.
 
 ### 6.1 astral (primary)
@@ -414,7 +459,7 @@ consume the same emitters, and adding it must require no edit to `stow/hypr/`, `
 | `othala look list` | Looks available locally, marking the active one. |
 | `othala look use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
 | `othala look show [--json]` | Print the resolved state. |
-| `othala look wallpaper <path>` | Set wallpaper without changing look; re-derives colours if the look is `"auto"`. |
+| `othala look wallpaper <path>` | Set wallpaper without changing look; re-derives colours when the look matches them to its wallpaper. Survives `reapply`. |
 | `othala look reapply` | Re-run emitters against the current state. Use after editing a scheme. |
 | `othala assets fetch\|verify\|prune` | §5.3. |
 | `othala shell list\|use <name>\|restart` | §6. |
@@ -428,13 +473,31 @@ dependencies, and logs outcomes to stderr with `info:` / `warn:` / `error:` pref
 ## 8. Component scope
 
 ### Hyprland
-`hyprland.conf` plus `conf.d/` covering input, monitors, binds, rules, animations and
-decoration. `shell.conf` (backend) and `look.conf` (appearance) are generated and sourced.
+Hyprland configures in **Lua** as of 0.56, which is what Arch ships. `hyprland.lua` is the
+entry point; `conf.d/*.lua` covers environment, monitors, input, behaviour, binds and rules.
+Nothing in either sets a colour, a gap, a radius or a font: that is the look's half.
+
+`hyprland.lua` loads four things in this order, and the order is load-bearing:
+
+1. the `othala` table, naming the programs the binds launch (`terminal`, `menu`, `lock`,
+   `screenshot`);
+2. `generated/hypr-shell.lua`, the shell backend, which may replace those names. It comes
+   before the binds because `hl.bind` captures a command when the bind is registered, so a
+   later change would not reach a bind already made;
+3. `require("./conf.d/*")`, then `~/.config/hypr/local.lua` for this machine's monitors and
+   keyboard layout, which othala never writes;
+4. `generated/hypr-look.lua`, the appearance, last so that it wins.
+
+Both generated files are loaded with `pcall(require, …)`, which makes their absence a no-op
+rather than a config error, and paths carry the `.lua` suffix while wildcards do not, matching
+Hyprland's own require tests. Each `require` is its own Lua scope: an error in one file does
+not take the session down with it.
 
 Keybind migration reference:
-`~/.local/share/chezmoi/home/dot_config/sway/config.d/40-bind.conf.tmpl`. Carry over Mod4 as
-the modifier, vim-direction focus and move, workspaces 1 to 10, the scratchpad bindings, and
-the resize mode.
+`~/.local/share/chezmoi/home/dot_config/sway/config.d/40-bind.conf.tmpl`. Mod4, vim-direction
+focus and move, workspaces 1 to 10, the scratchpad (a special workspace under Hyprland) and the
+resize mode (a submap) all carry over. Sway's tabbed and stacking layouts become Hyprland
+groups; `focus mode_toggle` has no equivalent and is dropped.
 
 ### zsh
 `ZDOTDIR=~/.config/zsh`, set from `~/.zshenv`. **No oh-my-zsh and no plugin manager at all**:
@@ -523,19 +586,31 @@ when absent.
 ```toml
 hostname = "thurisaz"
 profile  = "laptop"          # laptop | desktop
-look     = "nocturne"
+look     = "nocturne"        # the look to apply when none is active yet
 
-[monitors]
-# hyprland monitor= lines for this machine
+[overrides]                  # merged over the active look (§3.4)
+scheme = "daybreak-light"
 
-[overrides]
-# switcher Tweaks land here: radius, blur, bar position, light/dark
+[overrides.shape]            # switcher Tweaks land here
+radius = 4
+blur   = false
+
+[overrides.colors]           # forces one role, whatever the scheme says
+primary = "#ff0066"
 
 [packages]
 extra = []
 ```
 
-This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`.
+This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. Monitor
+layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
+(§8), because transliterating Hyprland syntax through TOML buys nothing.
+
+othala parses the subset above itself rather than taking a TOML library as a dependency:
+`[section]` and `[a.b]` headers, and `key = value` where the value is a string, a number, a
+boolean or a flat array. Anything else is a hard error naming the line. This is defensible only
+because the file is ours and nothing else reads it; do not grow the format without revisiting
+that.
 
 Secrets stay in `pass` backed by GPG, outside this repository. othala configures the GPG agent
 (including `SSH_AUTH_SOCK` via `gpgconf`) and references secrets by path; it stores none.
@@ -604,7 +679,7 @@ Each phase has an explicit completion condition.
 |---|---|---|
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
-| 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | |
+| 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | |
 | 4. Switcher | A look change from inside the shell repaints without a restart | |
 | 5. Look library | Three or four complete looks over the existing wallpaper collection | |

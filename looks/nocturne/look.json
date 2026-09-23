@@ -1,0 +1,24 @@
+{
+  "name": "Nocturne",
+  "scheme": "nocturne-dark",
+  "match_wallpaper": false,
+  "wallpaper": "wallhaven-og3p6m",
+  "shape": {
+    "radius": 14,
+    "gap": 8,
+    "border": 2,
+    "blur": true,
+    "opacity": 0.94
+  },
+  "layout": {
+    "bar": "top",
+    "density": "comfortable",
+    "dock": false,
+    "bar_modules": ["workspaces", "window", "mpris", "tray", "audio", "battery", "clock"]
+  },
+  "fonts": {
+    "ui": "Rubik",
+    "mono": "MesloLGS Nerd Font Mono",
+    "size": 13
+  }
+}

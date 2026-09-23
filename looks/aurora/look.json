@@ -1,0 +1,24 @@
+{
+  "name": "Aurora",
+  "scheme": "nocturne-dark",
+  "match_wallpaper": true,
+  "wallpaper": "wallhaven-rrl8rw",
+  "shape": {
+    "radius": 18,
+    "gap": 6,
+    "border": 3,
+    "blur": true,
+    "opacity": 0.9
+  },
+  "layout": {
+    "bar": "bottom",
+    "density": "comfortable",
+    "dock": true,
+    "bar_modules": ["workspaces", "window", "mpris", "tray", "audio", "battery", "clock"]
+  },
+  "fonts": {
+    "ui": "Rubik",
+    "mono": "MesloLGS Nerd Font Mono",
+    "size": 12
+  }
+}

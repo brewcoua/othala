@@ -1,0 +1,24 @@
+{
+  "name": "Daybreak",
+  "scheme": "daybreak-light",
+  "match_wallpaper": false,
+  "wallpaper": "wallhaven-1qkod1",
+  "shape": {
+    "radius": 10,
+    "gap": 10,
+    "border": 1,
+    "blur": false,
+    "opacity": 1.0
+  },
+  "layout": {
+    "bar": "top",
+    "density": "compact",
+    "dock": false,
+    "bar_modules": ["workspaces", "window", "tray", "audio", "battery", "clock"]
+  },
+  "fonts": {
+    "ui": "Rubik",
+    "mono": "MesloLGS Nerd Font Mono",
+    "size": 13
+  }
+}

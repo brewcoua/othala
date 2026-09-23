@@ -111,6 +111,40 @@ doctor_check_installer_damage() {
     fi
 }
 
+# The look engine: is a look applied, and is every fragment on disk?
+doctor_check_look() {
+    local state active emitter output missing=0
+    state="$(look_state_file)"
+    if [ ! -r "$state" ]; then
+        doctor_note "no look applied yet; run othala look use <name>"
+        return 0
+    fi
+
+    active="$(jq -r '.look // "?"' "$state" 2>/dev/null || printf '?')"
+    if [ -r "$OTHALA_ROOT/looks/$active/look.json" ]; then
+        doctor_ok "look $active applied $(jq -r '.applied_at // "?"' "$state")"
+    else
+        doctor_problem "look $active is active but $OTHALA_ROOT/looks/$active no longer exists"
+    fi
+
+    while IFS= read -r emitter; do
+        [ -n "$emitter" ] || continue
+        output="$("$emitter" output)"
+        if [ ! -r "$output" ]; then
+            doctor_problem "$(basename "$emitter" .sh): $output is missing; run othala look reapply"
+            missing=$((missing + 1))
+        fi
+    done < <(look_emitters)
+    [ "$missing" -eq 0 ] && doctor_ok "every look fragment is present"
+
+    if ! ensure_cmd matugen &&
+        jq -e -s 'any(.[]; .match_wallpaper == true)' \
+            "$OTHALA_ROOT"/looks/*/look.json >/dev/null 2>&1; then
+        doctor_note "matugen is not installed; looks that match colours to their wallpaper cannot be applied"
+    fi
+    return 0
+}
+
 doctor_check_state() {
     if [ -f "$OTHALA_CONFIG_DIR/local.toml" ]; then
         doctor_ok "machine config at $OTHALA_CONFIG_DIR/local.toml"
@@ -125,6 +159,7 @@ cmd_doctor() {
     doctor_check_platform
     doctor_check_links
     doctor_check_installer_damage
+    doctor_check_look
     doctor_check_state
 
     if [ "$doctor_errors" -gt 0 ]; then

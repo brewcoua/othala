@@ -1,0 +1,23 @@
+{
+  "wallhaven-og3p6m": {
+    "source_url": "https://w.wallhaven.cc/full/og/wallhaven-og3p6m.jpg",
+    "sha256": "ba1593e2b859fe09470058cf513f5bd3d42dd370306a16be315537aa70135aca",
+    "bytes": 108575,
+    "looks": ["nocturne"],
+    "attribution": "wallhaven.cc/w/og3p6m"
+  },
+  "wallhaven-1qkod1": {
+    "source_url": "https://w.wallhaven.cc/full/1q/wallhaven-1qkod1.png",
+    "sha256": "4a2aaf35cc7bb0ab8da3efd10d44202bb955a77a0c469a3bbb6bae187f08de07",
+    "bytes": 14698112,
+    "looks": ["daybreak"],
+    "attribution": "wallhaven.cc/w/1qkod1"
+  },
+  "wallhaven-rrl8rw": {
+    "source_url": "https://w.wallhaven.cc/full/rr/wallhaven-rrl8rw.png",
+    "sha256": "20922ba7868423f0aa667039ccd8db32d94afd7dae1f812d8ba725ea9d7a43f9",
+    "bytes": 8025073,
+    "looks": ["aurora"],
+    "attribution": "wallhaven.cc/w/rrl8rw"
+  }
+}

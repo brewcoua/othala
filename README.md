@@ -5,8 +5,9 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 1.** The CLI, the stow layer and the shell environment work; the look
-engine, the Quickshell desktop and the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is
+**Status: roadmap phase 2.** The CLI, the stow layer, the shell environment and the look
+engine work: one command repaints Hyprland, foot, tmux, Neovim and the prompt together. The
+Quickshell desktop, the switcher and the bootstrap do not exist yet. [`SPECS.md`](SPECS.md) is
 the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
@@ -29,7 +30,9 @@ From a checkout:
 
 ```sh
 bin/othala link           # symlink every stow package into $HOME
-bin/othala doctor         # check the checkout, its dependencies and every link
+bin/othala look list      # looks on this machine, marking the active one
+bin/othala look use aurora
+bin/othala doctor         # check the checkout, its dependencies, links and fragments
 bin/othala unlink othala  # remove one package's links again
 ```
 
@@ -37,14 +40,18 @@ bin/othala unlink othala  # remove one package's links again
 `~/.local/state/othala/backup/<timestamp>/` before stow runs. Every command takes `--dry-run`.
 Needs `stow`, `git` and `jq`.
 
-Linkable today: `zsh` (with starship, no plugin manager), `tmux`, `git`, `nvim` (own Lua
-config on lazy.nvim) and `othala` itself. `packages/base.json` and `packages/dev.json` list
-what they need, all from the Arch repositories: no vendor install script ever runs, because
-those append to rc files that are symlinks into this repository.
+Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
+manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim) and `othala` itself.
+`packages/{base,desktop,dev}.json` list what they need, all from the Arch repositories: no
+vendor install script ever runs, because those append to rc files that are symlinks into this
+repository.
 
-Colour is absent on purpose. Every one of those configs reads its palette from
-`~/.local/state/othala/generated/`, which the look engine fills in phase 2; until then they
-fall back to the terminal's own colours.
+No tracked config holds a colour. `othala look use <name>` resolves a look into
+`~/.local/state/othala/look.json` and renders it into `~/.local/state/othala/generated/`, where
+every config picks it up: Hyprland and tmux reload in place, a running Neovim repaints, foot
+applies to the next window. Three looks ship today, one of which derives its palette from its
+wallpaper with matugen. Until a look is applied, everything falls back to the terminal's own
+colours.
 
 ## Quick start
 

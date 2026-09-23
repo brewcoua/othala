@@ -21,6 +21,8 @@ fi
 . "$OTHALA_ROOT/lib/link.sh"
 # shellcheck source=lib/doctor.sh
 . "$OTHALA_ROOT/lib/doctor.sh"
+# shellcheck source=lib/look.sh
+. "$OTHALA_ROOT/lib/look.sh"
 
 usage() {
     cat <<'EOF'
@@ -30,12 +32,19 @@ implemented
   link [pkg...]        link stow packages into $HOME, backing up whatever is
                        in the way. Defaults to every package.
   unlink <pkg...>      remove a package's links. --all removes every package.
+  look <subcommand>    list, use, show, wallpaper, reapply. See below.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
 
+looks
+  look list            looks available on this machine, marking the active one.
+  look use <name>      resolve, write state, run emitters, fire reload hooks.
+  look show [--json]   print the resolved look.
+  look wallpaper <p>   swap the wallpaper of the active look.
+  look reapply         re-run the emitters, after editing a scheme.
+
 planned (see SPECS.md §13)
   bootstrap            provision a machine from scratch.
-  look                 list, switch, inspect and reapply looks.
   assets               fetch, verify and prune wallpapers and fonts.
   shell                list, switch and restart shell backends.
   sync                 reconcile declared packages against installed ones.
@@ -76,9 +85,10 @@ main() {
     case "$cmd" in
     link) cmd_link "${args[@]}" ;;
     unlink) cmd_unlink "${args[@]}" ;;
+    look) cmd_look "${args[@]}" ;;
     doctor) cmd_doctor ;;
     help) usage ;;
-    bootstrap | look | assets | shell | sync | diff) not_implemented "$cmd" ;;
+    bootstrap | assets | shell | sync | diff) not_implemented "$cmd" ;;
     *)
         log_error "unknown command: $cmd"
         usage >&2

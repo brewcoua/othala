@@ -1,0 +1,34 @@
+{
+  "description": "Hyprland session: compositor, wallpaper, lock, portals, audio and the utilities the keybinds call.",
+  "pacman": [
+    "brightnessctl",
+    "cliphist",
+    "foot",
+    "fuzzel",
+    "grim",
+    "hypridle",
+    "hyprland",
+    "hyprlock",
+    "hyprpaper",
+    "hyprpolkitagent",
+    "libnotify",
+    "mako",
+    "matugen",
+    "pipewire",
+    "pipewire-alsa",
+    "pipewire-pulse",
+    "playerctl",
+    "polkit",
+    "qt5-wayland",
+    "qt6-wayland",
+    "slurp",
+    "wireplumber",
+    "wl-clipboard",
+    "xdg-desktop-portal-gtk",
+    "xdg-desktop-portal-hyprland",
+    "xorg-xwayland"
+  ],
+  "aur": [
+    "ttf-rubik-vf"
+  ]
+}

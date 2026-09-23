@@ -1,0 +1,21 @@
+-- Started with the session. The bar, launcher and notification daemon are
+-- the shell backend's business (SPECS.md §6), not this file's.
+
+hl.on("hyprland.start", function()
+    -- Portals and anything started by systemd --user need the Wayland
+    -- display in their environment. Redundant under uwsm, harmless with it.
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+
+    -- Wallpaper. Its configuration is written by the look engine, so this
+    -- starts with whatever look was applied last.
+    hl.exec_cmd("hyprpaper")
+
+    -- Idle and lock
+    hl.exec_cmd("hypridle")
+
+    -- Authentication prompts for anything asking polkit for privileges
+    hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
+
+    -- Clipboard history, read by the launcher
+    hl.exec_cmd("wl-paste --watch cliphist store")
+end)
