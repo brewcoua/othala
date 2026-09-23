@@ -4,13 +4,13 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: roadmap phase 3.** The CLI, the stow layer, `othala doctor`, the shell environment
-(zsh, starship, tmux, git, Neovim) and the look engine work: `othala look use` repaints
-Hyprland, foot, tmux, Neovim and the prompt from one resolved state. `othala shell use astral`
-installs the Quickshell shell — bar, launcher, notifications, OSD, lock screen and session
-menu. The switcher, the assets command and the bootstrap are not implemented: for those, this
-document is still a contract, not a description of behaviour. §13 tracks what is done.
-Read this document before adding a file to this repository.
+**Status: implemented, except `othala diff`.** The CLI, the stow layer, the shell environment,
+the look engine and its emitters, astral and its switcher, the look library, the minimal
+backend, the documentation, the static checks and `install.sh` all exist and work: one
+`curl … | sh` takes a fresh Arch install to a desktop whose entire look changes from inside the
+shell. `othala diff` (§7) is the exception, and for that one command this document is still a
+contract rather than a description. §13 tracks what is done. Read this document before adding a
+file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
 (chezmoi, Fedora, Sway, fish, at `codeberg.org/brewcoua/dotfiles`) is the migration source and
@@ -61,7 +61,8 @@ secret store.
 othala/
 ├── SPECS.md  README.md  install.sh
 ├── bin/othala               bin/oth -> othala
-├── lib/            # common.sh link.sh doctor.sh look.sh emit.sh gtk.sh shell.sh pkg.sh assets.sh
+├── lib/            # common.sh link.sh doctor.sh look.sh emit.sh gtk.sh
+│                   # shell.sh assets.sh pkg.sh system.sh bootstrap.sh
 ├── stow/                    # stow directory; one package per top-level entry
 │   ├── hypr/.config/hypr/…
 │   ├── zsh/{.zshenv,.config/zsh/…}
@@ -83,6 +84,8 @@ othala/
 │       ├── profile.json
 │       ├── emit/waybar.sh   # emitters only this backend needs (§6.2)
 │       └── stow/waybar/.config/waybar/modules.jsonc
+├── system/                  # root-owned files, copied with sudo, never linked
+│   └── etc/greetd/config.toml
 ├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
@@ -162,6 +165,9 @@ and btop preserves it across its own rewrites.
 `yazi` was listed as stowed and is not managed. It runs on its defaults; the only thing othala
 supplies is the `y` shell function that changes directory on exit (§8).
 
+Root-owned files are outside this classification too, for a different reason: they are not in
+`$HOME` and are not symlinks at all (§2.4).
+
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
 neither `stow/` nor the table above owns them. A backend that drives a program rather than
@@ -201,6 +207,49 @@ one, that is a bug in the pre-pass, not something to resolve with `--adopt`.
 
 Recovery: the backup directory is never pruned automatically. To restore, copy the file back
 and re-run `othala link`, which will back it up again on the next run.
+
+### 2.4 Root-owned files
+
+Everything above lives in `$HOME` and is a symlink into the checkout. `system/` is the one
+exception, and `othala system` is the one command that touches it:
+
+```
+system/etc/greetd/config.toml   →   /etc/greetd/config.toml
+```
+
+The tree mirrors `/`, so a file's destination is its path with `system/` removed. Files are
+**copied with sudo, never symlinked**. A root daemon must not take its configuration — and in
+greetd's case its command line — from a directory the invoking user can write: a symlink there
+would turn "edit a file in your own checkout" into "run anything you like as root before
+anyone has logged in". The copy costs one command after a `git pull`; the link would cost the
+boundary between the user and root.
+
+`othala system` compares before it copies, so re-running it is a no-op. A destination that
+exists and differs is moved to `~/.local/state/othala/backup/<timestamp>/` first, exactly as
+the link pre-pass does (§2.3), because a file already there is either the package's own default
+or an edit made on this machine, and neither should vanish. Files land `0644 root:root`.
+
+Owning a file a package also ships means pacman writes `/etc/greetd/config.toml.pacnew` on
+upgrade instead of replacing it. That is the intended behaviour and the reason to check
+`pacdiff` after a greetd update, not a conflict to resolve.
+
+The greeter is also the one screen that cannot follow the look. It runs before any user
+session exists, so it has no access to the resolved state, no fragments to include, and no way
+to be reloaded when a look changes — which is why `system/etc/greetd/config.toml` is
+hand-written, contains no colour, and is not a category in §2.2.
+
+`othala system` additionally enables `greetd.service`, the only **system** unit othala touches.
+It has to be a system unit: it is what starts a session at all, so it cannot be left to a user
+systemd instance that only exists once a session has started. Enabling it takes tty1 over from
+the getty — `greetd.service` declares `Conflicts=getty@tty1.service` — so nothing has to be
+disabled by hand. It is enabled, not started: starting it mid-bootstrap would take away the
+terminal bootstrap is running in.
+
+Enabling it works through an alias rather than a `WantedBy`: `greetd.service`'s `[Install]`
+section is the single line `Alias=display-manager.service`, and `graphical.target` declares
+`Wants=display-manager.service`. `othala system` therefore tests `systemctl is-enabled`, which
+reports `enabled` on the strength of that alias, rather than looking for a `.wants` link that
+will never exist.
 
 ## 3. The look model
 
@@ -410,8 +459,8 @@ densities, radii from nearly square to fully rounded, and two UI typefaces — s
 engine that breaks one of those paths breaks a look somebody would notice, and
 `.ci/render-looks.sh` renders every one of them on every commit.
 
-`aurora` is the one that reaches for matugen, which makes it the look that fails first when
-matugen is missing. That is deliberate: the other three are unaffected, and the switcher lists
+`aurora` is the one that reaches for matugen (`extra/matugen`), which makes it the look that
+fails first when matugen is missing. That is deliberate: the other three are unaffected, and the switcher lists
 it as broken rather than refusing to open (§4.6).
 
 ### 3.7 Checklists
@@ -726,7 +775,7 @@ a backend may ship emitters — a generalisation of the mechanism, not a mention
 
 | Command | Contract |
 |---|---|
-| `othala bootstrap` | packages, assets, link, render looks, shell backend, services, `chsh`. Composition only; no logic of its own. |
+| `othala bootstrap` | packages, assets, link, plugins, render looks, shell backend, system files, services, `chsh`. Composition only; no logic of its own. |
 | `othala link [pkg…] [--dry-run]` | Conflict pre-pass, then `stow --no-folding --restow`. Defaults to every package. `--dry-run` maps to stow's `-n -v`. |
 | `othala unlink <pkg…>` | `stow -D`. Leaves generated files and state alone. Names are required; `--all` removes every package. |
 | `othala look list` | Looks available locally, marking the active one. |
@@ -739,6 +788,7 @@ a backend may ship emitters — a generalisation of the mechanism, not a mention
 | `othala look index` | Rebuild the switcher's catalogue (§4.6). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
+| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable `greetd.service`. Copied, never linked. §2.4. |
 | `othala sync [pkg\|plugins\|all]` | Reconcile declared against installed. |
 | `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
 | `othala diff` | Report drift, change nothing. |
@@ -866,9 +916,18 @@ scripts with their systemd timers, since the AUR packages those browsers.
 
 ## 9. Packages and machine data
 
-`packages/*.json`, one file per set: `base`, `desktop`, `shell-astral`, `dev`, `fonts`,
-`optional`. Each splits `pacman` and `aur`. paru is the AUR helper, installed by `install.sh`
-when absent.
+`packages/*.json`, one file per set: `base`, `desktop`, `dev`, and one per shell backend
+(`shell-astral`, `shell-minimal`). Each splits `pacman` and `aur`. paru is the AUR helper,
+installed by `install.sh` when absent; `OTHALA_AUR_HELPER` overrides which one is called.
+
+`othala sync pkg` installs what is declared and missing, and never removes anything: it cannot
+tell a package this repository used to declare from one installed by hand, so pruning would be
+guesswork with root privileges. Given no set names it installs every set *except* the backends',
+plus the installed backend's own — `othala shell use` owns that one, because installing every
+backend's dependencies would defeat the point of having backends (§6).
+
+Arch official repositories come first, and the AUR only when nothing official provides the
+software: `ttf-rubik-vf` is currently the single AUR entry in the repository.
 
 `~/.config/othala/local.toml` holds per-machine state and is gitignored:
 
@@ -925,8 +984,14 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 5. `exec bin/othala bootstrap`.
 
 `othala bootstrap` then installs packages, fetches every wallpaper and font, links every stow
-package, renders all looks, applies the default one, starts `astral`, enables user services,
-and sets the login shell to zsh.
+package, restores the Neovim and tmux plugins, renders all looks, applies the default one,
+starts `astral`, installs the root-owned files and enables the greeter (§2.4), enables user
+services, and sets the login shell to zsh.
+
+The greeter step is what makes the machine reachable without this repository: after the next
+reboot `greetd` presents `tuigreet` on tty1 and starts the session with
+`uwsm start -- hyprland.desktop`. It comes after the shell backend, because the session it
+launches expects the backend to be there.
 
 The script must be safe to re-run and must work from a local checkout (`./install.sh`). When
 piped to `sh`, `$0` is `sh` rather than a path;
@@ -1020,7 +1085,15 @@ Each phase has an explicit completion condition.
 | 6. Browser, GTK, Qt | Application chrome follows the active look | done |
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
+| 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
 
-After phase 8, the largest unimplemented pieces are `install.sh` and `othala bootstrap` (§10),
-and `othala sync` and `othala diff` (§7). The documentation covers them and says where the gap
-is; no phase above claims them.
+`othala diff` (§7) is the one command in the contract that is still unwritten. Every other
+command, and every file listed in §11 and §12.2, exists. Phase 9 was not in the original plan:
+it is the work §10 always specified, split out once phase 8 made clear that the documentation
+was describing a script that did not exist.
+
+Phase 9 also closed a gap the plan never noticed. Nothing anywhere installed a display manager,
+so a machine provisioned exactly as specified booted to a TTY and had no way to start a
+Hyprland session at all. `system/`, `othala system` and §2.4 are the answer, and the shape of
+the answer — one root-owned file, copied rather than linked — is why it needed a section of its
+own rather than a line in §10.

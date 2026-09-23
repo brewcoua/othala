@@ -10,9 +10,72 @@ Start with:
 othala doctor
 ```
 
-It checks dependencies, links, fragments, assets and the shell backend, exits non-zero on a real
-problem, and its warnings are things that are not yet wrong. If it is clean and something is still
-broken, the symptom is below.
+It checks dependencies, links, fragments, assets, the shell backend and the root-owned files, exits
+non-zero on a real problem, and its warnings are things that are not yet wrong. If it is clean and
+something is still broken, the symptom is below.
+
+## Logging in
+
+### The machine boots to a text login prompt, not the greeter
+
+`greetd` is not enabled, or was never installed. The whole greeter — package, configuration and
+unit — arrives with one command:
+
+```sh
+othala system                  # copies system/etc/greetd/config.toml, enables greetd.service
+systemctl status greetd
+```
+
+If `othala system` warns that greetd is not installed, the Packages step never ran or the machine
+predates `greetd` being declared:
+
+```sh
+othala sync pkg desktop
+othala system
+```
+
+`othala doctor` reports both cases as warnings rather than problems, because a TTY is still a way
+in — which is exactly why it is worth checking rather than noticing at the next reboot.
+
+### The greeter appears, accepts the password, and returns to the greeter
+
+The session command failed. greetd logs the reason to the journal:
+
+```sh
+journalctl -u greetd -b --no-pager
+```
+
+Two causes account for nearly all of it. **`uwsm` or `hyprland` is not installed** — the command in
+`/etc/greetd/config.toml` is `uwsm start -- hyprland.desktop`, and either half missing fails the
+same way; `othala sync pkg desktop` installs both. **The session entry moved**: the command names
+`hyprland.desktop`, the plain entry, deliberately. Pointing it at `hyprland-uwsm.desktop` — which
+Hyprland also ships — asks uwsm to start uwsm, and the session dies immediately.
+
+To get in while fixing it, `Ctrl+Alt+F2` reaches a getty; greetd only takes tty1.
+
+### The greeter is fine but does not follow the look
+
+That is correct, and not fixable by design. greetd runs as root before any user session exists, so
+it has no access to `~/.local/state/othala/look.json`, nothing to include a fragment from, and no
+process to reload when a look changes. `system/etc/greetd/config.toml` is hand-written and contains
+no colour at all ([SPECS.md](../SPECS.md) §2.4). tuigreet's own flags — `--time`, `--asterisks`,
+`--remember` — are the whole of its appearance, and they live in that file.
+
+### `/etc/greetd/config.toml.pacnew` appeared after an update
+
+Expected. othala owns a file the `greetd` package also ships, so pacman writes its new default
+beside yours instead of over it. Compare, take anything worth taking **into the repository** rather
+than into `/etc`, and copy it out again:
+
+```sh
+pacdiff                          # or: diff /etc/greetd/config.toml{,.pacnew}
+$EDITOR ~/cwd/othala/system/etc/greetd/config.toml
+othala system
+```
+
+Editing `/etc/greetd/config.toml` directly works until the next `othala system`, which backs the
+edit up to `~/.local/state/othala/backup/<timestamp>/` and replaces it with the repository's copy.
+Nothing is lost, but the change does not survive, which is the point of tracking it.
 
 ## Linking
 
@@ -138,10 +201,10 @@ If it is *not* in that table and it did not change, the emitter failed. Run it b
 ### `matugen` is not installed
 
 Looks with `match_wallpaper` cannot resolve their colours. `othala doctor` warns when any look
-needs it and it is absent. It is an AUR package:
+needs it and it is absent. It is in `extra`, and in `packages/desktop.json`:
 
 ```sh
-paru -S matugen-bin
+sudo pacman -S matugen
 ```
 
 Looks that name a curated scheme are unaffected.
@@ -415,9 +478,9 @@ applying it, and it is how you reproduce a CI failure locally without changing t
 looking at.
 
 A missing role means a scheme is incomplete: every scheme must supply the full role vocabulary from
-[10-looks.md](10-looks.md). This check exists so a broken emitter cannot reach a commit, and CI
-skips looks that match their colours to a wallpaper because `matugen` is an AUR package the
-container has no way to install.
+[10-looks.md](10-looks.md). This check exists so a broken emitter cannot reach a commit. CI skips
+looks that derive their colours from a wallpaper, because the wallpaper collection is not tracked
+and the container therefore has no image to derive them from.
 
 ## Last resort
 

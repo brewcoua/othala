@@ -5,15 +5,15 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 8, the last one.** The CLI, the stow layer, the shell environment, the
-look engine, the Quickshell desktop, the switcher, the look library, the second shell backend and
-the documentation are all in place: `SUPER + o` opens a gallery over four complete looks and the
-whole wallpaper collection, hovering one repaints the shell under the cursor, and clicking it
-repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it. GTK, Qt and LibreWolf
-follow the same click, so application windows match the desktop around them. `install.sh` and
-`othala bootstrap` are specified and not written; [`docs/01-bootstrap.md`](docs/01-bootstrap.md)
-says so and gives the manual expansion that works today.
-[`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
+**Status: the roadmap is done, and so is bootstrap.** The CLI, the stow layer, the shell
+environment, the look engine, the Quickshell desktop, the switcher, the look library, the second
+shell backend and the documentation are all in place: `SUPER + o` opens a gallery over four
+complete looks and the whole wallpaper collection, hovering one repaints the shell under the
+cursor, and clicking it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
+GTK, Qt and LibreWolf follow the same click, so application windows match the desktop around
+them. One `curl … | sh` takes a fresh Arch install to all of it. `othala diff` is the only
+command in the contract still unwritten. [`SPECS.md`](SPECS.md) is the contract; read it before
+adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -34,6 +34,8 @@ Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 From a checkout:
 
 ```sh
+bin/othala bootstrap        # provision this machine from a checkout
+bin/othala sync pkg         # install what packages/*.json declares and is missing
 bin/othala link             # symlink every stow package into $HOME
 bin/othala look list        # looks on this machine, marking the active one
 bin/othala look use aurora
@@ -50,9 +52,9 @@ Needs `stow`, `git` and `jq`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim) and `othala` itself.
-`packages/{base,desktop,dev}.json` list what they need, all from the Arch repositories: no
-vendor install script ever runs, because those append to rc files that are symlinks into this
-repository.
+`packages/{base,desktop,dev}.json` list what they need — 87 packages, one of them from the AUR —
+and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
+because those append to rc files that are symlinks into this repository.
 
 No tracked config holds a colour. `othala look use <name>` resolves a look into
 `~/.local/state/othala/look.json` and renders it into `~/.local/state/othala/generated/`, where
@@ -96,14 +98,19 @@ a clean Arch container — a second opinion, not the gate.
 
 ## Quick start
 
-Once implemented, on a freshly installed Arch system:
+On a freshly installed Arch system:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-Getting to that point is documented in [`docs/00-arch-install.md`](docs/00-arch-install.md).
+That installs the four things it needs (`git`, `base-devel`, `jq`, `stow`) and paru, clones to
+`~/cwd/othala`, and hands over to `othala bootstrap`: packages, wallpapers, links, plugins, the
+look, the shell backend, the greeter, user services, and `chsh` last. It refuses to run as root
+or on anything that is not Arch, and it is safe to re-run. Getting a machine to that point is
+documented in [`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it,
+step by step, is in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 ## Documentation
 

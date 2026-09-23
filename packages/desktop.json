@@ -1,10 +1,12 @@
 {
-  "description": "Hyprland session: compositor, wallpaper, lock, portals, audio, the browser and the utilities the keybinds call.",
+  "description": "Hyprland session: the greeter, the compositor, wallpaper, lock, portals, audio, the browser and the utilities the keybinds call.",
   "pacman": [
     "brightnessctl",
     "cliphist",
     "foot",
     "fuzzel",
+    "greetd",
+    "greetd-tuigreet",
     "grim",
     "hypridle",
     "hyprland",
@@ -28,6 +30,7 @@
     "qt6-wayland",
     "qt6ct",
     "slurp",
+    "uwsm",
     "wireplumber",
     "wl-clipboard",
     "xdg-desktop-portal-gtk",

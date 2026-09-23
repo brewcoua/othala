@@ -236,6 +236,47 @@ doctor_check_shell() {
     return 0
 }
 
+# The root-owned side (SPECS.md §2.4). doctor never uses sudo — it is run
+# often and must not ask for a password — so a file it cannot read is reported
+# as unknown rather than guessed at.
+doctor_check_system() {
+    local rel dest matched=0 seen=0
+    while IFS= read -r rel; do
+        [ -n "$rel" ] || continue
+        seen=$((seen + 1))
+        dest="/$rel"
+        if [ ! -e "$dest" ]; then
+            doctor_note "$dest is not installed; run othala system"
+            continue
+        fi
+        if [ ! -r "$dest" ]; then
+            doctor_note "$dest is not readable without sudo; cannot compare it"
+            continue
+        fi
+        if cmp -s "$(system_root)/$rel" "$dest"; then
+            matched=$((matched + 1))
+            continue
+        fi
+        doctor_note "$dest differs from the repository; othala system backs it up and replaces it"
+    done < <(system_files)
+    if [ "$seen" -gt 0 ] && [ "$matched" -eq "$seen" ]; then
+        doctor_ok "$seen system file(s) match the repository"
+    fi
+
+    # No greeter means no way into a session except a TTY, which is a warning
+    # rather than a problem only because a TTY is still a way in.
+    if ! ensure_cmd systemctl; then
+        return 0
+    fi
+    if [ -z "$(systemctl list-unit-files --no-legend greetd.service 2>/dev/null)" ]; then
+        doctor_note "greetd is not installed; nothing presents a login prompt at boot"
+    elif [ "$(systemctl is-enabled greetd.service 2>/dev/null)" = enabled ]; then
+        doctor_ok "greetd.service is enabled"
+    else
+        doctor_note "greetd.service is not enabled; boot lands on a TTY (othala system)"
+    fi
+}
+
 doctor_check_state() {
     if [ -f "$OTHALA_CONFIG_DIR/local.toml" ]; then
         doctor_ok "machine config at $OTHALA_CONFIG_DIR/local.toml"
@@ -253,6 +294,7 @@ cmd_doctor() {
     doctor_check_look
     doctor_check_assets
     doctor_check_shell
+    doctor_check_system
     doctor_check_state
 
     if [ "$doctor_errors" -gt 0 ]; then
