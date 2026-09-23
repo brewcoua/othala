@@ -1,0 +1,169 @@
+# Hyprland
+
+Hyprland configures in **Lua** as of 0.56, which is what Arch ships. `hyprland.lua` is the entry
+point and `conf.d/*.lua` carries the rest. Nothing in either sets a colour, a gap, a radius or a
+font — that is the look's half ([`10-looks.md`](10-looks.md)).
+
+## Load order
+
+`hyprland.lua` loads four things, and the order is load-bearing:
+
+1. **the `othala` table**, naming every command the binds run: `terminal`, `menu`, `lock`,
+   `screenshot`, `session`, `notifications`, `switcher`, and the six media-key commands.
+   `session`, `notifications` and `switcher` are empty by default, and the binds that use them
+   are registered only when a backend fills them in — there is no standalone session menu to
+   fall back to;
+2. **`generated/hypr-shell.lua`**, the shell backend, which may replace those names. It comes
+   before the binds because `hl.bind` captures a command when the bind is registered, so a later
+   change would not reach a bind already made;
+3. **`conf.d/*`**, then **`~/.config/hypr/local.lua`** for this machine's monitors and keyboard,
+   which othala never writes;
+4. **`generated/hypr-look.lua`**, the appearance, last so that it wins.
+
+Both generated files load with `pcall(require, …)`, which makes their absence a no-op rather
+than a config error. Paths carry the `.lua` suffix while wildcards do not, matching Hyprland's
+own require tests. Each `require` is its own Lua scope, so an error in one file does not take
+the session down with it.
+
+```
+stow/hypr/.config/hypr/
+├── hyprland.lua        # the othala table, then the load order above
+└── conf.d/
+    ├── 10-env.lua        environment for every process Hyprland starts
+    ├── 20-monitors.lua   a fallback layout, and a pointer at local.lua
+    ├── 30-input.lua      keyboard, pointer, touchpad, gestures
+    ├── 35-behaviour.lua  tiling behaviour, focus, animations' timing
+    ├── 40-binds.lua      every keybind
+    ├── 50-rules.lua      window rules
+    └── 60-autostart.lua  what starts with the session
+```
+
+## Keybinds
+
+`SUPER` throughout, carried over from the Sway configuration this replaces: vim directions,
+workspaces 1 to 10, a scratchpad and a resize mode.
+
+### Programs
+
+| Bind | Action |
+|---|---|
+| `SUPER + SHIFT + Return` | Terminal (`foot`) |
+| `SUPER + Return` | Launcher — the backend's, or `fuzzel` |
+| `SUPER + escape` | Lock — the backend's, or `hyprlock` |
+| `SUPER + n` | Screenshot a region to the clipboard (`grim` + `slurp` + `wl-copy`) |
+| `SUPER + o` | The look switcher. Registered only when a backend provides one |
+| `SUPER + SHIFT + n` | Notification centre. Backend only |
+
+### Session
+
+| Bind | Action |
+|---|---|
+| `SUPER + q` | Close the window |
+| `SUPER + SHIFT + c` | Reload the Hyprland configuration |
+| `SUPER + SHIFT + e` | The backend's session menu; without one, log out directly |
+
+### Focus and movement
+
+| Bind | Action |
+|---|---|
+| `SUPER + h/j/k/l` or arrows | Focus left/down/up/right |
+| `SUPER + SHIFT + h/j/k/l` or arrows | Move the window that way |
+| `SUPER + 1`…`0` | Focus workspace 1 to 10 |
+| `SUPER + SHIFT + 1`…`0` | Move the window to that workspace |
+| `SUPER + tab` / `SUPER + SHIFT + tab` | Next / previous existing workspace |
+| `SUPER + scroll` | Next / previous existing workspace |
+
+### Layout
+
+| Bind | Action |
+|---|---|
+| `SUPER + f` | Toggle fullscreen |
+| `SUPER + SHIFT + space` | Toggle floating |
+| `SUPER + space` | Cycle to the next window |
+| `SUPER + e` | Toggle the split direction |
+| `SUPER + p` | Toggle pseudo-tiling |
+| `SUPER + c` | Centre the window |
+| `SUPER + w` | Toggle a group — what Sway called a tabbed container |
+| `SUPER + [` / `SUPER + ]` | Previous / next window in the group |
+| `SUPER + r` | Resize submap: `hjkl` or arrows in 40px steps, `escape` or `Return` to leave |
+| `SUPER + left drag` | Move the window |
+| `SUPER + right drag` | Resize the window |
+
+### Scratchpad
+
+| Bind | Action |
+|---|---|
+| `SUPER + t` | Toggle the `scratch` special workspace |
+| `SUPER + SHIFT + t` | Send the window to it |
+
+### Media
+
+Volume, mic, brightness and playback, all bound `locked = true` so they work on the lock screen.
+The first six route through the `othala` table, so a backend can send them through its own OSD
+rather than straight to `wpctl`; playback goes to `playerctl` directly.
+
+## Monitors
+
+`20-monitors.lua` holds a fallback — every output at its preferred mode, auto-placed — and
+nothing else. **The real layout belongs in `~/.config/hypr/local.lua`**, which othala neither
+writes nor tracks:
+
+```lua
+hl.monitor({ name = "eDP-1",  mode = "2880x1800@120", position = "0x0",    scale = 1.5 })
+hl.monitor({ name = "DP-3",   mode = "3440x1440@100", position = "1920x0", scale = 1 })
+hl.monitor({ name = "*",      mode = "preferred",     position = "auto",   scale = 1 })
+```
+
+`hyprctl monitors` prints the names and available modes. A monitor layout is a machine fact, not
+a configuration choice, which is why it is the one thing deliberately left outside the
+repository — the same reasoning that keeps it out of `local.toml`.
+
+The keyboard layout is the other machine fact: `30-input.lua` sets `kb_layout = "us"`, and a
+machine with a different keyboard overrides it in `local.lua`.
+
+## Input
+
+Repeat at 400ms/30Hz, numlock on, `follow_mouse = 1`. The touchpad taps to click (one finger
+left, two right, three middle), disables while typing, and scrolls at half the default speed —
+the default sends a workspace flying. Three fingers sideways switches workspace.
+
+## Window rules
+
+Appearance rules — opacity, rounding — belong to the look, not here. What is here is behaviour:
+
+| Rule | Why |
+|---|---|
+| Suppress `maximize` on everything | Applications that maximise themselves are a nuisance under a tiling compositor |
+| No focus for empty XWayland windows | Dragging from an XWayland window spawns an unmapped helper that steals focus; upstream's fix, verbatim |
+| Float and centre pavucontrol, the polkit agent, portal pickers | Dialogs that are the wrong shape tiled |
+| Float the screen-sharing indicator, no initial focus | It is a strip, not a window |
+| Idle-inhibit browsers in fullscreen | A fullscreen video should not let the screen lock |
+
+## Environment
+
+`10-env.lua` sets what every process Hyprland starts inherits: cursor size, `QT_QPA_PLATFORM`
+Wayland-first, `QT_QPA_PLATFORMTHEME=qt6ct` (which is what makes the Qt emitter's palette take
+effect), `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, and
+`_JAVA_AWT_WM_NONREPARENTING` so Java windows are not blank.
+
+`QT_QPA_PLATFORMTHEME` names exactly one plugin and a Qt 5 application cannot load a Qt 6 one,
+so Qt 5 applications keep the system default unless launched with `QT_QPA_PLATFORMTHEME=qt5ct`.
+Their palette is generated regardless.
+
+## What the look controls
+
+`generated/hypr-look.lua` is written by `emit/hypr.sh` on every look switch and sets:
+`general:gaps_in`/`gaps_out` from `shape.gap`, `general:border_size` from `shape.border`,
+`decoration:rounding` from `shape.radius`, `decoration:blur:enabled` from `shape.blur`,
+`decoration:active_opacity`/`inactive_opacity` from `shape.opacity`, and the active and inactive
+border colours from the `border_active` and `border` roles.
+
+Editing any of those in `conf.d/` would be overwritten on the next look switch, and
+`.ci/check-colours.sh` fails on a colour literal in a tracked config before that can happen.
+
+## Migration from Sway
+
+Mod4, vim-direction focus and move, workspaces 1 to 10, the scratchpad (a special workspace
+under Hyprland) and the resize mode (a submap) all carry over unchanged. Sway's tabbed and
+stacking layouts become Hyprland groups. `focus mode_toggle` has no equivalent and is dropped —
+`SUPER + space` cycles instead. The full table is in [`99-migration.md`](99-migration.md).

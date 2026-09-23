@@ -1,0 +1,37 @@
+# The gate is .pre-commit-config.yaml, and it runs before a commit on the
+# machine that made it (SPECS.md §12.1). This pipeline is the same hooks on a
+# runner: a second opinion from a clean Arch container, not the thing that
+# decides whether the work is good. `.ci/check.sh` is the entry point here for
+# the same reason it is by hand — the hooks git runs and the hooks CI runs
+# cannot be allowed to disagree.
+#
+# What the container cannot do is called out where it happens: matugen is in
+# the AUR and this image has no AUR, so the one look that matches its colours
+# to a wallpaper is skipped, loudly, by .ci/render-looks.sh.
+
+stages:
+  - check
+
+checks:
+  stage: check
+  image: archlinux:base-devel
+  variables:
+    # Keep pre-commit's hook environments in the project directory so the
+    # cache below can carry them between pipelines. Building them from source
+    # every run is most of the wall clock.
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+  cache:
+    key:
+      files:
+        - .pre-commit-config.yaml
+    paths:
+      - .cache/pre-commit
+  before_script:
+    # jq, zsh, lua and libxml2 are what the repository's own checks call;
+    # qt6-declarative supplies qmllint, which otherwise skips; starship is
+    # optional and lets render-looks verify the generated configuration.
+    # uv provides pre-commit without a virtualenv dance.
+    - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 qt6-declarative starship uv
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+  script:
+    - .ci/check.sh --show-diff-on-failure

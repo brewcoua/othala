@@ -86,6 +86,21 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: categories-consistent
+        name: every application is in exactly one SPECS.md 2.2 category
+        description: A generated app with a stow package is an emitter writing through a symlink.
+        entry: .ci/check-categories.sh
+        language: script
+        pass_filenames: false
+        files: ^(SPECS\.md|stow/)
+
+      - id: markdown-links
+        name: relative links point at files that exist
+        entry: .ci/check-links.sh
+        language: script
+        pass_filenames: false
+        files: \.md$
+
       - id: looks-consistent
         name: schemes, looks and wallpaper manifest agree
         entry: .ci/check-looks.sh
