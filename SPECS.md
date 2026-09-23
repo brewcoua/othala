@@ -335,14 +335,37 @@ runtime (`emit_color`, `emit_shape`, `emit_font`, `emit_header`, atomic writes, 
 so an emitter is three functions and a `emit_run "$@"`. A reload hook must succeed when the
 application is not running: a look switch cannot fail because nothing was listening.
 
-### 3.6 Checklists
+### 3.6 The library
+
+Four looks ship, chosen to span the axes the schema exposes rather than to be four variations on
+one idea. A fifth should earn its place the same way: by being the first look to demonstrate
+something.
+
+| Look | Scheme | Colours from | Shape | Bar |
+|---|---|---|---|---|
+| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
+| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
+| `aurora` | `nocturne-dark` | **the wallpaper** (matugen) | radius 18, gap 6, border 3, blurred | bottom, comfortable, dock |
+| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
+
+Between them they cover both variants, both colour sources (§3.3), both bar edges, both
+densities, radii from nearly square to fully rounded, and two UI typefaces — so a change to the
+engine that breaks one of those paths breaks a look somebody would notice, and
+`.ci/render-looks.sh` renders every one of them on every commit.
+
+`aurora` is the one that reaches for matugen, which makes it the look that fails first when
+matugen is missing. That is deliberate: the other three are unaffected, and the switcher lists
+it as broken rather than refusing to open (§4.6).
+
+### 3.7 Checklists
 
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
 `othala look reapply`. Run the CI role check locally.
 
 **Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme, and set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
-exists in `assets/wallpapers.json`. Run `othala look use <name>`.
+exists in `assets/wallpapers.json`, and add the look to that entry's `looks`. Every font it
+names must be in `assets/fonts.json`. Run `othala look use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
 stowed config and a package under `stow/`. Write `emit/<app>.sh` with an output path and a
@@ -477,23 +500,61 @@ A shell that finds no catalogue at all builds one, once.
 ```
 
 Bootstrap downloads to `~/.local/share/othala/wallpapers/`, verifies every `sha256`, and skips
-files already present and matching. A checksum mismatch is a hard failure, not a warning.
+files already present and matching. A checksum mismatch is a hard failure, not a warning: it
+means the file at the other end is not the file the manifest describes, and deciding which of
+the two is right is a person's job.
 
-The existing collection in `~/Pictures/Wallpapers` is 23 files, all wallhaven, which is why the
-manifest is keyed by wallhaven id. To seed the manifest from those files, compute each
-`sha256sum` locally rather than trusting the remote.
+The manifest covers the whole collection — all 23 files, every one a wallhaven id, which is why
+it is keyed that way. `looks` is the reverse index: the looks that name this wallpaper, empty
+for one that is only ever picked from the switcher's Wallpapers tab. The checksums were computed
+from the local files rather than taken from the remote, which is also how a new entry is added:
+drop the file in, hash it, record the URL it came from.
+
+A wallpaper the manifest describes but the machine does not have is a warning, not a failure.
+The look still resolves and its colours still apply; only the image is missing. What the
+switcher offers, though, is narrower: it lists the wallpapers actually on this machine, because
+it must never show something it cannot apply instantly (§4.5).
 
 ### 5.2 Fonts
 
-`assets/fonts.json` lists the union of every look's font stack, so no look can render with
-fallback glyphs. Prefer Arch packages; fall back to the release-archive flow the previous
-repository used for Nerd Fonts (download, unzip into `~/.local/share/fonts`, `fc-cache`).
+`assets/fonts.json` lists the union of every look's font stack, keyed by the family name as a
+look writes it, so no look can render with fallback glyphs:
+
+```jsonc
+{
+  "Rubik": { "source": "aur", "package": "ttf-rubik-vf", "used_for": "ui" }
+}
+```
+
+Fonts are installed as packages, not fetched: `othala bootstrap` installs them long before it
+applies a look. So the manifest records where a family comes from, and the check that matters is
+whether fontconfig can see it — not whether a package is recorded as installed. Every font in
+use is packaged for Arch today; the release-archive flow the previous repository used for Nerd
+Fonts (download, unzip into `~/.local/share/fonts`, `fc-cache`) is the documented fallback for a
+family that is not, and is deliberately not implemented until one is.
+
+A font a look names and the manifest does not list is a check failure (§12.2), because the
+symptom on a fresh machine is a look quietly rendering in the wrong face. `used_for` is checked
+against the slot a look actually puts the family in, since swapping `ui` and `mono` is a typo
+that yields a valid config and an unreadable terminal.
 
 ### 5.3 Command
 
-`othala assets fetch [--verify] [--prune]`. Standalone, re-runnable, and called by
-`othala bootstrap`. `--prune` removes local files with no manifest entry; it warns and requires
-confirmation, since it deletes data.
+| Command | Contract |
+|---|---|
+| `othala assets fetch [id…]` | Download what is missing, verify every checksum, report the fonts. Defaults to the whole manifest. Re-runnable; called by `othala bootstrap`. |
+| `othala assets verify [id…]` | Change nothing. Report what is missing, corrupt or unrenderable. Non-zero exit on problems. |
+| `othala assets prune [--yes]` | Delete local wallpapers no manifest entry describes, and thumbnails whose wallpaper is gone. |
+
+A download lands in a `.part` file and is moved into place only once its checksum matches, so an
+interrupted fetch leaves nothing that looks installed. A local file that is present but does not
+match is never silently replaced — `fetch` stops and says so.
+
+`prune` deletes data that may exist nowhere else, so it lists every file first and asks. With no
+terminal to ask it refuses rather than assuming; `--yes` is how a script means it.
+
+This is the one command allowed to reach the network. Everything else — resolving a look,
+applying one, opening the switcher — works offline, by construction (§1, §4.5).
 
 ## 6. Shell backends
 
@@ -592,7 +653,7 @@ consume the same emitters, and adding it must require no edit to `stow/hypr/`, `
 | `othala look set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala look unset <key>…` | Drop overrides, then apply. `--all` drops every one. |
 | `othala look index` | Rebuild the switcher's catalogue (§4.6). |
-| `othala assets fetch\|verify\|prune` | §5.3. |
+| `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala sync [pkg\|plugins\|all]` | Reconcile declared against installed. |
 | `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
@@ -832,7 +893,7 @@ symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
 | `.ci/check-lua.sh` | Lua parses. Hyprland and Neovim only report a syntax error when the session or the editor next starts, which is the worst possible moment |
 | `.ci/check-qml.sh` | QML parses. A backend that will not parse is a session with no bar, no launcher and no way to lock. Syntax only: qmllint cannot resolve Quickshell's modules, so its semantic warnings are all false and are filtered out. Skips loudly when qmllint is absent |
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
-| `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme and a wallpaper that exist; the manifest and the looks agree about each other |
+| `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme, a wallpaper and fonts that exist; the manifest and the looks agree about each other |
 | `.ci/render-looks.sh` | Every emitter renders every look, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
 
 `.ci/render-looks.sh` is the smoke test this section used to describe. It checks that every
@@ -842,9 +903,8 @@ configuration. A look that matches its colours to a wallpaper is skipped, loudly
 or the wallpaper file is absent.
 
 Still missing, and owed by phase 8: a GitLab pipeline running `pre-commit run --all-files`, a
-markdown link check, a check that every application in §2.2 appears in exactly one category,
-and a check that every font a look names exists in `assets/fonts.json`, which does not exist
-yet.
+markdown link check, and a check that every application in §2.2 appears in exactly one
+category.
 
 ## 13. Roadmap
 
@@ -857,7 +917,7 @@ Each phase has an explicit completion condition.
 | 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
 | 4. Switcher | A look change from inside the shell repaints without a restart | done |
-| 5. Look library | Three or four complete looks over the existing wallpaper collection | |
+| 5. Look library | Three or four complete looks over the existing wallpaper collection | done |
 | 6. Browser, GTK, Qt | Application chrome follows the active look | |
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | |

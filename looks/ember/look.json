@@ -1,0 +1,24 @@
+{
+  "name": "Ember",
+  "scheme": "ember-dark",
+  "match_wallpaper": false,
+  "wallpaper": "wallhaven-ml96zk",
+  "shape": {
+    "radius": 4,
+    "gap": 4,
+    "border": 1,
+    "blur": true,
+    "opacity": 0.86
+  },
+  "layout": {
+    "bar": "bottom",
+    "density": "compact",
+    "dock": false,
+    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer", "tray", "audio", "battery", "look", "notifications", "clock"]
+  },
+  "fonts": {
+    "ui": "Inter",
+    "mono": "MesloLGS Nerd Font Mono",
+    "size": 12
+  }
+}

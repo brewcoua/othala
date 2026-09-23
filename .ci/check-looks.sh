@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Validate the data the look engine reads: every scheme resolves, every look
-# names a scheme and a wallpaper that exist, and the wallpaper manifest and
-# the looks agree about each other.
+# names a scheme, a wallpaper and fonts that exist, and the wallpaper manifest
+# and the looks agree about each other.
 #
 # The scheme check calls the engine's own resolver rather than a copy of it,
 # so this cannot drift from what `othala look use` will accept.
@@ -15,6 +15,8 @@ export OTHALA_ROOT
 . "$OTHALA_ROOT/lib/common.sh"
 # shellcheck source=lib/look.sh
 . "$OTHALA_ROOT/lib/look.sh"
+# shellcheck source=lib/assets.sh
+. "$OTHALA_ROOT/lib/assets.sh"
 
 require_cmd jq
 
@@ -100,9 +102,20 @@ check_manifest() {
     done < <(jq -r 'to_entries[] | .key as $id | (.value.looks // [])[] | "\($id)\t\(.)"' "$manifest")
 }
 
+# A font a look names but assets/fonts.json does not list is a look that
+# renders in a fallback face on a fresh machine, with nothing to say why.
+check_fonts() {
+    local problem
+    while IFS= read -r problem; do
+        [ -n "$problem" ] || continue
+        fail "font $problem"
+    done < <(assets_fonts_declared)
+}
+
 check_schemes
 check_looks
 check_manifest
+check_fonts
 
 if [ "$failures" -gt 0 ]; then
     log_error "$failures problem(s) in looks, schemes or the wallpaper manifest"

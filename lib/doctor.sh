@@ -149,6 +149,41 @@ doctor_check_look() {
     return 0
 }
 
+# Wallpapers and fonts (SPECS.md §5). Sizes rather than checksums: doctor is
+# run often and hashing the whole collection costs half a second every time.
+# `othala assets verify` is the thorough one, and this points at it.
+doctor_check_assets() {
+    local id file want missing=0 wrong=0 fonts=0 family package
+    while IFS= read -r id; do
+        [ -n "$id" ] || continue
+        if ! file="$(wallpaper_path "$id")"; then
+            missing=$((missing + 1))
+            continue
+        fi
+        want="$(jq -r --arg id "$id" '.[$id].bytes' "$(wallpaper_manifest)")"
+        [ "$(stat -c %s "$file")" = "$want" ] || wrong=$((wrong + 1))
+    done < <(jq -r 'keys[]' "$(wallpaper_manifest)")
+
+    if [ "$wrong" -gt 0 ]; then
+        doctor_problem "$wrong wallpaper(s) are not the size the manifest records; run othala assets verify"
+    elif [ "$missing" -gt 0 ]; then
+        doctor_note "$missing wallpaper(s) are not installed; run othala assets fetch"
+    else
+        doctor_ok "every wallpaper in the manifest is installed"
+    fi
+
+    if ensure_cmd fc-list; then
+        while IFS=$'\t' read -r family package; do
+            [ -n "$family" ] || continue
+            fc-list -q "$family" 2>/dev/null && continue
+            doctor_note "font $family is missing; install $package"
+            fonts=$((fonts + 1))
+        done < <(jq -r 'to_entries[] | "\(.key)\t\(.value.package)"' "$(assets_fonts_manifest)")
+        [ "$fonts" -eq 0 ] && doctor_ok "every font the looks name is installed"
+    fi
+    return 0
+}
+
 # The shell backend: is one installed, are its links in place, is it running,
 # and is anything it replaces running alongside it?
 doctor_check_shell() {
@@ -211,6 +246,7 @@ cmd_doctor() {
     doctor_check_links
     doctor_check_installer_damage
     doctor_check_look
+    doctor_check_assets
     doctor_check_shell
     doctor_check_state
 
