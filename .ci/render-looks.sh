@@ -23,6 +23,18 @@ sandbox="$(mktemp -d "${TMPDIR:-/tmp}/othala-render.XXXXXX")"
 trap 'rm -rf "$sandbox"' EXIT
 
 mkdir -p "$sandbox/.local/share/othala" "$sandbox/run" "$sandbox/tmux"
+
+# emit/librewolf.sh writes into every profile profiles.ini names, and does
+# nothing at all when there is none. A sandbox profile is what makes the
+# emitter run here rather than quietly render zero files.
+mkdir -p "$sandbox/.librewolf/othala.default"
+cat >"$sandbox/.librewolf/profiles.ini" <<'INI'
+[Profile0]
+Name=default
+IsRelative=1
+Path=othala.default
+Default=1
+INI
 if [ -d "$real_wallpapers" ]; then
     ln -s "$real_wallpapers" "$sandbox/.local/share/othala/wallpapers"
 fi
@@ -89,6 +101,33 @@ for look_file in "$OTHALA_ROOT"/looks/*/look.json; do
     check_output "$look" "$generated/hypr-look.lua" "Hyprland fragment"
     check_output "$look" "$generated/starship.toml" "starship configuration"
     check_output "$look" "$sandbox/.config/hypr/hyprpaper.conf" "hyprpaper configuration"
+
+    for version in 3 4; do
+        check_output "$look" "$sandbox/.config/gtk-$version.0/settings.ini" "GTK $version settings"
+        check_output "$look" "$sandbox/.config/gtk-$version.0/gtk.css" "GTK $version stylesheet"
+    done
+
+    # The Qt palette is positional: twenty colours in QPalette::ColorRole
+    # order, with nothing in the file to say which is which. A line of the
+    # wrong length recolours widgets at random rather than failing.
+    for version in 5 6; do
+        check_output "$look" "$sandbox/.config/qt${version}ct/qt${version}ct.conf" "qt${version}ct configuration"
+        palette="$sandbox/.config/qt${version}ct/colors/othala.conf"
+        check_output "$look" "$palette" "qt${version}ct palette" && {
+            while IFS= read -r line; do
+                count="$(printf '%s' "${line#*=}" | tr ',' '\n' | grep -c '^#[0-9a-f]\{8\}$' || true)"
+                [ "$count" = 20 ] || fail "$look: qt${version}ct ${line%%=*} has $count colours, expected 20"
+            done < <(grep -E '^(active|inactive|disabled)_colors=' "$palette")
+        }
+    done
+
+    chrome="$sandbox/.librewolf/othala.default/chrome/userChrome.css"
+    check_output "$look" "$chrome" "LibreWolf stylesheet" && {
+        roles="$(grep -cE '^  --othala-[a-z0-9-]+: #' "$chrome" || true)"
+        [ "$roles" = 34 ] || fail "$look: LibreWolf stylesheet has $roles colours, expected 34"
+        grep -q "^@import url(\"file://$sandbox/.librewolf/chrome.css\");$" "$chrome" ||
+            fail "$look: LibreWolf stylesheet does not import the hand-written chrome.css"
+    }
 
     "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/look.lua" "$generated/hypr-look.lua" ||
         fail "$look: a generated Lua fragment does not parse"

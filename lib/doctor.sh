@@ -129,11 +129,16 @@ doctor_check_look() {
 
     while IFS= read -r emitter; do
         [ -n "$emitter" ] || continue
-        output="$("$emitter" output)"
-        if [ ! -r "$output" ]; then
-            doctor_problem "$(basename "$emitter" .sh): $output is missing; run othala look reapply"
-            missing=$((missing + 1))
-        fi
+        # An emitter may own several files, one per line (lib/emit.sh), and
+        # may own none: emit/librewolf.sh has nothing to write until the
+        # browser has created a profile.
+        while IFS= read -r output || [ -n "$output" ]; do
+            [ -n "$output" ] || continue
+            if [ ! -r "$output" ]; then
+                doctor_problem "$(basename "$emitter" .sh): $output is missing; run othala look reapply"
+                missing=$((missing + 1))
+            fi
+        done < <("$emitter" output)
     done < <(look_emitters)
     [ "$missing" -eq 0 ] && doctor_ok "every look fragment is present"
 

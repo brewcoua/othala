@@ -7,6 +7,12 @@
 #   emit_render   write the file's contents to stdout
 #   emit_reload   make the running application pick the file up, or do nothing
 #
+# An emitter may own more than one file — GTK wants a settings.ini and a
+# gtk.css, Qt wants a configuration and a palette — by printing one path per
+# line from emit_output. emit_render is then called once per path, with the
+# path as its first argument, and renders whichever file it was asked for.
+# A single-file emitter ignores the argument and nothing changes for it.
+#
 # An emitter is a normal script: `emit/foot.sh emit` renders against the
 # current state, `emit/foot.sh output` prints its path, `emit/foot.sh reload`
 # fires the hook alone. SPECS.md §3.5.
@@ -98,13 +104,19 @@ emit_run() {
     emit)
         require_cmd jq
         emit_load "${1:-}"
-        tmp="$(mktemp "${TMPDIR:-/tmp}/othala-emit.XXXXXX")"
-        if emit_render >"$tmp"; then
-            emit_commit "$tmp" "$(emit_output)"
-        else
-            rm -f "$tmp"
-            die "$(basename "$0"): render failed"
-        fi
+        local dest
+        # `|| [ -n "$dest" ]` catches the last path when emit_output ends
+        # without a newline, which every single-file emitter does.
+        while IFS= read -r dest || [ -n "$dest" ]; do
+            [ -n "$dest" ] || continue
+            tmp="$(mktemp "${TMPDIR:-/tmp}/othala-emit.XXXXXX")"
+            if emit_render "$dest" >"$tmp"; then
+                emit_commit "$tmp" "$dest"
+            else
+                rm -f "$tmp"
+                die "$(basename "$0"): render failed for $dest"
+            fi
+        done < <(emit_output)
         ;;
     reload)
         emit_load "${1:-}"
