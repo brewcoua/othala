@@ -6,6 +6,7 @@
     "fnm",
     "go",
     "gopls",
+    "lua",
     "lua-language-server",
     "nodejs",
     "npm",
@@ -16,6 +17,7 @@
     "svelte-language-server",
     "taplo-cli",
     "typescript-language-server",
+    "uv",
     "yaml-language-server"
   ],
   "aur": []

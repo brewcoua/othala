@@ -1,0 +1,93 @@
+# Static checks, run on this machine rather than in CI: Codeberg's runners are
+# thin, and a check that only runs after a push is a check that runs too late.
+#
+# Setup, once per checkout:
+#
+#     uv tool install pre-commit     # puts pre-commit on PATH for git hooks
+#     pre-commit install             # installs the pre-commit and pre-push hooks
+#
+# Everything at once, without installing anything: .ci/check.sh
+#
+# The hooks that come from other repositories are pinned by revision and are
+# pure Python, so pre-commit builds their environments without a toolchain.
+
+default_install_hook_types: [pre-commit, pre-push]
+minimum_pre_commit_version: "4.0.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # Nothing large belongs here: wallpapers are fetched, never committed.
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-merge-conflict
+      # bin/oth and the othala package are symlinks; a broken one would link
+      # a dead path into $HOME on the next othala link.
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        # -x follows sourced files, which is how lib/*.sh is written.
+        args: [-x]
+        # shellcheck has no zsh mode: see the zsh-syntax hook below.
+        exclude_types: [zsh]
+
+  - repo: https://github.com/maxwinterstein/shfmt-py
+    rev: v4.2.0
+    hooks:
+      - id: shfmt
+        # Four spaces, matching the scripts ported from the previous repo.
+        args: [-i, "4", -w]
+        # shfmt formats zsh as bash and mangles (( $+commands[x] )).
+        exclude_types: [zsh, csh, tcsh]
+
+  - repo: local
+    hooks:
+      - id: lua-syntax
+        name: lua syntax
+        description: Hyprland and Neovim only find a syntax error on the next start.
+        entry: .ci/check-lua.sh
+        language: script
+        files: \.lua$
+
+      - id: zsh-syntax
+        name: zsh syntax
+        description: shellcheck and shfmt skip zsh, so zsh -n stands in for them.
+        entry: .ci/check-zsh.sh
+        language: script
+        types: [zsh]
+
+      - id: no-colour-literals
+        name: no colour literals in tracked configuration
+        description: Appearance is generated and included, never hand-written (SPECS.md §1).
+        entry: .ci/check-colours.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: looks-consistent
+        name: schemes, looks and wallpaper manifest agree
+        entry: .ci/check-looks.sh
+        language: script
+        pass_filenames: false
+        files: ^(looks|schemes|assets|lib)/
+
+      - id: render-looks
+        name: every emitter renders every look
+        entry: .ci/render-looks.sh
+        language: script
+        pass_filenames: false
+        files: ^(looks|schemes|assets|emit|lib|stow/starship)/

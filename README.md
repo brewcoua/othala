@@ -53,6 +53,12 @@ applies to the next window. Three looks ship today, one of which derives its pal
 wallpaper with matugen. Until a look is applied, everything falls back to the terminal's own
 colours.
 
+Static checks run before a commit rather than in CI: `uv tool install pre-commit && pre-commit
+install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover shellcheck,
+shfmt, zsh and Lua syntax, and three rules this repository lives by: no colour literal in a
+tracked config, schemes and looks that agree with the wallpaper manifest, and every emitter
+rendering every look.
+
 ## Quick start
 
 Once implemented, on a freshly installed Arch system:

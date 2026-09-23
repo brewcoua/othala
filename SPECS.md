@@ -77,7 +77,8 @@ othala/
 │   └── astral/{profile.json,stow/…,qml/{shell.qml,modules/,services/,components/}}
 ├── packages/*.json
 ├── docs/
-└── .ci/
+├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
+└── .ci/                     # check.sh plus one script per repository-specific check
 ```
 
 `lib/common.sh` is a port of the helper block at
@@ -656,20 +657,53 @@ piped to `sh`, `$0` is `sh` rather than a path;
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |
 
-## 12. Conventions and CI
+## 12. Conventions and checks
 
 Shell: `set -eu`, shellcheck clean (`shellcheck -x`), `shfmt -i 4` formatted, functions over
-inline blocks.
+inline blocks. zsh is exempt from both, because shellcheck has no zsh mode and shfmt formats
+zsh as though it were bash, mangling constructs like `(( $+commands[x] ))`; `zsh -n` stands in
+for them.
 Naming: kebab-case files, `lower_snake` bash functions, `OTHALA_*` environment prefix.
 Commits: conventional-commit prefixes, matching the existing `init:` style.
 
-CI runs shellcheck, shfmt, a markdown link check, and a container smoke test that renders
-**every emitter against every look**. The smoke test fails on:
+### 12.1 Running the checks
 
-- a scheme missing a role in the §3.2 vocabulary;
-- a look referencing a font absent from `assets/fonts.json`;
-- a look referencing a wallpaper id absent from `assets/wallpapers.json`;
-- an application appearing in more than one category in §2.2, or in none.
+`.pre-commit-config.yaml` is the gate and `.ci/check.sh` runs it over every file. The checks
+run before a commit rather than after a push: Codeberg's CI is thin, and a check that only
+runs once the work is published is a check that runs too late.
+
+```sh
+uv tool install pre-commit   # git hooks need pre-commit on PATH, so install it
+pre-commit install           # installs both the pre-commit and pre-push hooks
+.ci/check.sh                 # everything, over every file, at any time
+```
+
+`.ci/check.sh` falls back to `uvx pre-commit` when pre-commit is not installed, so a fresh
+checkout can be checked with nothing but `uv` present.
+
+Hooks from other repositories are pinned by revision and are pure Python, so pre-commit builds
+their environments without a toolchain: whitespace and JSON hygiene, broken and destroyed
+symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
+
+### 12.2 The repository's own checks
+
+| Script | What it protects |
+|---|---|
+| `.ci/check-zsh.sh` | zsh parses, since shellcheck and shfmt cannot read it |
+| `.ci/check-lua.sh` | Lua parses. Hyprland and Neovim only report a syntax error when the session or the editor next starts, which is the worst possible moment |
+| `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
+| `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme and a wallpaper that exist; the manifest and the looks agree about each other |
+| `.ci/render-looks.sh` | Every emitter renders every look, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
+
+`.ci/render-looks.sh` is the smoke test this section used to describe. It checks that every
+fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
+Neovim receives all 34 roles, that both Lua fragments parse and that starship accepts the
+configuration. A look that matches its colours to a wallpaper is skipped, loudly, when matugen
+or the wallpaper file is absent.
+
+Still missing, and owed by phase 8: a markdown link check, a check that every application in
+§2.2 appears in exactly one category, and a check that every font a look names exists in
+`assets/fonts.json`, which does not exist yet.
 
 ## 13. Roadmap
 
