@@ -1,0 +1,63 @@
+{
+  "name": "astral",
+  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, lock screen and session menu.",
+
+  "components": [
+    "bar",
+    "launcher",
+    "notifications",
+    "osd",
+    "lock",
+    "session"
+  ],
+
+  "packages": [
+    "shell-astral"
+  ],
+
+  "stow": [
+    "astral"
+  ],
+
+  "start": "qs -c astral -d -n",
+  "stop": "qs kill -c astral",
+  "reload": "qs kill -c astral && qs -c astral -d -n",
+
+  "programs": {
+    "menu": "qs ipc call -c astral launcher toggle",
+    "lock": "qs ipc call -c astral lock lock",
+    "session": "qs ipc call -c astral session toggle",
+    "notifications": "qs ipc call -c astral notifications toggle",
+    "volume_up": "qs ipc call -c astral audio raise",
+    "volume_down": "qs ipc call -c astral audio lower",
+    "mute": "qs ipc call -c astral audio mute",
+    "mic_mute": "qs ipc call -c astral audio micMute",
+    "brightness_up": "qs ipc call -c astral brightness raise",
+    "brightness_down": "qs ipc call -c astral brightness lower"
+  },
+
+  "layer_rules": [
+    {
+      "name": "astral",
+      "match": "^astral-",
+      "effects": {
+        "blur": true,
+        "ignore_alpha": 0.4
+      }
+    },
+    {
+      "name": "astral-above-lock",
+      "match": "^astral-osd$",
+      "effects": {
+        "above_lock": 1
+      }
+    }
+  ],
+
+  "replaces": [
+    "fuzzel",
+    "hyprlock",
+    "mako",
+    "waybar"
+  ]
+}
