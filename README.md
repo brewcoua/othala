@@ -5,12 +5,14 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: roadmap phase 7.** The CLI, the stow layer, the shell environment, the look engine,
-the Quickshell desktop, the switcher and the look library work: `SUPER + o` opens a gallery over
-four complete looks and the whole wallpaper collection, hovering one repaints the shell under the
-cursor, and clicking it repaints Hyprland, foot, tmux, Neovim and the prompt with it. GTK, Qt and
-LibreWolf follow the same click, so application windows match the desktop around them. The
-bootstrap does not exist yet.
+**Status: roadmap phase 8, the last one.** The CLI, the stow layer, the shell environment, the
+look engine, the Quickshell desktop, the switcher, the look library, the second shell backend and
+the documentation are all in place: `SUPER + o` opens a gallery over four complete looks and the
+whole wallpaper collection, hovering one repaints the shell under the cursor, and clicking it
+repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it. GTK, Qt and LibreWolf
+follow the same click, so application windows match the desktop around them. `install.sh` and
+`othala bootstrap` are specified and not written; [`docs/01-bootstrap.md`](docs/01-bootstrap.md)
+says so and gives the manual expansion that works today.
 [`SPECS.md`](SPECS.md) is the contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
@@ -84,11 +86,13 @@ the backend ships itself — adding it needed no change to `stow/hypr/`, `looks/
 `emit/`. It has no switcher, so a look changes from the terminal, which is the same path the
 CLI already had to support over ssh.
 
-Static checks run before a commit rather than in CI: `uv tool install pre-commit && pre-commit
-install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover shellcheck,
-shfmt, and zsh, Lua and QML syntax, plus three rules this repository lives by: no colour
-literal in a tracked config, schemes and looks that agree with the wallpaper manifest, and
-every emitter rendering every look.
+Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
+pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
+shellcheck, shfmt, and zsh, Lua and QML syntax, plus five rules this repository lives by: no
+colour literal in a tracked config, schemes and looks that agree with the wallpaper manifest,
+every emitter rendering every look, every application in exactly one of the three file
+categories, and no dead link in the documentation. `.gitlab-ci.yml` runs the same entry point in
+a clean Arch container — a second opinion, not the gate.
 
 ## Quick start
 
@@ -103,8 +107,20 @@ Getting to that point is documented in [`docs/00-arch-install.md`](docs/00-arch-
 
 ## Documentation
 
-- [`SPECS.md`](SPECS.md): architecture and the rules implementation must satisfy.
-- [`docs/`](docs/): installation, theming, per-component guides, maintenance, troubleshooting.
+[`SPECS.md`](SPECS.md) is the architecture and the rules an implementation must satisfy.
+[`docs/`](docs/) is how to use it:
+
+| | |
+|---|---|
+| [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot |
+| [01-bootstrap.md](docs/01-bootstrap.md) | What bootstrap does, and how to do it by hand today |
+| [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
+| [10-looks.md](docs/10-looks.md) | The look schema, the role vocabulary, adding a look or an emitter |
+| [11-switcher.md](docs/11-switcher.md) | The in-shell switcher, and where a click lands |
+| [12-shell-backends.md](docs/12-shell-backends.md) | Backend anatomy, switching, writing a new one |
+| [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) | Per-component guides |
+| [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
+| [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables |
 
 ## Predecessor
 

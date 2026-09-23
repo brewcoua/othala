@@ -1,0 +1,158 @@
+# Shell backends
+
+A backend is a whole shell implementation — bar, launcher, notifications, lock. This axis is the
+escape hatch from lock-in, and it changes rarely. It is not the switcher: a *look* changes what
+the desktop looks like, a *backend* changes what draws it.
+
+```sh
+othala shell list        # backends, marking the active one
+othala shell show        # what is active and what it provides
+othala shell use minimal
+othala shell restart
+othala shell stop
+```
+
+Two ship: `astral` (Quickshell, primary) and `minimal` (waybar, fuzzel, mako, hyprlock).
+
+## Anatomy
+
+```
+shells/<name>/
+├── profile.json     # what it is, what it needs, how to start it
+├── emit/            # optional: emitters only this backend needs
+└── stow/            # its own stow directory, one package per entry
+```
+
+The implementation lives *inside* the stow directory rather than beside it, so the files that
+run are the files in the checkout — for astral, `stow/astral/.config/quickshell/astral/`, which
+is what `qs -c astral` resolves to. Editing a QML file and restarting the shell needs no copy
+step.
+
+`profile.json`:
+
+| Key | Meaning |
+|---|---|
+| `name`, `description` | What `othala shell list` prints |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher it provides |
+| `packages` | `packages/<name>.json` manifests it needs |
+| `stow` | Its stow packages. Defaults to every directory in its `stow/` |
+| `start`, `stop`, `reload` | Shell commands. Best-effort: none of them may fail a switch |
+| `programs` | Entries for the `othala` table in `hyprland.lua`, replacing the defaults |
+| `layer_rules` | `hl.layer_rule` entries matching the backend's own layershell namespaces |
+| `replaces` | Applications that must not run alongside it |
+
+## Switching
+
+`othala shell use <name>`:
+
+1. `stow -D` over the old backend's packages — stow recorded exactly which links it created, so
+   the swap leaves no orphans;
+2. stows the new one's packages, through the same conflict pre-pass as `othala link`;
+3. regenerates `~/.local/state/othala/generated/hypr-shell.lua`;
+4. `hyprctl reload`, then runs the new backend's `start`.
+
+`hypr-shell.lua` is the **only** place Hyprland learns which shell is running, which keeps
+`hyprland.lua` and `conf.d/` backend-agnostic. It is written from `profile.json` and holds three
+things: the `othala` table overrides, the layer rules, and one `hl.on("hyprland.start", …)` that
+runs `start`. That handler does not displace the one in `conf.d/60-autostart.lua` — Hyprland
+keeps a vector of callbacks per event and runs all of them.
+
+It is written by `othala shell use`, not by an emitter, because it changes when the backend
+changes and emitters run on every look switch.
+
+Nothing in `stow/hypr/`, `looks/`, `schemes/` or `emit/` changes when the backend does. If a
+backend needs one of them edited, the abstraction has sprung a leak.
+
+## astral
+
+Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
+
+- **`services/`** — singletons, and the only things that talk to the outside world: `Look` (the
+  resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
+  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs`, `Session`, `Ui`
+  (what is currently open) and `Looks` (the catalogue, and the only place the shell runs the
+  CLI). No module reaches past them.
+- **`components/`** — `StyledText`, `Glyph`, `Surface`, `BarPill`, `Chip`, `Icons`.
+- **`modules/`** — `bar/` (one `PanelWindow` per monitor, contents from `layout.bar_modules`),
+  `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/`, `lock/`,
+  `session/`.
+
+A dashboard is the one component in the list astral does not have yet.
+
+Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime,
+through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
+is the only file that reads it, and nothing else in the shell names a colour, a radius or a
+font. Every window maps transparent and draws its own background: a surface that maps opaque can
+never become translucent afterwards, and the look has not been read when the first window
+appears.
+
+Hyprland reaches the shell over Quickshell's IPC:
+
+```sh
+qs ipc show -c astral                      # what it can call
+qs ipc call -c astral launcher toggle
+qs ipc call -c astral switcher toggle
+qs ipc call -c astral audio raise
+```
+
+Targets are `launcher`, `notifications`, `switcher`, `session`, `lock`, `audio` and
+`brightness`. The media keys route through `audio` and `brightness` rather than straight to
+`wpctl` so the OSD sees the change. Locking is exposed; unlocking deliberately is not — the only
+way out of the lock screen is the PAM stack.
+
+Layer surfaces are namespaced `astral-bar`, `astral-launcher`, `astral-centre`,
+`astral-notifications`, `astral-osd`, `astral-switcher` and `astral-session`, which is what
+`layer_rules` matches on. Layer blur is still gated by `decoration:blur:enabled`, so the look's
+`shape.blur` governs it.
+
+No `caelestia-cli`, no caelestia IPC, no vendored QML. That constraint is why this project
+exists.
+
+## minimal
+
+waybar, fuzzel, mako and hyprlock: four separate programs, no shell of its own. Its purpose is
+to prove the abstraction is real, and it was built after astral worked, so it had to fit an
+existing design rather than shape one.
+
+It provides bar, launcher, notifications and lock. No OSD, no session menu, no switcher — under
+this backend a look changes with `othala look use` from a terminal, which is the same path the
+CLI already has to support headlessly.
+
+Three of its four programs are the ones every machine has anyway: `fuzzel`, `mako` and
+`hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
+emitters in `emit/` already render for every look. So `minimal` declares no `programs` at all —
+its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
+contains only waybar's layer rule and its start hook.
+
+waybar is the genuinely new part, and what makes this a real test:
+
+- `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
+  but no `var()`, so a radius or a font size cannot be reached through a variable.
+- `~/.config/waybar/config.jsonc` is generated too, but holds only what the look decides — edge,
+  height, spacing, margins — and pulls in the hand-written
+  `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
+  names no colour. waybar's `include` takes an absolute path, and a generated file is free to
+  spell one.
+- Both are written by `shells/minimal/emit/waybar.sh`, which reloads waybar with `SIGUSR2`.
+
+Adding this backend required no edit to `stow/hypr/`, `looks/`, `schemes/` or `emit/`. The one
+change outside `shells/` was to `lib/look.sh`, which learned that a backend may ship emitters —
+a generalisation of the mechanism, not a mention of `minimal`.
+
+## Writing a new one
+
+1. `shells/<name>/profile.json`. Declare `components` honestly: a component you do not provide
+   falls back to the default program, and one you claim and do not have is a dead keybind.
+2. `shells/<name>/stow/<pkg>/…` mirroring `$HOME`, as in [`02-stow.md`](02-stow.md). No colour,
+   radius or font in any of it.
+3. `packages/<name>.json` for what it needs.
+4. If it drives programs that need repainting, `shells/<name>/emit/<app>.sh` — the same emitter
+   contract as [`10-looks.md`](10-looks.md), and `.ci/render-looks.sh` will run it against every
+   look automatically.
+5. `replaces` for anything that must not run alongside it. `othala doctor` reports a conflict;
+   two notification daemons is the case worth naming, because neither can detect the other and
+   the only symptom is notifications going somewhere nobody is looking.
+6. `othala shell use <name>`, then `othala doctor`.
+
+If any step required editing something outside `shells/` and `packages/`, that is the finding —
+write it down rather than working around it.

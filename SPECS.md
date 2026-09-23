@@ -128,12 +128,16 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `yazi`, `zsh` |
-| **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `btop`, `bat`, `librewolf` |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock` |
+| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `zsh` |
+| **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf` |
+| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
-Two entries have moved since this table was first written, both for the same reason — the
+Several entries have moved since this table was first written, all for the same reason — the
 category follows what the application's own configuration can do, not what would be tidy.
+`.ci/check-categories.sh` holds the repository to the table: it fails when an application
+appears twice, when a stowed or hybrid one has no package in `stow/`, when a package in `stow/`
+is not named here, or when a generated one has a package — which would mean an emitter writing
+straight through a symlink into this repository.
 
 `librewolf` is hybrid with the inclusion running backwards. A LibreWolf profile directory is
 named `<random>.<profile>`, so nothing inside it has a path stow could target: the generated
@@ -145,6 +149,18 @@ Kvantum was listed as generated and is not managed at all. A Kvantum theme is a 
 an SVG sheet, so generating one from a look would mean vendoring SVGs to recolour — the kind of
 dependency this repository exists without (§1). qt5ct and qt6ct with the Fusion style give full
 palette control and carry no asset, which is what `emit/qt.sh` writes.
+
+`btop` and `bat` both find their theme by name in a directory of their own rather than by a
+path in a config file, so their emitters write into `~/.config/btop/themes/othala.theme` and
+`~/.config/bat/themes/othala.tmTheme`. That difference in mechanism is not what separates them.
+`bat` is hybrid: its configuration is hand-written, stowed, and says `--theme="othala"` — an
+include by name. `btop` is generated and owns no stow package at all, because btop rewrites its
+entire configuration file when it exits: a symlinked `btop.conf` would write every setting
+changed in its menu back into this repository. `color_theme = "othala"` is set once, by hand,
+and btop preserves it across its own rewrites.
+
+`yazi` was listed as stowed and is not managed. It runs on its defaults; the only thing othala
+supplies is the `y` shell function that changes directory on exit (§8).
 
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
@@ -340,8 +356,8 @@ its output paths and its reload hook. Required emitters:
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
 | `fuzzel` | `~/.config/fuzzel/fuzzel.ini` | none: read at launch |
 | `hyprlock` | `~/.config/hypr/hyprlock.conf` | none: read at launch |
-| `btop` | `generated/btop.theme` | restart required |
-| `bat` | `generated/bat.tmTheme` | none: read at launch |
+| `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup, so a running instance keeps the colours it started with |
+| `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build`, which compiles the theme into the cache bat actually reads |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 
 A shell backend may ship emitters of its own, in `shells/<name>/emit/`, and othala runs them
@@ -831,10 +847,11 @@ browser chrome itself, written entirely in `var(--othala-*)`; `emit/librewolf.sh
 `userChrome.css` that defines those properties and imports it, into every profile
 `profiles.ini` names (§2.2).
 
-Still owed by phase 8: search engines, and `EXTENSIONS.md` listing the 16 extensions currently
-installed (uBlock Origin, SponsorBlock, DeArrow, Proton Pass, Multi-Account Containers,
-Facebook Container, Consent-O-Matic, and others). Profile data is never tracked, and no
-credential or account setting is ever written to a tracked file.
+Extensions and search engines are documented rather than provisioned, in
+`docs/23-browser.md`: both live inside the profile, they carry logged-in state, and installing
+them from a manifest would mean either tracking profile data or driving a browser headlessly at
+bootstrap. A checklist is the honest form. Profile data is never tracked, and no credential or
+account setting is ever written to a tracked file.
 
 ### CLI toolbelt
 eza, fzf, ripgrep, fd, zoxide, yazi, bat, btop, jq, croc, task, pass.
@@ -926,10 +943,10 @@ piped to `sh`, `$0` is `sh` rather than a path;
 | `docs/11-switcher.md` | Using the switcher, and how one click reaches every application. |
 | `docs/12-shell-backends.md` | Backend anatomy, switching, writing a new one. |
 | `docs/20-hyprland.md` | Keybind map, monitor configuration, window rules. |
-| `docs/21-shell-env.md` | zsh layout, starship, the toolbelt. |
+| `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/90-maintenance.md` | `sync`, `doctor`, `diff`, updating a machine. |
+| `docs/90-maintenance.md` | Updating a machine, `doctor`, assets, plugins, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |
 
@@ -946,9 +963,10 @@ Commits: conventional-commit prefixes, matching the existing `init:` style.
 
 `.pre-commit-config.yaml` is the gate and `.ci/check.sh` runs it over every file. The checks
 run before a commit rather than after a push, so the feedback is immediate and nothing broken
-leaves the machine. GitLab can run the same hooks on a runner, since
-`pre-commit run --all-files` is the entire pipeline, but that is an addition rather than a
-replacement: the gate is here.
+leaves the machine. `.gitlab-ci.yml` runs the same entry point on a runner, in a clean Arch
+container — a second opinion, not the thing that decides whether the work is good. The gate is
+here, and the pipeline exists so that a machine without the hooks installed cannot push
+something the hooks would have caught.
 
 ```sh
 uv tool install pre-commit   # git hooks need pre-commit on PATH, so install it
@@ -973,6 +991,8 @@ symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
 | `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme, a wallpaper and fonts that exist; the manifest and the looks agree about each other |
 | `.ci/render-looks.sh` | Every emitter renders every look, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
+| `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a look switch clobbering tracked content |
+| `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
 `.ci/render-looks.sh` is the smoke test this section used to describe. It checks that every
 fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
@@ -984,10 +1004,6 @@ matches its colours to a wallpaper is skipped, loudly, when matugen or the wallp
 absent. Emitters a shell backend ships (§6.2) are run directly against the same state, so a
 look cannot become unrenderable under a backend nobody has installed on the machine running the
 check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON.
-
-Still missing, and owed by phase 8: a GitLab pipeline running `pre-commit run --all-files`, a
-markdown link check, and a check that every application in §2.2 appears in exactly one
-category.
 
 ## 13. Roadmap
 
@@ -1003,4 +1019,8 @@ Each phase has an explicit completion condition.
 | 5. Look library | Three or four complete looks over the existing wallpaper collection | done |
 | 6. Browser, GTK, Qt | Application chrome follows the active look | done |
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
-| 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | |
+| 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
+
+After phase 8, the largest unimplemented pieces are `install.sh` and `othala bootstrap` (§10),
+and `othala sync` and `othala diff` (§7). The documentation covers them and says where the gap
+is; no phase above claims them.

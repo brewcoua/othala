@@ -1,0 +1,309 @@
+# Looks
+
+A **look** is a complete visual identity — colours, wallpaper, geometry and fonts together.
+Switching one is meant to read as a different rice, not a recolour.
+
+Four ship:
+
+| Look | Scheme | Colours from | Shape | Bar |
+|---|---|---|---|---|
+| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
+| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
+| `aurora` | `nocturne-dark` | **the wallpaper**, via matugen | radius 18, gap 6, border 3, blurred | bottom, comfortable, dock |
+| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
+
+They span both variants, both colour sources, both bar edges, both densities and radii from
+nearly square to fully rounded — so an engine change that breaks one of those paths breaks a
+look somebody would notice. A fifth should earn its place the same way.
+
+## Using them
+
+```sh
+othala look list                 # what is installed, marking the active one
+othala look use ember
+othala look show                 # the resolved state, human-readable
+othala look show --json          # the same file every consumer reads
+othala look wallpaper ~/pic.png  # change the image, keep the look
+othala look reapply              # re-render after editing a scheme
+```
+
+Machine-local overrides, which survive look switches until dropped:
+
+```sh
+othala look set shape.radius 4
+othala look set layout.bar bottom match_wallpaper true
+othala look set colors.primary '#ff0066'
+othala look unset shape.radius
+othala look unset --all
+```
+
+Keys are dotted: `scheme`, `match_wallpaper`, `shape.*`, `layout.*`, `colors.*`. A value is read
+as JSON where it parses and as a string otherwise, so `4` is a number, `true` is a boolean and
+`#ff0066` is a string. They are written into `~/.config/othala/local.toml`, which othala never
+commits — the switcher's Tweaks pane writes the same keys.
+
+## The schema
+
+`looks/<name>/look.json`:
+
+```jsonc
+{
+  "name": "Nocturne",
+  "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
+  "match_wallpaper": false,         // true also derives the accents from the wallpaper
+  "wallpaper": "wallhaven-og3p6m",  // id in assets/wallpapers.json
+  "shape":  { "radius": 14, "gap": 8, "border": 2, "blur": true, "opacity": 0.94 },
+  "layout": {
+    "bar": "top",                   // top | bottom | left | right
+    "density": "comfortable",       // compact | comfortable
+    "dock": false,
+    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
+                    "tray", "audio", "battery", "look", "notifications", "clock"]
+  },
+  "fonts":  { "ui": "Rubik", "mono": "MesloLGS Nerd Font Mono", "size": 13 }
+}
+```
+
+`bar_modules` is a flat list read left to right. `spacer` expands to fill what is left over,
+which is how one list produces a left, centre and right group without a second schema; a bar
+with no spacer is simply left-aligned. The module names are `workspaces`, `window`, `mpris`,
+`tray`, `audio`, `battery`, `look` (the active look, and the way into the switcher),
+`notifications` and `clock`. A backend warns about a name it does not implement and carries on.
+
+`shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
+border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
+that ignores them produces a look that only half applies.
+
+## The role vocabulary
+
+`schemes/<name>.json` carries a `variant`, a raw `palette`, and a `roles` map where each role
+names a palette key rather than repeating a hex value — so a colour is edited in one place. A
+role may also carry a literal `#rrggbb` for the one-off that belongs to no palette entry.
+
+```jsonc
+{
+  "name": "Nocturne Dark",
+  "variant": "dark",
+  "palette": { "night": "#0e1119", "azure": "#7fb0f2", … },
+  "roles":   { "base": "night", "primary": "azure", … }
+}
+```
+
+The vocabulary is fixed. Every scheme defines all of it and every emitter may rely on all of
+it. The names follow Material 3 so matugen output maps in without translation.
+
+| Role | Use |
+|---|---|
+| `base` | Deepest background, behind everything |
+| `surface` | Panel and widget background |
+| `surface_alt` | Raised or alternate surface |
+| `overlay` | Popups, tooltips, modal scrims |
+| `on_surface` | Primary text on `surface` |
+| `on_surface_dim` | Secondary text, disabled states |
+| `primary` | Main accent: focus, selection, active workspace |
+| `on_primary` | Text on `primary` |
+| `secondary` | Secondary accent |
+| `on_secondary` | Text on `secondary` |
+| `tertiary` | Third accent, sparing use |
+| `accent` | Highlight distinct from `primary` |
+| `success` `warning` `error` | Status |
+| `on_error` | Text on `error` |
+| `border` | Inactive border |
+| `border_active` | Focused border |
+| `ansi0`–`ansi15` | Terminal palette |
+
+A scheme missing a role fails the checks rather than falling back silently: a silent fallback
+produces an unreadable widget somewhere nobody looks.
+
+## Wallpaper mode
+
+`"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the look's
+wallpaper and overlays the result onto the scheme the look already names. It is an overlay, not
+a replacement, because matugen does not produce the whole vocabulary: it supplies the fifteen
+Material 3 roles (`base` through `border_active`, minus `success` and `warning`), and the
+scheme underneath keeps `success`, `warning` and `ansi0`–`ansi15`.
+
+Terminal colours must not come from matugen. Its `base16` block derives from the same tonal
+palettes as everything else and renders as sixteen near-greys, which would leave red and green
+indistinguishable in a terminal.
+
+Material 3 offers three accent hues where othala's vocabulary has four, so `accent` follows the
+tertiary tone. `matugen --prefer saturation` is passed because matugen otherwise refuses to
+choose between candidate source colours when it has no terminal to ask.
+
+Emitters never learn which source was used, and none of them branches on it.
+
+matugen is the only AUR dependency in the look path, so `aurora` is the look that fails first
+when it is missing. That is deliberate: the other three are unaffected, and the switcher lists
+`aurora` as broken rather than refusing to open.
+
+## Resolution
+
+```
+looks/<name>/look.json
+  → [overrides] from ~/.config/othala/local.toml, merged over the look
+    → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
+      → [overrides.colors] from local.toml
+        → ~/.local/state/othala/look.json      (canonical resolved state)
+```
+
+Overrides merge into the look *before* the scheme is read, so `[overrides] scheme = …` picks a
+different scheme and `[overrides.shape] radius = 4` reshapes every look on this machine.
+`[overrides.colors]` applies afterwards, because it overrides the scheme's output rather than
+the look's input.
+
+The resolved state is the only thing downstream consumers read:
+
+```jsonc
+{
+  "look": "nocturne", "name": "Nocturne",
+  "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
+  "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
+  "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },
+  "shape": { … }, "layout": { … }, "fonts": { … },
+  "applied_at": "2026-09-23T13:11:35Z"
+}
+```
+
+`wallpaper.override` records that the path came from `othala look wallpaper <file>` rather than
+from the look, so `reapply` keeps it instead of snapping back.
+
+Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
+exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
+look missing `shape`, `fonts` or `layout` each abort before anything is written.
+
+## Emitters
+
+`emit/<app>.sh` reads the resolved state and writes the files it owns.
+
+| Emitter | Output | Reload |
+|---|---|---|
+| `hypr` | `generated/hypr-look.lua` | `hyprctl reload` |
+| `hyprpaper` | `~/.config/hypr/hyprpaper.conf` | `hyprctl hyprpaper wallpaper` |
+| `foot` | `generated/foot.ini` | none: applies to new windows |
+| `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
+| `starship` | `generated/starship.toml` | none: applies to the next prompt |
+| `nvim` | `generated/look.lua` | `nvim --server … --remote-expr` to each listening instance |
+| `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` and `gtk.css` | a `gsettings` poke, which the portal broadcasts |
+| `qt` | `~/.config/qt{5,6}ct/…` and `colors/othala.conf` | none: restart the application |
+| `mako` | `~/.config/mako/config` | `makoctl reload` |
+| `fuzzel` | `~/.config/fuzzel/fuzzel.ini` | none: read at launch |
+| `hyprlock` | `~/.config/hypr/hyprlock.conf` | none: read at launch |
+| `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup |
+| `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build` |
+| `librewolf` | `<profile>/chrome/userChrome.css`, one per profile | none: restart |
+
+Applications that cannot live-reload are listed as such on purpose. Do not claim a look switch
+is instant for them.
+
+A shell backend may ship emitters of its own in `shells/<name>/emit/`, which othala runs only
+while that backend is installed. `minimal` ships `waybar`. There is deliberately **no emitter
+for the shell itself**: a backend reads the resolved state directly, so a fragment rendered for
+it would be a second copy of the file it is already watching, stale between the two writes.
+
+### Writing one
+
+Each emitter is a standalone script taking a subcommand — `output` prints the paths it owns,
+`emit [state.json]` renders them, `reload` fires the hook alone. `lib/emit.sh` supplies the
+runtime, so an emitter is three functions and a call:
+
+```bash
+#!/usr/bin/env bash
+set -eu
+OTHALA_ROOT="$(dirname "$(dirname "$(readlink -f "$0")")")"
+. "$OTHALA_ROOT/lib/emit.sh"
+
+emit_output() { printf '%s\n' "$OTHALA_GENERATED_DIR/example.conf"; }
+
+emit_render() {
+    emit_header '#'
+    printf 'background = %s\n' "$(emit_color base)"
+    printf 'radius = %s\n'     "$(emit_shape radius)"
+    printf 'font = %s %s\n'    "$(emit_font ui)" "$(emit_font size)"
+}
+
+emit_reload() {
+    ensure_cmd examplectl || return 0
+    run examplectl reload >/dev/null 2>&1 || log_warn "examplectl reload failed"
+}
+
+emit_run "$@"
+```
+
+Helpers: `emit_color <role>`, `emit_hex`, `emit_alpha`, `emit_shape <key>`, `emit_layout <key>`,
+`emit_font ui|mono|size`, `emit_icon_theme`, `emit_get`/`emit_query` for anything else, and
+`emit_header <comment prefix>` for the "generated, do not edit" banner. Writes are atomic and
+`--dry-run` is handled for you.
+
+Two rules a reload hook must obey: it must succeed when the application is not running — a look
+switch cannot fail because nothing was listening — and it must not block.
+
+An emitter may own several files: `output` prints one path per line and `emit` is called for
+each in turn, with the path as `$1`. It may also own none; `emit/librewolf.sh` has nothing to
+write until LibreWolf has created a profile, and a fresh machine is not a failure.
+
+Two omissions are deliberate. **Qt fonts**: qt5ct and qt6ct serialise them as `@Variant(…)`
+`QDataStream` blobs, which cannot be hand-written in any way that survives a Qt version bump, so
+Qt applications use the fontconfig default. **GTK 4 corner radius**: libadwaita hard-codes its
+radii and exposes no colour-like override. GTK 3 does take the radius, through `decoration`.
+
+## Checklists
+
+**Add a scheme.** Create `schemes/<name>.json` with the full palette and every role.
+`.ci/check-looks.sh` to verify, then `othala look reapply`.
+
+**Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme; set
+`match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
+exists in `assets/wallpapers.json`, and add the look to that entry's `looks` array. Every font
+it names must be in `assets/fonts.json`. Then `othala look use <name>`.
+
+**Add an application.** Decide its category ([`02-stow.md`](02-stow.md)). If hybrid, add the
+include line to the stowed config and the package under `stow/`. Write `emit/<app>.sh`. Add it
+to the emitter table above and to SPECS.md §3.5.
+
+## Wallpapers
+
+`assets/wallpapers.json` describes the whole collection — 23 files, each a wallhaven id, which
+is why it is keyed that way:
+
+```jsonc
+{
+  "wallhaven-ml9g38": {
+    "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml9g38.png",
+    "sha256": "<64 hex chars>",
+    "bytes": 17729585,
+    "looks": ["nocturne"],
+    "attribution": "wallhaven.cc/w/ml9g38"
+  }
+}
+```
+
+```sh
+othala assets fetch          # download what is missing, verify every checksum
+othala assets verify         # change nothing, report problems, non-zero exit
+othala assets prune          # delete local files no manifest entry describes; asks first
+```
+
+A download lands in a `.part` file and moves into place only once its checksum matches, so an
+interrupted fetch leaves nothing that looks installed. A local file present but not matching is
+never silently replaced: `fetch` stops and says so. A **checksum mismatch is a hard failure** —
+the file at the other end is not the file the manifest describes, and deciding which is right
+is a person's job.
+
+`prune` deletes data that may exist nowhere else, so it lists every file and asks. With no
+terminal to ask, it refuses; `--yes` is how a script means it.
+
+To add a wallpaper: drop the file into `~/.local/share/othala/wallpapers/`, hash it with
+`sha256sum`, and record the URL it came from. `looks` is the reverse index — the looks naming
+this wallpaper — and is empty for one only ever picked from the switcher.
+
+A wallpaper the manifest describes but the machine does not have is a warning: the look still
+resolves and its colours still apply. The switcher is narrower, and lists only what is present,
+because it must never offer something it cannot apply instantly.
+
+`assets/fonts.json` lists the union of every look's font stack, keyed by family name as a look
+writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a typo that yields
+a valid config and an unreadable terminal. Fonts are installed as packages, not fetched.
+
+`othala assets fetch` is the one command in othala allowed to reach the network. Resolving a
+look, applying one and opening the switcher all work offline, by construction.

@@ -1,37 +1,48 @@
 # othala documentation
 
-Planned document set. Files marked *not written* do not exist yet; the architecture they will
-describe is specified in [`../SPECS.md`](../SPECS.md).
+How to install a machine, how the look engine works, and what to do when something breaks. The
+architecture these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
+using it.
+
+Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
+[91-troubleshooting.md](91-troubleshooting.md) when something is already wrong.
 
 ## Setting up a machine
 
-| Document | Covers | State |
-|---|---|---|
-| `00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line | not written |
-| `01-bootstrap.md` | What that script does, environment variables, re-running, recovery | not written |
-| `02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package | not written |
+| Document | Covers |
+|---|---|
+| [00-arch-install.md](00-arch-install.md) | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line |
+| [01-bootstrap.md](01-bootstrap.md) | What that script does, environment variables, re-running, recovery |
+| [02-stow.md](02-stow.md) | Package layout, the three file categories, conflicts and backups, adding and removing a package |
 
 ## Looks and the shell
 
-| Document | Covers | State |
-|---|---|---|
-| `10-looks.md` | Look schema, role vocabulary, adding a look, scheme or emitter, wallpaper mode | not written |
-| `11-switcher.md` | Using the switcher, and how one click reaches every application | not written |
-| `12-shell-backends.md` | Backend anatomy, switching, writing a new one | not written |
+| Document | Covers |
+|---|---|
+| [10-looks.md](10-looks.md) | Look schema, role vocabulary, adding a look, scheme or emitter, wallpaper mode |
+| [11-switcher.md](11-switcher.md) | Using the switcher, and how one click reaches every application |
+| [12-shell-backends.md](12-shell-backends.md) | Backend anatomy, switching, writing a new one |
 
 ## Per-component
 
-| Document | Covers | State |
-|---|---|---|
-| `20-hyprland.md` | Keybind map, monitor configuration, window rules | not written |
-| `21-shell-env.md` | zsh layout, starship, the toolbelt | not written |
-| `22-neovim.md` | Structure, plugin set, LSP servers, keymaps | not written |
-| `23-browser.md` | librewolf preferences and their rationale, extensions, theming | not written |
+| Document | Covers |
+|---|---|
+| [20-hyprland.md](20-hyprland.md) | Keybind map, monitor configuration, window rules |
+| [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
+| [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
+| [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |
 
 ## Operations
 
-| Document | Covers | State |
-|---|---|---|
-| `90-maintenance.md` | `sync`, `doctor`, `diff`, updating a machine | not written |
-| `91-troubleshooting.md` | Failure modes with symptoms and recovery | not written |
-| `99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables | not written |
+| Document | Covers |
+|---|---|
+| [90-maintenance.md](90-maintenance.md) | Updating a machine, `doctor`, assets, plugins, the static checks |
+| [91-troubleshooting.md](91-troubleshooting.md) | Failure modes with symptoms and recovery |
+| [99-migration.md](99-migration.md) | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables |
+
+## Not written yet
+
+`install.sh` and `othala bootstrap` are specified in [`../SPECS.md`](../SPECS.md) §10 and not
+implemented; `othala sync` and `othala diff` are specified in §7 and not implemented.
+[01-bootstrap.md](01-bootstrap.md) and [90-maintenance.md](90-maintenance.md) document them
+anyway, each with the by-hand expansion that works today, and say plainly where the gap is.

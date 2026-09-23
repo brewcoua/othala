@@ -39,6 +39,16 @@ if [ -d "$real_wallpapers" ]; then
     ln -s "$real_wallpapers" "$sandbox/.local/share/othala/wallpapers"
 fi
 
+# bat compiles its theme into a cache rather than reading it, so a malformed
+# one surfaces far from the change that caused it. xmllint is the cheapest way
+# to catch it here; without it the theme is still checked structurally.
+have_xmllint=0
+if ensure_cmd xmllint; then
+    have_xmllint=1
+else
+    log_warn "xmllint is absent: the bat theme is checked structurally only"
+fi
+
 failures=0
 skipped=0
 fail() {
@@ -125,6 +135,26 @@ for look_file in "$OTHALA_ROOT"/looks/*/look.json; do
             done < <(grep -E '^(active|inactive|disabled)_colors=' "$palette")
         }
     done
+
+    # btop and bat both find their theme by name in a directory they own, so
+    # what matters is that the file is there, complete, and called othala.
+    theme="$sandbox/.config/btop/themes/othala.theme"
+    check_output "$look" "$theme" "btop theme" && {
+        keys="$(grep -cE '^theme\[[a-z_]+\]="#[0-9a-f]{6}"$' "$theme" || true)"
+        [ "$keys" = 42 ] || fail "$look: btop theme has $keys keys, expected 42"
+    }
+
+    tmtheme="$sandbox/.config/bat/themes/othala.tmTheme"
+    check_output "$look" "$tmtheme" "bat theme" && {
+        grep -q '<key>name</key><string>othala</string>' "$tmtheme" ||
+            fail "$look: bat theme is not named othala, so --theme=othala finds nothing"
+        [ "$(tail -n 1 "$tmtheme")" = "</plist>" ] ||
+            fail "$look: bat theme is truncated"
+        if [ "$have_xmllint" = 1 ]; then
+            xmllint --noout "$tmtheme" 2>"$sandbox/err" ||
+                fail "$look: bat theme is not well-formed XML"
+        fi
+    }
 
     chrome="$sandbox/.librewolf/othala.default/chrome/userChrome.css"
     check_output "$look" "$chrome" "LibreWolf stylesheet" && {
