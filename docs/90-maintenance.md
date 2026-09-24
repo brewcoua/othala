@@ -8,26 +8,49 @@ do when nothing is broken.
 ## The short version
 
 ```sh
-sudo pacman -Syu          # system packages
-paru -Sua                 # AUR packages, if any are installed
-git -C ~/cwd/othala pull  # the repository
+othala update
+```
+
+That is the whole loop, in one command:
+
+```sh
+git pull --ff-only        # the repository
+paru -Syu                 # every package, repositories and AUR in one transaction
 othala sync pkg           # install anything the repository has started declaring
 othala link               # link anything new, relink anything moved
 othala look reapply       # regenerate fragments against the current look
+othala system             # copy any changed root-owned file, enable any missing unit
 othala doctor             # confirm the result
 ```
 
-Five of those seven commands are idempotent no-ops when nothing changed, so the sequence is safe
-to run as a habit. `othala doctor` is the one that tells you whether it was needed — including
-whether `othala system`, which is not in the loop because the files under `system/` change about
-once a year, has fallen behind.
+Most of those are idempotent no-ops when nothing changed, so the sequence is safe to run as a
+habit, and `othala doctor` at the end is what tells you whether it was needed. Each step is also
+still a command of its own, so a run that stops halfway is finished by hand.
+
+Three things about `othala update` worth knowing:
+
+- **The pull comes first, and can replace the code mid-run.** `bin/othala` sources its libraries
+  at start, so a pull that moves `HEAD` has changed the program already running. `othala update`
+  re-execs itself once when that happens — guarded so it cannot loop — and the remaining steps run
+  from the new checkout.
+- **The upgrade goes through the AUR helper when there is one**, because a helper covers the
+  official repositories too. Running `pacman -Syu` and then `paru -Syu` would refresh the databases
+  twice and leave the machine partially upgraded in between, which is the one state Arch says never
+  to be in. With no helper installed it falls back to `pacman -Syu` and warns that AUR packages are
+  not being upgraded.
+- **There is no snapshot around it.** `snap-pac` already brackets the pacman transaction in a
+  snapper pre/post pair, and every other step writes into `$HOME`, which is on `@home` and
+  deliberately not snapshotted.
+
+`othala update` does not touch the plugins or the shell backend: both move only when you decide
+they should, which is what the next two sections are about.
 
 ## Updating the repository
 
 Pull, then make the checkout's new state real:
 
 ```sh
-git -C ~/cwd/othala pull
+git -C ~/.local/share/othala/repo pull
 othala sync pkg        # a package set gained an entry
 othala link            # a new stow package, or a file that moved between packages
 othala look reapply    # an emitter or a scheme changed
@@ -52,11 +75,15 @@ wastes time rather than causing harm:
   re-resolve the look, so overrides set with `othala look set` survive.
 - **`othala shell restart`** matters when the shell backend's own files changed. QML is read at
   start, so a repaint driven by `look.json` will not pick up new components.
-- **`othala system`** matters when anything under `system/` changed — today, the greeter's
-  configuration. These are the only files othala manages that are *not* symlinks, so a pull
-  updates the checkout and nothing else; the copy is a separate, deliberate step because it
-  writes to `/etc` as root ([SPECS.md](../SPECS.md) §2.4). It asks for a password and compares
-  before copying, so running it when nothing changed costs one line of output.
+- **`othala system`** matters when anything under `system/` changed — the greeter's config, the
+  boot loader's, the snapshot policy, the `grub-mkconfig` pacman hook. These are the only files
+  othala manages that are *not* symlinks, so a pull updates the checkout and nothing else; the copy
+  is a separate, deliberate step because it writes to `/etc` as root
+  ([SPECS.md](../SPECS.md) §2.4). It asks for a password and compares before copying, so running it
+  when nothing changed costs one line of output. `othala update` includes it, which is why it is no
+  longer something to remember. After a change to `/etc/default/grub` specifically, regenerate the
+  menu — `sudo grub-mkconfig -o /boot/grub/grub.cfg` — because `grub.cfg` is generated and the
+  pacman hook only fires on a kernel change.
 
 Hand-written configs need nothing: they are symlinks, so a pull updates them in place. A zsh change
 lands at the next prompt, an nvim change at the next launch, a Hyprland change after
@@ -69,8 +96,8 @@ Two plugin sets are not managed by `pacman`, and both are deliberately manual:
 **Neovim** — `:Lazy update` inside Neovim, then commit the lockfile:
 
 ```sh
-git -C ~/cwd/othala add stow/nvim/.config/nvim/lazy-lock.json
-git -C ~/cwd/othala commit -m 'chore: update nvim plugins'
+git -C ~/.local/share/othala/repo add stow/nvim/.config/nvim/lazy-lock.json
+git -C ~/.local/share/othala/repo commit -m 'chore: update nvim plugins'
 ```
 
 lazy.nvim's update checker is disabled ([22-neovim.md](22-neovim.md)), so plugins move only when
@@ -90,6 +117,143 @@ after a pull that changed the lockfile.
 Everything else — zsh completions and highlighting, starship, the CLI toolbelt, Hyprland, the
 Quickshell runtime — is a system package and moves with `pacman -Syu`.
 
+## Snapshots
+
+Snapshots are not something you maintain. Two timers and a pacman hook create them, one timer
+expires them, and nothing here needs a habit. This section is what to do on the day you need one.
+
+**What exists without you asking.** `snap-pac` brackets every pacman transaction — `pacman`,
+`paru`, `othala sync pkg`, all of them — in a snapper *pre* and *post* pair, and
+`snapper-timeline.timer` takes one snapshot an hour. `snapper-cleanup.timer`, also hourly, is what
+keeps the total bounded: it applies `NUMBER_LIMIT` to the pacman pairs and the timeline buckets to
+the hourlies. All three are enabled by `othala system`, and `othala doctor` reports it when one is
+not.
+
+**Looking at them:**
+
+```sh
+snapper -c root list                  # every snapshot, with number, type, date, description
+snapper -c root status 41..42         # which files changed between two snapshots
+snapper -c root diff 41..42           # the actual content diff
+snapper -c root diff 41..42 /etc/fstab   # one file
+```
+
+A pacman pair reads as two consecutive numbers with the same description — the package list of that
+transaction, truncated to 72 characters by `desc_limit` in `/etc/snap-pac.ini`. `status 41..42` on
+that pair is the complete list of what an upgrade touched, which no pacman log gives you.
+
+`list` shows more snapshots than the GRUB menu does, and that is deliberate:
+`GRUB_BTRFS_IGNORE_SNAPSHOT_TYPE=("post")` hides the *post* half of every pacman pair from the boot
+menu. A post snapshot is the state *after* a transaction — the state you are trying to escape — so
+it is useless to boot and halves the menu. It stays on disk, because `diff <pre>..<post>` needs it.
+
+### Wrapping something that is not pacman
+
+`snp` — an alias for `othala snapshot` — takes a pre snapshot, runs a command, and takes the post
+snapshot:
+
+```sh
+snp make install              # a build that installs outside pacman's knowledge
+snp nvim /etc/fstab           # an edit you want a diff of afterwards
+snp ./some-vendor-installer.sh
+```
+
+Three things about it:
+
+- **It exits with the command's status, not snapper's**, so it composes in a script, and a command
+  that failed still gets its post snapshot — that pair is the diff worth reading.
+- **Everything after the command name belongs to the command.** `snp make -n` passes `-n` to
+  `make`; othala's own options have to come first, as `othala --dry-run snapshot make install`.
+- **A command that changed nothing leaves no pair behind**, because the tracked snapper config sets
+  `EMPTY_PRE_POST_CLEANUP="yes"`. So using it reflexively costs nothing.
+
+Do not wrap `pacman` or `paru`: `snap-pac` already does, and wrapping produces a redundant second
+pair around the first.
+
+### Rolling back
+
+Three cases, cheapest first.
+
+**One file, or a few.** `undochange` reverses the change a pair made, in the live system, with no
+reboot:
+
+```sh
+snapper -c root status 41..42                 # see what moved
+sudo snapper -c root undochange 41..42 /etc/fstab   # one file
+sudo snapper -c root undochange 41..42        # everything in the pair
+```
+
+This is the right tool for a configuration file an upgrade replaced. It is *not* a transaction —
+it copies files back — so it can leave a half-downgraded package whose files no longer match its
+database entry. For a bad package, `pacman -U /var/cache/pacman/pkg/<old-version>.pkg.tar.zst` is
+better, and `@var_cache` is deliberately not snapshotted so that cache survives.
+
+**A system that boots but is broken.** Reboot, and in the GRUB menu choose
+**Arch Linux snapshots**. The submenu lists the snapshots, newest first, by date and description;
+booting one gives you the whole system as it was, read-only, which is enough to confirm *which*
+snapshot is the good one and to copy files out of it.
+
+**A system that does not boot, or a snapshot you want to keep.** The swap has to happen with `/`
+not in use, so do it from the Arch ISO:
+
+```sh
+cryptsetup open /dev/nvme0n1p2 cryptroot      # LUKS only
+mount -o subvolid=5 /dev/mapper/cryptroot /mnt   # or /dev/nvme0n1p2 without LUKS
+mv /mnt/@ /mnt/@broken
+btrfs subvolume snapshot /mnt/@snapshots/42/snapshot /mnt/@
+umount -R /mnt
+reboot
+```
+
+`subvolid=5` mounts the *top level* of the volume, where the subvolumes themselves are visible as
+directories — `@`, `@home`, `@snapshots` and the rest. Nothing else in the layout changes:
+`/etc/fstab` still says `subvol=@`, the new `@` is a writable copy of the snapshot, and `@home` was
+never touched because it is a separate subvolume and is not snapshotted. Once the machine is up and
+you are sure, `sudo btrfs subvolume delete /mnt/@broken` from the ISO, or from the running system
+after mounting `subvolid=5` again.
+
+**`snapper rollback` does not work on this layout, and it is worth knowing why.** The command is
+compiled into Arch's snapper, but it works by setting the btrfs *default subvolume* to the snapshot
+— and `/etc/fstab` here names `subvol=@` explicitly, which overrides the default at mount time. It
+also refuses to start unless the default subvolume already resolves to a snapshot, printing
+`Cannot detect ambit since default subvolume is unknown. This can happen if the system was not set
+up for rollback.` That is openSUSE's layout, not Arch's. The manual procedure above is the
+equivalent, and it is what it would have done.
+
+### What it costs
+
+| Retained | Count | Disk |
+|---|---|---|
+| pacman pairs (`NUMBER_LIMIT="5-10"`) | 5–10 | ~1–3 GB |
+| important pairs (`NUMBER_LIMIT_IMPORTANT="4-6"`, a separate pool) | 4–6 | shares the above |
+| timeline (3 hourly + 7 daily + 3 weekly) | 13 | ~1–2 GB |
+
+Roughly **3–5 GB** in total, against 5.75 GiB of installed packages — which is the ceiling on what a
+single root snapshot can pin.
+
+It is much cheaper than the count suggests, because **a snapshot costs nothing at creation**: it is
+a new subvolume root sharing every extent with the live tree. Space accrues only for extents the
+live tree later replaces or deletes, and the snapshots overlap heavily — a timeline snapshot pins
+mostly the same `/usr` extents the pacman ones already pin. The weekly buckets are the expensive
+ones: a month-old root pins `/usr` extents that a month of `-Syu` has since replaced, which on a
+rolling release is most of them. That is the price of catching breakage noticed weeks late.
+
+`/home`, `/var/log` and `/var/cache` are separate subvolumes and are **not** snapshotted, which is
+what keeps the number honest. `/home` deliberately so: a snapshot pins deleted data, and data
+protection belongs in backups, not here.
+
+**If the disk fills, check `snapper-cleanup.timer` first.** It is the only thing applying any limit,
+and a disabled or failing one is the single way this budget stops holding.
+
+```sh
+systemctl status snapper-cleanup.timer
+snapper -c root list | wc -l
+sudo btrfs filesystem usage /
+```
+
+`df` on btrfs reports free space badly — it cannot account for what snapshots pin — so
+`btrfs filesystem usage` is the one to trust.
+
 ## Checking a machine: `othala doctor`
 
 `othala doctor` verifies and changes nothing. It exits non-zero on a **problem** and zero on
@@ -108,10 +272,11 @@ What it checks, in order:
 | Look | the active look no longer exists; a fragment is missing | no look applied; `matugen` or `imagemagick` absent |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the looks name is missing |
 | Shell backend | recorded backend is gone; files not linked; `shell.conf` missing; a replaced daemon is running alongside | no backend installed |
-| System files | — | a file under `system/` is not installed or differs; `greetd.service` absent or not enabled |
+| System files | — | a file under `system/` is not installed or differs; one of the four units is absent or not enabled |
+| Boot | `/boot` is a separate filesystem; `grub.cfg` is missing or older than a kernel | `/` is not btrfs; `/.snapshots` missing or unreadable; snapshots piling up |
 | State | — | no `local.toml` yet |
 
-Three of those deserve a note, because they catch things nothing else reports.
+Five of those deserve a note, because they catch things nothing else reports.
 
 **Writes through a symlink.** Every tracked config in `$HOME` is a symlink into the checkout, so a
 vendor installer that appends to a shell rc file — `rustup`, `bun`, `deno`, `nvm`, the usual
@@ -126,9 +291,21 @@ half a second every time. It compares file sizes and points at `othala assets ve
 thorough check. A size mismatch is reported as a problem precisely because it cannot be innocent.
 
 **System drift is a warning, never a problem.** `doctor` never uses sudo — it is run often and
-must not ask for a password — so it compares `/etc/greetd/config.toml` only when it can read it
-and says so when it cannot. A greeter that is not enabled is reported too: it means the next
-boot lands on a TTY, which is inconvenient rather than broken, and `othala system` fixes it.
+must not ask for a password — so it compares each file under `system/` only when it can read it,
+and says so when it cannot. Most of them are world-readable; `/etc/snapper/configs/root` is not,
+and is reported as unknown rather than guessed at. A unit that is not enabled is reported too, with
+the consequence named: no greeter means the next boot lands on a TTY, no `snapper-cleanup.timer`
+means snapshots accumulate unbounded. Both are inconvenient rather than broken, and `othala system`
+fixes both.
+
+**The boot check is mostly about `grub.cfg` being stale.** `grub.cfg` is generated, so a kernel
+newer than it means the `90-grub-mkconfig` pacman hook did not run and the boot menu does not list
+the kernel that is actually installed — which you discover at the next boot, not now. That is
+reported as a problem, and `sudo grub-mkconfig -o /boot/grub/grub.cfg` fixes it. Everything else in
+that check is a warning, because a machine that is not on btrfs, or has no snapper config yet, is
+not broken — it simply has no snapshots. The one soft signal is the snapshot count: past about
+sixty, `snapper-cleanup.timer` is not doing its job, and since it runs hourly that is not a
+transient overshoot.
 
 **A replaced daemon still running.** If the active backend declares it replaces `mako` and `mako`
 is running, that is a problem, not a warning: two notification daemons cannot both own the D-Bus
@@ -243,7 +420,7 @@ just not in one place:
 
 ```sh
 othala doctor                        # links, fragments, assets, backend
-git -C ~/cwd/othala status --short   # anything written through a symlink
+git -C ~/.local/share/othala/repo status --short   # anything written through a symlink
 othala look show                     # the resolved look, overrides included
 othala link --dry-run                # what linking would change
 ```

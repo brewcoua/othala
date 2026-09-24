@@ -14,7 +14,7 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 1. refuse on a non-Arch system, and refuse to run as root;
 2. `pacman -S --needed git base-devel jq stow`;
 3. install paru if no AUR helper is present;
-4. clone to `~/cwd/othala`, or `git pull --ff-only` if a checkout is already there;
+4. clone to `~/.local/share/othala/repo`, or `git pull --ff-only` if a checkout is already there;
 5. `exec bin/othala bootstrap`.
 
 It is POSIX `sh`, not bash: `/bin/sh` is what the pipe above runs. It is the one piece of othala
@@ -51,7 +51,7 @@ in isolation afterwards.
 | Catalogue | `othala look index` | Resolves every look; builds thumbnails |
 | Look | `othala look use <local.toml `look`>` | Renders fragments, fires reload hooks |
 | Shell | `othala shell use astral` | Installs `packages/shell-astral.json`, stows the backend, writes `hypr-shell.lua`, starts it |
-| System files | `othala system` | Copies `system/` into `/` with sudo and enables `greetd.service` — the greeter |
+| System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the four units they configure |
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
@@ -60,8 +60,9 @@ Assets come before looks, because a look that matches its colours to a wallpaper
 without the image. Links come before the plugins and the look: lazy.nvim is only reachable
 through a symlinked `~/.config/nvim`, and the fragments a look writes are only read through
 configs that are already symlinked. The system files come after the shell backend, because the
-greeter they configure launches the session that backend has to be ready for. `chsh` comes last,
-for the reason in the table.
+greeter they configure launches the session that backend has to be ready for; the rest of what
+that step writes is read at the next boot rather than now, so it has no ordering constraint of its
+own. `chsh` comes last, for the reason in the table.
 
 Two of the steps decide something for themselves, and say so in the log:
 
@@ -117,11 +118,43 @@ The greeter is the one screen that cannot follow the look. It runs before any us
 exists, so it has no access to the resolved state and no way to be reloaded when a look
 changes — which is why its config is hand-written and contains no colour.
 
+## The boot and snapshot stack
+
+The same step installs the boot loader's configuration and the snapshot policy, and enables the
+three units that make a snapshot appear in the boot menu and expire on its own:
+
+| File | What it decides |
+|---|---|
+| `/etc/default/grub` | os-prober on, cryptodisk on, no recovery entry. `grub-mkconfig` reads only this file — there is no `grub.d/` drop-in directory on Arch |
+| `/etc/default/grub-btrfs/config` | which snapshots reach the menu, and how their entries read |
+| `/etc/snapper/configs/root` | how much history is kept: `NUMBER_LIMIT="5-10"` plus 3 hourly, 7 daily and 3 weekly |
+| `/etc/conf.d/snapper` | which snapper configs the timers act on — `root`, and only `root` |
+| `/etc/snap-pac.ini` | which packages make a pacman transaction important enough for its own retention pool |
+| `/etc/pacman.d/hooks/90-grub-mkconfig.hook` | regenerate `grub.cfg` whenever a kernel changes, so a new kernel actually appears in the menu |
+
+| Unit | Without it |
+|---|---|
+| `grub-btrfsd.service` | snapshots exist on disk and never appear in the boot menu |
+| `snapper-timeline.timer` | only pacman transactions are snapshotted, and the hourly, daily and weekly buckets stay empty |
+| `snapper-cleanup.timer` | nothing ever expires a snapshot, and the disk fills |
+
+Two ordering facts, because both bite quietly:
+
+- **`grub.cfg` is generated, so the tracked `/etc/default/grub` changes nothing until something
+  regenerates it.** Run `sudo grub-mkconfig -o /boot/grub/grub.cfg` once after this step; the
+  pacman hook takes over from the next kernel update onwards.
+- **`snapper -c root create-config /` must already have run**, which
+  [`00-arch-install.md`](00-arch-install.md) does in its section 12. This step *replaces* the
+  configuration that generated; it does not create `/.snapshots`. On a machine where
+  `snapper -c root list` fails, `pacman` will also refuse to do anything at all, because
+  snap-pac's pre-transaction hook carries `AbortOnFail` — see
+  [`91-troubleshooting.md`](91-troubleshooting.md).
+
 ## Environment
 
 | Variable | Effect |
 |---|---|
-| `OTHALA_ROOT` | Where the checkout lives and is cloned to. Defaults to `~/cwd/othala` |
+| `OTHALA_ROOT` | Where the checkout lives and is cloned to. Defaults to `~/.local/share/othala/repo`, beside the wallpapers othala downloads |
 | `XDG_CONFIG_HOME` `XDG_STATE_HOME` `XDG_DATA_HOME` `XDG_CACHE_HOME` | Respected everywhere; othala never hard-codes `~/.config` |
 | `DRY_RUN=1` | Equivalent to passing `--dry-run`; every mutating command honours it |
 | `OTHALA_OS_ID` | Overrides `/etc/os-release` detection. For testing the non-Arch refusal |
@@ -155,6 +188,8 @@ rest by hand. `othala doctor` reports which ones have not taken effect.
 | A look fails on a missing wallpaper | Assets step skipped or interrupted | `bin/othala assets fetch` |
 | Hyprland starts with no bar | Shell step skipped | `bin/othala shell use astral` |
 | Boot lands on a TTY, no login prompt | System files step skipped | `bin/othala system`, then reboot |
+| A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `bin/othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
+| `pacman` aborts before doing anything | snapper's `root` config is missing or broken | `snapper -c root list`; see [`91-troubleshooting.md`](91-troubleshooting.md) |
 | `greetd` starts and drops straight back | The session command is wrong | `journalctl -u greetd -b`; see [`91-troubleshooting.md`](91-troubleshooting.md) |
 | Neovim opens with no plugins | Plugins step skipped | `bin/othala sync plugins` |
 | Shell is still bash after logout | `chsh` step | `chsh -s /bin/zsh`, then log out |
@@ -170,8 +205,9 @@ what to do when a step failed, or when only part of it is wanted:
 
 ```sh
 sudo pacman -S --needed git base-devel jq stow
-mkdir -p ~/cwd && git clone https://gitlab.com/brewcoua/othala.git ~/cwd/othala
-cd ~/cwd/othala
+mkdir -p ~/.local/share/othala
+git clone https://gitlab.com/brewcoua/othala.git ~/.local/share/othala/repo
+cd ~/.local/share/othala/repo
 
 bin/othala sync pkg                # packages/*.json, pacman then the AUR
 bin/othala assets fetch            # wallpapers, verified against assets/wallpapers.json
@@ -180,7 +216,7 @@ bin/othala sync plugins            # lazy.nvim from the lockfile, tmux plugins w
 bin/othala look index              # the switcher's catalogue and its thumbnails
 bin/othala look use nocturne       # render every fragment, fire every reload hook
 bin/othala shell use astral        # install and start the desktop shell
-bin/othala system                  # /etc/greetd/config.toml, and enable greetd
+bin/othala system                  # /etc/ files, and enable the four system units
 bin/othala doctor                  # confirm the result
 
 chsh -s /bin/zsh

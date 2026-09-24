@@ -25,6 +25,8 @@ provisioned from.
   Quickshell switcher, with no restart and no download.
 - Keep every component replaceable: the shell backend, the look, the terminal and the launcher
   are separate axes.
+- Keep a machine recoverable: every pacman transaction is bracketed by a btrfs snapshot, and
+  every snapshot is an entry in the boot menu.
 
 Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 [caelestia](https://github.com/caelestia-dots/shell), dependent on none of it.
@@ -42,6 +44,8 @@ bin/othala look use aurora
 bin/othala look set shape.radius 4  # machine override, kept across look switches
 bin/othala assets fetch     # download the wallpapers this machine is missing, checksummed
 bin/othala shell use astral # install the desktop shell and tell Hyprland about it
+bin/othala snapshot make install  # wrap a command in a snapper pre/post pair
+bin/othala update           # pull, upgrade, sync, link, reapply, system files, doctor
 bin/othala doctor           # check the checkout, its dependencies, links and fragments
 bin/othala unlink othala    # remove one package's links again
 ```
@@ -52,7 +56,7 @@ Needs `stow`, `git` and `jq`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim) and `othala` itself.
-`packages/{base,desktop,dev}.json` list what they need — 87 packages, one of them from the AUR —
+`packages/{base,desktop,dev}.json` list what they need — 97 packages, one of them from the AUR —
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
@@ -106,11 +110,12 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 ```
 
 That installs the four things it needs (`git`, `base-devel`, `jq`, `stow`) and paru, clones to
-`~/cwd/othala`, and hands over to `othala bootstrap`: packages, wallpapers, links, plugins, the
-look, the shell backend, the greeter, user services, and `chsh` last. It refuses to run as root
-or on anything that is not Arch, and it is safe to re-run. Getting a machine to that point is
-documented in [`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it,
-step by step, is in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
+`~/.local/share/othala/repo`, and hands over to `othala bootstrap`: packages, wallpapers, links,
+plugins, the look, the shell backend, the root-owned files under `system/`, user services, and
+`chsh` last. It refuses to run as root or on anything that is not Arch, and it is safe to re-run.
+Getting a machine to that point is documented in
+[`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it, step by step, is
+in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 ## Documentation
 
@@ -119,7 +124,7 @@ step by step, is in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 | | |
 |---|---|
-| [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot |
+| [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
 | [01-bootstrap.md](docs/01-bootstrap.md) | What bootstrap does, and how to do it by hand today |
 | [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
 | [10-looks.md](docs/10-looks.md) | The look schema, the role vocabulary, adding a look or an emitter |

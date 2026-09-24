@@ -77,3 +77,31 @@ detect_os_id() {
 is_arch() {
     [ "$(detect_os_id)" = "arch" ]
 }
+
+# --- privilege -------------------------------------------------------------
+#
+# Two commands need root for part of what they do — `othala system` writes
+# under /etc, `othala snapshot` calls snapper — and neither may assume it is
+# already root or that sudo exists. resolve_sudo answers that once; sudo_run
+# is the only way either of them reaches a privileged command, so --dry-run
+# describes the sudo and the command together rather than half of each.
+
+# Set by resolve_sudo: `sudo`, or empty when already root.
+othala_sudo=""
+
+resolve_sudo() {
+    if [ "$(id -u)" = 0 ]; then
+        othala_sudo=""
+        return 0
+    fi
+    require_cmd sudo
+    othala_sudo=sudo
+}
+
+sudo_run() {
+    if [ -n "$othala_sudo" ]; then
+        run "$othala_sudo" "$@"
+        return
+    fi
+    run "$@"
+}

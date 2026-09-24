@@ -71,13 +71,21 @@ pkg_missing() {
 
 # pacman needs root and paru refuses to run as it, so the privilege decision
 # belongs to the caller of each, not to a shared wrapper.
+#
+# The operation is a parameter because two callers need different ones and
+# neither should be spelled in terms of the other: `sync` installs a named list
+# with -S --needed, `update` upgrades the whole system with -Syu. The default
+# is sync's, which is the older caller.
 pkg_pacman_cmd() {
-    local -a cmd=()
+    local -a op=("$@") cmd=()
+    if [ "${#op[@]}" -eq 0 ]; then
+        op=(-S --needed)
+    fi
     if [ "$(id -u)" != 0 ]; then
         require_cmd sudo
         cmd=(sudo)
     fi
-    cmd+=(pacman -S --needed)
+    cmd+=(pacman "${op[@]}")
     if [ "${OTHALA_NOCONFIRM:-0}" = 1 ]; then
         cmd+=(--noconfirm)
     fi
@@ -99,6 +107,35 @@ pkg_aur_helper() {
         fi
     done
     return 1
+}
+
+# Upgrade everything installed, for `othala update`.
+#
+# One transaction, through the AUR helper when there is one: a helper covers
+# the official repositories too, so `pacman -Syu` followed by `paru -Syu` would
+# refresh the databases twice and leave the machine partially upgraded in
+# between — which is the one state Arch tells you never to be in.
+pkg_upgrade() {
+    local helper
+    local -a cmd=()
+    if ! ensure_cmd pacman; then
+        log_warn "pacman is missing; skipping the system upgrade (SPECS.md §9)"
+        return 0
+    fi
+    helper="$(pkg_aur_helper || true)"
+    if [ -n "$helper" ]; then
+        cmd=("$helper" -Syu)
+        if [ "${OTHALA_NOCONFIRM:-0}" = 1 ]; then
+            cmd+=(--noconfirm)
+        fi
+    else
+        mapfile -t cmd < <(pkg_pacman_cmd -Syu)
+        log_warn "no AUR helper found; AUR packages will not be upgraded"
+    fi
+    log_info "upgrading with ${cmd[*]}"
+    # snap-pac wraps this in a snapper pre/post pair on its own, which is why
+    # `othala update` does not put `othala snapshot` in front of it.
+    run "${cmd[@]}"
 }
 
 pkg_install_repo() {

@@ -1,0 +1,36 @@
+# Regenerate grub.cfg when a kernel changes (docs/00-arch-install.md §11).
+#
+# `othala system` copies this to /etc/pacman.d/hooks/90-grub-mkconfig.hook
+# with sudo. It is othala's own file, in no package's backup=(), so it never
+# produces a .pacnew.
+#
+# pacman overwrites /boot/vmlinuz-linux in place and tells nothing about it —
+# it has no equivalent of dnf's installonly_limit, which is what actually
+# produces Fedora's list of older kernels in the boot menu. GRUB's menu is a
+# generated file, so without this hook a freshly installed linux-lts simply
+# never appears as an entry, and a removed kernel leaves an entry that boots
+# to a kernel panic.
+#
+# Matching the module directory rather than the package name catches every
+# kernel — linux, linux-lts, linux-zen, a locally built one — without this
+# file having to list them.
+#
+# It costs a few seconds per kernel transaction, most of it os-prober probing
+# the other disk. That is the price of the Windows entry; see
+# GRUB_DISABLE_OS_PROBER in /etc/default/grub.
+#
+# This hook is about the *kernel* list. The snapshot submenu is regenerated
+# separately and continuously by grub-btrfsd.service, which watches
+# /.snapshots.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+
+[Action]
+Description = Regenerating GRUB configuration...
+When = PostTransaction
+Exec = /usr/bin/grub-mkconfig -o /boot/grub/grub.cfg
