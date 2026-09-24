@@ -263,17 +263,95 @@ doctor_check_system() {
         doctor_ok "$seen system file(s) match the repository"
     fi
 
-    # No greeter means no way into a session except a TTY, which is a warning
-    # rather than a problem only because a TTY is still a way in.
+    # The system units othala enables, from the one list in lib/system.sh so
+    # that adding a unit there cannot be forgotten here. Each is a warning
+    # rather than a problem: a machine with no greeter still has a TTY, and one
+    # with no cleanup timer still boots — it just fills up eventually.
+    # system_unit_missing() says what each absence actually costs.
+    local unit
     if ! ensure_cmd systemctl; then
         return 0
     fi
-    if [ -z "$(systemctl list-unit-files --no-legend greetd.service 2>/dev/null)" ]; then
-        doctor_note "greetd is not installed; nothing presents a login prompt at boot"
-    elif [ "$(systemctl is-enabled greetd.service 2>/dev/null)" = enabled ]; then
-        doctor_ok "greetd.service is enabled"
+    while IFS= read -r unit; do
+        [ -n "$unit" ] || continue
+        if [ -z "$(systemctl list-unit-files --no-legend "$unit" 2>/dev/null)" ]; then
+            doctor_note "$unit is not installed; $(system_unit_missing "$unit")"
+        elif [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = enabled ]; then
+            doctor_ok "$unit is enabled"
+        else
+            doctor_note "$unit is not enabled; run othala system"
+        fi
+    done < <(system_units)
+}
+
+# The boot and snapshot stack (docs/00-arch-install.md §4, §11, §12).
+#
+# Same rule as doctor_check_system: never sudo. doctor is run often and must
+# not ask for a password, so anything only root can read is reported as unknown
+# rather than guessed at — which is most of snapper's own interface.
+doctor_check_boot() {
+    local fstype boot_fs count cfg newer
+
+    fstype="$(findmnt -no FSTYPE / 2>/dev/null || true)"
+    if [ -z "$fstype" ]; then
+        doctor_note "cannot tell what filesystem / is on; skipping the snapshot checks"
+        return 0
+    fi
+    if [ "$fstype" != btrfs ]; then
+        doctor_note "/ is $fstype, not btrfs; snapper and grub-btrfs have nothing to snapshot (docs/00-arch-install.md §4)"
+        return 0
+    fi
+    doctor_ok "/ is btrfs"
+
+    # findmnt prints nothing when /boot is not a mount point of its own, which
+    # is the state this layout wants. A separate filesystem there is almost
+    # always an ESP left mounted at /boot, and it breaks the snapshot entries
+    # rather than the boot: grub-btrfs reads the kernel out of the snapshot
+    # (GRUB_BTRFS_BOOT_DIRNAME="/boot"), so with the ESP there every snapshot
+    # in the menu has no kernel to load.
+    boot_fs="$(findmnt -no FSTYPE /boot 2>/dev/null || true)"
+    if [ -n "$boot_fs" ] && [ "$boot_fs" != btrfs ]; then
+        doctor_problem "/boot is a separate $boot_fs filesystem; it must be inside the btrfs volume, with the ESP at /efi (docs/00-arch-install.md §4)"
+    fi
+
+    if [ ! -d /.snapshots ]; then
+        doctor_note "/.snapshots does not exist; run snapper -c root create-config / (docs/00-arch-install.md §12)"
+    elif [ ! -r /.snapshots ]; then
+        doctor_note "/.snapshots is not readable without sudo; cannot count snapshots"
     else
-        doctor_note "greetd.service is not enabled; boot lands on a TTY (othala system)"
+        count="$(find /.snapshots -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)"
+        # NUMBER_LIMIT 5-10 plus NUMBER_LIMIT_IMPORTANT 4-6 plus 13 timeline
+        # states puts a healthy machine around thirty, and snapper-cleanup runs
+        # hourly. Sixty is therefore not a transient overshoot; it means nothing
+        # is expiring them, which is the one failure that fills the disk.
+        if [ "$count" -gt 60 ]; then
+            doctor_note "$count snapshots in /.snapshots; snapper-cleanup does not appear to be expiring them (docs/91-troubleshooting.md)"
+        else
+            doctor_ok "$count snapshot(s) in /.snapshots"
+        fi
+    fi
+
+    if ! ensure_cmd grub-mkconfig; then
+        doctor_note "grub is not installed; this machine boots with something else"
+        return 0
+    fi
+    cfg=/boot/grub/grub.cfg
+    if [ ! -r /boot/grub ]; then
+        doctor_note "/boot/grub is not readable; cannot check whether the boot menu is current"
+        return 0
+    fi
+    if [ ! -e "$cfg" ]; then
+        doctor_problem "$cfg is missing; run sudo grub-mkconfig -o $cfg"
+        return 0
+    fi
+    # The kernel list in the menu is generated, so a kernel installed without
+    # /etc/pacman.d/hooks/90-grub-mkconfig.hook having fired is present on disk
+    # and absent from the menu. Comparing timestamps is what catches that.
+    newer="$(find /boot -maxdepth 1 -name 'vmlinuz-*' -newer "$cfg" 2>/dev/null | head -1)"
+    if [ -n "$newer" ]; then
+        doctor_problem "$(basename "$newer") is newer than $cfg; the 90-grub-mkconfig hook did not run, so the boot menu does not list it"
+    else
+        doctor_ok "$cfg is newer than every kernel in /boot"
     fi
 }
 
@@ -295,6 +373,7 @@ cmd_doctor() {
     doctor_check_assets
     doctor_check_shell
     doctor_check_system
+    doctor_check_boot
     doctor_check_state
 
     if [ "$doctor_errors" -gt 0 ]; then

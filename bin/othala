@@ -33,6 +33,10 @@ fi
 . "$OTHALA_ROOT/lib/system.sh"
 # shellcheck source=lib/bootstrap.sh
 . "$OTHALA_ROOT/lib/bootstrap.sh"
+# shellcheck source=lib/snapshot.sh
+. "$OTHALA_ROOT/lib/snapshot.sh"
+# shellcheck source=lib/update.sh
+. "$OTHALA_ROOT/lib/update.sh"
 
 usage() {
     cat <<'EOF'
@@ -52,7 +56,12 @@ implemented
   assets <subcommand>  fetch, verify, prune. See below.
   shell <subcommand>   list, use, show, restart, stop. See below.
   system               copy the root-owned files under system/ into place with
-                       sudo, and enable the greeter. Copied, never linked.
+                       sudo, and enable the units they configure. Copied, never
+                       linked.
+  snapshot <command>   take a snapper pre snapshot, run the command, take the
+                       post snapshot. Exits with the command's own status.
+  update               pull, upgrade, sync, link, reapply the look, install
+                       system files, then doctor. The maintenance loop.
   doctor               verify the checkout, dependencies and links.
   help                 this text.
 
@@ -92,6 +101,14 @@ shell backends
   shell restart        stop and start the installed backend.
   shell stop           stop it and leave it stopped.
 
+snapshots
+  snapshot <command>   everything after the command name is the command, passed
+                       through untouched, so its own flags survive:
+                       othala snapshot make -n. othala's options must therefore
+                       come first: othala --dry-run snapshot make install.
+                       A command that changes nothing leaves no pair behind
+                       (EMPTY_PRE_POST_CLEANUP). Aliased to snp.
+
 planned (see SPECS.md §13)
   diff                 report drift without changing anything.
 
@@ -105,6 +122,8 @@ environment
   OTHALA_SHELL_BACKEND the backend bootstrap installs (default: astral).
   OTHALA_AUR_HELPER    the AUR helper sync uses (default: paru, then yay).
   OTHALA_NOCONFIRM=1   pass --noconfirm to pacman and the AUR helper.
+  OTHALA_SNAPPER_CONFIG
+                       the snapper config snapshot uses (default: root).
 EOF
 }
 
@@ -114,16 +133,33 @@ not_implemented() {
 
 main() {
     local -a args=()
-    local arg cmd
+    local arg cmd verbatim=0
 
+    # Options are recognised anywhere, because SPECS.md §7 documents them
+    # trailing: `othala link [pkg...] [--dry-run]`.
+    #
+    # `snapshot` is the exception, and has to be: it takes a command line of its
+    # own, and `othala snapshot make -n` must pass -n to make rather than put
+    # othala into dry-run. So once the command word is `snapshot`, the first
+    # argument after it ends option parsing and everything from there through
+    # the end is the wrapped command, verbatim.
     for arg in "$@"; do
+        if [ "$verbatim" = 1 ]; then
+            args+=("$arg")
+            continue
+        fi
         case "$arg" in
         -n | --dry-run) DRY_RUN=1 ;;
         -h | --help)
             usage
             return 0
             ;;
-        *) args+=("$arg") ;;
+        *)
+            if [ "${#args[@]}" -gt 0 ] && [ "${args[0]}" = snapshot ]; then
+                verbatim=1
+            fi
+            args+=("$arg")
+            ;;
         esac
     done
     export DRY_RUN
@@ -140,6 +176,8 @@ main() {
     system) cmd_system ;;
     bootstrap) cmd_bootstrap ;;
     sync) cmd_sync "${args[@]}" ;;
+    snapshot) cmd_snapshot "${args[@]}" ;;
+    update) cmd_update ;;
     doctor) cmd_doctor ;;
     help) usage ;;
     diff) not_implemented "$cmd" ;;

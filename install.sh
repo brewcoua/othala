@@ -16,7 +16,10 @@
 set -eu
 
 OTHALA_REPO="${OTHALA_REPO:-https://gitlab.com/brewcoua/othala.git}"
-OTHALA_ROOT="${OTHALA_ROOT:-$HOME/cwd/othala}"
+# Beside the wallpapers othala downloads, which lib/common.sh already resolves
+# to $XDG_DATA_HOME/othala. XDG has no slot for a source checkout, so this
+# borrows the one directory othala already owns rather than inventing a new one.
+OTHALA_ROOT="${OTHALA_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/othala/repo}"
 
 # Same prefixes as lib/common.sh, which cannot be sourced here: it is bash, and
 # on the piped path it is not on disk yet.

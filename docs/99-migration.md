@@ -40,7 +40,7 @@ What replaced what:
 
 | chezmoi | othala |
 |---|---|
-| `~/.local/share/chezmoi` | `~/cwd/othala` — a normal checkout, in a normal place |
+| `~/.local/share/chezmoi` | `~/.local/share/othala/repo` — a plain git checkout, not a state store you drive through subcommands |
 | `home/dot_config/foo` | `stow/foo/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
 | `*.tmpl` with Go templates | hand-written file + generated fragment it includes ([02-stow.md](02-stow.md)) |
 | `.chezmoidata/20-themes.yaml` | `looks/<name>/look.json` + `schemes/<name>.json` |
@@ -53,10 +53,10 @@ What replaced what:
 | `chezmoi apply` | `othala link` for files, `othala look use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
 | `chezmoi edit <file>` | just edit the file; it is a symlink |
-| `chezmoi cd` | `cd ~/cwd/othala` |
+| `chezmoi cd` | `cd ~/.local/share/othala/repo` |
 
-Two of those are not yet written: `othala sync` and `othala diff` are specified but unimplemented,
-and [90-maintenance.md](90-maintenance.md) gives the by-hand equivalents.
+One of those is not yet written: `othala diff` is specified but unimplemented, and
+[90-maintenance.md](90-maintenance.md) gives the by-hand equivalent.
 
 **The theme model survived almost intact.** chezmoi's palette → semantic roles → per-app mapping
 was the best idea in the old repository, and othala keeps the indirection while widening the scope:
@@ -200,6 +200,7 @@ stopped needing them.
 | RPM Fusion for codecs | `extra` |
 | `~/.local/share/chezmoi` scripts installing Helium and Zen from tarballs, with systemd timers to update them | the AUR packages both; the scripts and timers are gone |
 | LibreWolf from its own repository | `extra/librewolf`, a standard package |
+| a GRUB entry per installed kernel, three kept (`dnf`'s `installonly_limit`) | pacman keeps one kernel per package, so this is `linux` + `linux-lts` plus a snapshot submenu ([90-maintenance.md](90-maintenance.md)) |
 
 **Prefer the official repositories.** othala's package lists are split `pacman` / `aur`, and the
 AUR list is meant to stay nearly empty — one entry at the time of writing. Verify before adding an

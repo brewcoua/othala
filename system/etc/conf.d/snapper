@@ -1,0 +1,21 @@
+## Path: System/Snapper
+#
+# Which snapper configurations the timer units act on
+# (docs/00-arch-install.md §12).
+#
+# `othala system` copies this to /etc/conf.d/snapper with sudo. snapper's own
+# default is the empty string, and an empty list means snapper-timeline.service
+# and snapper-cleanup.service run and do nothing — no timeline snapshots, no
+# retention, no error. This one line is what turns them on.
+#
+# `root` only. /home is on its own subvolume and is deliberately not
+# snapshotted: a snapshot pins deleted data, and $HOME here is wallpapers and
+# browser profiles. Protecting that is a backup's job, not a rollback's.
+#
+# In snapper's backup=() array, so pacman writes a .pacnew rather than
+# replacing it (SPECS.md §2.4).
+
+## Type:        string
+## Default:     ""
+# List of snapper configurations.
+SNAPPER_CONFIGS="root"

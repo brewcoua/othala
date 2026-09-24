@@ -85,7 +85,14 @@ othala/
 │       ├── emit/waybar.sh   # emitters only this backend needs (§6.2)
 │       └── stow/waybar/.config/waybar/modules.jsonc
 ├── system/                  # root-owned files, copied with sudo, never linked
-│   └── etc/greetd/config.toml
+│   └── etc/
+│       ├── greetd/config.toml
+│       ├── default/grub
+│       ├── default/grub-btrfs/config
+│       ├── snapper/configs/root
+│       ├── conf.d/snapper
+│       ├── snap-pac.ini
+│       └── pacman.d/hooks/90-grub-mkconfig.hook
 ├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
@@ -214,42 +221,111 @@ Everything above lives in `$HOME` and is a symlink into the checkout. `system/` 
 exception, and `othala system` is the one command that touches it:
 
 ```
-system/etc/greetd/config.toml   →   /etc/greetd/config.toml
+system/etc/greetd/config.toml                   →  /etc/greetd/config.toml
+system/etc/default/grub                         →  /etc/default/grub
+system/etc/default/grub-btrfs/config            →  /etc/default/grub-btrfs/config
+system/etc/snapper/configs/root                 →  /etc/snapper/configs/root
+system/etc/conf.d/snapper                       →  /etc/conf.d/snapper
+system/etc/snap-pac.ini                         →  /etc/snap-pac.ini
+system/etc/pacman.d/hooks/90-grub-mkconfig.hook →  /etc/pacman.d/hooks/90-grub-mkconfig.hook
 ```
 
 The tree mirrors `/`, so a file's destination is its path with `system/` removed. Files are
-**copied with sudo, never symlinked**. A root daemon must not take its configuration — and in
-greetd's case its command line — from a directory the invoking user can write: a symlink there
-would turn "edit a file in your own checkout" into "run anything you like as root before
-anyone has logged in". The copy costs one command after a `git pull`; the link would cost the
-boundary between the user and root.
+**copied with sudo, never symlinked**. A root process must not take its configuration — and in
+greetd's and GRUB's case its command line — from a directory the invoking user can write: a
+symlink there would turn "edit a file in your own checkout" into "run anything you like as
+root, before anyone has logged in or after the next reboot". The copy costs one command after a
+`git pull`; the link would cost the boundary between the user and root.
 
 `othala system` compares before it copies, so re-running it is a no-op. A destination that
 exists and differs is moved to `~/.local/state/othala/backup/<timestamp>/` first, exactly as
 the link pre-pass does (§2.3), because a file already there is either the package's own default
-or an edit made on this machine, and neither should vanish. Files land `0644 root:root`.
+or an edit made on this machine, and neither should vanish. Files land `0644 root:root`. There
+is no per-file mode table: none of these holds a secret, and adding the machinery before a file
+needs it would be machinery for nothing.
 
-Owning a file a package also ships means pacman writes `/etc/greetd/config.toml.pacnew` on
-upgrade instead of replacing it. That is the intended behaviour and the reason to check
-`pacdiff` after a greetd update, not a conflict to resolve.
+Five of the seven are in their package's `backup=()` array — `/etc/greetd/config.toml`,
+`/etc/default/grub`, `/etc/default/grub-btrfs/config`, `/etc/conf.d/snapper` and
+`/etc/snap-pac.ini` — so pacman writes a `.pacnew` beside them on upgrade instead of replacing
+them. That is the intended behaviour and the reason to check `pacdiff` after upgrading any of
+those packages, not a conflict to resolve. The other two are not any package's file:
+`/etc/snapper/configs/root` is generated once by `snapper -c root create-config /` and then
+owned by this repository, and the pacman hook is othala's own invention.
 
 The greeter is also the one screen that cannot follow the look. It runs before any user
 session exists, so it has no access to the resolved state, no fragments to include, and no way
 to be reloaded when a look changes — which is why `system/etc/greetd/config.toml` is
 hand-written, contains no colour, and is not a category in §2.2.
 
-`othala system` additionally enables `greetd.service`, the only **system** unit othala touches.
-It has to be a system unit: it is what starts a session at all, so it cannot be left to a user
-systemd instance that only exists once a session has started. Enabling it takes tty1 over from
-the getty — `greetd.service` declares `Conflicts=getty@tty1.service` — so nothing has to be
-disabled by hand. It is enabled, not started: starting it mid-bootstrap would take away the
-terminal bootstrap is running in.
+Nothing in `system/` is a §2.2 category, and that is deliberate rather than an omission.
+`.ci/check-categories.sh` cross-checks every row of that table against a package in `stow/`, so
+a category for the boot stack would fail the check, correctly: these files are not stowed, do
+not live in `$HOME`, and are not generated from a look. They are a fourth kind, and this section
+is the whole specification of it.
 
-Enabling it works through an alias rather than a `WantedBy`: `greetd.service`'s `[Install]`
+`othala system` additionally enables the **system** units those files configure. They have to be
+system units — every one of them either starts a session, or runs when no session exists:
+
+| Unit | Why othala enables it |
+|---|---|
+| `greetd.service` | what starts a session at all, so it cannot be left to a user instance that only exists once a session has started |
+| `grub-btrfsd.service` | watches `/.snapshots` and regenerates the snapshot submenu. Without it a snapshot exists on disk but never appears in the boot menu — the half of the feature you only find missing when you need it |
+| `snapper-timeline.timer` | creates the hourly snapshots the daily and weekly buckets in `/etc/snapper/configs/root` are filled from. snapper has no "create daily" setting; the buckets are retention, not creation |
+| `snapper-cleanup.timer` | the only thing that applies `NUMBER_LIMIT` and the timeline buckets. snap-pac creates a pair per pacman transaction and nothing else ever deletes one, so without this timer the whole retention config is decorative and the disk fills |
+
+Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
+bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's
+job. Enabling greetd takes tty1 over from the getty, because `greetd.service` declares
+`Conflicts=getty@tty1.service`, so nothing has to be disabled by hand.
+
+Enabling greetd works through an alias rather than a `WantedBy`: `greetd.service`'s `[Install]`
 section is the single line `Alias=display-manager.service`, and `graphical.target` declares
 `Wants=display-manager.service`. `othala system` therefore tests `systemctl is-enabled`, which
 reports `enabled` on the strength of that alias, rather than looking for a `.wants` link that
 will never exist.
+
+Nothing is installed under `/etc/systemd/system/`, so `othala system` needs no `daemon-reload`.
+Worth recording because the reverse was nearly built: an earlier draft overrode
+`snapper-timeline.timer` to `OnCalendar=daily`, which would have made `TIMELINE_LIMIT_HOURLY`
+unfillable — a bucket can only hold a snapshot taken in that hour.
+
+### 2.5 Snapshots
+
+`othala snapshot <command…>` brackets a command with a snapper `pre`/`post` pair, both created
+with `--cleanup-algorithm number` so `snapper-cleanup.timer` can expire them under
+`NUMBER_LIMIT`. It is an adaptation of the widely circulated `snp` script, and exists as an
+othala command rather than a second script so that it inherits `log_*`, `run`, `DRY_RUN`, the
+usage text and doctor instead of growing its own conventions.
+
+Three rules define it:
+
+- **The command's exit status is the command's.** A failed command still gets its post snapshot,
+  because that pair is exactly the diff worth reading, and then `othala snapshot` exits with the
+  status the command produced. The script it is adapted from swallows it.
+- **The command is run, not evaluated.** `"$@"` directly, never `eval "$*"`, so quoting and
+  arguments containing spaces survive.
+- **Everything after `snapshot` belongs to the command.** `othala snapshot make -n` passes `-n`
+  to make. othala's own options therefore have to come first: `othala --dry-run snapshot make
+  install`. This is the one place where §7's "options may trail" does not hold, and it cannot be
+  otherwise.
+
+`EMPTY_PRE_POST_CLEANUP="yes"` in the tracked snapper config means a command that changed nothing
+leaves no pair behind, which is what makes the `snp` alias cheap enough to use reflexively.
+
+`pacman` is the one thing not worth wrapping: snap-pac already snapshots every pacman
+transaction, the AUR helpers included, so wrapping `-Syu` would only create a redundant second
+pair. That is also why `othala update` has no snapshot around it.
+
+`othala update` is the maintenance loop of `docs/90-maintenance.md` as one command, and is
+composition only — every step is a command that exists on its own. The order matters in three
+places: the pull comes first because everything after it acts on what it brought, the upgrade
+comes before `sync pkg` so a newly declared package installs against current databases rather
+than a stale `-Sy`, and `link` comes before the look because fragments are only read through
+configs that are already symlinked.
+
+A pull that moves `HEAD` has replaced the libraries this process already sourced, so `othala
+update` re-execs itself once — guarded by `OTHALA_UPDATE_RESUMED` so it cannot loop — and the
+remaining steps run from the new checkout rather than the old code.
 
 ## 3. The look model
 
@@ -788,8 +864,10 @@ a backend may ship emitters — a generalisation of the mechanism, not a mention
 | `othala look index` | Rebuild the switcher's catalogue (§4.6). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
-| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable `greetd.service`. Copied, never linked. §2.4. |
+| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the four system units those files configure: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`. Copied, never linked. §2.4. |
 | `othala sync [pkg\|plugins\|all]` | Reconcile declared against installed. |
+| `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
+| `othala update` | `pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
 | `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
 | `othala diff` | Report drift, change nothing. |
 
@@ -980,12 +1058,13 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 1. refuses to run on a non-Arch system, and refuses to run as root;
 2. `pacman -S --needed git base-devel jq stow`;
 3. installs paru if absent;
-4. clones to `~/cwd/othala`, overridable with `OTHALA_ROOT`, or pulls if already present;
+4. clones to `~/.local/share/othala/repo`, overridable with `OTHALA_ROOT`, or pulls if already
+   present;
 5. `exec bin/othala bootstrap`.
 
 `othala bootstrap` then installs packages, fetches every wallpaper and font, links every stow
 package, restores the Neovim and tmux plugins, renders all looks, applies the default one,
-starts `astral`, installs the root-owned files and enables the greeter (§2.4), enables user
+starts `astral`, installs the root-owned files and enables the system units (§2.4), enables user
 services, and sets the login shell to zsh.
 
 The greeter step is what makes the machine reachable without this repository: after the next
@@ -1011,7 +1090,7 @@ piped to `sh`, `$0` is `sh` rather than a path;
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/90-maintenance.md` | Updating a machine, `doctor`, assets, plugins, the static checks. |
+| `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, assets, plugins, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |
 
