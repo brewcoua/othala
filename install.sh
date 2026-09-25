@@ -5,26 +5,32 @@
 #   curl --proto '=https' --tlsv1.2 -fsSL \
 #     https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 #
-# Deliberately thin: it gets a checkout onto the machine and hands over to
-# `othala bootstrap`, which owns every provisioning decision. Anything that
-# belongs to a step belongs in lib/, not here — this file is the one piece of
-# othala that runs before the repository exists, so it stays small enough to
-# read in full before trusting it.
+# It installs one file: the othala binary of the latest release, into
+# ~/.local/bin, after checking that the release was signed by an othala
+# release key. Everything else, the checkout included, is `othala bootstrap`,
+# which this offers to run at the end. Keep it that way: this is the one piece
+# of othala that runs unverified, so it stays small enough to read in full
+# before trusting it.
 #
-# POSIX sh, because /bin/sh is what the pipe above runs. Safe to re-run, and
-# runnable from a local checkout as ./install.sh.
+# POSIX sh, because /bin/sh is what the pipe above runs. Safe to re-run: it
+# replaces the binary, including the link the shell othala left in its place.
+#
+#   OTHALA_VERSION=v1.2.3   install that release instead of the latest
+#   OTHALA_RELEASES=<url>   the GitLab project releases come from (https)
 set -eu
 
-OTHALA_REPO="${OTHALA_REPO:-https://gitlab.com/brewcoua/othala.git}"
-# Beside the wallpapers othala downloads, which lib/common.sh already resolves
-# to $XDG_DATA_HOME/othala. XDG has no slot for a source checkout, so this
-# borrows the one directory othala already owns rather than inventing a new one.
-OTHALA_ROOT="${OTHALA_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/othala/repo}"
+# The minisign public keys a release may be signed with, separated by
+# spaces: the current key and, during a rotation, the next. The same keys are
+# compiled into the binary (cli/src/selfupdate.rs); `.ci/release-sign.sh init`
+# writes both.
+OTHALA_KEYS=""
 
-# Same output as lib/common.sh, which cannot be sourced here: it is bash, and
-# on the piped path it is not on disk yet. Coloured glyphs on a colour
-# terminal, the plain info:/warn:/error: prefixes anywhere else; the rules for
-# which is which are log_color_on's.
+OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/brewcoua/othala}"
+ASSET=othala-x86_64-linux-musl
+BIN_DIR="$HOME/.local/bin"
+
+# The same output as the binary's: coloured glyphs on a colour terminal, the
+# plain info:/warn:/error: prefixes anywhere else, decided by the same rules.
 color_on() {
     [ -z "${NO_COLOR:-}" ] || return 1
     case "${OTHALA_COLOR:-auto}" in
@@ -58,11 +64,14 @@ die() {
 }
 
 # curl | sh leaves stdin pointing at the script, so a command that has to
-# prompt — pacman, sudo, makepkg — must be handed the terminal explicitly.
-# Reopening stdin for the whole script is not an option: sh is still reading
-# it, and dash reads it in chunks.
+# prompt must be handed the terminal explicitly. Reopening stdin for the whole
+# script is not an option: sh is still reading it, and dash reads in chunks.
+# /dev/tty exists even without a controlling terminal (cron, CI), so it is
+# opened to find out rather than tested.
+has_tty() { (: </dev/tty) 2>/dev/null; }
+
 with_tty() {
-    if [ -r /dev/tty ]; then
+    if has_tty; then
         "$@" </dev/tty
     else
         "$@"
@@ -83,81 +92,120 @@ os_id() {
     printf '%s\n' unknown
 }
 
-# The directory this script was run from, when that is a checkout — so a local
-# ./install.sh uses the tree it lives in rather than cloning over the top of
-# it. Piped to sh, $0 is `sh` and there is nothing to find; that is the signal
-# to clone. The predecessor repository's installer solved this first.
-local_checkout() {
-    _dir=""
-    case "$(basename -- "$0" 2>/dev/null || true)" in
-    sh | bash | dash | ksh | zsh | - | "") return 1 ;;
-    esac
-    [ -f "$0" ] || return 1
-    # CDPATH='' rather than unset: a CDPATH in the environment would make cd
-    # resolve a relative $0 against it and land somewhere else entirely.
-    _dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
-    [ -x "$_dir/bin/othala" ] || return 1
-    printf '%s\n' "$_dir"
+# https only, redirects included, with a cap so a hostile server cannot fill
+# the disk.
+fetch() {
+    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL \
+        --max-filesize 67108864 --retry 2 -o "$2" "$1"
 }
 
 # --- 1. refuse what cannot work --------------------------------------------
 
 [ "$(id -u)" != 0 ] ||
-    die "do not run this as root: it installs into \$HOME and paru refuses to build as root"
+    die "do not run this as root: othala lives in your \$HOME, and bootstrap refuses root too"
 
 [ "$(os_id)" = arch ] ||
     die "othala targets Arch Linux (this is $(os_id)); see docs/00-arch-install.md"
 
 command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages"
 
-# --- 2. the dependencies every later step calls ----------------------------
+[ -n "$OTHALA_KEYS" ] ||
+    die "this installer has no release key; use the install.sh of a published release"
 
-info "installing git, base-devel, jq and stow"
-with_tty sudo pacman -S --needed git base-devel jq stow
+case "$OTHALA_RELEASES" in
+https://*/*) ;;
+*) die "OTHALA_RELEASES must be an https project URL (got $OTHALA_RELEASES)" ;;
+esac
 
-# --- 3. an AUR helper ------------------------------------------------------
+# --- 2. what the check needs -----------------------------------------------
 
-if command -v paru >/dev/null 2>&1 || command -v yay >/dev/null 2>&1; then
-    info "an AUR helper is already installed"
-else
-    # paru-bin rather than paru: the source package builds a Rust toolchain
-    # first, which is a long way round for a machine that has none yet.
-    info "installing paru from the AUR"
-    _build="$(mktemp -d)"
-    git clone --quiet --depth 1 https://aur.archlinux.org/paru-bin.git "$_build/paru-bin"
-    (cd "$_build/paru-bin" && with_tty makepkg -si) ||
-        warn "paru could not be installed; othala sync will skip the AUR packages"
-    rm -rf "$_build"
+# git is for bootstrap, which clones the checkout; minisign checks the
+# signature below. curl and sha256sum come with every Arch install.
+info "installing git and minisign"
+with_tty sudo pacman -S --needed git minisign
+
+# --- 3. the release --------------------------------------------------------
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+tag="${OTHALA_VERSION:-}"
+if [ -z "$tag" ]; then
+    _host="${OTHALA_RELEASES#https://}"
+    _project="${_host#*/}"
+    _host="${_host%%/*}"
+    # The API wants the project path with its slashes escaped.
+    _id="$(printf '%s' "$_project" | sed 's|/|%2F|g')"
+    fetch "https://$_host/api/v4/projects/$_id/releases/permalink/latest" "$tmp/latest.json" ||
+        die "could not find the latest release at $OTHALA_RELEASES"
+    tag="$(sed -n 's/.*"tag_name" *: *"\([^"]*\)".*/\1/p' "$tmp/latest.json")"
+fi
+printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' ||
+    die "not a release tag: '$tag' (expected vX.Y.Z)"
+
+info "downloading othala $tag"
+base="$OTHALA_RELEASES/-/releases/$tag/downloads"
+fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download SHA256SUMS for $tag"
+fetch "$base/SHA256SUMS.minisig" "$tmp/SHA256SUMS.minisig" ||
+    die "$tag has no signature (SHA256SUMS.minisig); an unsigned release is refused"
+fetch "$base/$ASSET" "$tmp/$ASSET" || die "could not download $ASSET for $tag"
+
+# --- 4. the checks ---------------------------------------------------------
+
+# Any one of the keys will do. The trusted comment is signed too, and it
+# names the release, so a signature cannot be replayed onto another one.
+verified=""
+for key in $OTHALA_KEYS; do
+    if comment="$(minisign -V -Q -P "$key" -m "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" 2>/dev/null)"; then
+        verified=1
+        break
+    fi
+done
+[ -n "$verified" ] || die "SHA256SUMS for $tag is not signed by an othala release key"
+[ "$comment" = "othala $tag" ] ||
+    die "the signature is for \"$comment\", not \"othala $tag\""
+
+# Exactly the one line for the binary, so nothing else in the file is checked
+# against a file that happens to be lying around.
+grep -E "^[0-9a-f]{64} [ *]$ASSET\$" "$tmp/SHA256SUMS" >"$tmp/sum" || die "SHA256SUMS lists no $ASSET"
+[ "$(wc -l <"$tmp/sum")" -eq 1 ] || die "SHA256SUMS lists $ASSET more than once"
+(cd "$tmp" && sha256sum --check --status sum) || die "$ASSET does not match SHA256SUMS; not installing it"
+
+chmod 0755 "$tmp/$ASSET"
+got="$("$tmp/$ASSET" self version 2>/dev/null || true)"
+[ "$got" = "othala ${tag#v}" ] || die "the downloaded othala failed its self-test (said '$got')"
+
+# --- 5. install ------------------------------------------------------------
+
+target="$BIN_DIR/othala"
+if pacman -Qoq "$target" >/dev/null 2>&1; then
+    die "$target belongs to the $(pacman -Qoq "$target") package; update it with pacman"
 fi
 
-# --- 4. the checkout -------------------------------------------------------
+mkdir -p "$BIN_DIR"
+# A rename within the directory: the old binary, or the link the shell othala
+# left, is replaced in one step, never half-written.
+cp "$tmp/$ASSET" "$BIN_DIR/.othala.new"
+chmod 0755 "$BIN_DIR/.othala.new"
+mv -f "$BIN_DIR/.othala.new" "$target"
+ln -sfn othala "$BIN_DIR/.oth.new"
+mv -Tf "$BIN_DIR/.oth.new" "$BIN_DIR/oth"
+info "installed othala ${tag#v} as $target"
 
-if _here="$(local_checkout)"; then
-    OTHALA_ROOT="$_here"
-    info "using the checkout at $OTHALA_ROOT"
-elif [ -d "$OTHALA_ROOT/.git" ]; then
-    info "updating the checkout at $OTHALA_ROOT"
-    # --ff-only, so a machine with local commits stops here rather than having
-    # them merged by an installer.
-    git -C "$OTHALA_ROOT" pull --ff-only ||
-        warn "could not fast-forward $OTHALA_ROOT; bootstrapping the checkout as it is"
-elif [ -e "$OTHALA_ROOT" ]; then
-    die "$OTHALA_ROOT exists and is not a git checkout; move it or set OTHALA_ROOT"
-else
-    info "cloning $OTHALA_REPO into $OTHALA_ROOT"
-    mkdir -p "$(dirname -- "$OTHALA_ROOT")"
-    git clone "$OTHALA_REPO" "$OTHALA_ROOT"
-    # Cloned over https so this works before any key exists. Pushing wants ssh.
-    info "to push from this machine: git -C $OTHALA_ROOT remote set-url origin git@gitlab.com:brewcoua/othala.git"
+case ":${PATH:-}:" in
+*":$BIN_DIR:"*) ;;
+*) warn "$BIN_DIR is not on PATH; add it, or run $target directly" ;;
+esac
+
+# --- 6. hand over ----------------------------------------------------------
+
+if has_tty && [ -t 2 ]; then
+    printf 'run othala bootstrap now? [Y/n] ' >&2
+    read -r answer </dev/tty || answer=n
+    case "$answer" in
+    '' | y | Y | yes)
+        exec "$target" bootstrap </dev/tty
+        ;;
+    esac
 fi
-
-[ -x "$OTHALA_ROOT/bin/othala" ] || die "no othala checkout at $OTHALA_ROOT"
-
-# --- 5. hand over ----------------------------------------------------------
-
-export OTHALA_ROOT
-info "running othala bootstrap"
-if [ -r /dev/tty ]; then
-    exec "$OTHALA_ROOT/bin/othala" bootstrap </dev/tty
-fi
-exec "$OTHALA_ROOT/bin/othala" bootstrap
+info "next: othala bootstrap"
