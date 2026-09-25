@@ -27,7 +27,7 @@ update_step_n=0
 
 update_step() {
     update_step_n=$((update_step_n + 1))
-    log_info "[$update_step_n/$UPDATE_STEPS] $*"
+    log_step "$update_step_n" "$UPDATE_STEPS" "$*"
 }
 
 # HEAD, or empty when this is not a git checkout — which `othala doctor` will
@@ -53,6 +53,8 @@ update_pull() {
 }
 
 cmd_update() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=update
     local before after
 
     before="$(update_head)"

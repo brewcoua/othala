@@ -258,6 +258,8 @@ assets_fonts_declared() {
 }
 
 cmd_assets() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=assets
     require_cmd jq
     local sub="${1:-verify}"
     shift || true

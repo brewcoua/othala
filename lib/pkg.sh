@@ -116,6 +116,8 @@ pkg_aur_helper() {
 # refresh the databases twice and leave the machine partially upgraded in
 # between — which is the one state Arch tells you never to be in.
 pkg_upgrade() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=pkg
     local helper
     local -a cmd=()
     if ! ensure_cmd pacman; then
@@ -157,6 +159,8 @@ pkg_install_aur() {
 # --- packages --------------------------------------------------------------
 
 pkg_sync_packages() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=pkg
     local -a sets=("$@")
     local set
     if [ "${#sets[@]}" -eq 0 ]; then
@@ -267,6 +271,8 @@ pkg_sync_tmux_plugins() {
 }
 
 pkg_sync_plugins() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=plugins
     pkg_sync_nvim_plugins
     pkg_sync_tmux_plugins
 }
@@ -274,6 +280,8 @@ pkg_sync_plugins() {
 # --- command ---------------------------------------------------------------
 
 cmd_sync() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=sync
     require_cmd jq
     local what="${1:-all}"
     shift || true

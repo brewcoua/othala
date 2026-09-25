@@ -109,6 +109,10 @@ emit_have_hyprland() {
 }
 
 emit_run() {
+    # Named after the app, so a reload message says which one it is about.
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope="${0##*/}"
+    log_scope="${log_scope%.sh}"
     local cmd="${1:-emit}" tmp
     shift || true
 

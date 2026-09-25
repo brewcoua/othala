@@ -24,7 +24,7 @@ bootstrap_step_n=0
 
 bootstrap_step() {
     bootstrap_step_n=$((bootstrap_step_n + 1))
-    log_info "[$bootstrap_step_n/$BOOTSTRAP_STEPS] $*"
+    log_step "$bootstrap_step_n" "$BOOTSTRAP_STEPS" "$*"
 }
 
 # The look to apply, in the order of increasing desperation: what was asked
@@ -99,6 +99,8 @@ bootstrap_login_shell() {
 }
 
 cmd_bootstrap() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=bootstrap
     # install.sh refuses on a non-Arch system, but bootstrap is also run
     # directly from a checkout, where nothing has refused anything yet. It
     # comes before the dependency check so that the wrong distribution is

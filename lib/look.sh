@@ -476,7 +476,8 @@ look_index_build() {
 
     while IFS= read -r name; do
         [ -n "$name" ] || continue
-        if out="$(look_resolve "$name" 2>"$dir/err")"; then
+        # Plain logging whatever OTHALA_COLOR says: the error is parsed below.
+        if out="$(OTHALA_COLOR=never look_resolve "$name" 2>"$dir/err")"; then
             src="$(printf '%s' "$out" | jq -r '.wallpaper.path // ""')"
             thumb=""
             if [ -n "$src" ] && [ -f "$src" ]; then
@@ -750,6 +751,8 @@ look_cmd_unset() {
 }
 
 cmd_look() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=look
     require_cmd jq
     local sub="${1:-show}"
     shift || true

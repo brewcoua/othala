@@ -21,12 +21,39 @@ OTHALA_REPO="${OTHALA_REPO:-https://gitlab.com/brewcoua/othala.git}"
 # borrows the one directory othala already owns rather than inventing a new one.
 OTHALA_ROOT="${OTHALA_ROOT:-${XDG_DATA_HOME:-$HOME/.local/share}/othala/repo}"
 
-# Same prefixes as lib/common.sh, which cannot be sourced here: it is bash, and
-# on the piped path it is not on disk yet.
-info() { printf '%s\n' "info: $*" >&2; }
-warn() { printf '%s\n' "warn: $*" >&2; }
+# Same output as lib/common.sh, which cannot be sourced here: it is bash, and
+# on the piped path it is not on disk yet. Coloured glyphs on a colour
+# terminal, the plain info:/warn:/error: prefixes anywhere else; the rules for
+# which is which are log_color_on's.
+color_on() {
+    [ -z "${NO_COLOR:-}" ] || return 1
+    case "${OTHALA_COLOR:-auto}" in
+    never) return 1 ;;
+    always) return 0 ;;
+    esac
+    case "${CLICOLOR_FORCE:-${FORCE_COLOR:-}}" in
+    '' | 0) ;;
+    *) return 0 ;;
+    esac
+    case "${TERM:-dumb}" in
+    dumb) return 1 ;;
+    esac
+    [ -t 2 ]
+}
+
+# say <plain prefix> <sgr> <glyph> <message>
+say() {
+    if color_on; then
+        printf '\033[%sm%s\033[0m %s\n' "$2" "$3" "$4" >&2
+    else
+        printf '%s\n' "$1: $4" >&2
+    fi
+}
+
+info() { say info 34 '*' "$*"; }
+warn() { say warn '33;1' '!' "$*"; }
 die() {
-    printf '%s\n' "error: $*" >&2
+    say error '31;1' 'x' "$*"
     exit 1
 }
 

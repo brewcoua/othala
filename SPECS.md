@@ -102,6 +102,11 @@ othala/
 `lib/common.sh` is a port of the helper block at
 `~/.local/share/chezmoi/home/.chezmoitemplates/common.tmpl`: `log_info`, `log_warn`,
 `log_error`, `die`, `require_cmd`, `ensure_cmd`. Reuse it rather than writing new logging.
+Set `local log_scope=<subsystem>` at the top of an entry point to label its lines, and use
+`log_step` for the numbered steps of a composite command. Output is coloured only when stderr is a
+terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` overrides
+that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is the plain `info:`, `warn:`,
+`error:` prefixes, which scripts and `look_index_build` parse.
 
 The `othala` package is the CLI itself: it links `~/.local/bin/othala` and `~/.local/bin/oth`
 back to `bin/`, so the checkout never has to be added to `PATH` by hand.

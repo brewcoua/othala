@@ -129,6 +129,8 @@ system_enable_units() {
 }
 
 cmd_system() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=system
     local rel count=0
     local -a files=()
     mapfile -t files < <(system_files)
