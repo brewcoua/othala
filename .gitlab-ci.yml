@@ -37,16 +37,25 @@ checks:
     CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
     RUSTUP_HOME: "$CI_PROJECT_DIR/.cache/rustup"
     SKIP: cargo-fmt,cargo-clippy,cargo-test
+  # Two caches, because a key may name at most two files: the hook
+  # environments follow their config, the Rust ones the lockfile and the
+  # pinned toolchain.
   cache:
-    key:
-      files:
-        - .pre-commit-config.yaml
-        - cli/Cargo.lock
-        - cli/rust-toolchain.toml
-    paths:
-      - .cache/pre-commit
-      - .cache/cargo
-      - .cache/rustup
+    - key:
+        files:
+          - .pre-commit-config.yaml
+      paths:
+        - .cache/pre-commit
+    - key:
+        # Its own prefix: the cli jobs key on the same two files, and caches
+        # sharing a key would overwrite each other's paths.
+        prefix: checks-rust
+        files:
+          - cli/Cargo.lock
+          - cli/rust-toolchain.toml
+      paths:
+        - .cache/cargo
+        - .cache/rustup
   before_script:
     # jq, zsh, lua and libxml2 are what the repository's own checks call;
     # qt6-declarative supplies qmllint, which otherwise skips; starship is
