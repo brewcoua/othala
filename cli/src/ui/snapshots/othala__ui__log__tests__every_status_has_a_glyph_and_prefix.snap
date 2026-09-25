@@ -1,0 +1,14 @@
+---
+source: src/ui/log.rs
+assertion_line: 194
+expression: "table.join(\"\\n\")"
+---
+◌ plan  ◌ link      x
+· skip  · link      x
+✓ ok    ✓ link      x
+~ warn  ~ link      x
+⊘ ok    ⊘ link      x
+✗ error ✗ link      x
+↺ info  ↺ link      x
+‼ error ‼ link      x
+✗ error ✗ link      x

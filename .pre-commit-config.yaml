@@ -114,3 +114,28 @@ repos:
         language: script
         pass_filenames: false
         files: ^(looks|schemes|assets|emit|lib|stow/starship)/
+
+      # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
+      # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --manifest-path cli/Cargo.toml --check
+        language: system
+        pass_filenames: false
+        files: ^cli/
+
+      - id: cargo-clippy
+        name: cargo clippy
+        description: Also enforces the layering rule (cli/clippy.toml) — only src/sys/ touches the OS.
+        entry: cargo clippy --manifest-path cli/Cargo.toml --all-targets --locked -- -D warnings
+        language: system
+        pass_filenames: false
+        files: ^cli/
+
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --manifest-path cli/Cargo.toml --locked
+        language: system
+        pass_filenames: false
+        files: ^cli/
+        stages: [pre-push]

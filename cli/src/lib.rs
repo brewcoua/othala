@@ -1,0 +1,15 @@
+//! othala: dotfiles, configuration and looks for Arch + Hyprland.
+//!
+//! `main.rs` only parses arguments and maps the result to an exit code; the
+//! rest lives here so tests can drive it.
+#![forbid(unsafe_code)]
+
+pub mod cli;
+pub mod cmd;
+pub mod context;
+pub mod error;
+pub mod names;
+pub mod paths;
+pub mod sys;
+pub mod txn;
+pub mod ui;
