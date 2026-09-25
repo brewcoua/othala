@@ -345,11 +345,11 @@ doctor_check_boot() {
         return 0
     fi
     # The kernel list in the menu is generated, so a kernel installed without
-    # /etc/pacman.d/hooks/90-grub-mkconfig.hook having fired is present on disk
+    # /etc/pacman.d/hooks/95-grub-mkconfig.hook having fired is present on disk
     # and absent from the menu. Comparing timestamps is what catches that.
     newer="$(find /boot -maxdepth 1 -name 'vmlinuz-*' -newer "$cfg" 2>/dev/null | head -1)"
     if [ -n "$newer" ]; then
-        doctor_problem "$(basename "$newer") is newer than $cfg; the 90-grub-mkconfig hook did not run, so the boot menu does not list it"
+        doctor_problem "$(basename "$newer") is newer than $cfg; the 95-grub-mkconfig hook did not run, so the boot menu does not list it"
     else
         doctor_ok "$cfg is newer than every kernel in /boot"
     fi

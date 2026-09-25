@@ -1,6 +1,6 @@
 # Regenerate grub.cfg when a kernel changes (docs/00-arch-install.md §11).
 #
-# `othala system` copies this to /etc/pacman.d/hooks/90-grub-mkconfig.hook
+# `othala system` copies this to /etc/pacman.d/hooks/95-grub-mkconfig.hook
 # with sudo. It is othala's own file, in no package's backup=(), so it never
 # produces a .pacnew.
 #
@@ -14,6 +14,13 @@
 # Matching the module directory rather than the package name catches every
 # kernel — linux, linux-lts, linux-zen, a locally built one — without this
 # file having to list them.
+#
+# The 95 is load-bearing. pacman runs every PostTransaction hook in one pass,
+# sorted by file name across /usr/share/libalpm/hooks and /etc/pacman.d/hooks,
+# and it is mkinitcpio's 90-mkinitcpio-install.hook that copies the new kernel
+# into /boot. Named 90-grub-*, this sorted before it ("g" < "m"), so
+# grub-mkconfig scanned /boot before the kernel was there and a new linux-lts
+# still never appeared.
 #
 # It costs a few seconds per kernel transaction, most of it os-prober probing
 # the other disk. That is the price of the Windows entry; see

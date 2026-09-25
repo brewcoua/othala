@@ -11,7 +11,7 @@ plugins used are Arch packages, sourced from `/usr/share`. Nothing to update, no
 ~/.config/zsh/conf.d/
     20-gpg.zsh                    GPG agent, doubling as the ssh agent
     30-node.zsh                   fnm, if installed
-    40-alias.zsh                  aliases, and the sudo PATH wrapper
+    40-alias.zsh                  aliases, othala cd, and the sudo wrapper
     45-tools.zsh                  eza, bat, fzf, zoxide, yazi
     50-prompt.zsh                 starship
     60-plugins.zsh                autosuggestions, syntax highlighting
@@ -77,8 +77,16 @@ history.
 | `ls` `ll` `la` `lt` | `eza`, `eza -l --git`, `eza -la --git`, `eza --tree --level=2` |
 | `cat` | `bat --paging=never` |
 
-`sudo` is a function rather than an alias: it runs `command sudo env PATH="$PATH" "$@"`, so a
-tool installed under `$HOME` still resolves when run as root.
+`othala cd` goes to the repository checkout, `$(othala root)`. It is a function in
+`40-alias.zsh`, as is `oth` beside it, because a program cannot change the directory of the shell
+that ran it; every other subcommand passes straight through to the binary.
+
+`sudo` is a function rather than an alias, so that `sudo tool` finds a tool installed under
+`$HOME` even though sudo's `secure_path` leaves `~/.local/bin` out. It only looks up the command's
+own name in your `PATH`, only when `/usr/local/sbin`, `/usr/local/bin` and `/usr/bin` do not
+already have it, and never when `sudo` is given options. Root never gets your `PATH`, so a program
+dropped into `~/.local/bin` cannot shadow `pacman` and be run as root. With options, spell the
+path out: `sudo -u alice ~/.local/bin/tool`.
 
 ## Toolbelt
 

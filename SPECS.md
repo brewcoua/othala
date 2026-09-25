@@ -92,7 +92,7 @@ othala/
 │       ├── snapper/configs/root
 │       ├── conf.d/snapper
 │       ├── snap-pac.ini
-│       └── pacman.d/hooks/90-grub-mkconfig.hook
+│       └── pacman.d/hooks/95-grub-mkconfig.hook
 ├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
@@ -227,7 +227,7 @@ system/etc/default/grub-btrfs/config            →  /etc/default/grub-btrfs/con
 system/etc/snapper/configs/root                 →  /etc/snapper/configs/root
 system/etc/conf.d/snapper                       →  /etc/conf.d/snapper
 system/etc/snap-pac.ini                         →  /etc/snap-pac.ini
-system/etc/pacman.d/hooks/90-grub-mkconfig.hook →  /etc/pacman.d/hooks/90-grub-mkconfig.hook
+system/etc/pacman.d/hooks/95-grub-mkconfig.hook →  /etc/pacman.d/hooks/95-grub-mkconfig.hook
 ```
 
 The tree mirrors `/`, so a file's destination is its path with `system/` removed. Files are
@@ -869,6 +869,8 @@ a backend may ship emitters — a generalisation of the mechanism, not a mention
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
 | `othala update` | `pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
 | `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
+| `othala root` | Print the checkout's path. |
+| `othala cd` | `cd` into the checkout. A zsh function in `40-alias.zsh`, since a program cannot change its parent shell's directory; the binary itself only says so. |
 | `othala diff` | Report drift, change nothing. |
 
 Every mutating command accepts `--dry-run`. Every script starts with `set -eu`, checks its hard
