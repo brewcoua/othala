@@ -12,7 +12,7 @@ complete looks and the whole wallpaper collection, hovering one repaints the she
 cursor, and clicking it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
 GTK, Qt and LibreWolf follow the same click, so application windows match the desktop around
 them. One `curl … | sh` and `othala bootstrap` take a fresh Arch install to all of it. The CLI
-is a single signed Rust binary (`cli/`) that updates itself. [`SPECS.md`](SPECS.md) is the
+is a single Rust binary (`cli/`) that updates itself. [`SPECS.md`](SPECS.md) is the
 contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
@@ -111,8 +111,8 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-That installs `git` and `minisign`, downloads the latest release, checks its signature and
-checksum, and puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
+That installs `git`, downloads the latest release, checks it against the release's checksum, and
+puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
 offers to start it) installs paru, clones to `~/.local/share/othala/repo`, and runs packages,
 wallpapers, links, plugins, the look, the shell backend, the root-owned files under `system/`,
 user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and

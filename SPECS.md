@@ -6,7 +6,7 @@ are named for runes (`thurisaz` is the laptop); othala is the estate they are pr
 
 **Status: implemented.** The CLI, the linker, the shell environment, the look engine and its
 emitters, astral and its switcher, the look library, the minimal backend, the documentation, the
-static checks and `install.sh` all exist and work: `install.sh` puts one signed binary on a
+static checks and `install.sh` all exist and work: `install.sh` puts one binary on a
 fresh Arch install, and `othala bootstrap` takes it from there to a desktop whose entire look
 changes from inside the shell. The CLI is a Rust program in `cli/`; it replaced the bash one it
 started as, keeping its behaviour and its contracts (§7). §13 tracks what is done. Read this
@@ -49,7 +49,7 @@ The CLI only applies them: no look, package or application is named in its code.
 switch never downloads, installs, or waits.
 
 **Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap`, with no
-toolchain prerequisite beyond what `pacman` provides. The binary is prebuilt and signed; nothing
+toolchain prerequisite beyond what `pacman` provides. The binary is prebuilt by CI; nothing
 compiles on the machine being set up.
 
 **No secrets.** The repository commits none, ever. Secrets live in `pass` backed by GPG.
@@ -110,7 +110,7 @@ prefixes through `.ci/lib.sh`.
 
 The CLI is not in the checkout's `PATH` and is not linked from it. `install.sh` puts the released
 binary at `~/.local/bin/othala`, with `oth` a link to it, and `othala self update` replaces it
-from the next signed release (§10). The checkout is data the binary reads, found at `OTHALA_ROOT`.
+from the next release (§10). The checkout is data the binary reads, found at `OTHALA_ROOT`.
 
 ### 2.1 How linking works
 
@@ -920,7 +920,7 @@ never lives in it (§2).
 | `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
 | `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
-| `othala self update [--check] [--to X.Y.Z]` | Install the latest signed release over this binary (§10). `--check` only asks. |
+| `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary (§10). `--check` only asks. |
 | `othala repo pull` | Fetch, then fast-forward the checkout. Never merges; a dirty tree or diverged history stops it. |
 | `othala repo status` | HEAD, its upstream, uncommitted changes, and whether this binary and the checkout agree (§7.2). |
 | `othala txn list\|show <id>\|rollback <id>` | What othala changed, and undoing it (§7.3). `othala history` is `txn list`. |
@@ -1167,12 +1167,11 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 the one piece of othala that runs unverified. It:
 
 1. refuses to run as root, on a non-Arch system, or without sudo;
-2. `pacman -S --needed git minisign`;
-3. downloads the latest release (or `OTHALA_VERSION`): the binary, `SHA256SUMS` and
-   `SHA256SUMS.minisig`, over https only;
-4. checks the signature against the release keys written into the script, and that its trusted
-   comment names that release; checks the binary against `SHA256SUMS`; and runs the downloaded
-   binary's `self version`, which must name the same release;
+2. `pacman -S --needed git`;
+3. downloads the latest release (or `OTHALA_VERSION`): the binary and `SHA256SUMS`, over https
+   only;
+4. checks the binary against `SHA256SUMS`, and runs the downloaded binary's `self version`, which
+   must name the same release;
 5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory,
    refusing a path pacman owns;
 6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
@@ -1196,16 +1195,11 @@ reboot `greetd` presents `tuigreet` on tty1 and starts the session with
 launches expects the backend to be there.
 
 **Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and
-publishes them as a GitLab release. CI never signs: `.ci/release-sign.sh sign vX.Y.Z`, run by the
-owner, checks that the tag is a signed commit of the checkout and that the published binary
-matches `SHA256SUMS`, signs `SHA256SUMS` with minisign using a key kept in `pass`, and uploads the
-signature. A compromised pipeline therefore cannot ship a release that `install.sh` or
-`othala self update` would accept. Two public keys can be pinned at once — `.ci/release-sign.sh
-init` writes a new one into both `install.sh` and the binary — so the key can be rotated without
-a release that nothing can verify.
+publishes them as a GitLab release, installable as soon as the pipeline finishes. `SHA256SUMS`
+comes from the same release as the binary, so it catches a corrupted or half-published download,
+not a tampered one: the binary is trusted as far as the GitLab release is.
 
-`othala self update` applies the same checks as `install.sh`: the signature and its comment, the
-checksum, a version newer than the running one (unless `--to` names one), and a self-test of the
+`othala self update` applies the same checks as `install.sh`: the checksum, a version newer than the running one (unless `--to` names one), and a self-test of the
 new binary before it is renamed over the old. A binary pacman owns is never replaced.
 
 **Migrating from the bash CLI.** A machine set up before the Rust CLI has
@@ -1311,7 +1305,7 @@ Each phase has an explicit completion condition.
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
-| 10. Rust CLI | One signed binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |
+| 10. Rust CLI | One binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |
 
 Every command in §7, and every file listed in §11 and §12.2, exists. Phase 9 was not in the original plan:
 it is the work §10 always specified, split out once phase 8 made clear that the documentation

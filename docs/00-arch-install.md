@@ -189,7 +189,7 @@ snapshot can contain, and every snapshot entry in the boot menu would find no ke
 
 ## 5. pacstrap
 
-The kernel, firmware, an editor, the network stack, and `git`, `base-devel` and `minisign`,
+The kernel, firmware, an editor, the network stack, and `git` and `base-devel`,
 which the installer and the bootstrap would otherwise install on first boot. Everything else arrives with the bootstrap, so this list stays
 short on purpose.
 
@@ -197,7 +197,7 @@ short on purpose.
 pacstrap -K /mnt base linux linux-lts linux-firmware \
     btrfs-progs grub efibootmgr snapper \
     sudo vim networkmanager \
-    git base-devel minisign
+    git base-devel
 ```
 
 `linux-lts` alongside `linux` is one always-bootable kernel that a bad `linux` build cannot
@@ -576,7 +576,7 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-That is the last manual step. It installs the signed `othala` binary to `~/.local/bin` and
+That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
 offers to run `othala bootstrap`, which clones the repository to `~/.local/share/othala/repo` and
 is documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 

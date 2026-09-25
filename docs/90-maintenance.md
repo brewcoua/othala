@@ -14,7 +14,7 @@ othala update
 That is the whole loop, in one command:
 
 ```sh
-othala self update        # the binary, from the latest signed release
+othala self update        # the binary, from the latest release
 othala repo pull          # the repository, fast-forward only
 paru -Syu                 # every package, repositories and AUR in one transaction
 othala sync pkg           # install anything the repository has started declaring
@@ -30,7 +30,7 @@ still a command of its own, so a run that stops halfway is finished by hand.
 
 Four things about `othala update` worth knowing:
 
-- **The binary updates first, then hands over.** If a newer signed release exists, `othala update`
+- **The binary updates first, then hands over.** If a newer release exists, `othala update`
   installs it and `exec`s the new binary, which carries on from the next step
   (`OTHALA_UPDATE_RESUMED` stops it updating itself twice). Every later step therefore runs the
   code the release shipped. A binary pacman owns, or one the update cannot verify, is left alone
@@ -484,19 +484,12 @@ othala self update             # install it
 othala self update --to 1.2.3  # install that release, older ones included
 ```
 
-A release is accepted only if `SHA256SUMS` carries a minisign signature from a key compiled into
-the running binary, names this release in its signed comment, lists the binary with the right
-hash, and the downloaded binary runs and reports the expected version. Then it replaces
-`~/.local/bin/othala` in one rename; a failure at any point leaves the old binary as it was.
+A release is accepted only if `SHA256SUMS` lists the binary with the right hash and the
+downloaded binary runs and reports the expected version. Then it replaces `~/.local/bin/othala` in
+one rename; a failure at any point leaves the old binary as it was. The checksum comes from the
+same release as the binary, so it catches a corrupted or half-published download, not a tampered
+one: the binary is trusted as far as the GitLab release is.
 
-Releases are cut by tagging a signed commit `vX.Y.Z`. CI builds and publishes the binary and
-`SHA256SUMS` but never signs them — the key is not a CI variable, so a compromised pipeline cannot
-ship an update anyone would accept. The owner signs, on their own machine:
-
-```sh
-.ci/release-sign.sh sign v1.2.3   # check the tag and the published binary, sign, upload the signature
-.ci/release-sign.sh init          # once, or to rotate: a new key in pass, pinned in the binary and install.sh
-```
-
-Until the signature is uploaded, `install.sh` and `self update` refuse the release. Two keys can be
-pinned at once, so a rotation ships the next key in a release signed by the current one.
+Releases are cut by tagging a signed commit `vX.Y.Z`. CI builds the binary and `SHA256SUMS` and
+publishes them as the tag's release, which `install.sh` and `self update` take as soon as the
+pipeline finishes.
