@@ -1,0 +1,52 @@
+{{ header("--") }}
+
+hl.config({
+    general = {
+        gaps_in     = {{ shape.gap }},
+        gaps_out    = {{ shape.gap * 2 }},
+        border_size = {{ shape.border }},
+
+        col = {
+            active_border   = "rgba({{ c.border_active|hex }}ff)",
+            inactive_border = "rgba({{ c.border|hex }}ff)",
+        },
+    },
+
+    decoration = {
+        rounding         = {{ shape.radius }},
+        active_opacity   = {{ shape.opacity }},
+        inactive_opacity = {{ shape.opacity }},
+
+        blur = {
+            enabled = {{ "true" if shape.blur else "false" }},
+            size    = 6,
+            passes  = 2,
+        },
+
+        shadow = {
+            enabled = true,
+            color   = "rgba({{ c.base|hex }}cc)",
+        },
+    },
+
+    group = {
+        col = {
+            border_active   = "rgba({{ c.border_active|hex }}ff)",
+            border_inactive = "rgba({{ c.border|hex }}ff)",
+        },
+
+        groupbar = {
+            font_family = "{{ fonts.ui }}",
+            font_size   = {{ fonts.size }},
+            text_color  = "rgba({{ c.on_surface|hex }}ff)",
+        },
+    },
+
+    misc = {
+        font_family = "{{ fonts.ui }}",
+
+        -- background_color is only honoured with the logo disabled.
+        disable_hyprland_logo = true,
+        background_color      = "rgba({{ c.base|hex }}ff)",
+    },
+})

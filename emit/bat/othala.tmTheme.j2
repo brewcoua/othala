@@ -1,0 +1,59 @@
+{%- macro scope(name, scope, role, style=none) %}
+        <dict>
+            <key>name</key><string>{{ name }}</string>
+            <key>scope</key><string>{{ scope }}</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>{{ c[role] }}</string>
+{% if style %}
+                <key>fontStyle</key><string>{{ style }}</string>
+{% endif %}
+            </dict>
+        </dict>
+{%- endmacro -%}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+{{ header(" ") }}
+-->
+<plist version="1.0">
+<dict>
+    <key>name</key><string>othala</string>
+    <key>settings</key>
+    <array>
+{# The first entry carries no scope: the editor-wide colours every rule is
+   read against. #}
+        <dict>
+            <key>settings</key>
+            <dict>
+                <key>background</key><string>{{ c.base }}</string>
+                <key>foreground</key><string>{{ c.on_surface }}</string>
+                <key>caret</key><string>{{ c.primary }}</string>
+                <key>lineHighlight</key><string>{{ c.surface }}</string>
+                <key>selection</key><string>{{ c.overlay }}</string>
+                <key>invisibles</key><string>{{ c.on_surface_dim }}</string>
+                <key>gutter</key><string>{{ c.base }}</string>
+                <key>gutterForeground</key><string>{{ c.on_surface_dim }}</string>
+            </dict>
+        </dict>
+{{ scope("Comment", "comment, punctuation.definition.comment", "on_surface_dim", "italic") }}
+{{ scope("String", "string, constant.character", "success") }}
+{{ scope("Number", "constant.numeric, constant.language", "tertiary") }}
+{{ scope("Escape", "constant.character.escape", "accent") }}
+{{ scope("Keyword", "keyword, storage, storage.modifier", "primary") }}
+{{ scope("Operator", "keyword.operator, punctuation.separator", "on_surface") }}
+{{ scope("Function", "entity.name.function, support.function, meta.function-call", "secondary") }}
+{{ scope("Type", "entity.name.type, entity.name.class, storage.type, support.type, support.class", "accent") }}
+{{ scope("Variable", "variable, variable.parameter, variable.other", "on_surface") }}
+{{ scope("Tag", "entity.name.tag", "primary") }}
+{{ scope("Attribute", "entity.other.attribute-name", "tertiary") }}
+{{ scope("Invalid", "invalid, invalid.illegal", "error") }}
+{{ scope("Inserted", "markup.inserted", "success") }}
+{{ scope("Deleted", "markup.deleted", "error") }}
+{{ scope("Changed", "markup.changed", "warning") }}
+{{ scope("Heading", "markup.heading, entity.name.section", "primary", "bold") }}
+{{ scope("Link", "markup.underline.link, string.other.link", "secondary", "underline") }}
+{{ scope("Quote", "markup.quote", "on_surface_dim", "italic") }}
+    </array>
+</dict>
+</plist>

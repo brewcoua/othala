@@ -22,20 +22,26 @@ checks:
     # cache below can carry them between pipelines. Building them from source
     # every run is most of the wall clock.
     PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
-    # The Rust hooks need a toolchain; the cli jobs below run them.
+    # The look checks build and run the CLI; the cli jobs below run the
+    # Rust hooks themselves.
+    CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
     SKIP: cargo-fmt,cargo-clippy,cargo-test
   cache:
     key:
       files:
         - .pre-commit-config.yaml
+        - cli/Cargo.lock
     paths:
       - .cache/pre-commit
+      - .cache/cargo
   before_script:
     # jq, zsh, lua and libxml2 are what the repository's own checks call;
     # qt6-declarative supplies qmllint, which otherwise skips; starship is
     # optional and lets render-looks verify the generated configuration.
-    # uv provides pre-commit without a virtualenv dance.
-    - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 qt6-declarative starship uv
+    # uv provides pre-commit without a virtualenv dance, and rustup the
+    # toolchain cli/rust-toolchain.toml pins.
+    - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 qt6-declarative starship uv rustup
+    - (cd cli && rustup toolchain install)
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
   script:
     - .ci/check.sh --show-diff-on-failure

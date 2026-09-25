@@ -1,0 +1,5 @@
+# btop's theme. btop reads it once, at startup.
+
+[[output]]
+path = "{{ paths.config_home }}/btop/themes/othala.theme"
+template = "othala.theme.j2"

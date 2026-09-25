@@ -1,0 +1,8 @@
+# Every colour role as a Lua table; the othala colourscheme reads it.
+
+[[output]]
+path = "{{ paths.generated }}/look.lua"
+template = "look.lua.j2"
+
+[[reload]]
+hook = "nvim"

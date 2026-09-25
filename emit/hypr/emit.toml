@@ -1,0 +1,9 @@
+# Hyprland's gaps, borders, rounding, opacity and group colours;
+# hyprland.lua loads it.
+
+[[output]]
+path = "{{ paths.generated }}/hypr-look.lua"
+template = "hypr-look.lua.j2"
+
+[[reload]]
+hook = "hyprctl-reload"

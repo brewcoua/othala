@@ -1,0 +1,16 @@
+{{ header("#") }}
+
+splash = false
+ipc = true
+{% if not wallpaper.path %}
+
+# The active look names no wallpaper, or its file is not installed.
+# Run othala assets fetch, then othala look reapply.
+{% else %}
+
+wallpaper {
+    monitor =
+    path = {{ wallpaper.path }}
+    fit_mode = cover
+}
+{% endif %}
