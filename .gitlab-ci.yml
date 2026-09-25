@@ -11,9 +11,12 @@
 # image to derive them from, and .ci/render-looks.sh skips it loudly.
 #
 # The containers run as root, and othala refuses root (SPECS.md §7.1), so
-# anything that runs the binary runs as the unprivileged `ci` user instead.
-# RUSTUP_HOME lives in the project so that user finds the toolchain root
-# installed, and so the cache carries it between pipelines.
+# the jobs run as the unprivileged `ci` user, root only for pacman. All of
+# them, not only those that run the binary: the caches keep the owner they
+# were saved with, and git refuses to work in a repository another user owns
+# (cargo deny's advisory database is one), so a cache written by ci must
+# only ever be used by ci. RUSTUP_HOME lives in the project so the cache
+# carries the toolchain between pipelines.
 
 # Make the unprivileged user, and give it the checkout and the caches.
 .as-user: &as-user
@@ -63,8 +66,8 @@ checks:
     # uv provides pre-commit without a virtualenv dance, and rustup the
     # toolchain cli/rust-toolchain.toml pins.
     - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 qt6-declarative starship uv rustup
-    - (cd cli && rustup toolchain install)
     - *as-user
+    - (cd cli && runuser -u ci -- rustup toolchain install)
   script:
     # runuser without --login keeps the environment above; the checkout is
     # the ci user's own, so git needs no safe.directory.
@@ -89,8 +92,9 @@ checks:
       - cli/target
   before_script:
     - pacman -Syu --noconfirm --needed rustup git
+    - *as-user
     - cd cli
-    - rustup show active-toolchain || rustup toolchain install
+    - runuser -u ci -- rustup toolchain install
   rules:
     - changes: [cli/**/*, .gitlab-ci.yml]
     - if: $CI_COMMIT_TAG
@@ -99,20 +103,18 @@ cli:fmt:
   extends: .cli
   stage: check
   script:
-    - cargo fmt --check
+    - runuser -u ci -- cargo fmt --check
 
 cli:clippy:
   extends: .cli
   stage: check
   script:
-    - cargo clippy --all-targets --locked -- -D warnings
+    - runuser -u ci -- cargo clippy --all-targets --locked -- -D warnings
 
-# The integration tests run the binary, which refuses root.
 cli:test:
   extends: .cli
   stage: check
   script:
-    - *as-user
     - runuser -u ci -- cargo test --locked
 
 cli:deny:
@@ -120,7 +122,7 @@ cli:deny:
   stage: check
   script:
     - pacman -S --noconfirm --needed cargo-deny
-    - cargo deny --locked check
+    - runuser -u ci -- cargo deny --locked check
 
 # A static binary for install.sh and self update. Only protected tags reach
 # here; the artifacts are signed afterwards, by hand, off CI
@@ -132,8 +134,8 @@ cli:release:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
   script:
     - pacman -S --noconfirm --needed musl cargo-auditable
-    - rustup target add x86_64-unknown-linux-musl
-    - cargo auditable build --release --locked --target x86_64-unknown-linux-musl
+    - runuser -u ci -- rustup target add x86_64-unknown-linux-musl
+    - runuser -u ci -- cargo auditable build --release --locked --target x86_64-unknown-linux-musl
     - mkdir -p ../dist
     - cp target/x86_64-unknown-linux-musl/release/othala ../dist/othala-x86_64-linux-musl
     - cd ../dist && sha256sum othala-x86_64-linux-musl > SHA256SUMS
