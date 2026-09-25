@@ -34,8 +34,8 @@ else that binds widgets.
 order — the last one prepended wins. Every block is guarded on the directory existing, so a
 machine without Deno, Bun, pnpm, flyctl, cargo, opam or the Android SDK simply skips it.
 
-`~/bin`, `~/.local/bin` and `~/.local/share/scripts` come first. `~/.local/bin` is where the
-`othala` stow package links `othala` and `oth`.
+`~/bin`, `~/.local/bin` and `~/.local/share/scripts` come first. `~/.local/bin` is where
+`install.sh` puts `othala` and `oth`.
 
 ## Install from the repositories, never from a vendor script
 
@@ -120,7 +120,7 @@ language versions and a 12-hour clock. Finished prompts redraw in their short fo
 Style strings name **roles**, never colours. The stowed `starship.toml` ends with a fallback
 `[palettes.othala]` mapping each role to a terminal colour, so the prompt is themed by the
 terminal's own palette before any look is applied. From the `# othala:palette` marker down is
-what the emitter replaces: `emit/starship.sh` copies everything above the marker into
+what the emitter replaces: the `starship` emitter copies everything above the marker into
 `~/.local/state/othala/generated/starship.toml` and appends the active look's palette, and
 `50-prompt.zsh` points `STARSHIP_CONFIG` at that file when it exists.
 
@@ -160,7 +160,7 @@ as a meta prefix makes Neovim's mode switches lag.
 | `v` / `C-v` / `y` in copy mode | Begin selection, rectangle toggle, copy and cancel |
 
 Status bar at the top, `#S` on the left. Colour arrives from the fragment sourced at the end of
-the file, and `emit/tmux.sh` reloads it with `tmux source-file` on every running server — so a
+the file, and the `tmux` emitter reloads it with `tmux source-file` on every running server — so a
 look switch repaints tmux immediately.
 
 Plugins live at `~/.config/tmux/plugins` via tpm — `sensible`, `resurrect` and `continuum`, with

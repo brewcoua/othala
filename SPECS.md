@@ -4,13 +4,13 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: implemented, except `othala diff`.** The CLI, the stow layer, the shell environment,
-the look engine and its emitters, astral and its switcher, the look library, the minimal
-backend, the documentation, the static checks and `install.sh` all exist and work: one
-`curl … | sh` takes a fresh Arch install to a desktop whose entire look changes from inside the
-shell. `othala diff` (§7) is the exception, and for that one command this document is still a
-contract rather than a description. §13 tracks what is done. Read this document before adding a
-file to this repository.
+**Status: implemented.** The CLI, the linker, the shell environment, the look engine and its
+emitters, astral and its switcher, the look library, the minimal backend, the documentation, the
+static checks and `install.sh` all exist and work: `install.sh` puts one signed binary on a
+fresh Arch install, and `othala bootstrap` takes it from there to a desktop whose entire look
+changes from inside the shell. The CLI is a Rust program in `cli/`; it replaced the bash one it
+started as, keeping its behaviour and its contracts (§7). §13 tracks what is done. Read this
+document before adding a file to this repository.
 
 Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
 (chezmoi, Fedora, Sway, fish, at `codeberg.org/brewcoua/dotfiles`) is the migration source and
@@ -41,37 +41,40 @@ file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 **Idempotent.** Every command is safe to re-run. Re-running with nothing drifted changes
 nothing and exits zero.
 
-**Declarative data, dumb scripts.** Behaviour lives in JSON under `looks/`, `schemes/`,
-`assets/` and `packages/`. Scripts only apply it.
+**Declarative data, dumb templates.** Behaviour lives in JSON under `looks/`, `schemes/`,
+`assets/` and `packages/`, and what each application is told lives in a template under `emit/`.
+The CLI only applies them: no look, package or application is named in its code.
 
 **Everything preinstalled.** Bootstrap installs every look, scheme, wallpaper and font. A look
 switch never downloads, installs, or waits.
 
-**Bootstrappable.** One `curl … | sh` on a bare Arch install, with no toolchain prerequisite
-beyond what `pacman` provides.
+**Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap`, with no
+toolchain prerequisite beyond what `pacman` provides. The binary is prebuilt and signed; nothing
+compiles on the machine being set up.
 
 **No secrets.** The repository commits none, ever. Secrets live in `pass` backed by GPG.
 
 Non-goals: this is not Nix, not a framework for other people, not multi-distro, and not a
 secret store.
 
-## 2. Repository layout and the stow layer
+## 2. Repository layout and the link layer
 
 ```
 othala/
 ├── SPECS.md  README.md  install.sh
-├── bin/othala               bin/oth -> othala
-├── lib/            # common.sh link.sh doctor.sh look.sh emit.sh gtk.sh
-│                   # shell.sh assets.sh pkg.sh system.sh bootstrap.sh
-├── stow/                    # stow directory; one package per top-level entry
+├── othala.toml              # which CLI versions this checkout needs (§7.2)
+├── cli/                     # the othala CLI: one Rust crate, one static binary
+│   ├── Cargo.toml  Cargo.lock  deny.toml  clippy.toml  rust-toolchain.toml
+│   ├── src/                 # sys/ is the only module that touches the OS
+│   └── tests/
+├── stow/                    # the packages; one per top-level entry
 │   ├── hypr/.config/hypr/…
 │   ├── zsh/{.zshenv,.config/zsh/…}
 │   ├── nvim/.config/nvim/…
-│   ├── othala/.local/bin/{othala,oth}   # the CLI on PATH
-│   └── foot/ tmux/ git/ starship/ btop/ bat/ yazi/ librewolf/
+│   └── foot/ tmux/ git/ starship/ bat/ librewolf/
 ├── looks/<name>/look.json   # the switchable unit
 ├── schemes/<name>.json      # colour schemes, shared between looks
-├── emit/<app>.sh            # one emitter plus reload hook per app
+├── emit/<app>/              # one emitter per app: emit.toml plus its *.j2 templates
 ├── assets/
 │   ├── wallpapers.json
 │   └── fonts.json
@@ -82,7 +85,7 @@ othala/
 │   │       └── {shell.qml,services/,components/,modules/}
 │   └── minimal/
 │       ├── profile.json
-│       ├── emit/waybar.sh   # emitters only this backend needs (§6.2)
+│       ├── emit/waybar/     # emitters only this backend needs (§6.2)
 │       └── stow/waybar/.config/waybar/modules.jsonc
 ├── system/                  # root-owned files, copied with sudo, never linked
 │   └── etc/
@@ -99,41 +102,43 @@ othala/
 └── .ci/                     # check.sh plus one script per repository-specific check
 ```
 
-`lib/common.sh` is a port of the helper block at
-`~/.local/share/chezmoi/home/.chezmoitemplates/common.tmpl`: `log_info`, `log_warn`,
-`log_error`, `die`, `require_cmd`, `ensure_cmd`. Reuse it rather than writing new logging.
-Set `local log_scope=<subsystem>` at the top of an entry point to label its lines, and use
-`log_step` for the numbered steps of a composite command. Output is coloured only when stderr is a
-terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` overrides
-that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is the plain `info:`, `warn:`,
-`error:` prefixes, which scripts and `look_index_build` parse.
+The CLI's output is coloured only when stderr is a terminal, `NO_COLOR` is unset and `TERM` is
+not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and
+`FORCE_COLOR`. Everywhere else every line starts with the plain `info:`, `warn:` or `error:`
+prefix, which scripts and the look switcher parse (§7.1). The scripts under `.ci/` share the same
+prefixes through `.ci/lib.sh`.
 
-The `othala` package is the CLI itself: it links `~/.local/bin/othala` and `~/.local/bin/oth`
-back to `bin/`, so the checkout never has to be added to `PATH` by hand.
+The CLI is not in the checkout's `PATH` and is not linked from it. `install.sh` puts the released
+binary at `~/.local/bin/othala`, with `oth` a link to it, and `othala self update` replaces it
+from the next signed release (§10). The checkout is data the binary reads, found at `OTHALA_ROOT`.
 
-### 2.1 How stow is invoked
+### 2.1 How linking works
 
-GNU stow is the symlink layer. The canonical invocation is:
+`othala link` is a native linker with the semantics of
+`stow --dir stow --target "$HOME" --no-folding --restow`, which is what the bash CLI ran, so a
+tree stow linked is already in the state it plans. Every directory in `stow/` is a package, and
+no package is named in the CLI. Four constraints apply, each because the alternative causes a
+specific failure.
 
-```sh
-stow --dir stow --target "$HOME" --no-folding --restow hypr zsh nvim
-```
+**Never fold.** Stow's default "tree folding" replaces a missing target directory with a single
+symlink, so `~/.config/hypr` becomes a link into the repository. Anything written into that
+directory afterwards, including a generated fragment, lands inside the working tree and shows up
+as an untracked file. The linker creates real directories and links individual files, with a
+relative link computed from the link's own directory, exactly as stow wrote them. Stow's default
+ignore list is honoured and nothing else: version-control names and editor backups anywhere,
+`README*`, `LICENSE*` and `COPYING` at a package's top level.
 
-Four constraints apply, each because the alternative causes a specific failure.
+**Never adopt.** Stow's `--adopt` resolves a conflict by moving the user's existing file into
+the repository, silently overwriting tracked content with whatever was on the machine. The
+linker has no such mode; a conflict is backed up instead (§2.3).
 
-**Always pass `--no-folding`.** Stow's default "tree folding" replaces a missing target
-directory with a single symlink, so `~/.config/hypr` becomes a link into the repository.
-Anything written into that directory afterwards, including a generated fragment, lands inside
-the working tree and shows up as an untracked file. `--no-folding` creates real directories and
-links individual files.
+**Re-linking is a no-op; `unlink` removes.** A link already in place is skipped, which is what
+makes `othala link` idempotent, and `othala unlink <package>` removes exactly the links that
+point into that package, which is what makes a shell backend swap clean (§6). A link counts as
+ours only when it resolves into the checkout, and a symlinked parent directory is never followed
+out of `$HOME`.
 
-**Never pass `--adopt`.** It resolves a conflict by moving the user's existing file into the
-repository, silently overwriting tracked content with whatever was on the machine.
-
-**Use `--restow` to re-apply and `-D` to remove.** `--restow` is what makes `othala link`
-idempotent. `-D` is what makes a shell backend swap clean (§6).
-
-**Never stow a generated file.** See §2.2.
+**Never link a generated file.** See §2.2.
 
 ### 2.2 Three categories of config file
 
@@ -143,7 +148,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `zsh` |
+| **Stowed** | Hand-written, symlinked, never rewritten by othala | `git`, `zsh` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
@@ -163,7 +168,7 @@ generated, which is what §1's rule asks for; only the direction differs.
 Kvantum was listed as generated and is not managed at all. A Kvantum theme is a palette *and*
 an SVG sheet, so generating one from a look would mean vendoring SVGs to recolour — the kind of
 dependency this repository exists without (§1). qt5ct and qt6ct with the Fusion style give full
-palette control and carry no asset, which is what `emit/qt.sh` writes.
+palette control and carry no asset, which is what `emit/qt/` writes.
 
 `btop` and `bat` both find their theme by name in a directory of their own rather than by a
 path in a config file, so their emitters write into `~/.config/btop/themes/othala.theme` and
@@ -211,11 +216,12 @@ they are fully generated.
 
 ### 2.3 Conflicts and backups
 
-`othala link` runs a conflict pre-pass before invoking stow. Any target path that already
+`othala link` plans every package before it changes anything. Any target path that already
 exists and is not a symlink into this repository is moved to
-`~/.local/state/othala/backup/<timestamp>/`, preserving its relative path. Stow then runs
-against a clean target and never reports a conflict in normal operation. If stow does report
-one, that is a bug in the pre-pass, not something to resolve with `--adopt`.
+`~/.local/state/othala/backup/<timestamp>/`, preserving its relative path, with a rename rather
+than a copy. Each link is written under a temporary name and renamed into place, so a path is
+never missing in between. The whole run is one transaction (§7.3): if a step fails, the links
+already made are removed and the backups moved back.
 
 Recovery: the backup directory is never pruned automatically. To restore, copy the file back
 and re-run `othala link`, which will back it up again on the next run.
@@ -299,7 +305,7 @@ unfillable — a bucket can only hold a snapshot taken in that hour.
 `othala snapshot <command…>` brackets a command with a snapper `pre`/`post` pair, both created
 with `--cleanup-algorithm number` so `snapper-cleanup.timer` can expire them under
 `NUMBER_LIMIT`. It is an adaptation of the widely circulated `snp` script, and exists as an
-othala command rather than a second script so that it inherits `log_*`, `run`, `DRY_RUN`, the
+othala command rather than a second script so that it inherits the logging, `--dry-run`, the
 usage text and doctor instead of growing its own conventions.
 
 Three rules define it:
@@ -322,15 +328,18 @@ transaction, the AUR helpers included, so wrapping `-Syu` would only create a re
 pair. That is also why `othala update` has no snapshot around it.
 
 `othala update` is the maintenance loop of `docs/90-maintenance.md` as one command, and is
-composition only — every step is a command that exists on its own. The order matters in three
-places: the pull comes first because everything after it acts on what it brought, the upgrade
-comes before `sync pkg` so a newly declared package installs against current databases rather
-than a stale `-Sy`, and `link` comes before the look because fragments are only read through
-configs that are already symlinked.
+composition only — every step is a command that exists on its own: `self update`, `repo pull`,
+the system upgrade, `sync pkg`, `link`, `look reapply`, `system`, then `doctor`, whose status is
+the command's. The order matters in four places:
 
-A pull that moves `HEAD` has replaced the libraries this process already sourced, so `othala
-update` re-execs itself once — guarded by `OTHALA_UPDATE_RESUMED` so it cannot loop — and the
-remaining steps run from the new checkout rather than the old code.
+- the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it
+  cannot loop, so every later step runs the code the release shipped;
+- the pull comes next, because everything after it acts on what it brought, and the checkout's
+  `othala.toml` is checked against the binary right after it (§7.2);
+- the upgrade comes before `sync pkg`, so a newly declared package installs against current
+  databases rather than a stale `-Sy`;
+- `link` comes before the look, because fragments are only read through configs that are
+  already linked.
 
 ## 3. The look model
 
@@ -470,8 +479,9 @@ look missing `shape`, `fonts` or `layout` each abort before anything is written.
 
 ### 3.5 Emitters
 
-`emit/<app>.sh` reads the resolved state and writes the files it owns. Each emitter declares
-its output paths and its reload hook. Required emitters:
+`emit/<app>/` holds one emitter: an `emit.toml` naming the files it writes and how the running
+application is told, and the minijinja templates those files are rendered from, with the
+resolved state as their context. Required emitters:
 
 | Emitter | Output | Reload |
 |---|---|---|
@@ -490,7 +500,7 @@ its output paths and its reload hook. Required emitters:
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build`, which compiles the theme into the cache bat actually reads |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 
-A shell backend may ship emitters of its own, in `shells/<name>/emit/`, and othala runs them
+A shell backend may ship emitters of its own, in `shells/<name>/emit/<app>/`, and othala runs them
 only while that backend is installed. `minimal` ships one: `waybar`, writing
 `~/.config/waybar/config.jsonc` and `style.css`, reloaded with `SIGUSR2`. Nothing else here
 uses waybar, and `emit/` is meant to hold what every machine needs whatever shell it runs, so
@@ -504,10 +514,9 @@ of the file it is already watching, stale between the two writes (§4.3).
 Applications that cannot live-reload are listed as such deliberately. Do not claim a look
 switch is instant for them; document the restart.
 
-An emitter may own several files: `output` prints one path per line, and `emit` renders each in
-turn, passing the path so the emitter knows which file it was asked for. It may also own none —
-`emit/librewolf.sh` has nothing to write until LibreWolf has created a profile, and a fresh
-machine is not a failure.
+An emitter may own several files, one `[[output]]` each. It may also own none: the `librewolf`
+emitter writes one file per profile (`each = "librewolf-profile"`), and has nothing to write until
+LibreWolf has created a profile, which on a fresh machine is not a failure.
 
 Two omissions are deliberate and must not be quietly filled in. Qt fonts: qt5ct and qt6ct
 serialise them as `@Variant(...)` `QDataStream` blobs, which cannot be written by hand in any
@@ -516,11 +525,37 @@ the look's UI font. GTK 4 corner radius: libadwaita hard-codes its radii and exp
 colour-like override, so there is nothing to write that would not be a guess at a selector.
 GTK 3 does take the radius, through its `decoration` rule.
 
-Each emitter is a standalone script taking a subcommand: `output` prints the paths it owns,
-`emit [state.json]` renders them, `reload` fires the hook alone. `lib/emit.sh` supplies the
-runtime (`emit_color`, `emit_shape`, `emit_font`, `emit_header`, atomic writes, `--dry-run`),
-so an emitter is three functions and a `emit_run "$@"`. A reload hook must succeed when the
-application is not running: a look switch cannot fail because nothing was listening.
+The spec is data, and a typo in it is an error rather than a default:
+
+```toml
+[[input]]                                  # optional: a repository file the templates read
+name = "base"
+path = "stow/starship/.config/starship.toml"
+until = "# othala:palette"                 # only the lines before this one
+
+[[output]]
+path = "{{ paths.generated }}/foot.ini"    # itself a template; must be absolute
+template = "foot.ini.j2"
+each = "librewolf-profile"                 # optional: one output per profile
+vars = { tool = "qt5ct" }                  # optional: extra template values
+
+[[reload]]
+hook = "tmux"                              # a built-in hook, never a command
+```
+
+Templates see the resolved state (§3.4) as it is, plus `c` (the colours), `alpha`,
+`icon_theme`, `gtk_prefer_dark`, `color_scheme`, `paths` (`generated`, `config_home`, `home`)
+and `input`; the `hex` filter drops a colour's `#`, and `header(prefix)` writes the "generated by
+othala" banner. Undefined values are errors, so a missing role fails the render instead of
+writing an empty string, and templates can neither read files nor run anything. An output may
+not land in the checkout or `/etc`.
+
+Reloads are built into the CLI, never a command from the spec: `hyprctl-reload`, `hyprpaper`,
+`tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, and `signal` with a `process` and a
+`signal`. A reload hook must succeed when the application is not running: a look switch cannot
+fail because nothing was listening. Every output of every emitter is rendered before anything is
+written, and then all of them are written in one transaction, so a template that fails leaves
+every file as it was. `othala emit <app>` renders one emitter on its own.
 
 ### 3.6 The library
 
@@ -555,8 +590,10 @@ exists in `assets/wallpapers.json`, and add the look to that entry's `looks`. Ev
 names must be in `assets/fonts.json`. Run `othala look use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
-stowed config and a package under `stow/`. Write `emit/<app>.sh` with an output path and a
-reload hook. Add it to the emitter table above and to `docs/10-looks.md`.
+stowed config and a package under `stow/`. Write `emit/<app>/emit.toml` with its outputs and, if
+the application can be told, a built-in reload hook, and the templates it names; a reload the CLI
+does not have yet is a change to `cli/src/emit/`. Check the result with `othala emit <app>`. Add
+it to the emitter table above and to `docs/10-looks.md`.
 
 ## 4. The switcher
 
@@ -626,11 +663,12 @@ surfaces the CLI's last `error:` line in the switcher's footer.
 
 ### 4.4 Thumbnails
 
-`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written with
-ImageMagick — `magick` on 7, `convert` on 6. The collection is roughly 113 MB across 23 files,
-so the gallery must not decode originals at open time. Thumbnails are built by the look engine
-as it builds the catalogue, and only when the source is newer than the thumbnail. Neither
-binary being installed is not an error: the switcher falls back to the full-size image.
+`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the
+CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection is roughly
+113 MB across 23 files, so the gallery must not decode originals at open time. Thumbnails are
+built by the look engine as it builds the catalogue, and only when the source is newer than the
+thumbnail. A thumbnail that cannot be made is not an error: the switcher falls back to the
+full-size image.
 
 Resolving a look that matches its wallpaper runs matugen, which is far too slow to repeat for
 every look on every catalogue build, so matugen output is cached under
@@ -766,10 +804,10 @@ files that run are the files in the checkout — for `astral`,
 | `layer_rules` | `hl.layer_rule` entries matching the backend's own layershell namespaces |
 | `replaces` | Applications that must not run alongside it (§2.2) |
 
-`othala shell use <name>` runs `stow -D` over the old backend's packages, stows the new one's
-through the same conflict pre-pass as `othala link` (§2.3), regenerates
-`generated/hypr-shell.lua`, reloads Hyprland and starts it. Because stow records exactly which
-links it created, the swap leaves no orphans.
+`othala shell use <name>` unlinks the old backend's packages, links the new one's with the same
+backups as `othala link` (§2.3), regenerates `generated/hypr-shell.lua`, reloads Hyprland and
+starts it. Unlinking removes exactly the links that point into the old backend's packages, so the
+swap leaves no orphans.
 
 `generated/hypr-shell.lua` is the only place Hyprland learns which shell is running, which
 keeps `hyprland.lua` and `conf.d/` backend-agnostic. It is written from `profile.json` and
@@ -844,42 +882,110 @@ than a formality:
   `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
   names no colour. waybar's `include` takes an absolute path, and the generated file is free to
   spell one.
-- Both are written by `shells/minimal/emit/waybar.sh`, which reloads waybar with `SIGUSR2`.
+- Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
+  `SIGUSR2`.
 
 The test this backend exists to pass: adding it required no edit to `stow/hypr/`, `looks/`,
-`schemes/` or `emit/`. The one change outside `shells/` was to `lib/look.sh`, which learned that
-a backend may ship emitters — a generalisation of the mechanism, not a mention of `minimal`.
+`schemes/` or `emit/`. The one change outside `shells/` was to the look engine, which learned
+that a backend may ship emitters — a generalisation of the mechanism, not a mention of
+`minimal`.
 
 ## 7. The othala CLI
 
-`bin/othala`, with `bin/oth` as a symlink alias. Bash and `jq`, no build step.
+One statically linked Rust binary (`cli/`), installed at `~/.local/bin/othala` with `oth` as a
+link to it. It reads the checkout at `OTHALA_ROOT` (default `~/.local/share/othala/repo`) and
+never lives in it (§2).
 
 | Command | Contract |
 |---|---|
-| `othala bootstrap` | packages, assets, link, plugins, render looks, shell backend, system files, services, `chsh`. Composition only; no logic of its own. |
-| `othala link [pkg…] [--dry-run]` | Conflict pre-pass, then `stow --no-folding --restow`. Defaults to every package. `--dry-run` maps to stow's `-n -v`. |
-| `othala unlink <pkg…>` | `stow -D`. Leaves generated files and state alone. Names are required; `--all` removes every package. |
-| `othala look list` | Looks available locally, marking the active one. |
+| `othala bootstrap [--look L] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. §10. Composition only; no logic of its own. |
+| `othala link [pkg…]` | Link packages into `$HOME`, backing up whatever is in the way. §2.1, §2.3. Defaults to every package. |
+| `othala unlink <pkg…>\|--all` | Remove a package's links. Leaves generated files and state alone. |
+| `othala diff [--json]` | What `link` and `look reapply` would change: links and generated files. Changes nothing. |
+| `othala look list [--json]` | Looks available locally, marking the active one. |
 | `othala look use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
 | `othala look show [--json]` | Print the resolved state. |
 | `othala look wallpaper <path>` | Set wallpaper without changing look; re-derives colours when the look matches them to its wallpaper. Survives `reapply`. |
 | `othala look reapply` | Re-run emitters against the current state. Use after editing a scheme. |
 | `othala look set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
-| `othala look unset <key>…` | Drop overrides, then apply. `--all` drops every one. |
+| `othala look unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala look index` | Rebuild the switcher's catalogue (§4.6). |
+| `othala look check` | Looks, schemes and the wallpaper manifest agree (§12.2). |
+| `othala emit <app> [--stdout]` | Render one emitter against the active look (§3.5). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the four system units those files configure: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`. Copied, never linked. §2.4. |
-| `othala sync [pkg\|plugins\|all]` | Reconcile declared against installed. |
+| `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
-| `othala update` | `pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
-| `othala doctor` | Verify links, dependencies, services, fragments. Non-zero exit on problems. |
+| `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
+| `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
+| `othala self version` | Print `othala <version>`. |
+| `othala self update [--check] [--to X.Y.Z]` | Install the latest signed release over this binary (§10). `--check` only asks. |
+| `othala repo pull` | Fetch, then fast-forward the checkout. Never merges; a dirty tree or diverged history stops it. |
+| `othala repo status` | HEAD, its upstream, uncommitted changes, and whether this binary and the checkout agree (§7.2). |
+| `othala txn list\|show <id>\|rollback <id>` | What othala changed, and undoing it (§7.3). `othala history` is `txn list`. |
 | `othala root` | Print the checkout's path. |
 | `othala cd` | `cd` into the checkout. A zsh function in `40-alias.zsh`, since a program cannot change its parent shell's directory; the binary itself only says so. |
-| `othala diff` | Report drift, change nothing. |
+| `othala completions <shell>` | Print shell completions. |
 
-Every mutating command accepts `--dry-run`. Every script starts with `set -eu`, checks its hard
-dependencies, and logs outcomes to stderr with `info:` / `warn:` / `error:` prefixes.
+Global options: `-n`/`--dry-run` (every mutating command: print the plan, change nothing),
+`-v`/`-q`, `--color auto|always|never`, `-y`/`--yes` (answer confirmations) and `--no-input`
+(never prompt). They may trail the command, except after `snapshot` (§2.5).
+
+### 7.1 Output, prompts and exit codes
+
+Results go to stdout; everything else goes to stderr, coloured and with glyphs on a terminal
+(§2), and otherwise one `info:`, `warn:` or `error:` line per message. The switcher shows the
+last `error: ` line of a failed command (§4.3), so an error's first line is always the human
+reason; a `hint: run othala …` line may follow it. `bootstrap` and `update` also keep a plain log
+of each run under `~/.local/state/othala/logs/`, the last ten of each, and name it when they
+fail.
+
+Exit codes: 0 success, 1 failure, 2 a usage error. `snapshot` exits with its command's status.
+
+The CLI prompts only when stdin and stderr are both terminals and neither `--no-input` nor `CI`
+is set. Otherwise a question with a default takes it, and a confirmation that guards something
+destructive fails and asks for `--yes`.
+
+Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --`
+with an argv, for pacman, `othala system` and snapper, and nothing else; no command runs through
+a shell, and every name from the command line or a data file is validated before it reaches a
+path.
+
+### 7.2 The binary and the checkout
+
+They update separately — the binary from releases, the checkout from git — so either can be ahead
+of the other. `othala.toml` at the root of the checkout says which binaries it needs:
+
+```toml
+cli = ">=0.1.0"   # a semver requirement on the binary
+schema = 1        # the layout of the checkout's data
+```
+
+Every command checks it first. A binary that does not meet `cli`, or reads an older `schema` than
+the checkout has, says `run othala self update`; a checkout whose `schema` is older than the
+binary reads says `run othala repo pull`. Raise `cli` when the checkout starts relying on
+something a release added, and `schema` with a change to a data format an older binary would
+misread.
+
+### 7.3 Transactions
+
+Every change othala makes is planned before anything changes, then applied in a transaction:
+each change is recorded in a journal under `~/.local/state/othala/txn/<id>/` before it is made,
+checked after, and undone in reverse order when a later one fails. A file that is replaced or
+removed is kept until the transaction commits, so an undo restores the bytes that were there.
+Each command is one transaction, and `bootstrap` and `update` one per step, since undoing a whole
+bootstrap is neither possible nor wanted.
+
+Some changes cannot be undone and are ordered last within their step: a package transaction,
+which snap-pac brackets with a snapshot pair instead (§2.5), and reload hooks, which only ever
+warn. A transaction left unfinished by a crash or a kill is found by the next command, which
+offers to roll it back on a terminal and otherwise refuses to change anything until
+`othala txn rollback <id>` has run. `doctor` reports one too. The newest 20 transactions are
+kept for `othala txn list`.
+
+Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in
+the switcher and a command in a terminal run one after the other.
 
 ## 8. Component scope
 
@@ -978,7 +1084,7 @@ preferences LibreWolf's own `librewolf.cfg` reads at startup — portal file dia
 video decoding, a new tab that is not a feed, and the
 `toolkit.legacyUserProfileCustomizations.stylesheets` toggle the next file needs. It replaces
 the `user.js` this section used to call for, which has nowhere to live. `chrome.css` is the
-browser chrome itself, written entirely in `var(--othala-*)`; `emit/librewolf.sh` generates the
+browser chrome itself, written entirely in `var(--othala-*)`; `emit/librewolf/` generates the
 `userChrome.css` that defines those properties and imports it, into every profile
 `profiles.ini` names (§2.2).
 
@@ -992,7 +1098,7 @@ account setting is ever written to a tracked file.
 eza, fzf, ripgrep, fd, zoxide, yazi, bat, btop, jq, croc, task, pass.
 
 ### Dropped, and why
-chezmoi (replaced by stow plus a CLI); fish, tide and fisher (replaced by zsh and starship);
+chezmoi (replaced by a linker plus a CLI); fish, tide and fisher (replaced by zsh and starship);
 Sway, swaylock, swayidle and the nwg-* tools (replaced by Hyprland, hyprlock, hypridle);
 waybar as the default bar (moved to the deferred `minimal` backend); rofi (replaced by the
 Quickshell launcher); the KDE and GNOME default-application scripts (no longer relevant);
@@ -1003,7 +1109,8 @@ scripts with their systemd timers, since the AUR packages those browsers.
 
 `packages/*.json`, one file per set: `base`, `desktop`, `dev`, and one per shell backend
 (`shell-astral`, `shell-minimal`). Each splits `pacman` and `aur`. paru is the AUR helper,
-installed by `install.sh` when absent; `OTHALA_AUR_HELPER` overrides which one is called.
+installed by `othala bootstrap` when no helper is; `OTHALA_AUR_HELPER` overrides which one is
+called.
 
 `othala sync pkg` installs what is declared and missing, and never removes anything: it cannot
 tell a package this repository used to declare from one installed by hand, so pruning would be
@@ -1036,19 +1143,15 @@ extra = []
 ```
 
 `othala look set` and `othala look unset` own the `[overrides]` and `[overrides.<table>]`
-sections and nothing else in the file: everything outside them is copied through untouched,
-comments and ordering included. Those sections are regenerated from scratch, so a comment
-written inside one does not survive the next write.
+sections and nothing else in the file. The file is edited in place with `toml_edit`, so comments
+and ordering survive everywhere, inside those sections included.
 
 This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. Monitor
 layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
 (§8), because transliterating Hyprland syntax through TOML buys nothing.
 
-othala parses the subset above itself rather than taking a TOML library as a dependency:
-`[section]` and `[a.b]` headers, and `key = value` where the value is a string, a number, a
-boolean or a flat array. Anything else is a hard error naming the line. This is defensible only
-because the file is ours and nothing else reads it; do not grow the format without revisiting
-that.
+`[update] require_signed = true` makes `othala repo pull` refuse a commit whose signature
+`git verify-commit` does not accept (§10).
 
 Secrets stay in `pass` backed by GPG, outside this repository. othala configures the GPG agent
 (including `SSH_AUTH_SOCK` via `gpgconf`) and references secrets by path; it stores none.
@@ -1060,35 +1163,62 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-`install.sh`:
+`install.sh` installs one file, and is kept small enough to read before piping it to `sh`: it is
+the one piece of othala that runs unverified. It:
 
-1. refuses to run on a non-Arch system, and refuses to run as root;
-2. `pacman -S --needed git base-devel jq stow`;
-3. installs paru if absent;
-4. clones to `~/.local/share/othala/repo`, overridable with `OTHALA_ROOT`, or pulls if already
-   present;
-5. `exec bin/othala bootstrap`.
+1. refuses to run as root, on a non-Arch system, or without sudo;
+2. `pacman -S --needed git minisign`;
+3. downloads the latest release (or `OTHALA_VERSION`): the binary, `SHA256SUMS` and
+   `SHA256SUMS.minisig`, over https only;
+4. checks the signature against the release keys written into the script, and that its trusted
+   comment names that release; checks the binary against `SHA256SUMS`; and runs the downloaded
+   binary's `self version`, which must name the same release;
+5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory,
+   refusing a path pacman owns;
+6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
 
-`othala bootstrap` then installs packages, fetches every wallpaper and font, links every stow
-package, restores the Neovim and tmux plugins, renders all looks, applies the default one,
-starts `astral`, installs the root-owned files and enables the system units (§2.4), enables user
-services, and sets the login shell to zsh.
+`othala bootstrap` then runs thirteen steps, each a command that exists on its own: `base`
+(`git`, `base-devel`), `helper` (paru, built in a temporary directory, unless an AUR helper is
+installed), `checkout` (clone `OTHALA_REPO` into `OTHALA_ROOT`, default
+`~/.local/share/othala/repo`, or fast-forward it), `packages`, `assets` (every wallpaper and
+font), `links`, `plugins` (Neovim and tmux), `index` (render every look), `look` (the default or
+the chosen one), `shell` (`astral` unless told otherwise), `system` (the root-owned files and
+system units, §2.4), `services` (user units) and `login-shell` (`chsh` to zsh, last, so a failure
+never leaves an account with an unusable shell). On a terminal it asks for the look and the
+backend and shows the plan before starting; `--look`, `--shell` and `--yes` answer for it.
+
+Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
+the first step that has not finished; `--from <step>` and `--only <step>` override that.
 
 The greeter step is what makes the machine reachable without this repository: after the next
 reboot `greetd` presents `tuigreet` on tty1 and starts the session with
 `uwsm start -- hyprland.desktop`. It comes after the shell backend, because the session it
 launches expects the backend to be there.
 
-The script must be safe to re-run and must work from a local checkout (`./install.sh`). When
-piped to `sh`, `$0` is `sh` rather than a path;
-`~/.local/share/chezmoi/install.sh` already solves this and is the reference.
+**Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and
+publishes them as a GitLab release. CI never signs: `.ci/release-sign.sh sign vX.Y.Z`, run by the
+owner, checks that the tag is a signed commit of the checkout and that the published binary
+matches `SHA256SUMS`, signs `SHA256SUMS` with minisign using a key kept in `pass`, and uploads the
+signature. A compromised pipeline therefore cannot ship a release that `install.sh` or
+`othala self update` would accept. Two public keys can be pinned at once — `.ci/release-sign.sh
+init` writes a new one into both `install.sh` and the binary — so the key can be rotated without
+a release that nothing can verify.
+
+`othala self update` applies the same checks as `install.sh`: the signature and its comment, the
+checksum, a version newer than the running one (unless `--to` names one), and a self-test of the
+new binary before it is renamed over the old. A binary pacman owns is never replaced.
+
+**Migrating from the bash CLI.** A machine set up before the Rust CLI has
+`~/.local/bin/othala` as a link into the checkout's old `bin/`, which no longer exists. Running
+the new `install.sh` once replaces the link with the binary; `othala doctor` reports a leftover
+link and says so.
 
 ## 11. Documentation set
 
 | File | Covers |
 |---|---|
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
-| `docs/01-bootstrap.md` | What that script does, environment variables, re-running, recovery. |
+| `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
 | `docs/02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package. |
 | `docs/10-looks.md` | Look schema, role vocabulary, adding a look, scheme or emitter, wallpaper mode. |
 | `docs/11-switcher.md` | Using the switcher, and how one click reaches every application. |
@@ -1097,17 +1227,22 @@ piped to `sh`, `$0` is `sh` rather than a path;
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, assets, plugins, the static checks. |
+| `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |
 
 ## 12. Conventions and checks
 
-Shell: `set -eu`, shellcheck clean (`shellcheck -x`), `shfmt -i 4` formatted, functions over
-inline blocks. zsh is exempt from both, because shellcheck has no zsh mode and shfmt formats
-zsh as though it were bash, mangling constructs like `(( $+commands[x] ))`; `zsh -n` stands in
-for them.
-Naming: kebab-case files, `lower_snake` bash functions, `OTHALA_*` environment prefix.
+Rust (`cli/`): edition 2024 on the pinned toolchain, `cargo fmt`, `cargo clippy --all-targets
+-- -D warnings` with `pedantic`, no `unsafe`, and no `unwrap` in library code. `clippy.toml` bans
+`std::fs`, `std::process::Command` and their kin outside `cli/src/sys/`, which is the only module
+that touches the OS; everything else plans changes and hands them to `txn`. `cargo deny` checks
+advisories, licences and sources, and `Cargo.lock` is committed.
+Shell (`install.sh`, `.ci/`): `set -eu`, shellcheck clean (`shellcheck -x`), `shfmt -i 4`
+formatted, functions over inline blocks. zsh is exempt from both, because shellcheck has no zsh
+mode and shfmt formats zsh as though it were bash, mangling constructs like
+`(( $+commands[x] ))`; `zsh -n` stands in for them.
+Naming: kebab-case files, `lower_snake` shell functions, `OTHALA_*` environment prefix.
 Commits: conventional-commit prefixes, matching the existing `init:` style.
 
 ### 12.1 Running the checks
@@ -1130,7 +1265,9 @@ checkout can be checked with nothing but `uv` present.
 
 Hooks from other repositories are pinned by revision and are pure Python, so pre-commit builds
 their environments without a toolchain: whitespace and JSON hygiene, broken and destroyed
-symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
+symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`. The Rust checks
+— `cargo fmt --check`, `cargo clippy` and `cargo test` — are local hooks, so they need the
+toolchain `cli/rust-toolchain.toml` pins; the pipeline adds `cargo deny`.
 
 ### 12.2 The repository's own checks
 
@@ -1152,9 +1289,11 @@ the file is positional, so a short line recolours widgets at random rather than 
 both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
 profile in the throwaway `HOME`, since that emitter writes nothing without one. A look that
 matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
-absent. Emitters a shell backend ships (§6.2) are run directly against the same state, so a
+absent. Every look is applied once more under each backend that ships emitters (§6.2), so a
 look cannot become unrenderable under a backend nobody has installed on the machine running the
-check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON.
+check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both scripts
+drive the CLI itself (`cli/target/debug/othala`, built first, or `OTHALA_BIN`), so they check
+the engine that ships rather than a copy of its rules.
 
 ## 13. Roadmap
 
@@ -1172,9 +1311,9 @@ Each phase has an explicit completion condition.
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
+| 10. Rust CLI | One signed binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |
 
-`othala diff` (§7) is the one command in the contract that is still unwritten. Every other
-command, and every file listed in §11 and §12.2, exists. Phase 9 was not in the original plan:
+Every command in §7, and every file listed in §11 and §12.2, exists. Phase 9 was not in the original plan:
 it is the work §10 always specified, split out once phase 8 made clear that the documentation
 was describing a script that did not exist.
 
@@ -1183,3 +1322,9 @@ so a machine provisioned exactly as specified booted to a TTY and had no way to 
 Hyprland session at all. `system/`, `othala system` and §2.4 are the answer, and the shape of
 the answer — one root-owned file, copied rather than linked — is why it needed a section of its
 own rather than a line in §10.
+
+Phase 10 replaced the bash CLI once it had outgrown what bash does safely: hooks ran through
+`sh -c`, a `die` inside `$(…)` only ended a subshell, the `local.toml` writer dropped comments,
+and updating the CLI meant pulling the checkout it ran from. The Rust CLI was built beside the
+bash one and held to it — the linker against stow's own plan, every emitter byte for byte against
+its script for every look — before the scripts were deleted.

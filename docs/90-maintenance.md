@@ -14,7 +14,8 @@ othala update
 That is the whole loop, in one command:
 
 ```sh
-git pull --ff-only        # the repository
+othala self update        # the binary, from the latest signed release
+othala repo pull          # the repository, fast-forward only
 paru -Syu                 # every package, repositories and AUR in one transaction
 othala sync pkg           # install anything the repository has started declaring
 othala link               # link anything new, relink anything moved
@@ -27,12 +28,17 @@ Most of those are idempotent no-ops when nothing changed, so the sequence is saf
 habit, and `othala doctor` at the end is what tells you whether it was needed. Each step is also
 still a command of its own, so a run that stops halfway is finished by hand.
 
-Three things about `othala update` worth knowing:
+Four things about `othala update` worth knowing:
 
-- **The pull comes first, and can replace the code mid-run.** `bin/othala` sources its libraries
-  at start, so a pull that moves `HEAD` has changed the program already running. `othala update`
-  re-execs itself once when that happens — guarded so it cannot loop — and the remaining steps run
-  from the new checkout.
+- **The binary updates first, then hands over.** If a newer signed release exists, `othala update`
+  installs it and `exec`s the new binary, which carries on from the next step
+  (`OTHALA_UPDATE_RESUMED` stops it updating itself twice). Every later step therefore runs the
+  code the release shipped. A binary pacman owns, or one the update cannot verify, is left alone
+  with a warning and the update carries on with it.
+- **The pull comes next, and is checked.** It is fast-forward only, so a dirty or diverged checkout
+  stops with a hint instead of merging; with `[update] require_signed = true` in `local.toml` the
+  new `HEAD` must also be a signed commit. After it, `othala.toml` must accept this binary: a
+  checkout that needs a newer CLI says `run othala self update`.
 - **The upgrade goes through the AUR helper when there is one**, because a helper covers the
   official repositories too. Running `pacman -Syu` and then `paru -Syu` would refresh the databases
   twice and leave the machine partially upgraded in between, which is the one state Arch says never
@@ -50,9 +56,9 @@ they should, which is what the next two sections are about.
 Pull, then make the checkout's new state real:
 
 ```sh
-git -C ~/.local/share/othala/repo pull
+othala repo pull
 othala sync pkg        # a package set gained an entry
-othala link            # a new stow package, or a file that moved between packages
+othala link            # a new package under stow/, or a file that moved between packages
 othala look reapply    # an emitter or a scheme changed
 othala shell restart   # a shell backend's QML or config changed
 othala system          # a root-owned file under system/ changed
@@ -66,9 +72,10 @@ wastes time rather than causing harm:
   installed by hand, so pruning would be guesswork with root privileges. `pacman -Qdtq` is the
   tool for that, by hand.
 - **`othala link`** matters when the set of *files* changed — a package was added, a file was
-  renamed, a config moved from one package to another. stow only creates links for files that
-  exist, so a file added upstream has no link until `link` runs again. `--restow` means running it
-  when nothing changed costs a directory walk and nothing else.
+  renamed, a config moved from one package to another. Links exist only for files that exist, so
+  a file added upstream has no link until `link` runs again, and a link whose file moved away is
+  removed by the same run. Running it when nothing changed costs a directory walk and nothing
+  else; `othala diff` shows what it would do first.
 - **`othala look reapply`** matters when the *generated* content would change: an emitter was
   edited, a scheme's colours were adjusted, a role was added. It re-runs every emitter against the
   state already in `~/.local/state/othala/look.json` and fires the reload hooks — it does not
@@ -266,7 +273,7 @@ Results are grouped under one heading per check. On a colour terminal each line 
 
 ```text
 links
-  ok: othala: linked
+  ok: git: linked
   warn: nvim: 12 file(s) not linked; run othala link nvim
 boot
   error: /boot is a separate ext4 filesystem; it must be inside the btrfs volume, with the ESP at /efi (docs/00-arch-install.md §4)
@@ -279,17 +286,17 @@ What it checks, in order:
 
 | Check | Problem | Warning |
 |---|---|---|
-| Dependencies | `git`, `stow` or `jq` missing | — |
-| Repository | `OTHALA_ROOT` is not a checkout; `bin/oth` does not resolve to `bin/othala` | — |
-| Platform | — | not Arch: package and service commands will not work |
+| Dependencies | `git` missing | — |
+| Repository | `OTHALA_ROOT` is not a checkout; `othala.toml` does not accept this binary; `~/.local/bin/othala` or `oth` is still a link into the checkout, left from the shell CLI | no `othala.toml`; the binary is not in `~/.local/bin`, or pacman owns it, so `self update` will not replace it |
+| Platform | — | not Arch: package and service commands will not work; no `openat2` |
 | Links | a link points at a missing file; a path is occupied by something othala does not own | files not linked yet |
 | Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `stow/` |
-| Look | the active look no longer exists; a fragment is missing | no look applied; `matugen` or `imagemagick` absent |
+| Look | the active look no longer exists; a fragment is missing; the look does not render | no look applied; `matugen` absent |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the looks name is missing |
 | Shell backend | recorded backend is gone; files not linked; `shell.conf` missing; a replaced daemon is running alongside | no backend installed |
 | System files | — | a file under `system/` is not installed or differs; one of the four units is absent or not enabled |
 | Boot | `/boot` is a separate filesystem; `grub.cfg` is missing or older than a kernel | `/` is not btrfs; `/.snapshots` missing or unreadable; snapshots piling up |
-| State | — | no `local.toml` yet |
+| State | a transaction did not finish | no `local.toml` yet |
 
 Five of those deserve a note, because they catch things nothing else reports.
 
@@ -397,6 +404,10 @@ rebuilds all of it. Deleting it is a valid way to confirm every emitter still ru
 path, mtime and size, so a stale thumbnail regenerates itself. Deleting the cache costs one slow
 switcher opening.
 
+**Logs and transactions.** `bootstrap` and `update` also write a plain log to
+`~/.local/state/othala/logs/`, and keep the last 10. Transaction journals under
+`~/.local/state/othala/txn/` keep the last 20. Both prune themselves.
+
 ## Before committing
 
 ```sh
@@ -419,6 +430,14 @@ pre-commit install
 `.ci/check.sh` rather than the binaries directly, or you will be checking with a different version
 than the gate uses. A single hook can be run on its own: `.ci/check.sh shellcheck`.
 
+The CLI's own gate runs from `cli/` with the toolchain `rust-toolchain.toml` pins, and the hooks
+run the same commands:
+
+```sh
+cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+cargo deny --locked check      # advisories, licences, sources
+```
+
 The heaviest check is `.ci/render-looks.sh`, which renders every emitter against every look and
 fails on a missing role, an unparseable fragment or a wallpaper with no local file. It is why a
 broken emitter cannot reach a commit. In CI it skips looks that derive their colours from a
@@ -427,18 +446,57 @@ from.
 
 Commit messages use conventional-commit prefixes: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`.
 
-## Not implemented yet
+## Undoing a change: transactions
 
-`othala diff` is specified in [SPECS.md](../SPECS.md) §7 and is **not written**. `bin/othala`
-reports it as planned rather than pretending. Everything it would report is already available,
-just not in one place:
+Every command that changes something runs as a transaction: it plans every change first, applies
+them one by one, checks each, and reverts the ones already made if a later one fails. The last 20
+are kept under `~/.local/state/othala/txn/`:
 
 ```sh
-othala doctor                        # links, fragments, assets, backend
-git -C ~/.local/share/othala/repo status --short   # anything written through a symlink
-othala look show                     # the resolved look, overrides included
-othala link --dry-run                # what linking would change
+othala history                 # the recent transactions, newest first
+othala txn show <id>           # what one changed, op by op
+othala txn rollback <id>       # undo it
 ```
 
-`--dry-run` works on every mutating command, and is the honest way to ask any of them what they
-would do.
+A rollback undoes files, links, backups, gsettings, units and the login shell. It does not undo
+packages: a pacman transaction is covered by snap-pac's pre/post snapshot pair, whose numbers the
+transaction logs, and rolling back is `snapper undochange` by hand. Reload hooks cannot be undone
+and do not need to be.
+
+A transaction a crash or a `kill -9` cut short stays *in progress*. The next mutating command
+notices it and offers to roll it back, or, when it cannot ask, refuses to run and says
+`run othala txn rollback <id>`; `othala doctor` reports it too. Only one mutating command runs at
+a time: a second one waits on `~/.local/state/othala/othala.lock` for a few seconds and then gives
+up, which is what keeps the switcher and a `look use` in a terminal from racing.
+
+To see what a command would do without doing it, `othala diff` compares the links, the generated
+files and the system files with what they would be, and `--dry-run` works on every mutating
+command.
+
+## Updating othala itself
+
+`othala update` does this first, but it is also a command of its own:
+
+```sh
+othala self version            # what is installed
+othala self update --check     # is there a newer release?
+othala self update             # install it
+othala self update --to 1.2.3  # install that release, older ones included
+```
+
+A release is accepted only if `SHA256SUMS` carries a minisign signature from a key compiled into
+the running binary, names this release in its signed comment, lists the binary with the right
+hash, and the downloaded binary runs and reports the expected version. Then it replaces
+`~/.local/bin/othala` in one rename; a failure at any point leaves the old binary as it was.
+
+Releases are cut by tagging a signed commit `vX.Y.Z`. CI builds and publishes the binary and
+`SHA256SUMS` but never signs them — the key is not a CI variable, so a compromised pipeline cannot
+ship an update anyone would accept. The owner signs, on their own machine:
+
+```sh
+.ci/release-sign.sh sign v1.2.3   # check the tag and the published binary, sign, upload the signature
+.ci/release-sign.sh init          # once, or to rotate: a new key in pass, pinned in the binary and install.sh
+```
+
+Until the signature is uploaded, `install.sh` and `self update` refuse the release. Two keys can be
+pinned at once, so a rotation ships the next key in a release signed by the current one.

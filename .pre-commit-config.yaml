@@ -25,8 +25,8 @@ repos:
       - id: check-case-conflict
       - id: check-json
       - id: check-merge-conflict
-      # bin/oth and the othala package are symlinks; a broken one would link
-      # a dead path into $HOME on the next othala link.
+      # A symlink under stow/ is linked into $HOME as it is; a broken one
+      # would put a dead path there on the next othala link.
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: check-executables-have-shebangs
@@ -41,7 +41,7 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
-        # -x follows sourced files, which is how lib/*.sh is written.
+        # -x follows sourced files, which is how .ci/lib.sh is used.
         args: [-x]
         # shellcheck has no zsh mode: see the zsh-syntax hook below.
         exclude_types: [zsh]

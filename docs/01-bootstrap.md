@@ -1,6 +1,7 @@
 # Bootstrap
 
-What the one-line installer does, what it needs, and how to recover when it stops halfway.
+What the one-line installer and `othala bootstrap` do, what they need, and how to recover when
+they stop halfway.
 
 ## The one line
 
@@ -9,41 +10,49 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-`install.sh` is deliberately thin. It gets a checkout onto the machine and hands over:
+`install.sh` is deliberately thin. It installs one file — the `othala` binary — and hands over:
 
-1. refuse on a non-Arch system, and refuse to run as root;
-2. `pacman -S --needed git base-devel jq stow`;
-3. install paru if no AUR helper is present;
-4. clone to `~/.local/share/othala/repo`, or `git pull --ff-only` if a checkout is already there;
-5. `exec bin/othala bootstrap`.
+1. refuse to run as root, on a non-Arch system, or without sudo;
+2. `pacman -S --needed git minisign`;
+3. download the latest release: `othala-x86_64-linux-musl`, `SHA256SUMS` and
+   `SHA256SUMS.minisig`, over https only, redirects included;
+4. check that `SHA256SUMS` is signed by an othala release key, and that the signature's trusted
+   comment names this release; check the binary against `SHA256SUMS`; run the downloaded binary's
+   `self version`, which must name the same release;
+5. install it as `~/.local/bin/othala`, with `oth` a link to it;
+6. offer to run `othala bootstrap`, or say to.
 
 It is POSIX `sh`, not bash: `/bin/sh` is what the pipe above runs. It is the one piece of othala
-that executes before the repository exists, which is why it stays short enough to read in full
-before trusting it.
+that runs unverified, which is why it stays short enough to read in full before trusting it.
+Everything after it is the signed binary.
 
 Three details in it are not obvious:
 
-- **`$0` is `sh` when piped.** The script locates its own directory to decide whether it is being
-  run from a checkout — `./install.sh` uses the tree it lives in rather than cloning over the top
-  of it. Piped, there is no such directory, and that absence is the signal to clone. The
-  predecessor repository's `~/.local/share/chezmoi/install.sh` solved this first.
-- **stdin is the script.** `curl … | sh` leaves `sh` reading the script from stdin, so `pacman`,
-  `sudo` and `makepkg` have nothing to prompt on. Each of them is handed `/dev/tty` explicitly;
-  reopening stdin for the whole script is not an option, because `sh` is still reading it.
-- **paru comes from `paru-bin`.** The source package builds a Rust toolchain first, which is a
-  long way round on a machine that does not have one yet. If the build fails the installer warns
-  and continues: the only AUR package in the repository is a font.
+- **The keys are in the script.** The release keys are written into `install.sh` itself (and
+  compiled into the binary), so the check does not depend on anything downloaded alongside the
+  release. An unsigned release is refused, not installed with a warning.
+- **stdin is the script.** `curl … | sh` leaves `sh` reading the script from stdin, so `sudo`
+  and `pacman` have nothing to prompt on. Each is handed `/dev/tty` explicitly; reopening stdin
+  for the whole script is not an option, because `sh` is still reading it. With no terminal at
+  all (cron, CI), it does not offer to start bootstrap.
+- **The swap is a rename.** The binary is copied beside its destination and renamed over it, so
+  `~/.local/bin/othala` is always a whole binary — the old one or the new one. That is also what
+  replaces the link a machine set up by the bash CLI still has there. A binary pacman owns is
+  refused: update that one with pacman.
 
-The clone uses **https**, so it works before any key exists on the machine. Pushing wants ssh,
-and the installer prints the `git remote set-url` line for it.
+`OTHALA_VERSION=v1.2.3` installs that release instead of the latest.
 
 ## What `othala bootstrap` does
 
 Composition only: every step is a command that exists on its own, so any of them can be re-run
-in isolation afterwards.
+in isolation afterwards. On a terminal it asks for the look and the shell backend, shows the
+steps it will run, and asks before starting; `--look`, `--shell` and `--yes` answer for it.
 
 | Step | Command underneath | Notes |
 |---|---|---|
+| `base` | `pacman -S --needed base-devel git` | What building from the AUR needs |
+| `helper` | `makepkg -si` on `paru-bin` | Skipped when an AUR helper is installed. `paru-bin`, because the source package builds a Rust toolchain first. A failed build warns and continues: the only AUR package is a font |
+| `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` over https into `OTHALA_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
 | Packages | `othala sync pkg` | `packages/*.json` plus `local.toml`'s extras, pacman then AUR |
 | Assets | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone |
 | Links | `othala link` | Every stow package, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
@@ -55,7 +64,12 @@ in isolation afterwards.
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
-The order matters in six places. Packages come first, because every later step calls a program.
+The step names in the first column are what `--from` and `--only` take; the rest are
+`packages`, `assets`, `links`, `plugins`, `index`, `look`, `shell`, `system`, `services` and
+`login-shell`.
+
+The order matters in six places. The base packages and the checkout come first, because every
+later step calls a program or reads the checkout.
 Assets come before looks, because a look that matches its colours to a wallpaper cannot resolve
 without the image. Links come before the plugins and the look: lazy.nvim is only reachable
 through a symlinked `~/.config/nvim`, and the fragments a look writes are only read through
@@ -66,13 +80,13 @@ own. `chsh` comes last, for the reason in the table.
 
 Two of the steps decide something for themselves, and say so in the log:
 
-- **the look.** `OTHALA_LOOK` wins, then the active look, then `local.toml`'s `look` key. A
-  machine with no `local.toml` — the normal first boot — has none of those, so bootstrap warns
-  and applies `nocturne` rather than stopping.
+- **the look.** `--look` or `OTHALA_LOOK` wins, then `local.toml`'s `look` key, then a choice
+  on a terminal. A machine with no `local.toml` and no terminal — an unattended first boot — has
+  none of those, so bootstrap warns and applies `nocturne` rather than stopping.
 - **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' package
   sets, because installing every backend's dependencies would defeat the point of having
   backends. `othala shell use` installs the one it is switching to, which is why `quickshell`
-  arrives at step 7 and not step 1.
+  arrives at the `shell` step and not with the other packages.
 
 The backend's packages are also why the Shell step can prompt for a password long after the
 Packages step finished. That is expected, not a bootstrap that lost its place — and the System
@@ -156,45 +170,58 @@ Two ordering facts, because both bite quietly:
 |---|---|
 | `OTHALA_ROOT` | Where the checkout lives and is cloned to. Defaults to `~/.local/share/othala/repo`, beside the wallpapers othala downloads |
 | `XDG_CONFIG_HOME` `XDG_STATE_HOME` `XDG_DATA_HOME` `XDG_CACHE_HOME` | Respected everywhere; othala never hard-codes `~/.config` |
-| `DRY_RUN=1` | Equivalent to passing `--dry-run`; every mutating command honours it |
+| `OTHALA_VERSION` | The release `install.sh` installs, as `vX.Y.Z`. Defaults to the latest |
+| `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides `/etc/os-release` detection. For testing the non-Arch refusal |
-| `OTHALA_REPO` | What `install.sh` clones. Defaults to the https URL, so no key is needed |
-| `OTHALA_LOOK` | The look bootstrap applies, over anything `local.toml` says |
-| `OTHALA_SHELL_BACKEND` | The backend bootstrap installs. Defaults to `astral` |
+| `OTHALA_REPO` | What bootstrap clones. Defaults to the https URL, so no key is needed |
+| `OTHALA_LOOK` | The look bootstrap applies, over anything `local.toml` says. Same as `--look` |
+| `OTHALA_SHELL_BACKEND` | The backend bootstrap installs. Defaults to the active one, then `astral`. Same as `--shell` |
+| `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
+| `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
+| `OTHALA_LOG` | A log filter for `-v`-level detail, e.g. `debug` |
 | `OTHALA_AUR_HELPER` | The helper `othala sync` calls. Defaults to paru, then yay |
 | `OTHALA_NOCONFIRM=1` | Passes `--noconfirm` to pacman and the AUR helper. For an unattended run |
 
 ## Re-running
 
 Bootstrap is idempotent by construction: each step is, and nothing depends on a step having run
-for the first time. Re-running after a `git pull` is the normal way to bring a machine up to
-date — see [`90-maintenance.md`](90-maintenance.md).
+for the first time. It records its progress in `~/.local/state/othala/bootstrap.json`, so running
+it again after a failure resumes at the step that failed; once every step has finished, running it
+again runs them all. `--from <step>` starts elsewhere and `--only <step>` runs one. Bringing a
+machine up to date afterwards is `othala update` — see [`90-maintenance.md`](90-maintenance.md).
 
-Nothing in bootstrap is destructive except the conflict pre-pass in `othala link`, and that
-moves files to `~/.local/state/othala/backup/<timestamp>/` rather than deleting them.
+Nothing in bootstrap is destructive except the backups `othala link` makes, and those move files
+to `~/.local/state/othala/backup/<timestamp>/` rather than deleting them. Each step is a
+transaction: one that fails undoes its own changes before bootstrap stops, except for package
+installs, which snap-pac has snapshotted instead. A plain log of the run is kept under
+`~/.local/state/othala/logs/`, and bootstrap names it when a step fails.
 
 ## Recovery
 
-Every step is a standalone command, so a bootstrap that stops halfway is resumed by running the
-rest by hand. `othala doctor` reports which ones have not taken effect.
+Run `othala bootstrap` again: it resumes at the step that failed. Every step is also a standalone
+command, so the rest can be run by hand. `othala doctor` reports which ones have not taken
+effect.
 
 The symptoms below are quoted as plain output. On a colour terminal the `error:` and `warn:`
-prefixes appear as a red `✗` (`x` in `install.sh`) and a yellow `!`.
+prefixes appear as a red `✗` (`x` in `install.sh`) and a yellow `!`. An error from the binary is
+followed by a `hint:` line naming the command to run next.
 
 | Symptom | Where it stopped | Fix |
 |---|---|---|
-| `error: required command missing: jq` | Step 2 of `install.sh` | `sudo pacman -S jq stow git` |
-| `error: othala bootstrap provisions Arch` | Before step 1 | Nothing here is portable; see SPECS.md §1 |
-| `warn: no AUR helper found` | The Packages step | `sudo pacman -S --needed base-devel`, then re-run `install.sh` |
-| Packages installed, nothing linked | Before `othala link` | `bin/othala link` |
-| Links present, everything unstyled | Before `othala look use` | `bin/othala look use nocturne` |
-| A look fails on a missing wallpaper | Assets step skipped or interrupted | `bin/othala assets fetch` |
-| Hyprland starts with no bar | Shell step skipped | `bin/othala shell use astral` |
-| Boot lands on a TTY, no login prompt | System files step skipped | `bin/othala system`, then reboot |
-| A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `bin/othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
+| `error: … is not signed by an othala release key` | `install.sh`, the check | Nothing to retry past: the download is not a release. Try again later, or report it |
+| `error: … has no signature (SHA256SUMS.minisig)` | `install.sh` | The release is not signed yet; install the previous one with `OTHALA_VERSION` |
+| `error: othala bootstrap provisions Arch` | Before the first step | Nothing here is portable; see SPECS.md §1 |
+| `warn: paru could not be installed` | The `helper` step | `sudo pacman -S --needed base-devel`, then `othala bootstrap --only helper` |
+| Packages installed, nothing linked | Before `othala link` | `othala link` |
+| Links present, everything unstyled | Before `othala look use` | `othala look use nocturne` |
+| A look fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
+| Hyprland starts with no bar | Shell step skipped | `othala shell use astral` |
+| Boot lands on a TTY, no login prompt | System files step skipped | `othala system`, then reboot |
+| A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
 | `pacman` aborts before doing anything | snapper's `root` config is missing or broken | `snapper -c root list`; see [`91-troubleshooting.md`](91-troubleshooting.md) |
 | `greetd` starts and drops straight back | The session command is wrong | `journalctl -u greetd -b`; see [`91-troubleshooting.md`](91-troubleshooting.md) |
-| Neovim opens with no plugins | Plugins step skipped | `bin/othala sync plugins` |
+| Neovim opens with no plugins | Plugins step skipped | `othala sync plugins` |
+| `error: a transaction did not finish` | A command was killed mid-change | `othala txn rollback <id>`, then run it again ([`90-maintenance.md`](90-maintenance.md)) |
 | Shell is still bash after logout | `chsh` step | `chsh -s /bin/zsh`, then log out |
 
 A checksum mismatch during `assets fetch` is a hard stop, not something to retry past: the file
@@ -207,26 +234,23 @@ Bootstrap is composition, so the same machine can be brought up one step at a ti
 what to do when a step failed, or when only part of it is wanted:
 
 ```sh
-sudo pacman -S --needed git base-devel jq stow
-mkdir -p ~/.local/share/othala
-git clone https://gitlab.com/brewcoua/othala.git ~/.local/share/othala/repo
-cd ~/.local/share/othala/repo
-
-bin/othala sync pkg                # packages/*.json, pacman then the AUR
-bin/othala assets fetch            # wallpapers, verified against assets/wallpapers.json
-bin/othala link                    # symlink every stow package into $HOME
-bin/othala sync plugins            # lazy.nvim from the lockfile, tmux plugins with tpm
-bin/othala look index              # the switcher's catalogue and its thumbnails
-bin/othala look use nocturne       # render every fragment, fire every reload hook
-bin/othala shell use astral        # install and start the desktop shell
-bin/othala system                  # /etc/ files, and enable the four system units
-bin/othala doctor                  # confirm the result
+othala bootstrap --only base       # base-devel and git
+othala bootstrap --only helper     # paru
+othala bootstrap --only checkout   # clone the repository
+othala sync pkg                    # packages/*.json, pacman then the AUR
+othala assets fetch                # wallpapers, verified against assets/wallpapers.json
+othala link                        # symlink every package in stow/ into $HOME
+othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
+othala look index                  # the switcher's catalogue and its thumbnails
+othala look use nocturne           # render every fragment, fire every reload hook
+othala shell use astral            # install and start the desktop shell
+othala system                      # /etc/ files, and enable the four system units
+othala doctor                      # confirm the result
 
 chsh -s /bin/zsh
 ```
 
-`bin/othala link` includes the `othala` package itself, which puts `othala` and `oth` on `PATH`
-at `~/.local/bin`, so the `bin/` prefix is only needed before that line.
+Any of them takes `--dry-run` first, to see what it would do.
 
 The one command in that list that asks for root is `othala system`, and it is also the one to
 run again after a `git pull` that touched `system/`. It compares before it copies, so running

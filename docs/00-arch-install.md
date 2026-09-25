@@ -189,15 +189,15 @@ snapshot can contain, and every snapshot entry in the boot menu would find no ke
 
 ## 5. pacstrap
 
-The kernel, firmware, an editor, the network stack, and the four packages `install.sh` would
-otherwise install on first boot. Everything else arrives with the bootstrap, so this list stays
+The kernel, firmware, an editor, the network stack, and `git`, `base-devel` and `minisign`,
+which the installer and the bootstrap would otherwise install on first boot. Everything else arrives with the bootstrap, so this list stays
 short on purpose.
 
 ```sh
 pacstrap -K /mnt base linux linux-lts linux-firmware \
     btrfs-progs grub efibootmgr snapper \
     sudo vim networkmanager \
-    git base-devel jq stow
+    git base-devel minisign
 ```
 
 `linux-lts` alongside `linux` is one always-bootable kernel that a bad `linux` build cannot
@@ -576,8 +576,9 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-That is the last manual step. It clones the repository to `~/.local/share/othala/repo` and runs
-`othala bootstrap`, which is documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
+That is the last manual step. It installs the signed `othala` binary to `~/.local/bin` and
+offers to run `othala bootstrap`, which clones the repository to `~/.local/share/othala/repo` and
+is documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
 Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper
 configuration and the `grub-mkconfig` pacman hook, and enables `greetd.service`,

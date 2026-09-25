@@ -5,15 +5,15 @@
 Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
 desktop whose entire look changes at runtime from inside the shell.
 
-**Status: the roadmap is done, and so is bootstrap.** The CLI, the stow layer, the shell
+**Status: the roadmap is done, and so is bootstrap.** The CLI, the linker, the shell
 environment, the look engine, the Quickshell desktop, the switcher, the look library, the second
 shell backend and the documentation are all in place: `SUPER + o` opens a gallery over four
 complete looks and the whole wallpaper collection, hovering one repaints the shell under the
 cursor, and clicking it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
 GTK, Qt and LibreWolf follow the same click, so application windows match the desktop around
-them. One `curl … | sh` takes a fresh Arch install to all of it. `othala diff` is the only
-command in the contract still unwritten. [`SPECS.md`](SPECS.md) is the contract; read it before
-adding a file.
+them. One `curl … | sh` and `othala bootstrap` take a fresh Arch install to all of it. The CLI
+is a single signed Rust binary (`cli/`) that updates itself. [`SPECS.md`](SPECS.md) is the
+contract; read it before adding a file.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -33,29 +33,31 @@ Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 
 ## What works today
 
-From a checkout:
+Once `install.sh` has put `othala` on `PATH`:
 
 ```sh
-bin/othala bootstrap        # provision this machine from a checkout
-bin/othala sync pkg         # install what packages/*.json declares and is missing
-bin/othala link             # symlink every stow package into $HOME
-bin/othala look list        # looks on this machine, marking the active one
-bin/othala look use aurora
-bin/othala look set shape.radius 4  # machine override, kept across look switches
-bin/othala assets fetch     # download the wallpapers this machine is missing, checksummed
-bin/othala shell use astral # install the desktop shell and tell Hyprland about it
-bin/othala snapshot make install  # wrap a command in a snapper pre/post pair
-bin/othala update           # pull, upgrade, sync, link, reapply, system files, doctor
-bin/othala doctor           # check the checkout, its dependencies, links and fragments
-bin/othala unlink othala    # remove one package's links again
+othala bootstrap            # provision this machine; run again, it resumes
+othala sync pkg             # install what packages/*.json declares and is missing
+othala link                 # symlink every package in stow/ into $HOME
+othala diff                 # what link and the look would change, changing nothing
+othala look list            # looks on this machine, marking the active one
+othala look use aurora
+othala look set shape.radius 4  # machine override, kept across look switches
+othala assets fetch         # download the wallpapers this machine is missing, checksummed
+othala shell use astral     # install the desktop shell and tell Hyprland about it
+othala snapshot make install  # wrap a command in a snapper pre/post pair
+othala update               # itself, the checkout, upgrade, sync, link, reapply, system files, doctor
+othala doctor               # check the binary, the checkout, dependencies, links and fragments
+othala history              # what othala changed; othala txn rollback <id> undoes one
+othala unlink tmux          # remove one package's links again
 ```
 
 `othala link` backs up anything already sitting at a target path to
-`~/.local/state/othala/backup/<timestamp>/` before stow runs. Every command takes `--dry-run`.
-Needs `stow`, `git` and `jq`.
+`~/.local/state/othala/backup/<timestamp>/` before it links. Every change is a transaction: a
+command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
-manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim) and `othala` itself.
+manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat` and `librewolf`.
 `packages/{base,desktop,dev}.json` list what they need — 97 packages, one of them from the AUR —
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
@@ -94,7 +96,7 @@ CLI already had to support over ssh.
 
 Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
 pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
-shellcheck, shfmt, and zsh, Lua and QML syntax, plus five rules this repository lives by: no
+cargo fmt, clippy and the CLI's tests, shellcheck, shfmt, and zsh, Lua and QML syntax, plus five rules this repository lives by: no
 colour literal in a tracked config, schemes and looks that agree with the wallpaper manifest,
 every emitter rendering every look, every application in exactly one of the three file
 categories, and no dead link in the documentation. `.gitlab-ci.yml` runs the same entry point in
@@ -109,10 +111,12 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-That installs the four things it needs (`git`, `base-devel`, `jq`, `stow`) and paru, clones to
-`~/.local/share/othala/repo`, and hands over to `othala bootstrap`: packages, wallpapers, links,
-plugins, the look, the shell backend, the root-owned files under `system/`, user services, and
-`chsh` last. It refuses to run as root or on anything that is not Arch, and it is safe to re-run.
+That installs `git` and `minisign`, downloads the latest release, checks its signature and
+checksum, and puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
+offers to start it) installs paru, clones to `~/.local/share/othala/repo`, and runs packages,
+wallpapers, links, plugins, the look, the shell backend, the root-owned files under `system/`,
+user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and
+both are safe to re-run.
 Getting a machine to that point is documented in
 [`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it, step by step, is
 in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
@@ -125,7 +129,7 @@ in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 | | |
 |---|---|
 | [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
-| [01-bootstrap.md](docs/01-bootstrap.md) | What bootstrap does, and how to do it by hand today |
+| [01-bootstrap.md](docs/01-bootstrap.md) | What the installer and bootstrap do, and how to do it by hand |
 | [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
 | [10-looks.md](docs/10-looks.md) | The look schema, the role vocabulary, adding a look or an emitter |
 | [11-switcher.md](docs/11-switcher.md) | The in-shell switcher, and where a click lands |
