@@ -8,6 +8,7 @@ pub mod cli;
 pub mod cmd;
 pub mod context;
 pub mod error;
+pub mod link;
 pub mod names;
 pub mod paths;
 pub mod sys;

@@ -23,6 +23,7 @@ use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id};
 use tracing::{Event, Level, Subscriber};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
@@ -69,6 +70,27 @@ impl Visit for Fields {
     }
 }
 
+/// A span's `scope` field, when it has one: a transaction's span is named
+/// `txn` but shows as what it is about (`link`, `look`…).
+struct Scope(String);
+
+#[derive(Default)]
+struct ScopeField(Option<String>);
+
+impl Visit for ScopeField {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        if field.name() == "scope" {
+            self.0 = Some(value.to_owned());
+        }
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "scope" {
+            self.0 = Some(format!("{value:?}").trim_matches('"').to_owned());
+        }
+    }
+}
+
 pub struct OthalaLayer {
     caps: Caps,
 }
@@ -108,11 +130,24 @@ impl<S> Layer<S> for OthalaLayer
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
+    fn on_new_span(&self, attrs: &Attributes<'_>, id: &Id, ctx: Context<'_, S>) {
+        let mut v = ScopeField::default();
+        attrs.record(&mut v);
+        if let (Some(scope), Some(span)) = (v.0, ctx.span(id)) {
+            span.extensions_mut().insert(Scope(scope));
+        }
+    }
+
     fn on_event(&self, event: &Event<'_>, ctx: Context<'_, S>) {
         let mut f = Fields::default();
         event.record(&mut f);
         let mark = mark_for(*event.metadata().level(), f.status.as_deref());
-        let scope = ctx.event_scope(event).and_then(|s| s.from_root().last().map(|sp| sp.name()));
+        let scope = ctx.event_scope(event).and_then(|s| {
+            s.from_root()
+                .last()
+                .map(|sp| sp.extensions().get::<Scope>().map_or_else(|| sp.name().to_owned(), |s| s.0.clone()))
+        });
+        let scope = scope.as_deref();
         let plain = plain_line(mark, f.step.as_deref(), &f.message);
         let line = if self.caps.color {
             fancy_line(self.caps, mark, scope, f.step.as_deref(), &f.message)

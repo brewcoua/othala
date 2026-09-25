@@ -80,3 +80,58 @@ fn completions_render() {
         .success()
         .stdout(predicate::str::contains("#compdef othala"));
 }
+
+impl Env {
+    fn put(&self, rel: &str, content: &str) {
+        let p = self.t.path().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, content).unwrap();
+    }
+}
+
+#[test]
+fn unlink_without_packages_says_so() {
+    let e = Env::new();
+    e.put("repo/stow/zsh/.zshenv", "env\n");
+    e.othala()
+        .arg("unlink")
+        .assert()
+        .code(1)
+        .stderr("error: unlink needs package names, or --all to remove every link\nhint: run othala unlink <package>… or othala unlink --all\n");
+}
+
+#[test]
+fn link_diff_and_unlink_end_to_end() {
+    let e = Env::new();
+    e.put("repo/stow/zsh/.zshenv", "env\n");
+    e.put("home/.zshenv", "mine\n");
+    e.othala()
+        .arg("link")
+        .arg("nope")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::starts_with("error: unknown stow package: nope (in "));
+
+    let diff = e.othala().args(["diff", "--json"]).assert().success().get_output().stdout.clone();
+    let rows: serde_json::Value = serde_json::from_slice(&diff).unwrap();
+    assert_eq!(rows[0]["change"], "conflict");
+    assert_eq!(rows[0]["target"], "../repo/stow/zsh/.zshenv");
+
+    e.othala().args(["link", "--dry-run"]).assert().success().stderr(predicate::str::contains("plan: link ~/.zshenv"));
+    assert!(e.t.path().join("home/.zshenv").is_file());
+
+    e.othala()
+        .arg("link")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("warn: conflict: ~/.zshenv exists and is not ours"))
+        .stderr(predicate::str::contains("info: linked: zsh"));
+    assert_eq!(
+        std::fs::read_link(e.t.path().join("home/.zshenv")).unwrap(),
+        std::path::Path::new("../repo/stow/zsh/.zshenv")
+    );
+    e.othala().arg("diff").assert().success().stdout("").stderr(predicate::str::contains("no drift"));
+
+    e.othala().args(["unlink", "--all"]).assert().success().stderr(predicate::str::contains("info: unlinked: zsh"));
+    assert!(!e.t.path().join("home/.zshenv").exists());
+}

@@ -8,6 +8,7 @@
 use clap::{Args, Parser, Subcommand};
 use clap_complete::Shell;
 
+use crate::names::PackageName;
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -65,6 +66,21 @@ pub enum Command {
     Completions {
         #[arg(value_enum)]
         shell: Shell,
+    },
+    /// Link stow packages into $HOME, backing up whatever is in the way.
+    /// With no package, every one in stow/.
+    Link { packages: Vec<PackageName> },
+    /// Remove packages' links.
+    Unlink {
+        packages: Vec<PackageName>,
+        /// Every package in stow/.
+        #[arg(long, conflicts_with = "packages")]
+        all: bool,
+    },
+    /// What othala would change, without changing it (links, for now).
+    Diff {
+        #[arg(long)]
+        json: bool,
     },
     /// The othala binary itself.
     #[command(name = "self", subcommand)]
