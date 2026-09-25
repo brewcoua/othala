@@ -43,6 +43,14 @@ shell_active() {
     [ -r "$state" ] && tr -d '[:space:]' <"$state"
 }
 
+# A hook is a list of steps, each an argv run without a shell: either bare,
+# ["qs", "-c", "astral"], or {"run": [...], "may_fail": true}. These jq
+# definitions normalise a step and quote it for display and for Hyprland's
+# exec_cmd, the same way the Rust CLI does.
+SHELL_JQ_STEP='def step: if type == "array" then {run: ., may_fail: false} else {run: .run, may_fail: (.may_fail // false)} end;
+def q: if test("^[A-Za-z0-9_./=:,+@%^-]+$") then . else "\u0027" + gsub("\u0027"; "\u0027\\\u0027\u0027") + "\u0027" end;
+def line: step | .run | map(q) | join(" ");'
+
 shell_query() {
     local name="$1" expr="$2" file
     file="$(shell_profile "$name")" || die "unknown shell backend: $name"
@@ -104,10 +112,10 @@ shell_render_hypr() {
     # conf.d/60-autostart.lua: Hyprland keeps a vector of callbacks per event
     # and runs all of them.
     printf '\n%s\n' "-- Start the shell with the session."
-    jq -r '
-        if (.start // "") == "" then empty else
+    jq -r "$SHELL_JQ_STEP"'
+        if (.start // []) == [] then empty else
         "hl.on(\"hyprland.start\", function()",
-        "    hl.exec_cmd(" + (.start | @json) + ")",
+        (.start[] | "    hl.exec_cmd(" + (line | @json) + ")"),
         "end)"
         end
     ' "$profile"
@@ -144,14 +152,20 @@ shell_remove_hypr() {
 # backend switch: start and stop are best-effort and only warn.
 
 shell_run_hook() {
-    local name="$1" hook="$2" cmd
-    cmd="$(shell_query "$name" ".$hook // \"\"")"
-    [ -n "$cmd" ] || return 0
-    if [ "$DRY_RUN" = 1 ]; then
-        log_info "would run: $cmd"
-        return 0
-    fi
-    sh -c "$cmd" >/dev/null 2>&1 || log_warn "$name: $hook hook failed: $cmd"
+    local name="$1" hook="$2" step shown may_fail
+    local -a argv
+    while IFS= read -r step; do
+        [ -n "$step" ] || continue
+        mapfile -t argv < <(jq -r '.run[]' <<<"$step")
+        shown="$(jq -r "$SHELL_JQ_STEP"' line' <<<"$step")"
+        may_fail="$(jq -r '.may_fail' <<<"$step")"
+        if [ "$DRY_RUN" = 1 ]; then
+            log_info "would run: $shown"
+            continue
+        fi
+        "${argv[@]}" </dev/null >/dev/null 2>&1 || [ "$may_fail" = true ] ||
+            log_warn "$name: $hook hook failed: $shown"
+    done < <(shell_query "$name" "$SHELL_JQ_STEP"' .'"$hook"' // [] | .[] | step')
     return 0
 }
 
@@ -265,12 +279,12 @@ shell_cmd_show() {
     [ -n "$name" ] || name="$(shell_active || true)"
     [ -n "$name" ] || die "no shell backend is active; run othala shell use <name>"
     shell_profile "$name" >/dev/null || die "unknown shell backend: $name"
-    jq -r '
+    jq -r "$SHELL_JQ_STEP"'
         "backend:    \(.name)",
         "components: \((.components // []) | join(", "))",
         "packages:   \((.packages // []) | join(", "))",
         "stow:       \((.stow // []) | join(", "))",
-        "start:      \(.start // "-")",
+        "start:      \(if (.start // []) == [] then "-" else [.start[] | line] | join("; ") end)",
         "replaces:   \((.replaces // []) | join(", "))"
     ' "$(shell_profile "$name")"
 }
