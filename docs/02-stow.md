@@ -1,12 +1,15 @@
-# Stow, the symlink layer
+# The symlink layer
 
-othala keeps no copy of a config file. `stow/` holds the real files and GNU stow links them
-into `$HOME`, so editing `~/.config/foot/foot.ini` edits the working tree and `git diff` shows
-it.
+othala keeps no copy of a config file. `stow/` holds the real files and `othala link` links
+them into `$HOME`, so editing `~/.config/foot/foot.ini` edits the working tree and `git diff`
+shows it. The layout is GNU stow's, and `othala link` does what
+`stow --no-folding --restow` did before the CLI linked natively, so a machine stow linked needs
+nothing redone.
 
 ## Package layout
 
-`stow/` is the *stow directory*, and each top-level entry inside it is a *package*. A package's
+`stow/` is the *stow directory*, and each top-level entry inside it is a *package*; the CLI
+names none of them, so a new directory is a new package. A package's
 contents mirror `$HOME` exactly:
 
 ```
@@ -15,31 +18,35 @@ stow/zsh/.zshenv                  →   ~/.zshenv
 stow/zsh/.config/zsh/.zshrc       →   ~/.config/zsh/.zshrc
 ```
 
-Packages today: `othala` (the CLI, linked onto `PATH` at `~/.local/bin`), `hypr`, `zsh`,
-`nvim`, `foot`, `tmux`, `git`, `starship`, `bat`, `librewolf`.
+Packages today: `hypr`, `zsh`, `nvim`, `foot`, `tmux`, `git`, `starship`, `bat`, `librewolf`.
+The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
+([`01-bootstrap.md`](01-bootstrap.md)).
 
 Shell backends have their own stow directories under `shells/<name>/stow/`, linked and unlinked
 by `othala shell use` rather than by `othala link` ([`12-shell-backends.md`](12-shell-backends.md)).
 
-## The invocation, and the four rules
+## The four rules
 
-```sh
-stow --dir stow --target "$HOME" --no-folding --restow hypr zsh nvim
-```
+**Never fold.** Stow's default "tree folding" replaces a missing target directory with a single
+symlink, so `~/.config/hypr` becomes a link *into the repository*. Anything written there
+afterwards — including a generated fragment — lands in the working tree and turns up as an
+untracked file. `othala link` creates real directories and links individual files, each link
+relative, as stow wrote them.
 
-**Always `--no-folding`.** Stow's default "tree folding" replaces a missing target directory
-with a single symlink, so `~/.config/hypr` becomes a link *into the repository*. Anything
-written there afterwards — including a generated fragment — lands in the working tree and turns
-up as an untracked file. `--no-folding` creates real directories and links individual files.
+**Never adopt.** Stow's `--adopt` resolves a conflict by moving your existing file into the
+repository, overwriting tracked content with whatever happened to be on the machine, silently.
+`othala link` has no such mode: a conflict is backed up (below). Do not run stow by hand with
+it either.
 
-**Never `--adopt`.** It resolves a conflict by moving your existing file into the repository,
-overwriting tracked content with whatever happened to be on the machine, silently. If stow ever
-reports a conflict, the pre-pass below has a bug; `--adopt` is not the answer.
+**Re-linking changes nothing; `unlink` removes exactly what is ours.** A link already in place
+is skipped, which is what makes `othala link` idempotent. `othala unlink` removes the links that
+point into a package and nothing else, which is what makes a backend swap leave no orphans.
 
-**`--restow` to re-apply, `-D` to remove.** `--restow` unlinks and relinks in one pass, which is
-what makes `othala link` idempotent. `-D` is what makes a backend swap leave no orphans.
+**Never link a generated file.** See the categories below.
 
-**Never stow a generated file.** See the categories below.
+Stow's default ignore list still applies: `.git` and the other version-control names, editor
+backups (`*~`, `#*#`, `.#*`) anywhere, and `README*`, `LICENSE*` and `COPYING` at a package's
+top level are never linked.
 
 ## Three categories
 
@@ -82,15 +89,17 @@ Three entries are worth knowing individually:
 
 ## Conflicts and backups
 
-`othala link` runs a conflict pre-pass before stow. Any target that already exists and is not a
-symlink into this repository is moved to `~/.local/state/othala/backup/<timestamp>/`, keeping
-its relative path:
+`othala link` plans every package before changing anything. Any target that already exists
+and is not a symlink into this repository is moved to
+`~/.local/state/othala/backup/<timestamp>/`, keeping its relative path:
 
 ```
 ~/.config/foot/foot.ini  →  ~/.local/state/othala/backup/20260923-131135/.config/foot/foot.ini
 ```
 
-Stow then runs against a clean target. The backup directory is never pruned automatically.
+The whole run is one transaction: if a link cannot be made, the ones already made are removed
+and the backups moved back, and `othala txn list` shows what happened. The backup directory is
+never pruned automatically.
 
 To restore something: copy it back out and re-run `othala link`, which backs it up again on the
 next run. To keep a machine-local change permanently, put it in the file the component reserves
@@ -100,10 +109,11 @@ for that — `~/.config/zsh/conf.d/99-local.zsh`, `~/.config/hypr/local.lua`,
 ## Commands
 
 ```sh
-othala link                  # every package, conflict pre-pass then --restow
+othala link                  # every package, backing up what is in the way
 othala link foot tmux        # only these
-othala link --dry-run        # stow -n -v: says what it would do, touches nothing
-othala unlink foot           # stow -D; names are required
+othala link --dry-run        # says what it would do, touches nothing
+othala diff                  # the same, for links and the look's generated files together
+othala unlink foot           # names are required
 othala unlink --all          # every package
 ```
 
@@ -123,5 +133,5 @@ othala unlink --all          # every package
 ## Removing one
 
 `othala unlink <app>`, delete `stow/<app>/`, remove its row from SPECS.md §2.2, and delete
-`emit/<app>.sh` if it had one. The generated files it left in `~/.config` are not removed by
+`emit/<app>/` if it had one. The generated files it left in `~/.config` are not removed by
 `unlink`; delete them by hand.

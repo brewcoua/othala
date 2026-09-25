@@ -19,7 +19,7 @@ Two ship: `astral` (Quickshell, primary) and `minimal` (waybar, fuzzel, mako, hy
 ```
 shells/<name>/
 ├── profile.json     # what it is, what it needs, how to start it
-├── emit/            # optional: emitters only this backend needs
+├── emit/<app>/      # optional: emitters only this backend needs
 └── stow/            # its own stow directory, one package per entry
 ```
 
@@ -45,9 +45,9 @@ step.
 
 `othala shell use <name>`:
 
-1. `stow -D` over the old backend's packages — stow recorded exactly which links it created, so
-   the swap leaves no orphans;
-2. stows the new one's packages, through the same conflict pre-pass as `othala link`;
+1. unlinks the old backend's packages — exactly the links that point into them, so the swap
+   leaves no orphans;
+2. links the new one's packages, with the same backups as `othala link`;
 3. regenerates `~/.local/state/othala/generated/hypr-shell.lua`;
 4. `hyprctl reload`, then runs the new backend's `start`.
 
@@ -133,10 +133,11 @@ waybar is the genuinely new part, and what makes this a real test:
   `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
   names no colour. waybar's `include` takes an absolute path, and a generated file is free to
   spell one.
-- Both are written by `shells/minimal/emit/waybar.sh`, which reloads waybar with `SIGUSR2`.
+- Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
+  `SIGUSR2`.
 
 Adding this backend required no edit to `stow/hypr/`, `looks/`, `schemes/` or `emit/`. The one
-change outside `shells/` was to `lib/look.sh`, which learned that a backend may ship emitters —
+change outside `shells/` was to the look engine, which learned that a backend may ship emitters —
 a generalisation of the mechanism, not a mention of `minimal`.
 
 ## Writing a new one

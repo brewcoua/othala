@@ -1,0 +1,25 @@
+# shellcheck shell=bash
+#
+# What the checks under .ci/ share. Sourced, never executed; OTHALA_ROOT must
+# already be set. The othala binary logs for itself; this is only the plain
+# info:/warn:/error: lines the checks print about their own findings.
+
+: "${OTHALA_ROOT:?OTHALA_ROOT must be set before sourcing .ci/lib.sh}"
+
+# Read by the scripts that source this.
+# shellcheck disable=SC2034
+OTHALA_STOW_DIR="$OTHALA_ROOT/stow"
+# shellcheck disable=SC2034
+OTHALA_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/othala"
+
+log_info() { printf 'info: %s\n' "$*" >&2; }
+log_warn() { printf 'warn: %s\n' "$*" >&2; }
+log_error() { printf 'error: %s\n' "$*" >&2; }
+
+die() {
+    log_error "$*"
+    exit 1
+}
+
+ensure_cmd() { command -v "$1" >/dev/null 2>&1; }
+require_cmd() { ensure_cmd "$1" || die "required command missing: $1"; }

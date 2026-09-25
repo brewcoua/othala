@@ -96,7 +96,7 @@ style = 'error'
 format = '[$symbol($version )]($style)'
 
 # othala:palette
-# Everything below this marker is replaced by emit/starship.sh with the active
+# Everything below this marker is replaced by emit/starship/ with the active
 # look's colours. The fallback maps each role to a terminal colour, so the
 # prompt is themed by the terminal palette until a look is applied.
 [palettes.othala]

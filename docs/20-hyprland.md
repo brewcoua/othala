@@ -152,7 +152,7 @@ Their palette is generated regardless.
 
 ## What the look controls
 
-`generated/hypr-look.lua` is written by `emit/hypr.sh` on every look switch and sets:
+`generated/hypr-look.lua` is written by the `hypr` emitter (`emit/hypr/`) on every look switch and sets:
 `general:gaps_in`/`gaps_out` from `shape.gap`, `general:border_size` from `shape.border`,
 `decoration:rounding` from `shape.radius`, `decoration:blur:enabled` from `shape.blur`,
 `decoration:active_opacity`/`inactive_opacity` from `shape.opacity`, and the active and inactive

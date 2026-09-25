@@ -17,8 +17,8 @@ set -eu
 # shellcheck source-path=SCRIPTDIR/..
 OTHALA_ROOT="$(dirname "$(dirname "$(readlink -f "$0")")")"
 export OTHALA_ROOT
-# shellcheck source=lib/common.sh
-. "$OTHALA_ROOT/lib/common.sh"
+# shellcheck source=.ci/lib.sh
+. "$OTHALA_ROOT/.ci/lib.sh"
 
 specs="$OTHALA_ROOT/SPECS.md"
 failures=0

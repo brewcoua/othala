@@ -201,7 +201,7 @@ editor adds is per-hunk work while the cursor is already there.
 
 ## How the look reaches Neovim
 
-`emit/nvim.sh` writes a Lua file into `~/.local/state/othala/generated/`, containing the resolved
+The `nvim` emitter writes a Lua file into `~/.local/state/othala/generated/`, containing the resolved
 palette as a plain table — role names to hex strings, plus the sixteen terminal slots. It is data,
 not code that sets highlights.
 
@@ -218,7 +218,7 @@ not code that sets highlights.
 
 Because the file is read at startup and on command, a running Neovim picks up a look switch
 without restarting: `othala look use <name>` rewrites the generated file, and the reload hook in
-`emit/nvim.sh` sends `:OthalaLook` to every listening instance through `--remote-expr`. A Neovim
+The emitter sends `:OthalaLook` to every listening instance through `--remote-expr`. A Neovim
 that was not listening on a socket picks the new look up the next time it starts.
 
 No colorscheme plugin is installed. There is nothing for tokyonight or catppuccin to do here —

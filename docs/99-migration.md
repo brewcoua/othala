@@ -1,7 +1,7 @@
 # Migration
 
 From the previous setup — **Fedora + Sway + fish, managed by chezmoi** — to othala's
-**Arch + Hyprland + zsh, managed by git and stow**. Four migrations happened at once, and this
+**Arch + Hyprland + zsh, managed by git and the othala CLI**. Four migrations happened at once, and this
 document is the mapping table for each, plus what was dropped and why.
 
 It is written for the person doing the migration once, and kept afterwards because "what was that
@@ -17,7 +17,7 @@ everything below has been checked off. Nothing in othala reads it.
 | Distribution | Fedora | Arch Linux |
 | Compositor | Sway | Hyprland |
 | Shell | fish + tide + fisher | zsh + starship |
-| Dotfile manager | chezmoi (templates, `apply`) | git + GNU stow (symlinks) + `othala` |
+| Dotfile manager | chezmoi (templates, `apply`) | git + `othala` (a stow-style symlink layer, looks, provisioning) |
 
 They are independent in principle and were done together in practice, because each one's
 replacement made the next easier: pacman made Hyprland current, Hyprland's Lua configuration made
@@ -44,12 +44,12 @@ What replaced what:
 | `home/dot_config/foo` | `stow/foo/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
 | `*.tmpl` with Go templates | hand-written file + generated fragment it includes ([02-stow.md](02-stow.md)) |
 | `.chezmoidata/20-themes.yaml` | `looks/<name>/look.json` + `schemes/<name>.json` |
-| `.chezmoitemplates/theme_resolver.json.tmpl` | `lib/look.sh`, resolving into `~/.local/state/othala/look.json` |
-| `.chezmoitemplates/common.tmpl` | `lib/common.sh` — the helper block, ported nearly as-is |
+| `.chezmoitemplates/theme_resolver.json.tmpl` | the look engine in `cli/src/look/`, resolving into `~/.local/state/othala/look.json` |
+| `.chezmoitemplates/common.tmpl` | the CLI's logging: the same `info:`/`warn:`/`error:` lines, coloured on a terminal |
 | `.chezmoidata/10-packages.yaml` | `packages/*.json` |
 | `.chezmoi.yaml.tmpl` machine facts | `~/.config/othala/local.toml`, untracked |
 | `run_once_*` scripts | `othala bootstrap` steps ([01-bootstrap.md](01-bootstrap.md)) |
-| `run_onchange_*` scripts | emitters (`emit/*.sh`) and `othala sync` |
+| `run_onchange_*` scripts | emitters (`emit/<app>/`, templates) and `othala sync` |
 | `chezmoi apply` | `othala link` for files, `othala look use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
 | `chezmoi edit <file>` | just edit the file; it is a symlink |

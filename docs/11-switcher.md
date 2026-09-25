@@ -119,11 +119,11 @@ a shell that finds no catalogue at all builds one, once.
 
 ## Thumbnails
 
-`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written with
-ImageMagick — `magick` on 7, `convert` on 6. The collection is roughly 113 MB across 23 files,
-so the gallery must not decode originals at open time. Thumbnails are built as the catalogue is
-built, and only when the source is newer than the thumbnail. Neither binary being installed is
-not an error: the switcher falls back to the full-size image.
+`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, decoded and
+scaled by othala itself — no ImageMagick. The collection is roughly 113 MB across 23 files, so the
+gallery must not decode originals at open time. Thumbnails are built as the catalogue is built,
+and only when the source is newer than the thumbnail. An image that cannot be decoded is not an
+error: the switcher falls back to the full-size image.
 
 Resolving a look that matches its wallpaper runs matugen, far too slow to repeat for every look
 on every catalogue build, so its output is cached under `~/.cache/othala/matugen/`, keyed by the

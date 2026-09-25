@@ -10,7 +10,7 @@ Start with:
 othala doctor
 ```
 
-It checks dependencies, links, fragments, assets, the shell backend, the root-owned files and the
+It checks the binary and the checkout, links, fragments, assets, the shell backend, the root-owned files and the
 boot and snapshot stack, exits non-zero on a real problem, and its warnings are things that are not
 yet wrong. If it is clean and something is still broken, the symptom is below.
 
@@ -241,10 +241,9 @@ rm ~/.config/foot/foot.ini
 othala link foot
 ```
 
-**Never fix this with `stow --adopt`.** `--adopt` resolves a conflict by moving your existing file
-*into the repository*, overwriting the tracked version with whatever was on disk. It is silent, it
-is a commit away from permanent, and it is the exact opposite of what a conflict should do. othala
-never passes it.
+**Never fix this by copying your file into the repository.** That is what stow's `--adopt` does:
+it overwrites the tracked version with whatever was on disk, silently, a commit away from
+permanent — the exact opposite of what a conflict should do. othala has no such mode.
 
 ### A whole directory became a symlink into the repository
 
@@ -252,9 +251,10 @@ never passes it.
 written by applications are landing inside the checkout — `git status` shows files you never
 created.
 
-This is stow **folding**: when the target directory does not exist, stow links the directory
-instead of its contents. othala always passes `--no-folding` for this reason, so this can only
-happen if stow was run by hand without it.
+This is stow's **folding**: when the target directory does not exist, stow links the directory
+instead of its contents. othala's linker never folds — it creates real directories and links
+files — so this is left over from GNU stow run by hand, or from another dotfile manager. `othala
+link` reports the directory link as a path it does not own rather than linking through it.
 
 ```sh
 rm ~/.config/hypr          # the link, not the directory it points at — check with ls -l first
@@ -281,10 +281,12 @@ that zsh never reads — `othala doctor` warns about it, and deleting it is corr
 
 ### `oth` does not work
 
-`bin/oth` is a symlink to `bin/othala`. If it broke, `othala doctor` reports it as a problem. Fix:
+`~/.local/bin/oth` is a link to `othala` beside it, and `install.sh` makes both. On a machine that
+ran the shell CLI, `othala` and `oth` may still be links into the checkout's old `bin/`, which no
+longer exists; `othala doctor` reports that as a problem. Either way, re-run the installer:
 
 ```sh
-ln -sf othala ~/.local/share/othala/repo/bin/oth
+curl --proto '=https' --tlsv1.2 -fsSL https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
 ## Looks
@@ -298,12 +300,12 @@ othala look show
 ```
 
 If the state is right and the screen is wrong, a reload hook did not fire. Emitters are
-individually runnable, and running one by hand shows the error the switch swallowed:
+individually runnable, and running one by hand with `-v` shows the error the switch reduced to a
+warning:
 
 ```sh
-emit/hypr.sh output    # the paths it owns, one per line
-emit/hypr.sh emit      # write them from the current state
-emit/hypr.sh reload    # fire the reload hook on its own
+othala emit hypr --stdout   # what it would write, and where; writes nothing
+othala -v emit hypr         # write it from the current state and run its reload hooks
 ```
 
 If the state is *also* wrong, an override is winning. `othala look set` writes into `local.toml`
@@ -343,7 +345,7 @@ Looks that name a curated scheme are unaffected.
 
 ### A look switch fails on LibreWolf
 
-`emit/librewolf.sh` writes one `userChrome.css` per profile in `~/.librewolf/profiles.ini`.
+The `librewolf` emitter writes one `userChrome.css` per profile in `~/.librewolf/profiles.ini`.
 `profiles.ini` outlives the directories it names, so a profile deleted by hand leaves an entry
 pointing at nothing. The emitter skips profiles that do not exist on disk, which is the fix for
 this class of failure — if it still fails, the profile exists but `chrome/` is not writable.
@@ -517,8 +519,8 @@ selectable instead of silently hiding it.
 
 ### Switching backends left something behind
 
-It should not: `stow -D` removes exactly the links it created, which is the whole reason stow is the
-symlink layer rather than a hand-rolled loop.
+It should not: `othala shell use` unlinks exactly the links that point into the old backend's
+packages before it links the new one's, so nothing is left dangling.
 
 ```sh
 othala doctor          # reports links belonging to a backend that is not active
@@ -568,6 +570,61 @@ The command itself is the only thing looked up. Whatever it runs in turn resolve
 `secure_path`, so a tool under `$HOME` that calls another tool under `$HOME` still needs the full
 path for the second one.
 
+## The othala CLI
+
+### `another othala is still running`
+
+Mutating commands take `~/.local/state/othala/othala.lock`, and a second one waits a few seconds
+before giving up. Usually the other one is a switch from the shell backend, and trying again is
+enough. If nothing is running, the lock is released already — it is a `flock`, so a crashed process
+cannot leave it held.
+
+### A transaction did not finish
+
+```text
+error: transaction 20260925-104233-3f1a did not finish, so its changes may be half made
+```
+
+A power loss or a `kill -9` stopped a command halfway, and its journal says so. Mutating commands
+refuse to run until it is dealt with, because the files it touched are in an unknown mix of old
+and new:
+
+```sh
+othala txn show <id>        # what it changed, op by op
+othala txn rollback <id>    # put back what it had changed
+```
+
+Rolling back is safe to repeat, and resumes where an interrupted rollback stopped. Packages are the
+exception: they are not undone, and the journal names the snapper pair that covers them.
+
+### `the checkout needs othala >=X.Y.Z`
+
+The checkout's `othala.toml` says which CLI it was written for. After a `git pull` by hand, the
+checkout can be ahead of the binary: `othala self update`. The reverse, a binary too new for the
+checkout's schema, is `othala repo pull`. `othala update` does both, in that order.
+
+### `othala self update` refuses a release
+
+Every refusal is on purpose, and none of them changes the installed binary:
+
+- **no signature** — the release is published but not signed yet; the owner signs it with
+  `.ci/release-sign.sh sign vX.Y.Z` ([90-maintenance.md](90-maintenance.md)). Wait, or pin the
+  version you have.
+- **not signed by an othala release key** — the signature is from a key this binary does not pin.
+  After a key rotation, update through the release that introduced the new key; if you did not
+  rotate a key, do not work around this.
+- **does not match `SHA256SUMS`**, or the downloaded binary fails its self-test — a corrupt or
+  tampered download. Try again; it is never installed.
+- **belongs to a package** — pacman owns `~/.local/bin/othala`; update it with pacman.
+- **is older than the installed one** — pass `--to X.Y.Z` to downgrade deliberately.
+
+### `othala update` stopped halfway
+
+Each step is a command of its own, and the error names the one to run. Every step is a commit
+point: the ones before it stay applied, and the failed one has reverted itself. Fix the cause, run
+the named command, then `othala update` again — every step that has nothing to do is a no-op. The
+full log is in `~/.local/state/othala/logs/`.
+
 ## Static checks
 
 ### `shellcheck: command not found`
@@ -606,16 +663,16 @@ sudo pacman -S qt6-declarative
 
 It renders every emitter against every look, and fails on a missing role, a fragment that does not
 parse, or a wallpaper whose manifest entry has no local file. The output names the emitter and the
-look. Reproduce one directly:
+look. It applies each look with `othala look use` in a throwaway `$HOME`, so reproducing a failure
+never changes the look you are looking at; to see one emitter's output against your own look:
 
 ```sh
-emit/<app>.sh emit /path/to/a/resolved/look.json
+othala emit <app> --stdout
 ```
 
-Every emitter takes an optional state file — `emit` and `reload` both accept one, defaulting to
-`~/.local/state/othala/look.json`. That argument is how `render-looks.sh` renders a look without
-applying it, and it is how you reproduce a CI failure locally without changing the look you are
-looking at.
+A template that uses a value the look does not have fails with the template's file and line,
+rather than writing an empty string. `OTHALA_BIN` points the script at a release binary instead of
+the debug build it compiles by default.
 
 A missing role means a scheme is incomplete: every scheme must supply the full role vocabulary from
 [10-looks.md](10-looks.md). This check exists so a broken emitter cannot reach a commit. CI skips
