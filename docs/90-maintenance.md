@@ -260,6 +260,21 @@ sudo btrfs filesystem usage /
 **warnings**, the distinction being: a problem means something is wrong now, a warning means
 something is not yet wrong. That split is what makes it usable from a script.
 
+Results are grouped under one heading per check. On a colour terminal each line carries a green
+`✓`, a yellow `!` or a red `✗`. Piped, redirected or with `NO_COLOR` set, the same lines read
+`ok:`, `warn:` and `error:`, so `othala doctor 2>&1 | grep error:` lists the problems:
+
+```text
+links
+  ok: othala: linked
+  warn: nvim: 12 file(s) not linked; run othala link nvim
+boot
+  error: /boot is a separate ext4 filesystem; it must be inside the btrfs volume, with the ESP at /efi (docs/00-arch-install.md §4)
+error: 1 problem(s), 1 warning(s)
+```
+
+A check with nothing to report prints no heading.
+
 What it checks, in order:
 
 | Check | Problem | Warning |

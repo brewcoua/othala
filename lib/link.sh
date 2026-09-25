@@ -132,6 +132,8 @@ link_unstow() {
 }
 
 cmd_link() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=link
     require_cmd stow
     local -a pkgs=("$@")
     if [ "${#pkgs[@]}" -eq 0 ]; then
@@ -142,6 +144,8 @@ cmd_link() {
 }
 
 cmd_unlink() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=link
     require_cmd stow
     local -a pkgs=("$@")
     if [ "${#pkgs[@]}" -eq 1 ] && [ "${pkgs[0]}" = "--all" ]; then

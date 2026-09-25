@@ -57,6 +57,8 @@ snapshot_create_post() {
 }
 
 cmd_snapshot() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=snapshot
     if [ "$#" -eq 0 ]; then
         die "othala snapshot needs a command: othala snapshot make install"
     fi

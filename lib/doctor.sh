@@ -7,22 +7,84 @@
 doctor_errors=0
 doctor_warnings=0
 
+# Results are grouped under one heading per check, and indented beneath it:
+#
+#   links
+#     ✓ zsh: linked
+#     ! nvim: 2 file(s) not linked; run othala link nvim
+#
+# Plain output (see the logging block in lib/common.sh) keeps the same shape
+# with ok:, warn: and error: in place of the glyphs.
+#
+# The heading is printed with the first result under it, so a check with
+# nothing to say (installer, when no installer has been at the rc files)
+# leaves no empty heading behind.
+doctor_heading=""
+
+doctor_section() {
+    doctor_heading="$1"
+}
+
+doctor_flush_heading() {
+    [ -n "$doctor_heading" ] || return 0
+    printf '%s\n' "$(log_paint bold "$doctor_heading")" >&2
+    doctor_heading=""
+}
+
+# doctor_line <level> <message>: level is ok, warn or error.
+doctor_line() {
+    doctor_flush_heading
+    if log_color_on; then
+        printf '  %s %s\n' "$(log_glyph "$1")" "$(log_highlight "$2")" >&2
+    else
+        printf '  %s\n' "$1: $2" >&2
+    fi
+}
+
+# A line under a result, such as a file it is about.
+doctor_detail() {
+    printf '      %s\n' "$(log_paint dim "$*")" >&2
+}
+
 doctor_ok() {
-    log_info "ok: $*"
+    doctor_line ok "$*"
 }
 
 doctor_problem() {
-    log_error "$*"
+    doctor_line error "$*"
     doctor_errors=$((doctor_errors + 1))
 }
 
 doctor_note() {
-    log_warn "$*"
+    doctor_line warn "$*"
     doctor_warnings=$((doctor_warnings + 1))
+}
+
+# "2 problem(s), 1 warning(s)", each count in its level's colour when it is
+# not 0. Plain, it is the error: or info: line doctor has always ended with.
+doctor_summary() {
+    local problems="$doctor_errors problem(s)" warnings="$doctor_warnings warning(s)"
+    [ "$doctor_errors" -gt 0 ] || problems="no problems"
+    if ! log_color_on; then
+        if [ "$doctor_errors" -gt 0 ]; then
+            log_error "$problems, $warnings"
+        else
+            log_info "$problems, $warnings"
+        fi
+        return 0
+    fi
+    if [ "$doctor_errors" -gt 0 ]; then
+        problems="$(log_glyph error) $(log_paint error "$problems")"
+    else
+        problems="$(log_glyph ok) $(log_paint ok "$problems")"
+    fi
+    [ "$doctor_warnings" -eq 0 ] || warnings="$(log_paint warn "$warnings")"
+    printf '\n%s, %s\n' "$problems" "$warnings" >&2
 }
 
 doctor_check_deps() {
     local cmd
+    doctor_section deps
     for cmd in git stow jq; do
         if ensure_cmd "$cmd"; then
             doctor_ok "$cmd present"
@@ -33,6 +95,7 @@ doctor_check_deps() {
 }
 
 doctor_check_repo() {
+    doctor_section repo
     if [ -d "$OTHALA_ROOT/.git" ]; then
         doctor_ok "repository at $OTHALA_ROOT"
     else
@@ -46,6 +109,7 @@ doctor_check_repo() {
 }
 
 doctor_check_platform() {
+    doctor_section platform
     if is_arch; then
         doctor_ok "running on Arch Linux"
     else
@@ -56,6 +120,7 @@ doctor_check_platform() {
 # Every file a package owns must be a symlink pointing back into the repository.
 doctor_check_links() {
     local pkg rel target broken unlinked foreign
+    doctor_section links
     while IFS= read -r pkg; do
         broken=0
         unlinked=0
@@ -92,6 +157,7 @@ doctor_check_links() {
 # actually reads, which turns most appends into a stray inert ~/.zshrc.
 doctor_check_installer_damage() {
     local stray dirty line
+    doctor_section installer
     if is_repo_link "$HOME/.zshenv"; then
         for stray in .zshrc .zprofile .zlogin .zlogout; do
             if [ -e "$HOME/$stray" ] && ! is_repo_link "$HOME/$stray"; then
@@ -105,7 +171,7 @@ doctor_check_installer_damage() {
         if [ -n "$dirty" ]; then
             doctor_note "stow/ has uncommitted changes. If they are not yours, something wrote through a symlink:"
             printf '%s\n' "$dirty" | while IFS= read -r line; do
-                log_warn "    $line"
+                doctor_detail "$line"
             done
         fi
     fi
@@ -114,6 +180,7 @@ doctor_check_installer_damage() {
 # The look engine: is a look applied, and is every fragment on disk?
 doctor_check_look() {
     local state active emitter output missing=0
+    doctor_section look
     state="$(look_state_file)"
     if [ ! -r "$state" ]; then
         doctor_note "no look applied yet; run othala look use <name>"
@@ -159,6 +226,7 @@ doctor_check_look() {
 # `othala assets verify` is the thorough one, and this points at it.
 doctor_check_assets() {
     local id file want missing=0 wrong=0 fonts=0 family package
+    doctor_section assets
     while IFS= read -r id; do
         [ -n "$id" ] || continue
         if ! file="$(wallpaper_path "$id")"; then
@@ -193,6 +261,7 @@ doctor_check_assets() {
 # and is anything it replaces running alongside it?
 doctor_check_shell() {
     local name rel target pkg missing=0 stray
+    doctor_section shell
     name="$(shell_active || true)"
     if [ -z "$name" ]; then
         doctor_note "no shell backend installed; run othala shell use astral"
@@ -241,6 +310,7 @@ doctor_check_shell() {
 # as unknown rather than guessed at.
 doctor_check_system() {
     local rel dest matched=0 seen=0
+    doctor_section system
     while IFS= read -r rel; do
         [ -n "$rel" ] || continue
         seen=$((seen + 1))
@@ -291,6 +361,7 @@ doctor_check_system() {
 # rather than guessed at — which is most of snapper's own interface.
 doctor_check_boot() {
     local fstype boot_fs count cfg newer
+    doctor_section boot
 
     fstype="$(findmnt -no FSTYPE / 2>/dev/null || true)"
     if [ -z "$fstype" ]; then
@@ -356,6 +427,7 @@ doctor_check_boot() {
 }
 
 doctor_check_state() {
+    doctor_section state
     if [ -f "$OTHALA_CONFIG_DIR/local.toml" ]; then
         doctor_ok "machine config at $OTHALA_CONFIG_DIR/local.toml"
     else
@@ -364,6 +436,8 @@ doctor_check_state() {
 }
 
 cmd_doctor() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=doctor
     doctor_check_deps
     doctor_check_repo
     doctor_check_platform
@@ -376,10 +450,6 @@ cmd_doctor() {
     doctor_check_boot
     doctor_check_state
 
-    if [ "$doctor_errors" -gt 0 ]; then
-        log_error "$doctor_errors problem(s), $doctor_warnings warning(s)"
-        return 1
-    fi
-    log_info "no problems, $doctor_warnings warning(s)"
-    return 0
+    doctor_summary
+    [ "$doctor_errors" -eq 0 ]
 }

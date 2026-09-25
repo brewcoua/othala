@@ -127,6 +127,8 @@ environment
   OTHALA_NOCONFIRM=1   pass --noconfirm to pacman and the AUR helper.
   OTHALA_SNAPPER_CONFIG
                        the snapper config snapshot uses (default: root).
+  OTHALA_COLOR         auto (default), always or never. auto colours output
+                       only on a terminal; NO_COLOR, when set, always wins.
 EOF
 }
 

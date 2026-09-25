@@ -276,6 +276,8 @@ shell_cmd_show() {
 }
 
 cmd_shell() {
+    # shellcheck disable=SC2034 # read by log_line, lib/common.sh
+    local log_scope=shell
     require_cmd jq
     local sub="${1:-list}"
     shift || true

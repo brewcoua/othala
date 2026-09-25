@@ -178,6 +178,9 @@ moves files to `~/.local/state/othala/backup/<timestamp>/` rather than deleting 
 Every step is a standalone command, so a bootstrap that stops halfway is resumed by running the
 rest by hand. `othala doctor` reports which ones have not taken effect.
 
+The symptoms below are quoted as plain output. On a colour terminal the `error:` and `warn:`
+prefixes appear as a red `✗` (`x` in `install.sh`) and a yellow `!`.
+
 | Symptom | Where it stopped | Fix |
 |---|---|---|
 | `error: required command missing: jq` | Step 2 of `install.sh` | `sudo pacman -S jq stow git` |
