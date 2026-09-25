@@ -29,7 +29,7 @@ use crate::txn::ops::bin::SelfReplace;
 /// The minisign public keys a release may be signed with, base64 (the
 /// second line of a `.pub` file): the current key and, during a rotation,
 /// the next. Written by `.ci/release-sign.sh init`.
-pub const KEYS: &[&str] = &[];
+pub const KEYS: &[&str] = &["RWSd7UGWXedWiLMpID0V2DCCYPY0NPHkce6PFcE5vTZZ6I7SOi1PhdYv"];
 
 /// The release asset this build updates from.
 pub const ASSET: &str = "othala-x86_64-linux-musl";

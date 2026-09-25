@@ -23,7 +23,7 @@ set -eu
 # spaces: the current key and, during a rotation, the next. The same keys are
 # compiled into the binary (cli/src/selfupdate.rs); `.ci/release-sign.sh init`
 # writes both.
-OTHALA_KEYS=""
+OTHALA_KEYS="RWSd7UGWXedWiLMpID0V2DCCYPY0NPHkce6PFcE5vTZZ6I7SOi1PhdYv"
 
 OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/brewcoua/othala}"
 ASSET=othala-x86_64-linux-musl
