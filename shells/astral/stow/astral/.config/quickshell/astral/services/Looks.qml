@@ -3,9 +3,9 @@ pragma Singleton
 // The look catalogue, and the only place the shell runs the CLI.
 //
 // SPECS.md §4.3 keeps look resolution out of the shell: matugen, scheme
-// merging and override precedence live in lib/look.sh and nowhere else. The
-// switcher still has to show what every look would look like before it is
-// applied, so the CLI writes the answer down — ~/.local/state/othala/looks.json,
+// merging and override precedence live in the othala binary and nowhere
+// else. The switcher still has to show what every look would look like before
+// it is applied, so the CLI writes the answer down — ~/.local/state/othala/looks.json,
 // one fully resolved entry per look, rebuilt by `othala look index` and by
 // every apply. Reading it here makes a hover preview a binding rather than a
 // subprocess, over a file watched exactly the way Look.qml watches look.json.
@@ -133,9 +133,9 @@ Singleton {
     Process {
         id: proc
 
-        // othala is linked to ~/.local/bin by `othala link`, the same way qs
-        // itself is found: a shell running without either on PATH has larger
-        // problems than the switcher.
+        // othala is installed to ~/.local/bin by install.sh, and found on
+        // PATH the same way qs itself is: a shell running without either on
+        // PATH has larger problems than the switcher.
         stderr: StdioCollector {
             id: errors
         }
