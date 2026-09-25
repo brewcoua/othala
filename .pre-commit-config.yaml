@@ -117,9 +117,11 @@ repos:
 
       # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
       # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).
+      # Each runs from cli/ because rustup chooses the toolchain from the
+      # working directory; --manifest-path alone would miss rust-toolchain.toml.
       - id: cargo-fmt
         name: cargo fmt
-        entry: cargo fmt --manifest-path cli/Cargo.toml --check
+        entry: bash -c 'cd cli && exec cargo fmt --check'
         language: system
         pass_filenames: false
         files: ^cli/
@@ -127,14 +129,14 @@ repos:
       - id: cargo-clippy
         name: cargo clippy
         description: Also enforces the layering rule (cli/clippy.toml) — only src/sys/ touches the OS.
-        entry: cargo clippy --manifest-path cli/Cargo.toml --all-targets --locked -- -D warnings
+        entry: bash -c 'cd cli && exec cargo clippy --all-targets --locked -- -D warnings'
         language: system
         pass_filenames: false
         files: ^cli/
 
       - id: cargo-test
         name: cargo test
-        entry: cargo test --manifest-path cli/Cargo.toml --locked
+        entry: bash -c 'cd cli && exec cargo test --locked'
         language: system
         pass_filenames: false
         files: ^cli/
