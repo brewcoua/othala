@@ -761,7 +761,7 @@ files that run are the files in the checkout — for `astral`,
 | `components` | Which of bar, launcher, notifications, osd, lock, session, switcher it provides |
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
-| `start`, `stop`, `reload` | Shell commands. Best-effort: none of them may fail a switch |
+| `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
 | `programs` | Entries for the `othala` table in `hyprland.lua`, replacing the defaults. Omitted by a backend that runs what Hyprland already defaults to |
 | `layer_rules` | `hl.layer_rule` entries matching the backend's own layershell namespaces |
 | `replaces` | Applications that must not run alongside it (§2.2) |

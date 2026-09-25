@@ -4,6 +4,7 @@
 //! rest lives here so tests can drive it.
 #![forbid(unsafe_code)]
 
+pub mod assets;
 pub mod cli;
 pub mod cmd;
 pub mod context;
@@ -13,6 +14,12 @@ pub mod link;
 pub mod look;
 pub mod names;
 pub mod paths;
+pub mod pkg;
+pub mod shell;
+pub mod snapshot;
 pub mod sys;
+pub mod system;
+#[cfg(test)]
+pub mod testing;
 pub mod txn;
 pub mod ui;

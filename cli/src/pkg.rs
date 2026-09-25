@@ -1,0 +1,338 @@
+//! Package reconciliation and plugins: `othala sync` (SPECS.md §7, §9).
+//!
+//! What is declared lives in `packages/<set>.json`, each splitting `pacman`
+//! from `aur`, plus `[packages] extra` in local.toml for what one machine
+//! alone needs. Reconciling installs what is declared and missing. It never
+//! removes anything: nothing here can tell a package this repository used
+//! to declare from one installed by hand.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+use toml_edit::Item;
+
+use crate::error::user;
+use crate::look::local_toml::LocalToml;
+use crate::names::SetName;
+use crate::paths;
+use crate::sys::{Cmd, Kind, Loc, Root, Sys};
+use crate::txn::op::Op;
+use crate::txn::ops::exec::{Argv, Exec};
+use crate::txn::ops::pkg::{PackageInstall, Tool};
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PackageSet {
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub pacman: Vec<String>,
+    #[serde(default)]
+    pub aur: Vec<String>,
+}
+
+fn set_loc(name: &SetName) -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, &format!("packages/{name}.json"))?)
+}
+
+/// Every set under `packages/`, sorted.
+pub fn set_names(sys: &Sys) -> Result<Vec<SetName>> {
+    let dir = Loc::new(Root::Repo, "packages")?;
+    let mut out: Vec<SetName> =
+        sys.fs.list(&dir)?.iter().filter_map(|f| f.strip_suffix(".json")).filter_map(|n| n.parse().ok()).collect();
+    out.sort();
+    Ok(out)
+}
+
+pub fn exists(sys: &Sys, name: &SetName) -> Result<bool> {
+    Ok(sys.fs.lstat(&set_loc(name)?)?.is_some_and(|m| m.kind == Kind::File))
+}
+
+pub fn read_set(sys: &Sys, name: &SetName) -> Result<PackageSet> {
+    let loc = set_loc(name)?;
+    let Some(text) = sys.fs.read_string(&loc)? else {
+        return Err(user(format!("unknown package set: {name} (packages/{name}.json does not exist)")));
+    };
+    let set: PackageSet = serde_json::from_str(&text).with_context(|| format!("{} is malformed", sys.show(&loc)))?;
+    for p in set.pacman.iter().chain(&set.aur) {
+        check_package(p).with_context(|| format!("in {}", sys.show(&loc)))?;
+    }
+    Ok(set)
+}
+
+/// Arch's rule for package names. It also keeps a name from reaching
+/// pacman's command line as an option.
+fn check_package(name: &str) -> Result<()> {
+    let ok = name.bytes().enumerate().all(|(i, b)| {
+        b.is_ascii_lowercase() || b.is_ascii_digit() || b"@_+".contains(&b) || (i > 0 && b"-.".contains(&b))
+    });
+    if name.is_empty() || !ok {
+        bail!("{name:?} is not a valid package name");
+    }
+    Ok(())
+}
+
+/// The sets `sync` installs when given none: every one but the shell
+/// backends', except the active backend's. `othala shell use` installs a
+/// backend's own; installing every backend's would defeat having backends.
+pub fn default_sets(sys: &Sys) -> Result<Vec<SetName>> {
+    let active = crate::emit::active_backend(sys)?;
+    Ok(set_names(sys)?
+        .into_iter()
+        .filter(|s| match s.as_str().strip_prefix("shell-") {
+            None => true,
+            Some(b) => active.as_ref().is_some_and(|a| a.as_str() == b),
+        })
+        .collect())
+}
+
+/// `[packages] extra` in local.toml.
+pub fn extras(sys: &Sys) -> Result<Vec<String>> {
+    let local = LocalToml::read(sys)?;
+    let Some(arr) = local.doc.get("packages").and_then(|p| p.get("extra")).and_then(Item::as_array) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for v in arr {
+        let s = v.as_str().context("[packages] extra must be a list of package names")?;
+        check_package(s).context("in [packages] extra")?;
+        out.push(s.to_owned());
+    }
+    Ok(out)
+}
+
+/// What pacman has installed (`pacman -Qq`).
+fn installed(sys: &Sys) -> Result<BTreeSet<String>> {
+    let out = sys.run.run(&Cmd::new("pacman").arg("-Qq"))?;
+    Ok(out.stdout_str().lines().map(str::to_owned).collect())
+}
+
+/// paru by preference, yay if that is what the machine has.
+/// `OTHALA_AUR_HELPER` goes first.
+pub fn helper(sys: &Sys) -> Option<String> {
+    let first = paths::var("OTHALA_AUR_HELPER");
+    first.into_iter().chain(["paru".to_owned(), "yay".to_owned()]).find(|h| sys.run.has(h))
+}
+
+/// Whether installs pass `--noconfirm`.
+pub fn noconfirm(assume_yes: bool) -> bool {
+    paths::flag("OTHALA_NOCONFIRM") || assume_yes
+}
+
+/// What a sync would do: the ops, and what to say about them.
+#[derive(Debug, Default)]
+pub struct Plan {
+    pub ops: Vec<PackageInstall>,
+    pub info: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+pub fn plan(sys: &Sys, sets: &[SetName], noconfirm: bool) -> Result<Plan> {
+    if sets.is_empty() {
+        bail!("no package sets found in {}/packages", sys.paths.root.display());
+    }
+    let declared: Vec<PackageSet> = sets.iter().map(|s| read_set(sys, s)).collect::<Result<_>>()?;
+    if !sys.run.has("pacman") {
+        return Err(user("pacman is missing; package sets are Arch-only (SPECS.md §9)"));
+    }
+    let have = installed(sys)?;
+    let missing = |names: &mut dyn Iterator<Item = &String>| -> Vec<String> {
+        names.filter(|n| !have.contains(*n)).cloned().collect::<BTreeSet<_>>().into_iter().collect()
+    };
+    let repo = missing(&mut declared.iter().flat_map(|s| &s.pacman));
+    let aur = missing(&mut declared.iter().flat_map(|s| &s.aur));
+    let extra = missing(&mut extras(sys)?.iter());
+
+    let mut p = Plan::default();
+    let names: Vec<&str> = sets.iter().map(SetName::as_str).collect();
+    p.info.push(format!("package sets: {}", names.join(" ")));
+    let pacman = |packages: Vec<String>| PackageInstall { tool: Tool::Pacman, packages, noconfirm };
+    if !repo.is_empty() {
+        p.info.push(format!("installing {} package(s) from the repositories", repo.len()));
+        p.ops.push(pacman(repo.clone()));
+    }
+    // An extra goes through the helper when there is one: a helper covers
+    // the repositories too, and local.toml does not say where it is from.
+    if !aur.is_empty() || !extra.is_empty() {
+        if let Some(h) = helper(sys) {
+            p.info.push(format!("installing {} package(s) with {h}", aur.len() + extra.len()));
+            let packages = aur.iter().chain(&extra).cloned().collect();
+            p.ops.push(PackageInstall { tool: Tool::Helper { name: h }, packages, noconfirm });
+        } else {
+            if !aur.is_empty() {
+                p.warnings
+                    .push(format!("no AUR helper found; {} stay missing (install.sh installs paru)", aur.join(" ")));
+            }
+            if !extra.is_empty() {
+                p.ops.push(pacman(extra.clone()));
+            }
+        }
+    }
+    if repo.is_empty() && aur.is_empty() && extra.is_empty() {
+        p.info.push("every declared package is installed".into());
+    }
+    Ok(p)
+}
+
+// --- plugins ---------------------------------------------------------------
+
+/// Where tmux.conf keeps tpm and its plugins, beside the config rather
+/// than tpm's own `~/.tmux` default.
+pub fn tmux_plugin_dir(sys: &Sys) -> PathBuf {
+    sys.paths.config_home.join("tmux/plugins")
+}
+
+fn exists_at(sys: &Sys, path: &Path, kind: Kind) -> bool {
+    sys.locate(path).ok().and_then(|l| sys.fs.stat(&l).ok().flatten()).is_some_and(|m| m.kind == kind)
+}
+
+/// The plugins' first half: Neovim's, and getting tpm. The ops, and the
+/// warnings about what is skipped.
+pub fn plugins(sys: &Sys) -> Result<(Vec<Op>, Vec<String>)> {
+    let mut ops: Vec<Op> = Vec::new();
+    let mut warnings = Vec::new();
+
+    // lazy-lock.json is the declaration: restore, never update.
+    let init = sys.paths.config_home.join("nvim/init.lua");
+    if !sys.run.has("nvim") {
+        warnings.push("nvim is not installed; skipping its plugins".into());
+    } else if !exists_at(sys, &init, Kind::File) {
+        warnings.push(format!("no {} yet; run othala link, then othala sync plugins", init.display()));
+    } else {
+        let argv = Argv::new("nvim", ["--headless", "+Lazy! restore", "+qa"]);
+        ops.push(Exec::visible("restore Neovim plugins from lazy-lock.json", argv).into());
+    }
+
+    if !sys.run.has("tmux") {
+        warnings.push("tmux is not installed; skipping its plugins".into());
+        return Ok((ops, warnings));
+    }
+    if !sys.run.has("git") {
+        bail!("git is not installed; it is needed to fetch tpm");
+    }
+    let dir = tmux_plugin_dir(sys);
+    let tpm = dir.join("tpm");
+    let tpm_s = tpm.to_string_lossy().into_owned();
+    if exists_at(sys, &tpm.join(".git"), Kind::Dir) {
+        let argv = Argv::new("git", ["-C", &tpm_s, "pull", "--quiet", "--ff-only"]);
+        ops.push(Exec::visible("update tpm", argv).into());
+    } else {
+        let argv =
+            Argv::new("git", ["clone", "--quiet", "--depth", "1", "https://github.com/tmux-plugins/tpm", &tpm_s]);
+        ops.push(Exec::visible(format!("clone tpm into {}", dir.display()), argv).into());
+    }
+    Ok((ops, warnings))
+}
+
+/// The second half, once tpm is there: install what tmux.conf declares.
+/// tpm reads its path from the tmux environment, which exists only once a
+/// server has read tmux.conf; passing it works with no server at all.
+pub fn tmux_plugins(sys: &Sys) -> Result<Option<Exec>, String> {
+    if !sys.run.has("tmux") {
+        return Ok(None);
+    }
+    let dir = tmux_plugin_dir(sys);
+    let script = dir.join("tpm/bin/install_plugins");
+    if !exists_at(sys, &script, Kind::File) {
+        return Err(format!("{} is missing; run prefix + I inside tmux instead", script.display()));
+    }
+    let argv = Argv::new(&script.to_string_lossy(), Vec::<String>::new())
+        .env("TMUX_PLUGIN_MANAGER_PATH", format!("{}/", dir.display()));
+    Ok(Some(Exec { visible: false, ..Exec::visible("install tmux plugins", argv) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sys::proc::FakeRunner;
+    use crate::testing::Sandbox;
+
+    fn sets(s: &Sandbox) {
+        s.put(&s.repo().join("packages/base.json"), r#"{"description":"b","pacman":["git","zsh"],"aur":["paru-bin"]}"#);
+        s.put(&s.repo().join("packages/dev.json"), r#"{"pacman":["git","rustup"],"aur":[]}"#);
+        s.put(&s.repo().join("packages/shell-astral.json"), r#"{"pacman":["quickshell"]}"#);
+        s.put(&s.repo().join("packages/shell-minimal.json"), r#"{"pacman":["waybar"]}"#);
+    }
+
+    fn names(v: &[&str]) -> Vec<SetName> {
+        v.iter().map(|s| s.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn default_sets_leave_other_backends_out() {
+        let s = Sandbox::new();
+        sets(&s);
+        assert_eq!(default_sets(&s.sys).unwrap(), names(&["base", "dev"]));
+        s.put(&s.home().join(".local/state/othala/shell"), "astral\n");
+        assert_eq!(default_sets(&s.sys).unwrap(), names(&["base", "dev", "shell-astral"]));
+    }
+
+    #[test]
+    fn installs_what_is_missing_split_by_source() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.put(&s.home().join(".config/othala/local.toml"), "[packages]\nextra = [\"btop\"]\n");
+        s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\n"));
+        let p = plan(&s.sys, &names(&["base", "dev"]), false).unwrap();
+        let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
+        assert_eq!(cmds, ["sudo pacman -S --needed rustup zsh", "paru -S --needed paru-bin btop"]);
+        assert_eq!(p.info[0], "package sets: base dev");
+    }
+
+    #[test]
+    fn without_a_helper_aur_packages_stay_missing() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.missing(&["paru", "yay"]);
+        s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\n"));
+        let p = plan(&s.sys, &names(&["base"]), true).unwrap();
+        assert!(p.ops.is_empty());
+        assert_eq!(p.warnings, ["no AUR helper found; paru-bin stay missing (install.sh installs paru)"]);
+    }
+
+    #[test]
+    fn everything_installed_says_so() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\nparu-bin\n"));
+        let p = plan(&s.sys, &names(&["base", "dev"]), false).unwrap();
+        assert!(p.ops.is_empty());
+        assert_eq!(p.info.last().unwrap(), "every declared package is installed");
+    }
+
+    #[test]
+    fn unknown_sets_and_bad_names_are_refused() {
+        let s = Sandbox::new();
+        sets(&s);
+        let e = plan(&s.sys, &names(&["nope"]), false).unwrap_err();
+        assert_eq!(e.to_string(), "unknown package set: nope (packages/nope.json does not exist)");
+        s.put(&s.repo().join("packages/bad.json"), r#"{"pacman":["--overwrite=*"]}"#);
+        assert!(plan(&s.sys, &names(&["bad"]), false).is_err());
+    }
+
+    #[test]
+    fn no_pacman_is_arch_only() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.missing(&["pacman"]);
+        let e = plan(&s.sys, &names(&["base"]), false).unwrap_err();
+        assert!(e.to_string().contains("Arch-only"));
+    }
+
+    #[test]
+    fn plugins_restore_nvim_and_clone_tpm() {
+        let s = Sandbox::new();
+        s.put(&s.home().join(".config/nvim/init.lua"), "");
+        let (ops, warnings) = plugins(&s.sys).unwrap();
+        assert!(warnings.is_empty());
+        let shown: Vec<String> = ops.iter().map(|o| o.action().describe(&s.sys)).collect();
+        assert_eq!(shown[0], "restore Neovim plugins from lazy-lock.json: nvim --headless '+Lazy! restore' +qa");
+        assert!(shown[1].contains("git clone --quiet --depth 1 https://github.com/tmux-plugins/tpm"));
+        assert!(tmux_plugins(&s.sys).is_err());
+        s.put(&s.home().join(".config/tmux/plugins/tpm/bin/install_plugins"), "");
+        let e = tmux_plugins(&s.sys).unwrap().unwrap();
+        assert!(e.argv.env[0].1.ends_with(".config/tmux/plugins/"));
+    }
+}

@@ -20,9 +20,12 @@
     "astral"
   ],
 
-  "start": "qs -c astral -d -n",
-  "stop": "qs kill -c astral",
-  "reload": "qs kill -c astral && qs -c astral -d -n",
+  "start": [["qs", "-c", "astral", "-d", "-n"]],
+  "stop": [["qs", "kill", "-c", "astral"]],
+  "reload": [
+    { "run": ["qs", "kill", "-c", "astral"], "may_fail": true },
+    ["qs", "-c", "astral", "-d", "-n"]
+  ],
 
   "programs": {
     "menu": "qs ipc call -c astral launcher toggle",

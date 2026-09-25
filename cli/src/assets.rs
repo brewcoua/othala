@@ -1,0 +1,226 @@
+//! Wallpapers and fonts (SPECS.md §5).
+//!
+//! Every look a machine can switch to has to be installed before the
+//! switcher opens, because switching provisions nothing: no download, no
+//! spinner, no install step (SPECS.md §1, §4.5). That makes this the one
+//! place allowed to reach the network, and it does so only from
+//! `assets fetch`.
+
+use anyhow::{Context, Result};
+use indexmap::IndexMap;
+use serde::Deserialize;
+
+use crate::error::user;
+use crate::look::model::{Manifest, WallpaperMeta};
+use crate::look::{self, read_json, thumbs};
+use crate::sys::{Cmd, Kind, Loc, Root, Sys};
+use crate::txn::ops::net::{Fetch, Local, local};
+
+pub fn wallpaper_dir() -> Loc {
+    Loc::root_of(Root::Data).join("wallpapers").unwrap_or_else(|_| Loc::root_of(Root::Data))
+}
+
+/// The manifest records the extension in `source_url`, because a wallhaven
+/// id says nothing about whether the file is a png or a jpg.
+fn ext(url: &str) -> &str {
+    url.rsplit_once('.').map_or("", |(_, e)| e)
+}
+
+/// The manifest's ids, or the named ones after checking they exist.
+pub fn ids(manifest: &Manifest, named: &[String]) -> Result<Vec<String>> {
+    if named.is_empty() {
+        return Ok(manifest.keys().cloned().collect());
+    }
+    for id in named {
+        if !manifest.contains_key(id) {
+            return Err(user(format!("no wallpaper {id} in assets/wallpapers.json")));
+        }
+    }
+    Ok(named.to_vec())
+}
+
+/// Where a wallpaper is, and whether it matches its entry. A file that is
+/// present but does not match is never silently replaced.
+pub fn state(sys: &Sys, id: &str, meta: &WallpaperMeta) -> Result<Local> {
+    match look::wallpaper_file(sys, id)? {
+        None => Ok(Local::Missing),
+        Some(loc) => local(sys, &loc, &meta.sha256),
+    }
+}
+
+pub fn fetch_op(id: &str, meta: &WallpaperMeta) -> Result<Fetch> {
+    let name = format!("{id}.{}", ext(&meta.source_url));
+    Ok(Fetch {
+        id: id.to_owned(),
+        url: meta.source_url.clone(),
+        dest: wallpaper_dir().join(&name).with_context(|| format!("{id}: {name} is not a file name"))?,
+        sha256: meta.sha256.clone(),
+        bytes: meta.bytes,
+    })
+}
+
+/// What `assets fetch` does: the downloads, and how many are already there.
+/// A corrupt file stops it before anything is fetched: repairing it is a
+/// decision about whether the file or the manifest is right (SPECS.md §5.1).
+pub fn plan_fetch(sys: &Sys, manifest: &Manifest, ids: &[String]) -> Result<(Vec<Fetch>, usize)> {
+    let mut ops = Vec::new();
+    let mut present = 0;
+    for id in ids {
+        let meta = &manifest[id.as_str()];
+        match state(sys, id, meta)? {
+            Local::Ok => present += 1,
+            Local::Corrupt => {
+                return Err(user(format!(
+                    "{id}: the local file does not match its checksum; delete it and fetch again, or fix the manifest"
+                )));
+            }
+            Local::Missing => ops.push(fetch_op(id, meta)?),
+        }
+    }
+    Ok((ops, present))
+}
+
+/// Everything under the wallpaper directory that the manifest does not
+/// describe, plus thumbnails of wallpapers that are no longer installed.
+pub fn orphans(sys: &Sys, manifest: &Manifest) -> Result<Vec<Loc>> {
+    let mut out = Vec::new();
+    let dir = wallpaper_dir();
+    for name in sys.fs.list(&dir)? {
+        let loc = dir.join(&name)?;
+        if sys.fs.lstat(&loc)?.is_none_or(|m| m.kind != Kind::File) {
+            continue;
+        }
+        let id = name.rsplit_once('.').map_or(name.as_str(), |(stem, _)| stem);
+        if !manifest.contains_key(id) {
+            out.push(loc);
+        }
+    }
+    let thumbs = Loc::root_of(Root::Cache).join("thumbs")?;
+    for name in sys.fs.list(&thumbs)? {
+        let Some(id) = name.strip_suffix(".png") else { continue };
+        let loc = thumbs::loc(id)?;
+        if sys.fs.lstat(&loc)?.is_none_or(|m| m.kind != Kind::File) {
+            continue;
+        }
+        if look::wallpaper_file(sys, id)?.is_none() {
+            out.push(loc);
+        }
+    }
+    Ok(out)
+}
+
+// --- fonts -----------------------------------------------------------------
+
+/// One entry of `assets/fonts.json`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FontMeta {
+    pub source: String,
+    pub package: String,
+    pub used_for: String,
+}
+
+pub fn read_fonts(sys: &Sys) -> Result<IndexMap<String, FontMeta>> {
+    let loc = Loc::new(Root::Repo, "assets/fonts.json")?;
+    let v = read_json(sys, &loc)?.with_context(|| format!("{} is missing", sys.show(&loc)))?;
+    serde_json::from_value(v).with_context(|| format!("{} is not a font manifest", sys.show(&loc)))
+}
+
+/// Fonts are installed as packages, not fetched. What this checks is the
+/// thing that actually breaks a look: whether fontconfig can see the family
+/// a look names, rather than whether a package is recorded as present.
+/// Logs what it finds; `false` when a family is missing.
+pub fn check_fonts(sys: &Sys) -> Result<bool> {
+    if !sys.run.has("fc-list") {
+        tracing::warn!("fontconfig is not installed; cannot tell whether the looks' fonts are available");
+        return Ok(true);
+    }
+    let mut ok = true;
+    for (family, f) in read_fonts(sys)? {
+        let found = sys.run.run(&Cmd::new("fc-list").args(["-q", &family])).is_ok_and(|o| o.ok());
+        if !found {
+            tracing::warn!("font {family} is missing; install {} ({})", f.package, f.source);
+            ok = false;
+        }
+    }
+    if ok {
+        tracing::info!("fonts: every family the looks name is installed");
+    }
+    Ok(ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sys::fs::{sha256, sha256_hex};
+    use crate::sys::proc::FakeRunner;
+    use crate::testing::Sandbox;
+
+    fn manifest(s: &Sandbox) -> Manifest {
+        let sum = sha256_hex(&sha256(b"png"));
+        s.put(
+            &s.repo().join("assets/wallpapers.json"),
+            &format!(
+                r#"{{"w-a": {{"source_url": "https://x/w-a.png", "sha256": "{sum}", "bytes": 3}},
+                    "w-b": {{"source_url": "https://x/w-b.jpg", "sha256": "{sum}", "bytes": 3}}}}"#
+            ),
+        );
+        look::read_manifest(&s.sys).unwrap()
+    }
+
+    fn wp(s: &Sandbox, name: &str, content: &str) {
+        s.put(&s.home().join(".local/share/othala/wallpapers").join(name), content);
+    }
+
+    #[test]
+    fn fetches_only_what_is_missing() {
+        let s = Sandbox::new();
+        let m = manifest(&s);
+        wp(&s, "w-a.png", "png");
+        let (ops, present) = plan_fetch(&s.sys, &m, &ids(&m, &[]).unwrap()).unwrap();
+        assert_eq!(present, 1);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].dest.rel_str(), "wallpapers/w-b.jpg");
+    }
+
+    #[test]
+    fn a_corrupt_file_stops_the_fetch() {
+        let s = Sandbox::new();
+        let m = manifest(&s);
+        wp(&s, "w-b.jpg", "gif");
+        let e = plan_fetch(&s.sys, &m, &ids(&m, &[]).unwrap()).unwrap_err();
+        assert!(e.to_string().starts_with("w-b: the local file does not match"));
+    }
+
+    #[test]
+    fn unknown_ids_are_refused() {
+        let s = Sandbox::new();
+        let m = manifest(&s);
+        let e = ids(&m, &["nope".into()]).unwrap_err();
+        assert_eq!(e.to_string(), "no wallpaper nope in assets/wallpapers.json");
+    }
+
+    #[test]
+    fn orphans_are_unknown_wallpapers_and_stale_thumbnails() {
+        let s = Sandbox::new();
+        let m = manifest(&s);
+        wp(&s, "w-a.png", "png");
+        wp(&s, "stray.jpg", "x");
+        s.put(&s.home().join(".cache/othala/thumbs/w-a.png"), "t");
+        s.put(&s.home().join(".cache/othala/thumbs/w-b.png"), "t");
+        let got: Vec<String> = orphans(&s.sys, &m).unwrap().iter().map(|l| l.rel_str().to_owned()).collect();
+        assert_eq!(got, ["wallpapers/stray.jpg", "thumbs/w-b.png"]);
+    }
+
+    #[test]
+    fn missing_fonts_are_named_with_their_package() {
+        let s = Sandbox::new();
+        s.put(
+            &s.repo().join("assets/fonts.json"),
+            r#"{"Inter": {"source": "pacman", "package": "inter-font", "used_for": "ui"}}"#,
+        );
+        assert!(check_fonts(&s.sys).unwrap());
+        s.fake.on("fc-list -q Inter", FakeRunner::fail(1, ""));
+        assert!(!check_fonts(&s.sys).unwrap());
+    }
+}

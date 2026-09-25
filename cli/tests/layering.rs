@@ -1,7 +1,7 @@
 //! A canary for the layering rule: only `src/sys/` talks to the operating
 //! system. `clippy.toml` bans `std::fs`, `std::process::Command` and friends;
 //! this makes sure nobody quietly opts out of that ban outside `sys/` (test
-//! fixtures in a `tests.rs` excepted).
+//! fixtures in a `tests.rs`, and the `testing.rs` sandbox, excepted).
 #![allow(clippy::disallowed_methods, clippy::unwrap_used)]
 
 use std::path::Path;
@@ -24,7 +24,7 @@ fn only_sys_opts_out_of_the_os_ban() {
     rust_files(&src, &mut files);
     let offenders: Vec<_> = files
         .iter()
-        .filter(|p| !p.starts_with(src.join("sys")) && !p.ends_with("tests.rs"))
+        .filter(|p| !p.starts_with(src.join("sys")) && !p.ends_with("tests.rs") && !p.ends_with("testing.rs"))
         .filter(|p| {
             let s = std::fs::read_to_string(p).unwrap();
             s.contains("clippy::disallowed_methods") || s.contains("clippy::disallowed_types")

@@ -94,7 +94,7 @@ fn restore(sys: &Sys, loc: &Loc, prev: &Prev) -> Result<()> {
 }
 
 /// Remove the directories an op created, innermost first, if still empty.
-fn remove_made(sys: &Sys, made: &[Loc]) -> Result<()> {
+pub fn remove_made(sys: &Sys, made: &[Loc]) -> Result<()> {
     for dir in made.iter().rev() {
         match sys.fs.lstat(dir)? {
             Some(m) if m.kind == Kind::Dir => {

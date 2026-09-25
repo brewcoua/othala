@@ -17,9 +17,18 @@
     "waybar"
   ],
 
-  "start": "setsid -f waybar; setsid -f mako",
-  "stop": "pkill -x waybar; pkill -x mako; true",
-  "reload": "pkill -x -USR2 waybar; makoctl reload; true",
+  "start": [
+    ["setsid", "-f", "waybar"],
+    ["setsid", "-f", "mako"]
+  ],
+  "stop": [
+    { "run": ["pkill", "-x", "waybar"], "may_fail": true },
+    { "run": ["pkill", "-x", "mako"], "may_fail": true }
+  ],
+  "reload": [
+    { "run": ["pkill", "-x", "-USR2", "waybar"], "may_fail": true },
+    { "run": ["makoctl", "reload"], "may_fail": true }
+  ],
 
   "layer_rules": [
     {

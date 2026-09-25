@@ -163,6 +163,11 @@ ops_enum! {
     Remove(ops::fs::Remove),
     Move(ops::fs::Move),
     Reload(ops::reload::Reload),
+    Exec(ops::exec::Exec),
+    PackageInstall(ops::pkg::PackageInstall),
+    InstallSystemFile(ops::system::InstallSystemFile),
+    EnableUnit(ops::system::EnableUnit),
+    Fetch(ops::net::Fetch),
     #[cfg(test)]
     Fault(ops::fault::Fault),
 }

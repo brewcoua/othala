@@ -102,6 +102,10 @@ pub struct Cmd {
     pub timeout: Option<Duration>,
     /// Start in its own session and do not wait: a long-running service.
     pub detach: bool,
+    /// The user's own command (`othala snapshot make install`): it keeps
+    /// our whole environment, and a relative program is taken from the
+    /// working directory, as a shell would.
+    pub user: bool,
 }
 
 impl Cmd {
@@ -168,6 +172,13 @@ impl Cmd {
         self
     }
 
+    /// The user's own command: see [`Cmd::user`].
+    #[must_use]
+    pub fn user_command(mut self) -> Self {
+        self.user = true;
+        self
+    }
+
     /// The command line as a person would type it, for logs and dry runs.
     pub fn display(&self) -> String {
         let mut parts = Vec::new();
@@ -199,6 +210,8 @@ pub fn quote(s: &str) -> String {
 pub struct Out {
     /// The exit code; `None` when killed by a signal or detached.
     pub code: Option<i32>,
+    /// The signal that killed it, if one did.
+    pub signal: Option<i32>,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
 }
@@ -206,6 +219,12 @@ pub struct Out {
 impl Out {
     pub fn ok(&self) -> bool {
         self.code == Some(0)
+    }
+
+    /// The status a shell would report: the exit code, or 128 plus the
+    /// signal that killed it.
+    pub fn status(&self) -> i32 {
+        self.code.or_else(|| self.signal.map(|s| 128 + s)).unwrap_or(1)
     }
 
     pub fn stdout_str(&self) -> String {
@@ -258,9 +277,12 @@ impl RealRunner {
         Self { is_root: rustix::process::getuid().is_root() }
     }
 
-    fn resolve(program: &str) -> Result<PathBuf> {
+    fn resolve(program: &str, user: bool) -> Result<PathBuf> {
         if program.contains('/') {
             let p = Path::new(program);
+            if user {
+                return std::path::absolute(p).with_context(|| format!("resolving {program}"));
+            }
             if !p.is_absolute() {
                 return Err(anyhow!("refusing a relative program path: {program}"));
             }
@@ -278,13 +300,13 @@ impl Default for RealRunner {
 
 impl Runner for RealRunner {
     fn has(&self, program: &str) -> bool {
-        Self::resolve(program).is_ok()
+        Self::resolve(program, false).is_ok()
     }
 
     fn run(&self, cmd: &Cmd) -> Result<Out> {
-        let program = Self::resolve(&cmd.program)?;
+        let program = Self::resolve(&cmd.program, cmd.user)?;
         let mut c = if cmd.privileged && !self.is_root {
-            let sudo = Self::resolve("sudo").context("this needs root, and sudo is not installed")?;
+            let sudo = Self::resolve("sudo", false).context("this needs root, and sudo is not installed")?;
             let mut c = Command::new(sudo);
             c.arg("--").arg(&program);
             c
@@ -292,12 +314,14 @@ impl Runner for RealRunner {
             Command::new(&program)
         };
         c.args(&cmd.args);
-        c.env_clear();
-        for (k, v) in std::env::vars_os() {
-            if let Some(k) = k.to_str()
-                && allowed(k)
-            {
-                c.env(k, v);
+        if !cmd.user {
+            c.env_clear();
+            for (k, v) in std::env::vars_os() {
+                if let Some(k) = k.to_str()
+                    && allowed(k)
+                {
+                    c.env(k, v);
+                }
             }
         }
         for (k, v) in &cmd.env {
@@ -366,7 +390,12 @@ fn wait(child: &mut Child, cmd: &Cmd) -> Result<Out> {
             }
         }
     };
-    Ok(Out { code: status.code(), stdout: so.join().unwrap_or_default(), stderr: se.join().unwrap_or_default() })
+    Ok(Out {
+        code: status.code(),
+        signal: std::os::unix::process::ExitStatusExt::signal(&status),
+        stdout: so.join().unwrap_or_default(),
+        stderr: se.join().unwrap_or_default(),
+    })
 }
 
 /// A scripted runner for tests: records every command and answers from a
@@ -396,11 +425,11 @@ impl FakeRunner {
     }
 
     pub fn stdout(code: i32, s: &str) -> Out {
-        Out { code: Some(code), stdout: s.as_bytes().to_vec(), stderr: Vec::new() }
+        Out { code: Some(code), stdout: s.as_bytes().to_vec(), ..Out::default() }
     }
 
     pub fn fail(code: i32, err: &str) -> Out {
-        Out { code: Some(code), stdout: Vec::new(), stderr: err.as_bytes().to_vec() }
+        Out { code: Some(code), stderr: err.as_bytes().to_vec(), ..Out::default() }
     }
 
     pub fn commands(&self) -> Vec<String> {
@@ -488,6 +517,22 @@ mod tests {
     fn relative_programs_are_refused() {
         let r = RealRunner::new();
         assert!(r.run(&Cmd::new("./evil")).is_err());
+    }
+
+    #[test]
+    fn a_signal_is_reported_as_a_shell_would() {
+        let r = RealRunner::new();
+        let out = r.run(&Cmd::new("sh").args(["-c", "kill -TERM $$"])).unwrap();
+        assert_eq!((out.code, out.signal, out.status()), (None, Some(15), 143));
+        let out = r.run(&Cmd::new("sh").args(["-c", "exit 3"])).unwrap();
+        assert_eq!(out.status(), 3);
+    }
+
+    #[test]
+    fn a_user_command_keeps_the_environment() {
+        let r = RealRunner::new();
+        let out = r.check(&Cmd::new("env").user_command()).unwrap();
+        assert!(out.stdout_str().contains("CARGO_PKG_NAME="));
     }
 
     #[test]

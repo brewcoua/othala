@@ -2,10 +2,14 @@
 //! modules and run them in transactions; they never touch the system
 //! themselves.
 
+pub mod assets;
 pub mod diff;
 pub mod link;
 pub mod look;
 pub mod meta;
+pub mod shell;
+pub mod sync;
+pub mod system;
 pub mod txn;
 
 use std::process::ExitCode;
@@ -22,6 +26,11 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Completions { shell } => meta::completions(shell),
         Command::Link { packages } => link::link(ctx, packages),
         Command::Unlink { packages, all } => link::unlink(ctx, packages, all),
+        Command::Sync { target, sets } => sync::run(ctx, target, sets),
+        Command::Assets { cmd } => assets::run(ctx, cmd),
+        Command::Shell { cmd } => shell::run(ctx, cmd),
+        Command::System => system::system(ctx),
+        Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Look { cmd } => look::run(ctx, cmd),
         Command::Emit { app, stdout } => look::emit(ctx, &app, stdout),
         Command::Diff { json } => diff::diff(ctx, json),

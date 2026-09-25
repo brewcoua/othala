@@ -5,12 +5,13 @@
 //! after its first argument is the wrapped command, untouched, so
 //! `othala snapshot make -n` passes `-n` to make.
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
 
+use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{EmitterName, LookName, PackageName};
+use crate::names::{BackendName, EmitterName, LookName, PackageName, SetName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -78,6 +79,33 @@ pub enum Command {
         /// Every package in stow/.
         #[arg(long, conflicts_with = "packages")]
         all: bool,
+    },
+    /// Install what the package sets declare, and the editor and tmux plugins.
+    Sync {
+        #[arg(value_enum, default_value = "all")]
+        target: SyncTarget,
+        /// With pkg: only these sets. Default: every set but other shell
+        /// backends'.
+        sets: Vec<SetName>,
+    },
+    /// Wallpapers and fonts (default: verify).
+    Assets {
+        #[command(subcommand)]
+        cmd: Option<AssetsCmd>,
+    },
+    /// Shell backends (default: list).
+    Shell {
+        #[command(subcommand)]
+        cmd: Option<ShellCmd>,
+    },
+    /// Copy the root-owned files under system/ into /etc and enable the
+    /// system units.
+    System,
+    /// Run a command between a snapper pre/post pair; exits with its status.
+    /// Global options go before `snapshot`: everything after is the command's.
+    Snapshot {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]
+        cmd: Vec<OsString>,
     },
     /// Looks: list, apply and tweak them (default: show).
     Look {
@@ -148,6 +176,41 @@ pub enum LookCmd {
     Check,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum SyncTarget {
+    /// Packages only.
+    #[value(alias = "pkgs", alias = "packages")]
+    Pkg,
+    /// Neovim and tmux plugins only.
+    Plugins,
+    /// Both.
+    All,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AssetsCmd {
+    /// Download the wallpapers that are missing (default: every one).
+    Fetch { ids: Vec<WallpaperId> },
+    /// Check the wallpapers against their checksums, and the fonts.
+    Verify { ids: Vec<WallpaperId> },
+    /// Delete wallpapers and thumbnails the manifest no longer lists.
+    Prune,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ShellCmd {
+    /// Every backend; the active one is starred.
+    List,
+    /// Switch to a backend: its packages, its links, and Hyprland's fragment.
+    Use { name: BackendName },
+    /// A backend's profile (default: the active one).
+    Show { name: Option<BackendName> },
+    /// Stop the active backend, then start it.
+    Restart,
+    /// Stop the active backend.
+    Stop,
+}
+
 #[derive(Debug, Subcommand)]
 pub enum SelfCmd {
     /// Print the version.
@@ -172,9 +235,13 @@ pub enum TxnCmd {
 }
 
 impl Command {
-    /// Commands that run as root: they only print.
+    /// Commands that run as root: they only print, or, for `snapshot`, only
+    /// wrap a command and touch nothing of the user's.
     pub fn allowed_as_root(&self) -> bool {
-        matches!(self, Self::Root | Self::Cd | Self::Completions { .. } | Self::SelfCmd(SelfCmd::Version))
+        matches!(
+            self,
+            Self::Root | Self::Cd | Self::Completions { .. } | Self::SelfCmd(SelfCmd::Version) | Self::Snapshot { .. }
+        )
     }
 }
 
@@ -193,5 +260,20 @@ mod tests {
     fn global_options_come_after_the_command_too() {
         let c = Cli::try_parse_from(["othala", "txn", "list", "-n", "--no-input"]).unwrap_or_else(|e| panic!("{e}"));
         assert!(c.global.dry_run && c.global.no_input);
+    }
+
+    #[test]
+    fn snapshot_keeps_the_command_whole() {
+        let c = Cli::try_parse_from(["othala", "-n", "snapshot", "make", "-n", "--yes", "install"])
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(c.global.dry_run && !c.global.yes);
+        let Command::Snapshot { cmd } = c.command else { panic!("not snapshot") };
+        assert_eq!(cmd, ["make", "-n", "--yes", "install"]);
+    }
+
+    #[test]
+    fn sync_targets_have_the_bash_aliases() {
+        let c = Cli::try_parse_from(["othala", "sync", "packages", "base"]).unwrap_or_else(|e| panic!("{e}"));
+        assert!(matches!(c.command, Command::Sync { target: SyncTarget::Pkg, ref sets } if sets.len() == 1));
     }
 }
