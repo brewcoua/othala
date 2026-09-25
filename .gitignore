@@ -1,0 +1,4 @@
+# Build output of the Rust CLI.
+/cli/target/
+# pre-commit and cargo caches kept by CI.
+/.cache/
