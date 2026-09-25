@@ -1,7 +1,7 @@
 //! What every command gets: the system layer, the global options, and the
 //! way to ask questions.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
 use anyhow::Result;
@@ -25,6 +25,9 @@ pub struct Ctx {
     pub caps: Caps,
     /// The invocation, for journals: `othala look use ember`.
     pub command: String,
+    /// The lock while some command holds it, so that `update` and
+    /// `bootstrap` can run other commands without waiting on themselves.
+    pub held: Mutex<Weak<Lock>>,
 }
 
 impl Ctx {
@@ -35,17 +38,24 @@ impl Ctx {
             prompt: Prompter::new(global.no_input, global.yes),
             caps,
             command,
+            held: Mutex::new(Weak::new()),
         }
     }
 
     /// Before a command changes anything: take the lock, and deal with any
-    /// transaction a crash left unfinished. A dry run takes no lock.
-    pub fn mutating(&self) -> Result<Option<Lock>> {
+    /// transaction a crash left unfinished. A dry run takes no lock, and a
+    /// command run by another one shares its lock.
+    pub fn mutating(&self) -> Result<Option<Arc<Lock>>> {
         if self.dry_run {
             return Ok(None);
         }
-        let lock = Lock::acquire(&self.sys.paths.state, LOCK_WAIT)?;
+        let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(lock) = held.upgrade() {
+            return Ok(Some(lock));
+        }
+        let lock = Arc::new(Lock::acquire(&self.sys.paths.state, LOCK_WAIT)?);
         self.recover()?;
+        *held = Arc::downgrade(&lock);
         Ok(Some(lock))
     }
 

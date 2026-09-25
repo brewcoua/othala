@@ -137,6 +137,66 @@ pub fn ambient_subdirs(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// What a read outside the roots found. Doctor never uses sudo, so a path
+/// only root can read is reported as such rather than guessed at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ambient<T> {
+    Missing,
+    Unreadable,
+    Found(T),
+}
+
+impl<T> Ambient<T> {
+    fn from_io(r: io::Result<T>) -> Self {
+        match r {
+            Ok(v) => Self::Found(v),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Self::Missing,
+            Err(_) => Self::Unreadable,
+        }
+    }
+
+    pub fn found(self) -> Option<T> {
+        match self {
+            Self::Found(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
+/// Outside the roots, read-only: a small system file (`/etc/os-release`,
+/// `/etc/shells`), following symlinks, refusing more than `cap` bytes.
+pub fn ambient_read(path: &Path, cap: u64) -> Ambient<Vec<u8>> {
+    Ambient::from_io((|| {
+        let f = std::fs::File::open(path)?;
+        let mut buf = Vec::new();
+        f.take(cap + 1).read_to_end(&mut buf)?;
+        if buf.len() as u64 > cap {
+            return Err(io::Error::other("too large"));
+        }
+        Ok(buf)
+    })())
+}
+
+/// Outside the roots: metadata, following symlinks.
+pub fn ambient_stat(path: &Path) -> Ambient<Meta> {
+    Ambient::from_io(std::fs::metadata(path).map(|m| Meta::from_std(&m)))
+}
+
+/// Outside the roots: a directory's entries (name and metadata, not
+/// following symlinks), sorted.
+pub fn ambient_list(path: &Path) -> Ambient<Vec<(String, Meta)>> {
+    Ambient::from_io((|| {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(path)? {
+            let e = e?;
+            let m = std::fs::symlink_metadata(e.path())?;
+            out.push((e.file_name().to_string_lossy().into_owned(), Meta::from_std(&m)));
+        }
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        Ok(out)
+    })())
+}
+
 pub type Digest256 = [u8; 32];
 
 pub fn sha256_hex(d: &Digest256) -> String {
@@ -549,6 +609,19 @@ impl Fs {
     pub fn set_mode(&self, loc: &Loc, mode: u32) -> Result<()> {
         let d = self.dir(loc.root())?;
         d.set_permissions(loc.rel(), Permissions::from_mode(mode)).with_context(|| self.ctx("setting the mode of", loc))
+    }
+
+    /// A new file to write a log into, private to the user. It must not
+    /// exist yet: logs are named by time, and a clash is a mistake.
+    pub fn create_log(&self, loc: &Loc) -> Result<Box<dyn Write + Send>> {
+        if let Some(p) = loc.parent() {
+            self.create_dir_all(&p, 0o700)?;
+        }
+        let d = self.dir(loc.root())?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true).mode(0o600);
+        let f = d.open_with(loc.rel(), &opts).with_context(|| self.ctx("creating", loc))?;
+        Ok(Box::new(f.into_std()))
     }
 
     /// Whether `openat2` is usable here, so cap-std resolves in the kernel

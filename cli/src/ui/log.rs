@@ -168,6 +168,26 @@ where
     }
 }
 
+/// `msg` with its paths and commands picked out, as log lines show them.
+pub fn highlighted(msg: &str) -> String {
+    highlight(msg, HOME.get().map_or("", String::as_str))
+}
+
+/// A line that is not a log event (a report laid out by its command, like
+/// doctor's): `fancy` on a colour terminal, `plain` otherwise, and `plain`
+/// into the log file.
+pub fn report(caps: Caps, fancy: &str, plain: &str) {
+    {
+        let mut err = std::io::stderr().lock();
+        let _ = writeln!(err, "{}", if caps.color { fancy } else { plain });
+    }
+    if let Some(t) = TEE.lock().unwrap_or_else(PoisonError::into_inner).as_mut() {
+        let _ = writeln!(t, "{plain}");
+    }
+    #[cfg(test)]
+    CAPTURE.lock().unwrap_or_else(PoisonError::into_inner).push(plain.to_owned());
+}
+
 /// Install the subscriber. `verbosity` is -1 for `-q`, 0 by default, 1+ for `-v`.
 pub fn init(caps: Caps, verbosity: i8, home: &Path) {
     let _ = HOME.set(home.to_string_lossy().into_owned());

@@ -45,6 +45,12 @@ impl LocalToml {
         self.doc.get("look").and_then(Item::as_str).map(str::to_owned)
     }
 
+    /// `[update] require_signed = true`: pulls must land on a commit
+    /// `git verify-commit` accepts.
+    pub fn require_signed(&self) -> bool {
+        self.doc.get("update").and_then(|u| u.get("require_signed")).and_then(Item::as_bool).unwrap_or(false)
+    }
+
     /// `[overrides]` and `[overrides.*]`, as JSON.
     pub fn overrides(&self) -> Value {
         match self.doc.get("overrides") {

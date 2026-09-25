@@ -18,7 +18,8 @@ fn warn_conflicts(ctx: &Ctx, plan: &Plan) {
     for c in &plan.changes {
         if let Change::Conflict { link, backup, .. } = c {
             let shown = ctx.sys.show(link);
-            tracing::warn!("conflict: {shown} exists and is not ours, backing it up to {}", ctx.sys.show(backup));
+            let verb = if ctx.dry_run { "would back it up" } else { "backing it up" };
+            tracing::warn!("conflict: {shown} exists and is not ours, {verb} to {}", ctx.sys.show(backup));
         }
     }
 }

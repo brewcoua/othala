@@ -1,0 +1,366 @@
+//! `othala bootstrap`: from an installed binary to a working desktop
+//! (SPECS.md §10, docs/01-bootstrap.md).
+//!
+//! Composition only. Every step is a command that exists on its own, so a
+//! bootstrap that stops halfway can be finished by hand, and any step can be
+//! run again later. Progress is kept in `$XDG_STATE_HOME/othala/bootstrap.json`
+//! so that running bootstrap again resumes where the last run stopped.
+//!
+//! The order matters:
+//!
+//! * the base packages and the checkout come first, because every later
+//!   step reads the checkout or calls a program;
+//! * assets before looks, because a look that matches its colours to its
+//!   wallpaper cannot resolve without the image;
+//! * links before the look, because the fragments a look writes are only
+//!   read through configs that are already linked;
+//! * the system files after the shell backend, because the greeter they
+//!   configure launches the session the backend has to be ready for;
+//! * chsh last, so a failure never leaves an account with an unusable shell.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use anyhow::{Result, bail};
+use serde::{Deserialize, Serialize};
+
+use super::steps::{Steps, open_log};
+use crate::cli::{AssetsCmd, BootstrapStep as Step, LookCmd, ShellCmd, SyncTarget};
+use crate::context::Ctx;
+use crate::error::hinted;
+use crate::look::local_toml::LocalToml;
+use crate::names::{BackendName, LookName};
+use crate::sys::fs::ambient_stat;
+use crate::sys::{Loc, Root};
+use crate::txn::ops::exec::{Argv, Exec};
+use crate::txn::ops::git::Clone;
+use crate::txn::ops::pkg::{PackageInstall, Tool};
+use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
+use crate::{look, paths, pkg, platform, repo, shell};
+
+/// Every step, in order.
+pub const ORDER: [Step; 13] = [
+    Step::Base,
+    Step::Helper,
+    Step::Checkout,
+    Step::Packages,
+    Step::Assets,
+    Step::Links,
+    Step::Plugins,
+    Step::Index,
+    Step::Look,
+    Step::Shell,
+    Step::System,
+    Step::Services,
+    Step::LoginShell,
+];
+
+/// Enabled, not started: a socket unit only has to be listening, and
+/// starting a user service from a TTY mid-bootstrap asks it to find a
+/// Wayland session that does not exist yet.
+const USER_UNITS: [&str; 5] =
+    ["foot-server.socket", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service", "gpg-agent.socket"];
+
+const BASE_PACKAGES: [&str; 2] = ["base-devel", "git"];
+const PARU: &str = "https://aur.archlinux.org/paru-bin.git";
+const PUSH_URL: &str = "git@gitlab.com:brewcoua/othala.git";
+
+/// What the options ask for.
+pub struct Options {
+    pub look: Option<LookName>,
+    pub shell: Option<BackendName>,
+    pub from: Option<Step>,
+    pub only: Option<Step>,
+}
+
+/// `bootstrap.json`: the steps the last run finished.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Progress {
+    done: Vec<Step>,
+}
+
+fn progress_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "bootstrap.json")?)
+}
+
+fn read_progress(ctx: &Ctx) -> Result<Progress> {
+    let loc = progress_loc()?;
+    match ctx.sys.fs.read_capped(&loc, 64 * 1024)? {
+        Some(b) => Ok(serde_json::from_slice(&b).unwrap_or_else(|e| {
+            tracing::warn!("ignoring {}: {e}", ctx.sys.show(&loc));
+            Progress::default()
+        })),
+        None => Ok(Progress::default()),
+    }
+}
+
+fn write_progress(ctx: &Ctx, p: &Progress) -> Result<()> {
+    if ctx.dry_run {
+        return Ok(());
+    }
+    ctx.sys.fs.write_atomic(&progress_loc()?, &serde_json::to_vec_pretty(p)?, 0o600)
+}
+
+/// The steps to run: `--only`, `--from`, the rest of an unfinished run, or
+/// all of them.
+pub fn selected(done: &[Step], from: Option<Step>, only: Option<Step>) -> Vec<Step> {
+    if let Some(s) = only {
+        return vec![s];
+    }
+    let start = match from {
+        Some(s) => s,
+        None if done.len() < ORDER.len() => ORDER.iter().copied().find(|s| !done.contains(s)).unwrap_or(Step::Base),
+        None => Step::Base,
+    };
+    ORDER.iter().copied().skip_while(|s| *s != start).collect()
+}
+
+pub fn bootstrap(ctx: &Ctx, opts: &Options) -> Result<ExitCode> {
+    let _span = tracing::info_span!("bootstrap").entered();
+    let sys = &ctx.sys;
+    if !platform::is_arch(sys) {
+        return Err(hinted(
+            format!("othala bootstrap provisions Arch (this is {}); SPECS.md §1", platform::os_id(sys)),
+            "see docs/00-arch-install.md",
+        ));
+    }
+    if !sys.run.has("sudo") {
+        return Err(hinted("sudo is required to install packages", "install sudo, and add yourself to wheel"));
+    }
+    let _lock = ctx.mutating()?;
+    let mut progress = read_progress(ctx)?;
+    let todo = selected(&progress.done, opts.from, opts.only);
+    if opts.only.is_none() && opts.from.is_none() && todo.len() < ORDER.len() {
+        tracing::info!("resuming the last bootstrap at {}", todo[0].name());
+    }
+    if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
+        let names: Vec<&str> = todo.iter().map(|s| s.name()).collect();
+        tracing::info!("steps: {}", names.join(", "));
+        if !ctx.prompt.confirm("run these steps?", true)? {
+            bail!("bootstrap cancelled");
+        }
+    }
+    let log = open_log(ctx, "bootstrap")?;
+    let mut steps = Steps::new(todo.len(), log);
+    for step in todo {
+        steps.next(step.name());
+        let resume = format!("fix it, then run othala bootstrap (or othala bootstrap --from {})", step.name());
+        steps.must(&resume, run_step(ctx, opts, step))?;
+        if !progress.done.contains(&step) {
+            progress.done.push(step);
+        }
+        write_progress(ctx, &progress)?;
+    }
+    tracing::info!("bootstrap complete; othala doctor checks the result");
+    Ok(ExitCode::SUCCESS)
+}
+
+fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
+    match step {
+        Step::Base => base(ctx),
+        Step::Helper => helper(ctx),
+        Step::Checkout => checkout(ctx),
+        Step::Packages => super::sync::packages(ctx, Vec::new()),
+        Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
+        Step::Links => ok(super::link::link(ctx, Vec::new())),
+        Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
+        Step::Index => ok(super::look::run(ctx, Some(LookCmd::Index))),
+        Step::Look => {
+            let name = choose_look(ctx, opts.look.clone())?;
+            ok(super::look::run(ctx, Some(LookCmd::Use { name })))
+        }
+        Step::Shell => {
+            let name = choose_backend(ctx, opts.shell.clone())?;
+            ok(super::shell::run(ctx, Some(ShellCmd::Use { name })))
+        }
+        Step::System => ok(super::system::system(ctx)),
+        Step::Services => services(ctx),
+        Step::LoginShell => {
+            login_shell(ctx);
+            Ok(())
+        }
+    }
+}
+
+fn ok(r: Result<ExitCode>) -> Result<()> {
+    if r? == ExitCode::SUCCESS { Ok(()) } else { bail!("the step did not succeed") }
+}
+
+/// git and base-devel: makepkg and every AUR build need them.
+fn base(ctx: &Ctx) -> Result<()> {
+    let _span = tracing::info_span!("pkg").entered();
+    let noconfirm = pkg::noconfirm(ctx.prompt.assume_yes());
+    let mut txn = ctx.txn("pkg");
+    txn.push(PackageInstall {
+        tool: Tool::Pacman,
+        packages: BASE_PACKAGES.iter().map(|p| (*p).to_owned()).collect(),
+        noconfirm,
+    });
+    txn.run()?;
+    Ok(())
+}
+
+/// paru, built from paru-bin, unless an AUR helper is already here.
+/// paru-bin rather than paru: the source package builds a Rust toolchain
+/// first, a long way round for a machine that has none yet.
+fn helper(ctx: &Ctx) -> Result<()> {
+    let _span = tracing::info_span!("pkg").entered();
+    let sys = &ctx.sys;
+    if let Some(h) = pkg::helper(sys) {
+        tracing::info!("{h} is already installed");
+        return Ok(());
+    }
+    let dir = Loc::new(Root::Cache, "build/paru-bin")?;
+    if !ctx.dry_run && sys.fs.lstat(&dir)?.is_some() {
+        sys.fs.remove_tree(&dir)?;
+    }
+    if let Some(parent) = dir.parent()
+        && !ctx.dry_run
+    {
+        sys.fs.create_dir_all(&parent, 0o700)?;
+    }
+    let path = sys.fs.abs(&dir);
+    let mut txn = ctx.txn("pkg");
+    txn.push(Exec::visible(
+        "paru-bin",
+        Argv::new("git", ["-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--depth", "1", "--", PARU])
+            .arg(path.to_string_lossy()),
+    ));
+    txn.push(Exec::interactive("paru-bin", Argv::new("makepkg", ["-si"]).cwd(&path)));
+    txn.run()?;
+    if !ctx.dry_run && pkg::helper(sys).is_none() {
+        tracing::warn!("paru could not be installed; othala sync will skip the AUR packages");
+    }
+    Ok(())
+}
+
+/// Clone the checkout, or bring an existing one up to date.
+fn checkout(ctx: &Ctx) -> Result<()> {
+    let _span = tracing::info_span!("repo").entered();
+    let sys = &ctx.sys;
+    if repo::is_checkout(sys) {
+        if let Err(e) = super::repo::pull(ctx) {
+            tracing::warn!("could not update the checkout ({e:#}); bootstrapping it as it is");
+        }
+    } else {
+        let url = paths::var("OTHALA_REPO").unwrap_or_else(|| repo::DEFAULT_URL.to_owned());
+        let mut txn = ctx.txn("repo");
+        txn.push(Clone { url });
+        txn.run()?;
+        if !ctx.dry_run {
+            // Cloned over https so this works before any key exists.
+            tracing::info!(
+                "to push from this machine: git -C {} remote set-url origin {PUSH_URL}",
+                sys.paths.tilde(&sys.paths.root)
+            );
+        }
+    }
+    if ctx.dry_run && !repo::is_checkout(sys) {
+        return Ok(());
+    }
+    crate::compat::require(sys)
+}
+
+/// The look to apply, in order: what was asked for (or `OTHALA_LOOK`), what this machine
+/// already had, a choice when someone is there to make it, then nocturne,
+/// then any look at all. A machine with no local.toml is the normal
+/// first-boot case and must not stop here.
+fn choose_look(ctx: &Ctx, asked: Option<LookName>) -> Result<LookName> {
+    let sys = &ctx.sys;
+    if let Some(n) = asked {
+        return Ok(n);
+    }
+    if let Some(n) = LocalToml::read(sys)?.look() {
+        return Ok(LookName::try_from(n)?);
+    }
+    let names = look::names(sys)?;
+    let Some(first) = names.first() else {
+        bail!("no looks in {}", sys.paths.tilde(&sys.paths.root.join("looks")));
+    };
+    let fallback = names.iter().position(|n| n.as_str() == "nocturne").unwrap_or(0);
+    if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
+        let options = names.iter().map(|n| n.as_str().to_owned()).collect();
+        return Ok(LookName::try_from(ctx.prompt.select("which look?", options, fallback)?)?);
+    }
+    let name = names.get(fallback).unwrap_or(first).clone();
+    tracing::warn!("local.toml names no look; applying {} (othala look use <name> changes it)", name.as_str());
+    Ok(name)
+}
+
+/// The shell backend: asked for (or `OTHALA_SHELL_BACKEND`), the active
+/// one, a choice, or astral.
+fn choose_backend(ctx: &Ctx, asked: Option<BackendName>) -> Result<BackendName> {
+    let sys = &ctx.sys;
+    let name = if let Some(n) = asked {
+        n
+    } else if let Some(n) = shell::active(sys)? {
+        n
+    } else if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
+        let names = shell::names(sys)?;
+        let default = names.iter().position(|n| n.as_str() == "astral").unwrap_or(0);
+        let options = names.iter().map(|n| n.as_str().to_owned()).collect();
+        BackendName::try_from(ctx.prompt.select("which shell backend?", options, default)?)?
+    } else {
+        BackendName::try_from("astral")?
+    };
+    if shell::try_read(sys, &name)?.is_none() {
+        return Err(hinted(format!("unknown shell backend: {}", name.as_str()), "see othala shell list"));
+    }
+    Ok(name)
+}
+
+/// The user units the desktop needs, those this machine has.
+fn services(ctx: &Ctx) -> Result<()> {
+    let _span = tracing::info_span!("services").entered();
+    let sys = &ctx.sys;
+    if !sys.run.has("systemctl") {
+        tracing::warn!("no systemctl; skipping user services");
+        return Ok(());
+    }
+    let mut txn = ctx.txn("services");
+    for unit in USER_UNITS {
+        if user_unit_exists(sys, unit)? {
+            txn.push(EnableUnit::user(unit));
+        } else {
+            tracing::warn!("no user unit {unit} on this machine; skipping it");
+        }
+    }
+    txn.run()?;
+    Ok(())
+}
+
+/// zsh as the login shell, and chsh only when it changes something: it asks
+/// for a password, and a bootstrap that asks for one it does not need
+/// trains the wrong reflex.
+fn login_shell(ctx: &Ctx) {
+    let _span = tracing::info_span!("shell").entered();
+    let sys = &ctx.sys;
+    let Some(zsh) = find_zsh() else {
+        tracing::warn!("zsh is not installed; leaving the login shell alone");
+        return;
+    };
+    if platform::login_shell(sys).as_deref() == Some(zsh.as_path()) {
+        tracing::info!("the login shell is already {}", zsh.display());
+        return;
+    }
+    if !platform::is_listed_shell(sys, &zsh) {
+        tracing::warn!("{} is not listed in /etc/shells; chsh would refuse it", zsh.display());
+        return;
+    }
+    if !sys.run.has("chsh") {
+        tracing::warn!("chsh is missing; set the login shell by hand");
+        return;
+    }
+    let mut txn = ctx.txn("shell");
+    txn.push(Chsh { shell: zsh });
+    if let Err(e) = txn.run() {
+        tracing::warn!("chsh failed ({e:#}); set the login shell by hand");
+    }
+}
+
+fn find_zsh() -> Option<PathBuf> {
+    ["/usr/bin/zsh", "/bin/zsh"].into_iter().map(PathBuf::from).find(|p| ambient_stat(Path::new(p)).found().is_some())
+}
+
+#[cfg(test)]
+mod tests;

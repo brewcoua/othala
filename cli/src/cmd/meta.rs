@@ -30,8 +30,9 @@ pub fn completions(shell: Shell) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn self_cmd(c: &SelfCmd) -> Result<ExitCode> {
+pub fn self_cmd(ctx: &Ctx, c: &SelfCmd) -> Result<ExitCode> {
     match c {
+        SelfCmd::Update { check, to, json } => super::selfupdate::run(ctx, *check, to.as_deref(), *json),
         SelfCmd::Version => {
             writeln!(std::io::stdout(), "othala {}", env!("CARGO_PKG_VERSION"))?;
             Ok(ExitCode::SUCCESS)

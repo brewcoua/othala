@@ -46,6 +46,36 @@ impl Sandbox {
         Self { sys, fake, dir }
     }
 
+    /// A second system layer over the same directories and runner.
+    pub fn sys(&self) -> Sys {
+        Sys { paths: self.sys.paths.clone(), fs: Fs::new(self.roots()), run: self.fake.clone() }
+    }
+
+    fn roots(&self) -> BTreeMap<Root, PathBuf> {
+        let p = &self.sys.paths;
+        BTreeMap::from([
+            (Root::Home, p.home.clone()),
+            (Root::Repo, p.root.clone()),
+            (Root::State, p.state.clone()),
+            (Root::Cache, p.cache.clone()),
+            (Root::Config, p.config.clone()),
+            (Root::Data, p.data.clone()),
+            (Root::Etc, self.etc()),
+        ])
+    }
+
+    /// A non-interactive command context over this sandbox.
+    pub fn ctx(&self, command: &str) -> crate::context::Ctx {
+        crate::context::Ctx {
+            sys: self.sys(),
+            dry_run: false,
+            prompt: crate::ui::Prompter::non_interactive(false),
+            caps: crate::ui::Caps::plain(),
+            command: command.to_owned(),
+            held: std::sync::Mutex::default(),
+        }
+    }
+
     pub fn home(&self) -> &Path {
         &self.sys.paths.home
     }
@@ -82,6 +112,12 @@ impl Sandbox {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(rel);
         let text = std::fs::read_to_string(&source).unwrap_or_else(|e| panic!("{}: {e}", source.display()));
         self.put(&self.repo().join(rel), &text);
+    }
+
+    /// Remove a file or a whole tree.
+    pub fn remove(&self, path: &Path) {
+        let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
+        r.unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     }
 
     /// The commands run so far.

@@ -245,6 +245,11 @@ pub trait Runner: Send + Sync {
     /// Whether `program` is on PATH.
     fn has(&self, program: &str) -> bool;
 
+    /// Replace this process with `cmd`, keeping our whole environment plus
+    /// what the command adds: `update` handing over to the binary it just
+    /// installed. Returns only when that could not be done.
+    fn exec(&self, cmd: &Cmd) -> anyhow::Error;
+
     /// Run, and fail with the program's own complaint on a non-zero exit.
     fn check(&self, cmd: &Cmd) -> Result<Out> {
         let out = self.run(cmd)?;
@@ -264,6 +269,12 @@ pub trait Runner: Send + Sync {
     fn stdout(&self, cmd: &Cmd) -> Result<String> {
         Ok(self.check(cmd)?.stdout_str().trim_end().to_owned())
     }
+}
+
+/// The running binary, resolved through symlinks (`oth` → `othala`).
+pub fn current_exe() -> Result<PathBuf> {
+    let p = std::env::current_exe().context("finding the running othala")?;
+    std::fs::canonicalize(&p).with_context(|| format!("resolving {}", p.display()))
 }
 
 /// Runs real processes.
@@ -301,6 +312,24 @@ impl Default for RealRunner {
 impl Runner for RealRunner {
     fn has(&self, program: &str) -> bool {
         Self::resolve(program, false).is_ok()
+    }
+
+    fn exec(&self, cmd: &Cmd) -> anyhow::Error {
+        let program = match Self::resolve(&cmd.program, false) {
+            Ok(p) => p,
+            Err(e) => return e,
+        };
+        let mut c = Command::new(&program);
+        c.args(&cmd.args);
+        for (k, v) in &cmd.env {
+            c.env(k, v);
+        }
+        if let Some(d) = &cmd.cwd {
+            c.current_dir(d);
+        }
+        tracing::debug!("exec: {}", cmd.display());
+        let e = std::os::unix::process::CommandExt::exec(&mut c);
+        anyhow!(e).context(format!("starting {}", cmd.display()))
     }
 
     fn run(&self, cmd: &Cmd) -> Result<Out> {
@@ -440,6 +469,13 @@ impl FakeRunner {
 impl Runner for FakeRunner {
     fn has(&self, program: &str) -> bool {
         !self.missing.lock().unwrap_or_else(PoisonError::into_inner).iter().any(|m| m == program)
+    }
+
+    /// Recorded as `exec <command>`; the test goes on, so it returns the
+    /// error a failed exec would.
+    fn exec(&self, cmd: &Cmd) -> anyhow::Error {
+        self.log.lock().unwrap_or_else(PoisonError::into_inner).push(format!("exec {}", cmd.display()));
+        anyhow!("exec is not run in tests")
     }
 
     fn run(&self, cmd: &Cmd) -> Result<Out> {

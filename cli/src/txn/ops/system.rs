@@ -4,10 +4,13 @@
 //! file is not readable by the user (snapper's configs). Every write goes
 //! through `sudo install`/`cp`/`rm`, never through our own file handles.
 
+use std::path::{Path, PathBuf};
+
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::sys::proc::Stdin;
+use crate::platform;
+use crate::sys::proc::{Output, Stdin};
 use crate::sys::{Cmd, Kind, Loc, Sys};
 use crate::txn::op::{Action, Precheck, Prev, Stash, Undo};
 use crate::txn::ops::fs::missing_dirs;
@@ -122,38 +125,79 @@ impl Action for InstallSystemFile {
     }
 }
 
-/// `systemctl enable` a unit (not `--now`: it starts at the next boot).
+/// `systemctl enable` a unit (not `--now`: it starts at the next boot, or
+/// for a user unit, the next login).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EnableUnit {
     pub unit: String,
+    /// A user unit (`systemctl --user`), which needs no sudo.
+    #[serde(default)]
+    pub user: bool,
 }
 
 /// What `systemctl is-enabled` says: `enabled`, `disabled`, `static`…
 pub fn unit_state(sys: &Sys, unit: &str) -> Result<String> {
-    let out = sys.run.run(&Cmd::new("systemctl").args(["is-enabled", unit]))?;
+    unit_state_of(sys, unit, false)
+}
+
+fn unit_state_of(sys: &Sys, unit: &str, user: bool) -> Result<String> {
+    let mut c = Cmd::new("systemctl");
+    if user {
+        c = c.arg("--user");
+    }
+    let out = sys.run.run(&c.args(["is-enabled", unit]))?;
     Ok(out.stdout_str().trim().to_owned())
+}
+
+/// Whether the user manager knows `unit`: `list-unit-files` exits zero
+/// with no rows when nothing matches, so the output says.
+pub fn user_unit_exists(sys: &Sys, unit: &str) -> Result<bool> {
+    let out = sys.run.run(&Cmd::new("systemctl").args(["--user", "list-unit-files", "--no-legend", unit]))?;
+    Ok(out.ok() && !out.stdout_str().trim().is_empty())
+}
+
+impl EnableUnit {
+    pub fn system(unit: &str) -> Self {
+        Self { unit: unit.to_owned(), user: false }
+    }
+
+    pub fn user(unit: &str) -> Self {
+        Self { unit: unit.to_owned(), user: true }
+    }
+
+    fn state(&self, sys: &Sys) -> Result<String> {
+        unit_state_of(sys, &self.unit, self.user)
+    }
+
+    fn systemctl(&self, verb: &str) -> Cmd {
+        if self.user {
+            Cmd::new("systemctl").args(["--user", verb, &self.unit])
+        } else {
+            sudo("systemctl").args([verb, &self.unit])
+        }
+    }
 }
 
 impl Action for EnableUnit {
     fn describe(&self, _: &Sys) -> String {
-        format!("enable {}", self.unit)
+        if self.user { format!("enable the user unit {}", self.unit) } else { format!("enable {}", self.unit) }
     }
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        Ok(if unit_state(sys, &self.unit)? == "enabled" { Precheck::AlreadyDone } else { Precheck::Ready })
+        Ok(if self.state(sys)? == "enabled" { Precheck::AlreadyDone } else { Precheck::Ready })
     }
 
     fn prepare(&self, sys: &Sys, _: &Stash) -> Result<Undo> {
-        Ok(Undo::Value { prev: Some(unit_state(sys, &self.unit)?) })
+        Ok(Undo::Value { prev: Some(self.state(sys)?) })
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        sys.run.check(&sudo("systemctl").args(["enable", &self.unit]))?;
+        sys.run.check(&self.systemctl("enable"))?;
         Ok(None)
     }
 
     fn verify(&self, sys: &Sys) -> Result<()> {
-        match unit_state(sys, &self.unit)?.as_str() {
+        match self.state(sys)?.as_str() {
             "enabled" => Ok(()),
             s => bail!("{} is {s} after enabling it", self.unit),
         }
@@ -161,8 +205,68 @@ impl Action for EnableUnit {
 
     fn revert(&self, sys: &Sys, undo: &Undo) -> Result<()> {
         let was_enabled = matches!(undo, Undo::Value { prev: Some(p) } if p == "enabled");
-        if !was_enabled && unit_state(sys, &self.unit)? == "enabled" {
-            sys.run.check(&sudo("systemctl").args(["disable", &self.unit]))?;
+        if !was_enabled && self.state(sys)? == "enabled" {
+            sys.run.check(&self.systemctl("disable"))?;
+        }
+        Ok(())
+    }
+}
+
+/// Change the login shell with `chsh`, which asks for the password.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Chsh {
+    pub shell: PathBuf,
+}
+
+impl Chsh {
+    fn cmd(shell: &Path) -> Cmd {
+        Cmd::new("chsh").arg("-s").arg(shell).stdin(Stdin::Inherit).output(Output::Inherit)
+    }
+}
+
+impl Action for Chsh {
+    fn describe(&self, _: &Sys) -> String {
+        format!("make {} the login shell", self.shell.display())
+    }
+
+    fn precheck(&self, sys: &Sys) -> Result<Precheck> {
+        if platform::login_shell(sys).as_deref() == Some(self.shell.as_path()) {
+            return Ok(Precheck::AlreadyDone);
+        }
+        if !platform::is_listed_shell(sys, &self.shell) {
+            return Ok(Precheck::blocked(format!(
+                "{} is not listed in /etc/shells, so chsh would refuse it",
+                self.shell.display()
+            )));
+        }
+        if !sys.run.has("chsh") {
+            return Ok(Precheck::blocked("chsh is missing; set the login shell by hand"));
+        }
+        Ok(Precheck::Ready)
+    }
+
+    fn prepare(&self, sys: &Sys, _: &Stash) -> Result<Undo> {
+        Ok(Undo::Value { prev: platform::login_shell(sys).map(|p| p.to_string_lossy().into_owned()) })
+    }
+
+    fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
+        sys.run.check(&Self::cmd(&self.shell))?;
+        Ok(Some("log out and back in for it to take effect".to_owned()))
+    }
+
+    fn verify(&self, sys: &Sys) -> Result<()> {
+        match platform::login_shell(sys) {
+            Some(s) if s == self.shell => Ok(()),
+            Some(s) => bail!("the login shell is still {}", s.display()),
+            None => bail!("the login shell cannot be read back"),
+        }
+    }
+
+    fn revert(&self, sys: &Sys, undo: &Undo) -> Result<()> {
+        if let Undo::Value { prev: Some(prev) } = undo
+            && platform::login_shell(sys).as_deref() != Some(Path::new(prev))
+        {
+            sys.run.check(&Self::cmd(Path::new(prev)))?;
         }
         Ok(())
     }
@@ -174,6 +278,41 @@ mod tests {
     use crate::sys::Root;
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;
+
+    #[test]
+    fn a_user_unit_needs_no_sudo() {
+        let s = Sandbox::new();
+        s.fake.on("systemctl --user is-enabled", FakeRunner::stdout(1, "disabled\n"));
+        let u = EnableUnit::user("pipewire.socket");
+        assert_eq!(u.precheck(&s.sys).unwrap(), Precheck::Ready);
+        u.apply(&s.sys, &Undo::Nothing).unwrap();
+        assert!(s.fake.commands().contains(&"systemctl --user enable pipewire.socket".to_owned()));
+        u.revert(&s.sys, &Undo::Value { prev: Some("disabled".into()) }).unwrap();
+        assert!(!s.fake.commands().iter().any(|c| c.contains("disable pipewire")), "it is still disabled");
+    }
+
+    #[test]
+    fn chsh_only_runs_when_it_changes_something() {
+        let s = Sandbox::new();
+        let uid = s.sys.paths.session.uid;
+        let passwd = |shell: &str| FakeRunner::stdout(0, &format!("me:x:{uid}:{uid}::/home/me:{shell}\n"));
+        s.fake.once("getent passwd", passwd("/usr/bin/zsh"));
+        let op = Chsh { shell: PathBuf::from("/usr/bin/zsh") };
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+
+        s.fake.once("getent passwd", passwd("/bin/bash"));
+        assert!(matches!(op.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }), "zsh is not in /etc/shells");
+
+        s.put(&s.etc().join("shells"), "/bin/bash\n/usr/bin/zsh\n");
+        s.fake.once("getent passwd", passwd("/bin/bash"));
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        s.fake.once("getent passwd", passwd("/bin/bash"));
+        op.revert(&s.sys, &Undo::Value { prev: Some("/bin/bash".into()) }).unwrap();
+        s.fake.once("getent passwd", passwd("/usr/bin/zsh"));
+        op.revert(&s.sys, &Undo::Value { prev: Some("/bin/bash".into()) }).unwrap();
+        let chsh: Vec<_> = s.fake.commands().into_iter().filter(|c| c.starts_with("chsh")).collect();
+        assert_eq!(chsh, ["chsh -s /bin/bash"]);
+    }
 
     fn op(s: &Sandbox) -> InstallSystemFile {
         s.put(&s.repo().join("system/etc/greetd/config.toml"), "[terminal]\n");
@@ -236,7 +375,7 @@ mod tests {
     #[test]
     fn enabling_a_unit_and_taking_it_back() {
         let s = Sandbox::new();
-        let u = EnableUnit { unit: "greetd.service".into() };
+        let u = EnableUnit::system("greetd.service");
         s.fake.once("systemctl is-enabled", FakeRunner::stdout(1, "disabled\n"));
         assert_eq!(u.precheck(&s.sys).unwrap(), Precheck::Ready);
         s.fake.once("systemctl is-enabled", FakeRunner::stdout(1, "disabled\n"));

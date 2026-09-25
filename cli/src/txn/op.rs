@@ -165,9 +165,14 @@ ops_enum! {
     Reload(ops::reload::Reload),
     Exec(ops::exec::Exec),
     PackageInstall(ops::pkg::PackageInstall),
+    SystemUpgrade(ops::pkg::SystemUpgrade),
     InstallSystemFile(ops::system::InstallSystemFile),
     EnableUnit(ops::system::EnableUnit),
+    Chsh(ops::system::Chsh),
     Fetch(ops::net::Fetch),
+    FastForward(ops::git::FastForward),
+    Clone(ops::git::Clone),
+    SelfReplace(ops::bin::SelfReplace),
     #[cfg(test)]
     Fault(ops::fault::Fault),
 }

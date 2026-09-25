@@ -106,8 +106,102 @@ impl Action for PackageInstall {
     }
 }
 
+/// `-Syu`: bring every installed package up to date. Like an install, it
+/// cannot be taken back but through snap-pac's snapshots.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SystemUpgrade {
+    pub tool: Tool,
+    pub noconfirm: bool,
+}
+
+impl SystemUpgrade {
+    pub fn cmd(&self) -> Cmd {
+        let mut c = match &self.tool {
+            Tool::Pacman => Cmd::new("pacman").privileged(),
+            Tool::Helper { name } => Cmd::new(name.as_str()),
+        };
+        c = c.arg("-Syu");
+        if self.noconfirm {
+            c = c.arg("--noconfirm");
+        }
+        c.stdin(Stdin::Inherit).output(Output::Inherit)
+    }
+}
+
+/// What `pacman -Qu` still lists, leaving out what pacman.conf ignores.
+fn outdated(sys: &Sys) -> Result<Vec<String>> {
+    let out = sys.run.run(&Cmd::new("pacman").arg("-Qu"))?;
+    Ok(out
+        .stdout_str()
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.contains("[ignored]"))
+        .map(str::to_owned)
+        .collect())
+}
+
+impl Action for SystemUpgrade {
+    fn describe(&self, _: &Sys) -> String {
+        format!("upgrade every package with {}", self.cmd().display())
+    }
+
+    fn reversibility(&self) -> Reversibility {
+        Reversibility::Snapshot
+    }
+
+    fn precheck(&self, sys: &Sys) -> Result<Precheck> {
+        if !sys.run.has("pacman") {
+            return Ok(Precheck::blocked("pacman is missing; the system upgrade is Arch-only (SPECS.md §9)"));
+        }
+        if !sys.run.has(self.tool.name()) {
+            return Ok(Precheck::blocked(format!("{} is not installed", self.tool.name())));
+        }
+        Ok(Precheck::Ready)
+    }
+
+    fn prepare(&self, _: &Sys, _: &Stash) -> Result<Undo> {
+        Ok(Undo::Nothing)
+    }
+
+    fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
+        sys.run.check(&self.cmd())?;
+        Ok(None)
+    }
+
+    fn verify(&self, sys: &Sys) -> Result<()> {
+        let left = outdated(sys)?;
+        if left.is_empty() {
+            Ok(())
+        } else {
+            anyhow::bail!("{} reported success, but {} package(s) are still out of date", self.tool.name(), left.len())
+        }
+    }
+
+    fn revert(&self, _: &Sys, _: &Undo) -> Result<()> {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_upgrade_goes_through_the_helper_or_sudo() {
+        let a = SystemUpgrade { tool: Tool::Helper { name: "paru".into() }, noconfirm: true };
+        assert_eq!(a.cmd().display(), "paru -Syu --noconfirm");
+        let b = SystemUpgrade { tool: Tool::Pacman, noconfirm: false };
+        assert_eq!(b.cmd().display(), "sudo pacman -Syu");
+    }
+
+    #[test]
+    fn ignored_packages_do_not_fail_the_upgrade() {
+        let s = Sandbox::new();
+        let op = SystemUpgrade { tool: Tool::Pacman, noconfirm: false };
+        s.fake.on("pacman -Qu", FakeRunner::stdout(0, "linux 6.1-1 -> 6.2-1 [ignored]\n"));
+        op.verify(&s.sys).unwrap();
+        let s = Sandbox::new();
+        s.fake.on("pacman -Qu", FakeRunner::stdout(0, "foot 1.0-1 -> 1.1-1\n"));
+        assert!(op.verify(&s.sys).is_err());
+    }
+
     use super::*;
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;

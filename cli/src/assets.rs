@@ -126,27 +126,39 @@ pub fn read_fonts(sys: &Sys) -> Result<IndexMap<String, FontMeta>> {
     serde_json::from_value(v).with_context(|| format!("{} is not a font manifest", sys.show(&loc)))
 }
 
+/// The font families no installed font provides, with what to install;
+/// `None` when there is no fontconfig to ask.
+///
 /// Fonts are installed as packages, not fetched. What this checks is the
 /// thing that actually breaks a look: whether fontconfig can see the family
 /// a look names, rather than whether a package is recorded as present.
-/// Logs what it finds; `false` when a family is missing.
-pub fn check_fonts(sys: &Sys) -> Result<bool> {
+pub fn missing_fonts(sys: &Sys) -> Result<Option<Vec<(String, FontMeta)>>> {
     if !sys.run.has("fc-list") {
-        tracing::warn!("fontconfig is not installed; cannot tell whether the looks' fonts are available");
-        return Ok(true);
+        return Ok(None);
     }
-    let mut ok = true;
+    let mut out = Vec::new();
     for (family, f) in read_fonts(sys)? {
         let found = sys.run.run(&Cmd::new("fc-list").args(["-q", &family])).is_ok_and(|o| o.ok());
         if !found {
-            tracing::warn!("font {family} is missing; install {} ({})", f.package, f.source);
-            ok = false;
+            out.push((family, f));
         }
     }
-    if ok {
+    Ok(Some(out))
+}
+
+/// [`missing_fonts`], logged; `false` when a family is missing.
+pub fn check_fonts(sys: &Sys) -> Result<bool> {
+    let Some(missing) = missing_fonts(sys)? else {
+        tracing::warn!("fontconfig is not installed; cannot tell whether the looks' fonts are available");
+        return Ok(true);
+    };
+    for (family, f) in &missing {
+        tracing::warn!("font {family} is missing; install {} ({})", f.package, f.source);
+    }
+    if missing.is_empty() {
         tracing::info!("fonts: every family the looks name is installed");
     }
-    Ok(ok)
+    Ok(missing.is_empty())
 }
 
 #[cfg(test)]

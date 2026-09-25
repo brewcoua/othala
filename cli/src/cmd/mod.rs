@@ -3,14 +3,20 @@
 //! themselves.
 
 pub mod assets;
+pub mod bootstrap;
 pub mod diff;
+pub mod doctor;
 pub mod link;
 pub mod look;
 pub mod meta;
+pub mod repo;
+pub mod selfupdate;
 pub mod shell;
+pub mod steps;
 pub mod sync;
 pub mod system;
 pub mod txn;
+pub mod update;
 
 use std::process::ExitCode;
 
@@ -20,8 +26,15 @@ use crate::cli::{Cli, Command};
 use crate::context::Ctx;
 
 pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
+    if cli.command.needs_compatible_repo() {
+        crate::compat::require(&ctx.sys)?;
+    }
     match cli.command {
         Command::Root => meta::root(ctx),
+        Command::Update => update::update(ctx),
+        Command::Bootstrap { look, shell, from, only } => {
+            bootstrap::bootstrap(ctx, &bootstrap::Options { look, shell, from, only })
+        }
         Command::Cd => meta::cd(),
         Command::Completions { shell } => meta::completions(shell),
         Command::Link { packages } => link::link(ctx, packages),
@@ -34,7 +47,9 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Look { cmd } => look::run(ctx, cmd),
         Command::Emit { app, stdout } => look::emit(ctx, &app, stdout),
         Command::Diff { json } => diff::diff(ctx, json),
-        Command::SelfCmd(c) => meta::self_cmd(&c),
+        Command::Doctor { json } => doctor::doctor(ctx, json),
+        Command::Repo(c) => repo::run(ctx, c),
+        Command::SelfCmd(c) => meta::self_cmd(ctx, &c),
         Command::Txn(c) => txn::run(ctx, c),
         Command::History { json } => txn::list(ctx, json),
     }

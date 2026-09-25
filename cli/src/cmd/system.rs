@@ -24,7 +24,8 @@ pub fn system(ctx: &Ctx) -> Result<ExitCode> {
         if f.current {
             tracing::info!("/{} is current", f.rel);
         } else if f.differs {
-            tracing::warn!("/{} differs from the repository, backing it up to {}", f.rel, sys.show(&f.op.backup));
+            let verb = if ctx.dry_run { "would back it up" } else { "backing it up" };
+            tracing::warn!("/{} differs from the repository, {verb} to {}", f.rel, sys.show(&f.op.backup));
             changed += 1;
         }
     }
@@ -58,7 +59,7 @@ fn units(ctx: &Ctx) {
             continue;
         }
         let mut txn = ctx.txn("system");
-        txn.push(EnableUnit { unit: (*unit).to_owned() });
+        txn.push(EnableUnit::system(unit));
         if let Err(e) = txn.run() {
             tracing::debug!("{e:#}");
             tracing::warn!("could not enable {unit}; enable it before rebooting");

@@ -176,6 +176,12 @@ pub fn relative(from: &Path, to: &Path) -> PathBuf {
     out
 }
 
+/// Whether `loc` is a symlink that resolves into the checkout: one of ours.
+pub fn is_repo_link(sys: &Sys, loc: &Loc) -> Result<bool> {
+    let Some(contents) = sys.fs.read_link(loc)? else { return Ok(false) };
+    Ok(resolve(&normalize(&sys.fs.abs(loc)), &contents).starts_with(normalize(&sys.paths.root)))
+}
+
 /// Where a link at `link` (absolute) with `contents` points, lexically.
 pub fn resolve(link: &Path, contents: &Path) -> PathBuf {
     normalize(&link.parent().unwrap_or(link).join(contents))

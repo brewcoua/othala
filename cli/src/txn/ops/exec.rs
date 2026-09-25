@@ -43,6 +43,12 @@ impl Argv {
     }
 
     #[must_use]
+    pub fn arg(mut self, a: impl Into<String>) -> Self {
+        self.args.push(a.into());
+        self
+    }
+
+    #[must_use]
     pub fn cwd(mut self, d: impl Into<PathBuf>) -> Self {
         self.cwd = Some(d.into());
         self
@@ -80,6 +86,9 @@ pub struct Exec {
     /// Show its output: long work the user wants to follow.
     #[serde(default)]
     pub visible: bool,
+    /// On the terminal, input included: a build that asks for sudo.
+    #[serde(default)]
+    pub tty: bool,
 }
 
 impl Exec {
@@ -87,16 +96,21 @@ impl Exec {
     /// Output is thrown away rather than captured, since a daemon that
     /// forks (`setsid -f`) would hold a capture pipe open forever.
     pub fn hook(what: impl Into<String>, argv: Argv, may_fail: bool) -> Self {
-        Self { what: what.into(), argv, may_fail, timeout: Some(30), visible: false }
+        Self { what: what.into(), argv, may_fail, timeout: Some(30), visible: false, tty: false }
     }
 
     /// Long work with its output shown: plugin installs.
     pub fn visible(what: impl Into<String>, argv: Argv) -> Self {
-        Self { what: what.into(), argv, may_fail: false, timeout: None, visible: true }
+        Self { what: what.into(), argv, may_fail: false, timeout: None, visible: true, tty: false }
+    }
+
+    /// Long work on the terminal, which may ask questions: `makepkg -si`.
+    pub fn interactive(what: impl Into<String>, argv: Argv) -> Self {
+        Self { tty: true, ..Self::visible(what, argv) }
     }
 
     fn cmd(&self) -> Cmd {
-        let mut c = self.argv.cmd().stdin(Stdin::Null);
+        let mut c = self.argv.cmd().stdin(if self.tty { Stdin::Inherit } else { Stdin::Null });
         c = c.output(if self.visible { Output::Inherit } else { Output::Null });
         if let Some(t) = self.timeout {
             c = c.timeout(Duration::from_secs(t));

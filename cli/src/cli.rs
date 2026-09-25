@@ -7,6 +7,7 @@
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use clap_complete::Shell;
+use serde::{Deserialize, Serialize};
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -98,6 +99,25 @@ pub enum Command {
         #[command(subcommand)]
         cmd: Option<ShellCmd>,
     },
+    /// Take this machine from an installed othala to a working desktop.
+    /// Run again, it resumes where the last run stopped.
+    Bootstrap {
+        /// The look to apply (default: local.toml's, or a choice).
+        #[arg(long, env = "OTHALA_LOOK")]
+        look: Option<LookName>,
+        /// The shell backend (default: the active one, or astral).
+        #[arg(long, env = "OTHALA_SHELL_BACKEND")]
+        shell: Option<BackendName>,
+        /// Run from this step on.
+        #[arg(long, value_enum, conflicts_with = "only")]
+        from: Option<BootstrapStep>,
+        /// Run only this step.
+        #[arg(long, value_enum)]
+        only: Option<BootstrapStep>,
+    },
+    /// The maintenance loop: othala itself, the checkout, packages, links,
+    /// the look, system files, then doctor.
+    Update,
     /// Copy the root-owned files under system/ into /etc and enable the
     /// system units.
     System,
@@ -125,6 +145,15 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Check the machine against the checkout; change nothing. Fails on a
+    /// problem; warnings do not count.
+    Doctor {
+        #[arg(long)]
+        json: bool,
+    },
+    /// The checkout: fetch and fast-forward it, or say where it stands.
+    #[command(subcommand)]
+    Repo(RepoCmd),
     /// The othala binary itself.
     #[command(name = "self", subcommand)]
     SelfCmd(SelfCmd),
@@ -215,6 +244,70 @@ pub enum ShellCmd {
 pub enum SelfCmd {
     /// Print the version.
     Version,
+    /// Install the latest signed release over this binary.
+    Update {
+        /// Only say whether a newer release exists.
+        #[arg(long)]
+        check: bool,
+        /// Install this version instead of the latest, even an older one.
+        #[arg(long, value_name = "X.Y.Z")]
+        to: Option<String>,
+        /// With --check: print JSON.
+        #[arg(long, requires = "check")]
+        json: bool,
+    },
+}
+
+/// A step of `othala bootstrap`, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BootstrapStep {
+    /// git and base-devel.
+    Base,
+    /// paru, unless an AUR helper is installed.
+    Helper,
+    /// Clone or update the checkout.
+    Checkout,
+    Packages,
+    Assets,
+    Links,
+    Plugins,
+    /// The look catalogue.
+    Index,
+    Look,
+    Shell,
+    System,
+    /// The user units the desktop needs.
+    Services,
+    LoginShell,
+}
+
+impl BootstrapStep {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Base => "base",
+            Self::Helper => "helper",
+            Self::Checkout => "checkout",
+            Self::Packages => "packages",
+            Self::Assets => "assets",
+            Self::Links => "links",
+            Self::Plugins => "plugins",
+            Self::Index => "index",
+            Self::Look => "look",
+            Self::Shell => "shell",
+            Self::System => "system",
+            Self::Services => "services",
+            Self::LoginShell => "login-shell",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Subcommand)]
+pub enum RepoCmd {
+    /// Fetch, then fast-forward the checkout; never merges.
+    Pull,
+    /// HEAD, its upstream, uncommitted changes and compatibility.
+    Status,
 }
 
 #[derive(Debug, Subcommand)]
@@ -241,6 +334,26 @@ impl Command {
         matches!(
             self,
             Self::Root | Self::Cd | Self::Completions { .. } | Self::SelfCmd(SelfCmd::Version) | Self::Snapshot { .. }
+        )
+    }
+
+    /// Commands that read the checkout's data, and so need a checkout this
+    /// binary understands (`othala.toml`). The others either do not read it,
+    /// report on it, or are how to fix it.
+    pub fn needs_compatible_repo(&self) -> bool {
+        !matches!(
+            self,
+            Self::Root
+                | Self::Cd
+                | Self::Completions { .. }
+                | Self::Snapshot { .. }
+                | Self::Repo(_)
+                | Self::Bootstrap { .. }
+                | Self::Update
+                | Self::Doctor { .. }
+                | Self::SelfCmd(_)
+                | Self::Txn(_)
+                | Self::History { .. }
         )
     }
 }
