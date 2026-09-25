@@ -130,7 +130,7 @@ three units that make a snapshot appear in the boot menu and expire on its own:
 | `/etc/snapper/configs/root` | how much history is kept: `NUMBER_LIMIT="5-10"` plus 3 hourly, 7 daily and 3 weekly |
 | `/etc/conf.d/snapper` | which snapper configs the timers act on — `root`, and only `root` |
 | `/etc/snap-pac.ini` | which packages make a pacman transaction important enough for its own retention pool |
-| `/etc/pacman.d/hooks/90-grub-mkconfig.hook` | regenerate `grub.cfg` whenever a kernel changes, so a new kernel actually appears in the menu |
+| `/etc/pacman.d/hooks/95-grub-mkconfig.hook` | regenerate `grub.cfg` whenever a kernel changes, so a new kernel actually appears in the menu |
 
 | Unit | Without it |
 |---|---|

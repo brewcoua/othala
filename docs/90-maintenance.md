@@ -299,7 +299,7 @@ means snapshots accumulate unbounded. Both are inconvenient rather than broken, 
 fixes both.
 
 **The boot check is mostly about `grub.cfg` being stale.** `grub.cfg` is generated, so a kernel
-newer than it means the `90-grub-mkconfig` pacman hook did not run and the boot menu does not list
+newer than it means the `95-grub-mkconfig` pacman hook did not run and the boot menu does not list
 the kernel that is actually installed — which you discover at the next boot, not now. That is
 reported as a problem, and `sudo grub-mkconfig -o /boot/grub/grub.cfg` fixes it. Everything else in
 that check is a warning, because a machine that is not on btrfs, or has no snapper config yet, is

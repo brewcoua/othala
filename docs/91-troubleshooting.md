@@ -49,7 +49,7 @@ sudo grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
 The thing that should have done it automatically is
-`system/etc/pacman.d/hooks/90-grub-mkconfig.hook`, which fires on install or removal of `linux` and
+`system/etc/pacman.d/hooks/95-grub-mkconfig.hook`, which fires on install or removal of `linux` and
 `linux-lts`. If it is missing from `/etc/pacman.d/hooks/`, run `othala system`. The hook is othala's
 own file and is in no package's `backup=()`, so it never produces a `.pacnew` and never needs
 merging.
@@ -556,9 +556,17 @@ started first — usually a desktop keyring.
 
 ### `sudo something` cannot find `something`
 
-`sudo` is a shell function that preserves `PATH`, because the default `secure_path` drops
-`~/.local/bin`. A shell function is not visible to anything but an interactive zsh, so this works in
-a terminal and fails in a script. In a script, use the full path.
+`sudo` is a shell function that looks the command up in your `PATH`, because the default
+`secure_path` drops `~/.local/bin` ([`21-shell-env.md`](21-shell-env.md)). Two cases miss it:
+
+- **Options before the command**, as in `sudo -u alice tool`. The function passes those through
+  untouched rather than guess which argument is the command. Spell the path out.
+- **Scripts.** A shell function is not visible to anything but an interactive zsh, so this works in
+  a terminal and fails in a script. In a script, use the full path.
+
+The command itself is the only thing looked up. Whatever it runs in turn resolves against root's
+`secure_path`, so a tool under `$HOME` that calls another tool under `$HOME` still needs the full
+path for the second one.
 
 ## Static checks
 

@@ -396,7 +396,7 @@ regenerates. Anything set by hand here is scaffolding for this one boot.
 
 A new kernel does not appear in the menu on its own: `grub.cfg` is generated, and pacman only
 writes `/boot/vmlinuz-linux`. othala tracks
-`/etc/pacman.d/hooks/90-grub-mkconfig.hook` for that, which re-runs `grub-mkconfig` after any
+`/etc/pacman.d/hooks/95-grub-mkconfig.hook` for that, which re-runs `grub-mkconfig` after any
 transaction that touches a kernel — installed by section 14, so until then a kernel update needs
 `grub-mkconfig -o /boot/grub/grub.cfg` by hand.
 

@@ -63,6 +63,9 @@ implemented
   update               pull, upgrade, sync, link, reapply the look, install
                        system files, then doctor. The maintenance loop.
   doctor               verify the checkout, dependencies and links.
+  root                 print the checkout's path.
+  cd                   cd into the checkout. A shell function in zsh
+                       (40-alias.zsh); elsewhere, cd "$(othala root)".
   help                 this text.
 
 looks
@@ -179,6 +182,10 @@ main() {
     snapshot) cmd_snapshot "${args[@]}" ;;
     update) cmd_update ;;
     doctor) cmd_doctor ;;
+    root) printf '%s\n' "$OTHALA_ROOT" ;;
+    # Only reached when the zsh function in 40-alias.zsh is not loaded: a
+    # program cannot change the directory of the shell that started it.
+    cd) die "othala cd changes directory through a zsh function this shell does not have; use cd \"\$(othala root)\"" ;;
     help) usage ;;
     diff) not_implemented "$cmd" ;;
     *)

@@ -58,7 +58,7 @@ snapshot_create_post() {
 
 cmd_snapshot() {
     if [ "$#" -eq 0 ]; then
-        die "othala snapshot needs a command: othala snapshot pacman -Syu"
+        die "othala snapshot needs a command: othala snapshot make install"
     fi
     require_cmd snapper
     resolve_sudo
