@@ -32,7 +32,11 @@ targets() {
     } 2>/dev/null || true
 }
 
+# The repository's own markdown, new files included: not whatever lies in
+# ignored directories, such as the toolchain docs in CI's .cache/.
 while IFS= read -r file; do
+    # Listed by the index but deleted in the tree.
+    [ -f "$file" ] || continue
     dir="$(dirname "$file")"
     while IFS= read -r target; do
         [ -n "$target" ] || continue
@@ -50,7 +54,7 @@ while IFS= read -r file; do
             failures=$((failures + 1))
         fi
     done < <(targets "$file")
-done < <(find . -name '*.md' -not -path './.git/*' -type f | sort)
+done < <(git ls-files --cached --others --exclude-standard -- '*.md' | sort -u)
 
 if [ "$failures" -gt 0 ]; then
     log_error "$failures dead link(s)"
