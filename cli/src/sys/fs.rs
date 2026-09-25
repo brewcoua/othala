@@ -43,6 +43,14 @@ pub struct Meta {
     pub mode: u32,
     pub len: u64,
     pub uid: u32,
+    pub mtime: Mtime,
+}
+
+/// A modification time, to the nanosecond, as `stat` reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Mtime {
+    pub secs: i64,
+    pub nanos: i64,
 }
 
 impl Meta {
@@ -57,8 +65,76 @@ impl Meta {
         } else {
             Kind::Other
         };
-        Self { kind, mode: m.mode() & 0o7777, len: m.len(), uid: m.uid() }
+        Self {
+            kind,
+            mode: m.mode() & 0o7777,
+            len: m.len(),
+            uid: m.uid(),
+            mtime: Mtime { secs: m.mtime(), nanos: m.mtime_nsec() },
+        }
     }
+
+    fn from_std(m: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt as _;
+        let ft = m.file_type();
+        let kind = if ft.is_symlink() {
+            Kind::Symlink
+        } else if ft.is_dir() {
+            Kind::Dir
+        } else if ft.is_file() {
+            Kind::File
+        } else {
+            Kind::Other
+        };
+        Self {
+            kind,
+            mode: m.mode() & 0o7777,
+            len: m.len(),
+            uid: m.uid(),
+            mtime: Mtime { secs: m.mtime(), nanos: m.mtime_nsec() },
+        }
+    }
+}
+
+/// Outside the roots, read-only: a file named on the command line (`look
+/// wallpaper ~/Pictures/x.jpg`), resolved through every symlink. `None` when
+/// it does not exist.
+pub fn ambient_file(path: &Path) -> Result<Option<(PathBuf, Meta)>> {
+    let canon = match std::fs::canonicalize(path) {
+        Ok(p) => p,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e).with_context(|| format!("resolving {}", path.display())),
+    };
+    let m = std::fs::metadata(&canon).with_context(|| format!("inspecting {}", canon.display()))?;
+    Ok(Some((canon, Meta::from_std(&m))))
+}
+
+/// Outside the roots, read-only: the Unix sockets directly in `dir` whose
+/// names start with `prefix`, sorted. Applications listen on these (tmux,
+/// Neovim); a missing or unreadable directory has none.
+pub fn ambient_sockets(dir: &Path, prefix: &str) -> Vec<PathBuf> {
+    use std::os::unix::fs::FileTypeExt as _;
+    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<PathBuf> = rd
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with(prefix)))
+        .filter(|e| std::fs::metadata(e.path()).is_ok_and(|m| m.file_type().is_socket()))
+        .map(|e| e.path())
+        .collect();
+    out.sort();
+    out
+}
+
+/// Outside the roots: the subdirectories of `dir`, sorted.
+pub fn ambient_subdirs(dir: &Path) -> Vec<PathBuf> {
+    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<PathBuf> = rd
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| std::fs::metadata(p).is_ok_and(|m| m.is_dir()))
+        .collect();
+    out.sort();
+    out
 }
 
 pub type Digest256 = [u8; 32];
@@ -164,20 +240,30 @@ impl Fs {
         Ok(d)
     }
 
+    /// The root's handle for reading: `None` when a root created on first
+    /// write does not exist yet, so looking never creates anything.
+    fn reader(&self, root: Root) -> Result<Option<Arc<Dir>>> {
+        let cached = self.dirs.lock().unwrap_or_else(PoisonError::into_inner).contains_key(&root);
+        if !cached && matches!(policy(root), Open::Create(_)) && !self.root_path(root).exists() {
+            return Ok(None);
+        }
+        self.dir(root).map(Some)
+    }
+
     fn ctx(&self, what: &str, loc: &Loc) -> String {
         format!("{what} {}", self.abs(loc).display())
     }
 
     /// Metadata without following a final symlink. `None` when absent.
     pub fn lstat(&self, loc: &Loc) -> Result<Option<Meta>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         let r = if loc.is_root() { d.dir_metadata() } else { d.symlink_metadata(loc.rel()) };
         absent_ok(r.map(|m| Meta::from_cap(&m))).with_context(|| self.ctx("inspecting", loc))
     }
 
     /// Metadata, following symlinks as long as they stay under the root.
     pub fn stat(&self, loc: &Loc) -> Result<Option<Meta>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         absent_ok(d.metadata(loc.rel()).map(|m| Meta::from_cap(&m))).with_context(|| self.ctx("inspecting", loc))
     }
 
@@ -187,7 +273,7 @@ impl Fs {
 
     /// A file's bytes. `None` when absent.
     pub fn read(&self, loc: &Loc) -> Result<Option<Vec<u8>>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         absent_ok(d.read(loc.rel())).with_context(|| self.ctx("reading", loc))
     }
 
@@ -200,7 +286,7 @@ impl Fs {
 
     /// A file's bytes, refusing more than `cap` of them.
     pub fn read_capped(&self, loc: &Loc, cap: u64) -> Result<Option<Vec<u8>>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         let Some(f) = absent_ok(d.open(loc.rel())).with_context(|| self.ctx("opening", loc))? else {
             return Ok(None);
         };
@@ -218,13 +304,13 @@ impl Fs {
             Some(m) if m.kind == Kind::Symlink => {}
             _ => return Ok(None),
         }
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         d.read_link_contents(loc.rel()).map(Some).with_context(|| self.ctx("reading link", loc))
     }
 
     /// The names in a directory, sorted. Empty when it does not exist.
     pub fn list(&self, loc: &Loc) -> Result<Vec<String>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(Vec::new()) };
         let Some(rd) = absent_ok(d.read_dir(loc.rel())).with_context(|| self.ctx("listing", loc))? else {
             return Ok(Vec::new());
         };
@@ -263,7 +349,7 @@ impl Fs {
     }
 
     pub fn sha256(&self, loc: &Loc) -> Result<Option<Digest256>> {
-        let d = self.dir(loc.root())?;
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
         let Some(f) = absent_ok(d.open(loc.rel())).with_context(|| self.ctx("opening", loc))? else {
             return Ok(None);
         };

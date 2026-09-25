@@ -1,0 +1,7 @@
+# fuzzel's colours, font and size. fuzzel reads it at every launch, so there
+# is nothing to reload. The prompt carries no trailing space: fuzzel trims
+# it, and the gap to the input comes from inner-pad.
+
+[[output]]
+path = "{{ paths.config_home }}/fuzzel/fuzzel.ini"
+template = "fuzzel.ini.j2"

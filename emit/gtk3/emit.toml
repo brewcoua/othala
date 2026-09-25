@@ -1,0 +1,13 @@
+# GTK 3: Adwaita recoloured through @define-color, the look's icons and
+# font, and the dark preference.
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-3.0/settings.ini"
+template = "settings.ini.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-3.0/gtk.css"
+template = "gtk.css.j2"
+
+[[reload]]
+hook = "gsettings"

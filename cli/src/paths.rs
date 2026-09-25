@@ -23,6 +23,40 @@ pub struct Paths {
     pub cache: PathBuf,
     /// Where install.sh and `self update` put the binary.
     pub bin_dir: PathBuf,
+    /// `$XDG_CONFIG_HOME`: where emitters write the files applications own.
+    pub config_home: PathBuf,
+    pub session: Session,
+}
+
+/// The running desktop session: where applications keep their sockets, and
+/// whether Hyprland is there to be told about a change.
+#[derive(Clone, Debug, Default)]
+pub struct Session {
+    /// `$XDG_RUNTIME_DIR`, by default `/run/user/<uid>`.
+    pub runtime_dir: PathBuf,
+    /// `$TMUX_TMPDIR`, by default `/tmp`.
+    pub tmux_tmpdir: PathBuf,
+    /// `$TMPDIR`, by default `/tmp`.
+    pub tmpdir: PathBuf,
+    /// `HYPRLAND_INSTANCE_SIGNATURE` is set.
+    pub hyprland: bool,
+    pub uid: u32,
+    pub user: String,
+}
+
+impl Session {
+    fn from_env() -> Self {
+        let uid = rustix::process::getuid().as_raw();
+        let dir = |var: &str, default: PathBuf| var_os_abs(var).unwrap_or(default);
+        Self {
+            runtime_dir: dir("XDG_RUNTIME_DIR", PathBuf::from(format!("/run/user/{uid}"))),
+            tmux_tmpdir: dir("TMUX_TMPDIR", PathBuf::from("/tmp")),
+            tmpdir: dir("TMPDIR", PathBuf::from("/tmp")),
+            hyprland: var("HYPRLAND_INSTANCE_SIGNATURE").is_some(),
+            user: var("USER").or_else(|| var("LOGNAME")).unwrap_or_default(),
+            uid,
+        }
+    }
 }
 
 impl Paths {
@@ -41,8 +75,11 @@ impl Paths {
         let data = data_home.join("othala");
         let root =
             env::var_os("OTHALA_ROOT").filter(|r| !r.is_empty()).map_or_else(|| data.join("repo"), PathBuf::from);
+        let config_home = xdg("XDG_CONFIG_HOME", ".config");
         Ok(Self {
-            config: xdg("XDG_CONFIG_HOME", ".config").join("othala"),
+            config: config_home.join("othala"),
+            config_home,
+            session: Session::from_env(),
             state: xdg("XDG_STATE_HOME", ".local/state").join("othala"),
             cache: xdg("XDG_CACHE_HOME", ".cache").join("othala"),
             bin_dir: home.join(".local/bin"),
@@ -60,6 +97,13 @@ impl Paths {
             data: home.join(".local/share/othala"),
             cache: home.join(".cache/othala"),
             bin_dir: home.join(".local/bin"),
+            config_home: home.join(".config"),
+            session: Session {
+                runtime_dir: home.join(".run"),
+                tmux_tmpdir: home.join(".tmux"),
+                tmpdir: home.join(".tmp"),
+                ..Session::default()
+            },
             root: root.to_path_buf(),
             home: home.to_path_buf(),
         }
@@ -111,6 +155,10 @@ pub fn var(name: &str) -> Option<String> {
 /// Whether a flag-like variable is set to something other than `0`/`false`.
 pub fn flag(name: &str) -> bool {
     var(name).is_some_and(|v| v != "0" && !v.eq_ignore_ascii_case("false"))
+}
+
+fn var_os_abs(name: &str) -> Option<PathBuf> {
+    env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
 fn absolute(p: &Path) -> Result<PathBuf> {

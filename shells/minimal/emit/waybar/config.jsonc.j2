@@ -1,0 +1,14 @@
+{% set bottom = layout.bar == "bottom" -%}
+{{ header("//") }}
+
+{
+  "include": ["{{ paths.config_home }}/waybar/modules.jsonc"],
+  "layer": "top",
+  "position": "{{ "bottom" if bottom else "top" }}",
+  "height": {{ 30 if layout.density|default("") == "compact" else 36 }},
+  "spacing": {{ shape.gap }},
+  "margin-top": {{ 0 if bottom else shape.gap }},
+  "margin-bottom": {{ shape.gap if bottom else 0 }},
+  "margin-left": {{ shape.gap * 2 }},
+  "margin-right": {{ shape.gap * 2 }}
+}

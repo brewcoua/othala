@@ -1,0 +1,22 @@
+{{ header("#") }}
+
+set -g status-style "fg={{ c.on_surface_dim }},bg={{ c.surface }}"
+set -g status-left-style "fg={{ c.on_primary }},bg={{ c.primary }},bold"
+set -g status-right-style "fg={{ c.on_surface_dim }},bg={{ c.surface }}"
+
+set -g window-status-style "fg={{ c.on_surface_dim }},bg={{ c.surface }}"
+set -g window-status-current-style "fg={{ c.primary }},bg={{ c.surface_alt }},bold"
+set -g window-status-activity-style "fg={{ c.accent }},bg={{ c.surface }}"
+set -g window-status-bell-style "fg={{ c.error }},bg={{ c.surface }},bold"
+
+set -g pane-border-style "fg={{ c.border }}"
+set -g pane-active-border-style "fg={{ c.border_active }}"
+set -g pane-border-indicators colour
+
+set -g message-style "fg={{ c.on_surface }},bg={{ c.overlay }}"
+set -g message-command-style "fg={{ c.on_surface }},bg={{ c.overlay }}"
+set -g mode-style "fg={{ c.on_primary }},bg={{ c.primary }}"
+
+set -g display-panes-colour "{{ c.on_surface_dim }}"
+set -g display-panes-active-colour "{{ c.primary }}"
+set -g clock-mode-colour "{{ c.primary }}"

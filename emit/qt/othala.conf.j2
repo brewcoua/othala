@@ -1,0 +1,12 @@
+{{ header("#") }}
+{# Qt wants #aarrggbb, and the palette is positional: twenty roles in
+   QPalette::ColorRole order (WindowText, Button, Light, Midlight, Dark, Mid,
+   Text, BrightText, ButtonText, Base, Window, Shadow, Highlight,
+   HighlightedText, Link, LinkVisited, AlternateBase, NoRole, ToolTipBase,
+   ToolTipText); the reader trusts the order rather than any name. No
+   spaces after the commas: QSettings keeps whatever surrounds them. #}
+
+[ColorScheme]
+active_colors=#ff{{ c.on_surface|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.overlay|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.border|hex }},#ff{{ c.on_surface|hex }},#ff{{ c.ansi15|hex }},#ff{{ c.on_surface|hex }},#ff{{ c.base|hex }},#ff{{ c.surface|hex }},#ff{{ c.base|hex }},#ff{{ c.primary|hex }},#ff{{ c.on_primary|hex }},#ff{{ c.primary|hex }},#ff{{ c.accent|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.overlay|hex }},#ff{{ c.on_surface|hex }}
+inactive_colors=#ff{{ c.on_surface|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.overlay|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.border|hex }},#ff{{ c.on_surface|hex }},#ff{{ c.ansi15|hex }},#ff{{ c.on_surface|hex }},#ff{{ c.base|hex }},#ff{{ c.surface|hex }},#ff{{ c.base|hex }},#ff{{ c.overlay|hex }},#ff{{ c.on_surface|hex }},#ff{{ c.primary|hex }},#ff{{ c.accent|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.overlay|hex }},#ff{{ c.on_surface|hex }}
+disabled_colors=#ff{{ c.on_surface_dim|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.overlay|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.border|hex }},#ff{{ c.on_surface_dim|hex }},#ff{{ c.ansi15|hex }},#ff{{ c.on_surface_dim|hex }},#ff{{ c.surface|hex }},#ff{{ c.surface|hex }},#ff{{ c.base|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.on_surface_dim|hex }},#ff{{ c.on_surface_dim|hex }},#ff{{ c.on_surface_dim|hex }},#ff{{ c.surface_alt|hex }},#ff{{ c.base|hex }},#ff{{ c.overlay|hex }},#ff{{ c.on_surface_dim|hex }}

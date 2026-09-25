@@ -8,7 +8,9 @@
 use clap::{Args, Parser, Subcommand};
 use clap_complete::Shell;
 
-use crate::names::PackageName;
+use std::path::PathBuf;
+
+use crate::names::{EmitterName, LookName, PackageName};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -77,7 +79,20 @@ pub enum Command {
         #[arg(long, conflicts_with = "packages")]
         all: bool,
     },
-    /// What othala would change, without changing it (links, for now).
+    /// Looks: list, apply and tweak them (default: show).
+    Look {
+        #[command(subcommand)]
+        cmd: Option<LookCmd>,
+    },
+    /// Render one emitter against the active look.
+    Emit {
+        app: EmitterName,
+        /// Print what it would write, and write nothing.
+        #[arg(long)]
+        stdout: bool,
+    },
+    /// What othala would change, without changing it: links and the look's
+    /// generated files.
     Diff {
         #[arg(long)]
         json: bool,
@@ -93,6 +108,44 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum LookCmd {
+    /// Every look; the active one is starred.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// The active look, resolved.
+    Show {
+        /// The state file as written.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Apply a look.
+    Use { name: LookName },
+    /// Apply the active look again, keeping a wallpaper set with `look wallpaper`.
+    Reapply,
+    /// Apply the active look with another wallpaper.
+    Wallpaper { path: PathBuf },
+    /// Set overrides in local.toml, then reapply: `look set shape.radius 4`.
+    Set {
+        #[arg(required = true, num_args = 1.., allow_hyphen_values = true, value_name = "KEY VALUE")]
+        pairs: Vec<String>,
+    },
+    /// Remove overrides from local.toml, then reapply.
+    Unset {
+        #[arg(required_unless_present = "all")]
+        keys: Vec<String>,
+        /// Every override.
+        #[arg(long, conflicts_with = "keys")]
+        all: bool,
+    },
+    /// Rebuild the switcher catalogue, looks.json.
+    Index,
+    /// Check that looks, schemes and the wallpaper manifest agree.
+    Check,
 }
 
 #[derive(Debug, Subcommand)]

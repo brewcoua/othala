@@ -1,0 +1,20 @@
+# qt5ct and qt6ct: Fusion with the look's palette and icons. Qt cannot take
+# a palette into a running process; applications pick it up at next start.
+
+[[output]]
+path = "{{ paths.config_home }}/qt5ct/qt5ct.conf"
+template = "qt.conf.j2"
+vars = { tool = "qt5ct" }
+
+[[output]]
+path = "{{ paths.config_home }}/qt5ct/colors/othala.conf"
+template = "othala.conf.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/qt6ct/qt6ct.conf"
+template = "qt.conf.j2"
+vars = { tool = "qt6ct" }
+
+[[output]]
+path = "{{ paths.config_home }}/qt6ct/colors/othala.conf"
+template = "othala.conf.j2"

@@ -162,6 +162,7 @@ ops_enum! {
     Symlink(ops::fs::Symlink),
     Remove(ops::fs::Remove),
     Move(ops::fs::Move),
+    Reload(ops::reload::Reload),
     #[cfg(test)]
     Fault(ops::fault::Fault),
 }

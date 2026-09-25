@@ -1,0 +1,16 @@
+# waybar's placement and style, for the minimal backend. The bar floats in
+# the same gap Hyprland puts between windows, and is as tall as the look is
+# dense. waybar rereads both files on SIGUSR2.
+
+[[output]]
+path = "{{ paths.config_home }}/waybar/config.jsonc"
+template = "config.jsonc.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/waybar/style.css"
+template = "style.css.j2"
+
+[[reload]]
+hook = "signal"
+process = "waybar"
+signal = "USR2"

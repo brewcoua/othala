@@ -1,0 +1,155 @@
+//! The switcher catalogue, `~/.local/state/othala/looks.json` (SPECS.md
+//! §4.6): every look resolved as though it had been applied, every scheme's
+//! colours, every wallpaper on this machine, and the overrides in force.
+//!
+//! It exists because the shell may not run the look engine. Resolving a look
+//! means reading the repository and possibly running matugen, which is the
+//! CLI's job, so the CLI resolves all of them once into a file the shell
+//! watches the way it watches look.json. Hovering a card is then a binding,
+//! not a subprocess.
+
+use std::collections::BTreeMap;
+
+use anyhow::Result;
+use serde_json::{Value, json};
+
+use super::resolve::{now_utc, resolve};
+use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
+use super::{thumbs, wallpaper_file};
+use crate::sys::{Loc, Root, Sys};
+use crate::txn::ops::fs::WriteFile;
+
+/// The catalogue, and the cache writes (thumbnails, matugen) it relies on.
+pub struct Index {
+    pub file: WriteFile,
+    pub cache: Vec<WriteFile>,
+}
+
+/// Thumbnails asked for more than once are made once.
+#[derive(Default)]
+struct Thumbs(BTreeMap<String, Option<String>>, Vec<WriteFile>);
+
+impl Thumbs {
+    fn get(&mut self, sys: &Sys, id: &str, src: &Loc) -> Option<String> {
+        if let Some(t) = self.0.get(id) {
+            return t.clone();
+        }
+        let t = thumbs::plan(sys, id, src).map(|(path, write)| {
+            self.1.extend(write);
+            path
+        });
+        self.0.insert(id.to_owned(), t.clone());
+        t
+    }
+}
+
+/// Resolve everything. A look that does not resolve is listed as broken
+/// rather than failing the build: one unusable look must not cost the
+/// switcher the others.
+pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
+    let mut thumbs = Thumbs::default();
+    let mut cache: Vec<WriteFile> = Vec::new();
+    let mut looks = Vec::new();
+    let mut broken = Vec::new();
+
+    for name in names(sys)? {
+        match resolve(sys, &name, None, overrides) {
+            Ok(r) => {
+                cache.extend(r.cache);
+                let thumb = r.state.wallpaper.path.as_deref().and_then(|p| {
+                    let loc = sys.fs.locate(std::path::Path::new(p))?;
+                    let id = r.state.wallpaper.id.as_deref()?;
+                    thumbs.get(sys, id, &loc)
+                });
+                let mut v = serde_json::to_value(&r.state)?;
+                if let Value::Object(m) = &mut v {
+                    m.shift_remove("applied_at");
+                    if let Some(Value::Object(w)) = m.get_mut("wallpaper") {
+                        w.insert("thumb".into(), thumb.map_or(Value::Null, Value::String));
+                    }
+                }
+                looks.push(v);
+            }
+            Err(e) => {
+                let err = e.to_string();
+                tracing::warn!("look {name} is not usable: {err}");
+                broken.push(json!({ "look": name, "error": err }));
+            }
+        }
+    }
+
+    let mut schemes = Vec::new();
+    for name in scheme_names(sys)? {
+        let resolved =
+            read_scheme(sys, &scheme_loc(&name)).and_then(|s| Ok((s.variant().to_owned(), scheme::colors(&s)?)));
+        if let Ok((variant, colors)) = resolved {
+            schemes.push(json!({ "scheme": name, "variant": variant, "colors": colors }));
+        } else {
+            tracing::warn!("scheme {name} does not resolve; leaving it out of the catalogue");
+        }
+    }
+
+    // Only wallpapers on this machine: the switcher offers nothing it
+    // cannot apply at once (SPECS.md §4.5).
+    let manifest = read_manifest(sys)?;
+    let mut ids: Vec<&String> = manifest.keys().collect();
+    ids.sort();
+    let mut wallpapers = Vec::new();
+    for id in ids {
+        let Some(loc) = wallpaper_file(sys, id)? else { continue };
+        let meta = &manifest[id];
+        let thumb = thumbs.get(sys, id, &loc);
+        wallpapers.push(json!({
+            "id": id,
+            "path": sys.fs.abs(&loc).display().to_string(),
+            "thumb": thumb,
+            "looks": meta.looks,
+            "attribution": meta.attribution,
+        }));
+    }
+
+    let doc = json!({
+        "generated_at": now_utc(),
+        "looks": looks,
+        "schemes": schemes,
+        "wallpapers": wallpapers,
+        "broken": broken,
+        "overrides": overrides,
+    });
+    let mut text = serde_json::to_string_pretty(&doc)?;
+    text.push('\n');
+
+    cache.extend(thumbs.1);
+    let mut seen = std::collections::BTreeSet::new();
+    cache.retain(|w| seen.insert(w.loc.clone()));
+    Ok(Index { file: WriteFile::new(index_loc(), text, 0o644), cache })
+}
+
+/// The catalogue is derived data, rebuilt when anything it derives from is
+/// newer. A stale one offers looks that no longer exist, which the switcher
+/// can only find out by failing to apply one.
+pub fn stale(sys: &Sys) -> Result<bool> {
+    let Some(index) = sys.fs.stat(&index_loc())? else { return Ok(true) };
+    let at = (index.mtime.secs, index.mtime.nanos);
+    let sources = [
+        Loc::new(Root::Repo, "looks")?,
+        Loc::new(Root::Repo, "schemes")?,
+        manifest_loc(),
+        local_toml::loc(),
+        Loc::new(Root::Data, "wallpapers")?,
+    ];
+    for src in sources {
+        let Some(m) = sys.fs.stat(&src)? else { continue };
+        if (m.mtime.secs, m.mtime.nanos) > at {
+            return Ok(true);
+        }
+        if m.kind == crate::sys::Kind::Dir {
+            for (_, m) in sys.fs.walk(&src)? {
+                if (m.mtime.secs, m.mtime.nanos) > at {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}

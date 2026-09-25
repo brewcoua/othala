@@ -1,0 +1,6 @@
+{{ header("#") }}
+
+{{ input.base }}[palettes.othala]
+{% for k, v in colors|items if k is not startingwith("ansi") %}
+{{ k }} = "{{ v }}"
+{% endfor %}

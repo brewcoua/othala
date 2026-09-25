@@ -21,7 +21,7 @@ pub mod proc;
 
 use std::sync::Arc;
 
-pub use fs::{Fs, Kind, Meta};
+pub use fs::{Fs, Kind, Meta, Mtime};
 pub use path::{Loc, Root};
 pub use proc::{Cmd, Runner};
 
