@@ -6,8 +6,8 @@
 #     https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 #
 # It installs one file: the othala binary of the latest release, into
-# ~/.local/bin, after checking that the release was signed by an othala
-# release key. Everything else, the checkout included, is `othala bootstrap`,
+# ~/.local/bin, after checking it against the release's SHA256SUMS and
+# running it once. Everything else, the checkout included, is `othala bootstrap`,
 # which this offers to run at the end. Keep it that way: this is the one piece
 # of othala that runs unverified, so it stays small enough to read in full
 # before trusting it.
@@ -18,12 +18,6 @@
 #   OTHALA_VERSION=v1.2.3   install that release instead of the latest
 #   OTHALA_RELEASES=<url>   the GitLab project releases come from (https)
 set -eu
-
-# The minisign public keys a release may be signed with, separated by
-# spaces: the current key and, during a rotation, the next. The same keys are
-# compiled into the binary (cli/src/selfupdate.rs); `.ci/release-sign.sh init`
-# writes both.
-OTHALA_KEYS="RWSd7UGWXedWiLMpID0V2DCCYPY0NPHkce6PFcE5vTZZ6I7SOi1PhdYv"
 
 OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/brewcoua/othala}"
 ASSET=othala-x86_64-linux-musl
@@ -109,9 +103,6 @@ fetch() {
 
 command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages"
 
-[ -n "$OTHALA_KEYS" ] ||
-    die "this installer has no release key; use the install.sh of a published release"
-
 case "$OTHALA_RELEASES" in
 https://*/*) ;;
 *) die "OTHALA_RELEASES must be an https project URL (got $OTHALA_RELEASES)" ;;
@@ -119,10 +110,10 @@ esac
 
 # --- 2. what the check needs -----------------------------------------------
 
-# git is for bootstrap, which clones the checkout; minisign checks the
-# signature below. curl and sha256sum come with every Arch install.
-info "installing git and minisign"
-with_tty sudo pacman -S --needed git minisign
+# git is for bootstrap, which clones the checkout. curl and sha256sum come
+# with every Arch install.
+info "installing git"
+with_tty sudo pacman -S --needed git
 
 # --- 3. the release --------------------------------------------------------
 
@@ -146,25 +137,12 @@ printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' ||
 info "downloading othala $tag"
 base="$OTHALA_RELEASES/-/releases/$tag/downloads"
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download SHA256SUMS for $tag"
-fetch "$base/SHA256SUMS.minisig" "$tmp/SHA256SUMS.minisig" ||
-    die "$tag has no signature (SHA256SUMS.minisig); an unsigned release is refused"
 fetch "$base/$ASSET" "$tmp/$ASSET" || die "could not download $ASSET for $tag"
 
 # --- 4. the checks ---------------------------------------------------------
 
-# Any one of the keys will do. The trusted comment is signed too, and it
-# names the release, so a signature cannot be replayed onto another one.
-verified=""
-for key in $OTHALA_KEYS; do
-    if comment="$(minisign -V -Q -P "$key" -m "$tmp/SHA256SUMS" -x "$tmp/SHA256SUMS.minisig" 2>/dev/null)"; then
-        verified=1
-        break
-    fi
-done
-[ -n "$verified" ] || die "SHA256SUMS for $tag is not signed by an othala release key"
-[ "$comment" = "othala $tag" ] ||
-    die "the signature is for \"$comment\", not \"othala $tag\""
-
+# SHA256SUMS comes from the same release as the binary, so this catches a
+# corrupted or half-published download, not a tampered release.
 # Exactly the one line for the binary, so nothing else in the file is checked
 # against a file that happens to be lying around.
 grep -E "^[0-9a-f]{64} [ *]$ASSET\$" "$tmp/SHA256SUMS" >"$tmp/sum" || die "SHA256SUMS lists no $ASSET"

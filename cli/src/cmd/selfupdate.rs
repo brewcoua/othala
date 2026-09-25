@@ -27,7 +27,7 @@ pub fn run(ctx: &Ctx, check: bool, version: Option<&str>, json: bool) -> Result<
         return Ok(ExitCode::SUCCESS);
     }
     let exe = crate::sys::proc::current_exe()?;
-    update(ctx, &rel, su::KEYS, &exe, pinned.as_ref())?;
+    update(ctx, &rel, &exe, pinned.as_ref())?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -44,13 +44,7 @@ fn print_check(avail: &Available, json: bool) -> Result<()> {
 }
 
 /// Install the latest release, or `pinned`, over the running binary `exe`.
-pub fn update(
-    ctx: &Ctx,
-    rel: &dyn Releases,
-    keys: &[&str],
-    exe: &Path,
-    pinned: Option<&semver::Version>,
-) -> Result<Outcome> {
+pub fn update(ctx: &Ctx, rel: &dyn Releases, exe: &Path, pinned: Option<&semver::Version>) -> Result<Outcome> {
     let _span = tracing::info_span!("self").entered();
     let sys = &ctx.sys;
     su::check_owner(sys, exe)?;
@@ -72,7 +66,7 @@ pub fn update(
     }
     let _lock = ctx.mutating()?;
     tracing::info!("downloading othala {}", avail.latest);
-    let op = su::stage(sys, rel, keys, &avail).with_context(|| format!("updating to othala {}", avail.latest))?;
+    let op = su::stage(sys, rel, &avail).with_context(|| format!("updating to othala {}", avail.latest))?;
     let mut txn = ctx.txn("self");
     txn.push(op);
     txn.run()?;

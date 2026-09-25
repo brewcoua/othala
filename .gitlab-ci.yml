@@ -27,19 +27,31 @@ stages:
   - check
   - release
 
+# Two jobs, in parallel: the repository's hooks, and the Rust CLI. Each pays
+# for an image pull, a pacman -Syu, the ci user and a toolchain install
+# before it does any work, so the CLI's checks share one job rather than one
+# each. Tag pipelines run neither: a release tag names a commit its branch
+# pipeline has already checked.
+.untagged: &untagged
+  if: $CI_COMMIT_TAG
+  when: never
+
 checks:
   stage: check
   image: archlinux:base-devel
+  rules:
+    - *untagged
+    - when: on_success
   variables:
     # Keep pre-commit's hook environments in the project directory so the
     # cache below can carry them between pipelines. Building them from source
     # every run is most of the wall clock.
     PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
-    # The look checks build and run the CLI; the cli jobs below run the
-    # Rust hooks themselves.
+    # The look checks build and run the CLI; the cli job runs the Rust
+    # hooks itself.
     CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
     RUSTUP_HOME: "$CI_PROJECT_DIR/.cache/rustup"
-    SKIP: cargo-fmt,cargo-clippy,cargo-test
+    SKIP: cargo-fmt,cargo-clippy
   # Two caches, because a key may name at most two files: the hook
   # environments follow their config, the Rust ones the lockfile and the
   # pinned toolchain.
@@ -50,7 +62,7 @@ checks:
       paths:
         - .cache/pre-commit
     - key:
-        # Its own prefix: the cli jobs key on the same two files, and caches
+        # Its own prefix: the cli job keys on the same two files, and caches
         # sharing a key would overwrite each other's paths.
         prefix: checks-rust
         files:
@@ -73,15 +85,20 @@ checks:
     # the ci user's own, so git needs no safe.directory.
     - runuser -u ci -- .ci/check.sh --show-diff-on-failure
 
-# The Rust CLI. rustup reads cli/rust-toolchain.toml, so every job uses the
-# pinned toolchain, and --locked holds the dependencies to Cargo.lock.
-.cli:
+# The Rust CLI, when it changed. rustup reads cli/rust-toolchain.toml, so
+# the pinned toolchain builds it, and --locked holds the dependencies to
+# Cargo.lock. The same commands as the cargo hooks; cargo deny is not one.
+cli:
+  stage: check
   image: archlinux:base-devel
+  rules:
+    - *untagged
+    - changes: [cli/**/*, .gitlab-ci.yml]
   variables:
     CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
     RUSTUP_HOME: "$CI_PROJECT_DIR/.cache/rustup"
     CARGO_TARGET_DIR: "$CI_PROJECT_DIR/cli/target"
-  cache:
+  cache: &rust-cache
     key:
       files:
         - cli/Cargo.lock
@@ -91,57 +108,45 @@ checks:
       - .cache/rustup
       - cli/target
   before_script:
-    - pacman -Syu --noconfirm --needed rustup git
+    - pacman -Syu --noconfirm --needed rustup git cargo-deny
     - *as-user
     - cd cli
     - runuser -u ci -- rustup toolchain install
-  rules:
-    - changes: [cli/**/*, .gitlab-ci.yml]
-    - if: $CI_COMMIT_TAG
-
-cli:fmt:
-  extends: .cli
-  stage: check
   script:
     - runuser -u ci -- cargo fmt --check
-
-cli:clippy:
-  extends: .cli
-  stage: check
-  script:
     - runuser -u ci -- cargo clippy --all-targets --locked -- -D warnings
-
-cli:test:
-  extends: .cli
-  stage: check
-  script:
     - runuser -u ci -- cargo test --locked
-
-cli:deny:
-  extends: .cli
-  stage: check
-  script:
-    - pacman -S --noconfirm --needed cargo-deny
     - runuser -u ci -- cargo deny --locked check
 
 # A static binary for install.sh and self update. Only protected tags reach
-# here; the artifacts are signed afterwards, by hand, off CI
-# (.ci/release-sign.sh), so a compromised pipeline cannot ship an update.
-cli:release:
-  extends: .cli
+# here.
+release:
   stage: release
+  image: archlinux:base-devel
   rules:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+  variables:
+    CARGO_HOME: "$CI_PROJECT_DIR/.cache/cargo"
+    RUSTUP_HOME: "$CI_PROJECT_DIR/.cache/rustup"
+    CARGO_TARGET_DIR: "$CI_PROJECT_DIR/cli/target"
+  # The cli job's toolchain, registry and build, read but never written back:
+  # a musl release build is not what the next check wants in its cache.
+  cache:
+    <<: *rust-cache
+    policy: pull
+  before_script:
+    - pacman -Syu --noconfirm --needed rustup git musl cargo-auditable
+    - *as-user
+    - cd cli
+    - runuser -u ci -- rustup toolchain install
   script:
-    - pacman -S --noconfirm --needed musl cargo-auditable
     - runuser -u ci -- rustup target add x86_64-unknown-linux-musl
     - runuser -u ci -- cargo auditable build --release --locked --target x86_64-unknown-linux-musl
     - mkdir -p ../dist
     - cp target/x86_64-unknown-linux-musl/release/othala ../dist/othala-x86_64-linux-musl
     - cd ../dist && sha256sum othala-x86_64-linux-musl > SHA256SUMS
     # Publish both as assets of the tag's release, at the paths install.sh
-    # and self update read: /-/releases/<tag>/downloads/<name>. The release
-    # is unusable until release-sign.sh adds SHA256SUMS.minisig beside them.
+    # and self update read: /-/releases/<tag>/downloads/<name>.
     - |
       pkg="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/othala/${CI_COMMIT_TAG#v}"
       links=""

@@ -102,7 +102,7 @@ fn self_update(ctx: &Ctx) -> Option<Outcome> {
         let exe = crate::sys::proc::current_exe()?;
         su::check_owner(&ctx.sys, &exe)?;
         let rel = GitLab::from_env()?;
-        super::selfupdate::update(ctx, &rel, su::KEYS, &exe, None)
+        super::selfupdate::update(ctx, &rel, &exe, None)
     })();
     match r {
         Ok(o) => Some(o),

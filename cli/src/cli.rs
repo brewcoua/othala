@@ -244,7 +244,7 @@ pub enum ShellCmd {
 pub enum SelfCmd {
     /// Print the version.
     Version,
-    /// Install the latest signed release over this binary.
+    /// Install the latest release over this binary.
     Update {
         /// Only say whether a newer release exists.
         #[arg(long)]

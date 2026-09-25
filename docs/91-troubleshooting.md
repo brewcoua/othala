@@ -607,14 +607,10 @@ checkout's schema, is `othala repo pull`. `othala update` does both, in that ord
 
 Every refusal is on purpose, and none of them changes the installed binary:
 
-- **no signature** — the release is published but not signed yet; the owner signs it with
-  `.ci/release-sign.sh sign vX.Y.Z` ([90-maintenance.md](90-maintenance.md)). Wait, or pin the
-  version you have.
-- **not signed by an othala release key** — the signature is from a key this binary does not pin.
-  After a key rotation, update through the release that introduced the new key; if you did not
-  rotate a key, do not work around this.
+- **`SHA256SUMS` lists no …** — the release is published but its pipeline has not finished
+  uploading. Wait, or pin the version you have.
 - **does not match `SHA256SUMS`**, or the downloaded binary fails its self-test — a corrupt or
-  tampered download. Try again; it is never installed.
+  half-published download. Try again; it is never installed.
 - **belongs to a package** — pacman owns `~/.local/bin/othala`; update it with pacman.
 - **is older than the installed one** — pass `--to X.Y.Z` to downgrade deliberately.
 

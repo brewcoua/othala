@@ -1,14 +1,13 @@
-//! Updating the othala binary from signed GitLab releases.
+//! Updating the othala binary from GitLab releases.
 //!
-//! A release publishes the binary, `SHA256SUMS`, and `SHA256SUMS.minisig`,
-//! signed on the owner's machine (`.ci/release-sign.sh`), never in CI. An
-//! update is taken only when, in order:
+//! A release publishes the binary and `SHA256SUMS`, both built by CI. The
+//! checksum comes from the same place as the binary, so it catches a
+//! corrupted or half-published download, not a tampered release: the binary
+//! is trusted as far as the GitLab release is. An update is taken only when,
+//! in order:
 //!
-//! 1. the signature verifies against a public key compiled in here;
-//! 2. its trusted comment names the release being installed, so an older
-//!    signed release cannot be served in place of a newer one;
-//! 3. the binary's line in `SHA256SUMS` matches what was downloaded;
-//! 4. the downloaded binary, staged beside the installed one, runs and says
+//! 1. the binary's line in `SHA256SUMS` matches what was downloaded;
+//! 2. the downloaded binary, staged beside the installed one, runs and says
 //!    it is the version expected.
 //!
 //! Only then does [`SelfReplace`] swap it in, keeping the previous binary as
@@ -26,15 +25,9 @@ use crate::sys::net::{self, Expect};
 use crate::sys::{Cmd, Loc, Sys};
 use crate::txn::ops::bin::SelfReplace;
 
-/// The minisign public keys a release may be signed with, base64 (the
-/// second line of a `.pub` file): the current key and, during a rotation,
-/// the next. Written by `.ci/release-sign.sh init`.
-pub const KEYS: &[&str] = &["RWSd7UGWXedWiLMpID0V2DCCYPY0NPHkce6PFcE5vTZZ6I7SOi1PhdYv"];
-
 /// The release asset this build updates from.
 pub const ASSET: &str = "othala-x86_64-linux-musl";
 const SUMS: &str = "SHA256SUMS";
-const SIG: &str = "SHA256SUMS.minisig";
 
 /// Where releases are published when `OTHALA_RELEASES` does not say.
 pub const DEFAULT_RELEASES: &str = "https://gitlab.com/brewcoua/othala";
@@ -132,33 +125,8 @@ pub fn check(rel: &dyn Releases, pinned: Option<&semver::Version>) -> Result<Ava
     Ok(Available { newer: latest > current, current: current.to_string(), latest: latest.to_string(), tag })
 }
 
-/// Check `SHA256SUMS` against its signature, for release `tag`, and return
-/// the SHA-256 it lists for `asset`.
-pub fn verify_sums(keys: &[&str], sums: &[u8], sig: &[u8], tag: &str, asset: &str) -> Result<String> {
-    if keys.is_empty() {
-        return Err(hinted(
-            "this othala was built without a release key, so it cannot verify an update",
-            "install a release build with install.sh",
-        ));
-    }
-    let sig_text = std::str::from_utf8(sig).context("the release signature is not text")?;
-    let signature = minisign_verify::Signature::decode(sig_text).context("the release signature is malformed")?;
-    let mut verified = false;
-    for key in keys {
-        let pk = minisign_verify::PublicKey::from_base64(key).context("a compiled-in release key is malformed")?;
-        if pk.verify(sums, &signature, false).is_ok() {
-            verified = true;
-            break;
-        }
-    }
-    if !verified {
-        bail!("{SUMS} of {tag} is not signed by an othala release key; not installing it");
-    }
-    let want = format!("othala {tag}");
-    let comment = signature.trusted_comment().trim();
-    if comment != want {
-        bail!("the signature of {tag} is for \"{comment}\", not \"{want}\"; not installing it");
-    }
+/// The SHA-256 that `SHA256SUMS` of release `tag` lists for `asset`.
+pub fn sum_for(sums: &[u8], tag: &str, asset: &str) -> Result<String> {
     let text = std::str::from_utf8(sums).context("SHA256SUMS is not text")?;
     for line in text.lines() {
         let Some((hash, name)) = line.split_once(char::is_whitespace) else { continue };
@@ -215,12 +183,10 @@ pub fn self_test(sys: &Sys, binary: &Path, version: &str) -> Result<()> {
 
 /// Download, verify and self-test release `avail`, staged beside the
 /// installed binary; return the op that swaps it in.
-pub fn stage(sys: &Sys, rel: &dyn Releases, keys: &[&str], avail: &Available) -> Result<SelfReplace> {
+pub fn stage(sys: &Sys, rel: &dyn Releases, avail: &Available) -> Result<SelfReplace> {
     let tag = &avail.tag;
     let sums = rel.get(tag, SUMS).with_context(|| format!("fetching {SUMS} of {tag}"))?;
-    let sig = rel.get(tag, SIG).with_context(|| format!("fetching {SIG} of {tag}; an unsigned release is refused"))?;
-    let sha256 = verify_sums(keys, &sums, &sig, tag, ASSET)?;
-    tracing::info!("{SUMS} of {tag} is signed by a release key");
+    let sha256 = sum_for(&sums, tag, ASSET)?;
 
     let target = target(sys)?;
     let staged = sibling(&target, ".othala.new")?;

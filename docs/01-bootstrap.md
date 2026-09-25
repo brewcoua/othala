@@ -13,24 +13,22 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 `install.sh` is deliberately thin. It installs one file — the `othala` binary — and hands over:
 
 1. refuse to run as root, on a non-Arch system, or without sudo;
-2. `pacman -S --needed git minisign`;
-3. download the latest release: `othala-x86_64-linux-musl`, `SHA256SUMS` and
-   `SHA256SUMS.minisig`, over https only, redirects included;
-4. check that `SHA256SUMS` is signed by an othala release key, and that the signature's trusted
-   comment names this release; check the binary against `SHA256SUMS`; run the downloaded binary's
-   `self version`, which must name the same release;
+2. `pacman -S --needed git`;
+3. download the latest release: `othala-x86_64-linux-musl` and `SHA256SUMS`, over https only,
+   redirects included;
+4. check the binary against `SHA256SUMS`, then run its `self version`, which must name the same
+   release;
 5. install it as `~/.local/bin/othala`, with `oth` a link to it;
 6. offer to run `othala bootstrap`, or say to.
 
 It is POSIX `sh`, not bash: `/bin/sh` is what the pipe above runs. It is the one piece of othala
 that runs unverified, which is why it stays short enough to read in full before trusting it.
-Everything after it is the signed binary.
+The checksum comes from the same release as the binary, so it catches a corrupted or
+half-published download, not a tampered one: the binary is trusted as far as the GitLab release
+is.
 
-Three details in it are not obvious:
+Two details in it are not obvious:
 
-- **The keys are in the script.** The release keys are written into `install.sh` itself (and
-  compiled into the binary), so the check does not depend on anything downloaded alongside the
-  release. An unsigned release is refused, not installed with a warning.
 - **stdin is the script.** `curl … | sh` leaves `sh` reading the script from stdin, so `sudo`
   and `pacman` have nothing to prompt on. Each is handed `/dev/tty` explicitly; reopening stdin
   for the whole script is not an option, because `sh` is still reading it. With no terminal at
@@ -208,8 +206,6 @@ followed by a `hint:` line naming the command to run next.
 
 | Symptom | Where it stopped | Fix |
 |---|---|---|
-| `error: … is not signed by an othala release key` | `install.sh`, the check | Nothing to retry past: the download is not a release. Try again later, or report it |
-| `error: … has no signature (SHA256SUMS.minisig)` | `install.sh` | The release is not signed yet; install the previous one with `OTHALA_VERSION` |
 | `error: othala bootstrap provisions Arch` | Before the first step | Nothing here is portable; see SPECS.md §1 |
 | `warn: paru could not be installed` | The `helper` step | `sudo pacman -S --needed base-devel`, then `othala bootstrap --only helper` |
 | Packages installed, nothing linked | Before `othala link` | `othala link` |
