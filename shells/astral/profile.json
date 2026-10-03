@@ -10,7 +10,8 @@
     "lock",
     "session",
     "switcher",
-    "dashboard"
+    "dashboard",
+    "utilities"
   ],
 
   "packages": [
@@ -31,6 +32,7 @@
   "programs": {
     "menu": "qs ipc call -c astral launcher toggle",
     "switcher": "qs ipc call -c astral switcher toggle",
+    "utilities": "qs ipc call -c astral utilities toggle",
     "lock": "qs ipc call -c astral lock lock",
     "session": "qs ipc call -c astral session toggle",
     "notifications": "qs ipc call -c astral notifications toggle",

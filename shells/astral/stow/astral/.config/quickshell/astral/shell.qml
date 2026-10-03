@@ -103,6 +103,22 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "utilities"
+
+        function toggle(): void {
+            Ui.toggle("utilities");
+        }
+
+        function open(): void {
+            Ui.show("utilities");
+        }
+
+        function close(): void {
+            Ui.closeAll();
+        }
+    }
+
+    IpcHandler {
         target: "switcher"
 
         function toggle(): void {

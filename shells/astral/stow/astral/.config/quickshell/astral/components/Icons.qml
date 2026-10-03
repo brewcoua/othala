@@ -46,6 +46,32 @@ QtObject {
     readonly property string disk: "hard_drive"
     readonly property string music: "music_note"
 
+    // The control centre.
+    readonly property string wifi: "wifi"
+    readonly property string wifiOff: "wifi_off"
+    readonly property string wired: "lan"
+    readonly property string bluetooth: "bluetooth"
+    readonly property string bluetoothConnected: "bluetooth_connected"
+    readonly property string bluetoothOff: "bluetooth_disabled"
+    readonly property string dnd: "do_not_disturb_on"
+    readonly property string nightLight: "nightlight"
+    readonly property string caffeine: "coffee"
+    readonly property string mic: "mic"
+    readonly property string headphones: "headphones"
+    readonly property string display: "monitor"
+    readonly property string tune: "tune"
+    readonly property string forward: "chevron_right"
+    readonly property string back: "arrow_back"
+    readonly property string add: "add"
+    readonly property string remove: "remove"
+    readonly property string rotate: "rotate_right"
+    readonly property string external: "open_in_new"
+    readonly property string save: "save"
+    readonly property string secure: "lock"
+    readonly property string powerSaver: "eco"
+    readonly property string balanced: "balance"
+    readonly property string performance: "speed"
+
     readonly property string lock: "lock"
     readonly property string logout: "logout"
     readonly property string suspend: "bedtime"
@@ -62,6 +88,16 @@ QtObject {
         if (percent >= 15)
             return root.batteryQuarter;
         return root.batteryEmpty;
+    }
+
+    function signal(strength: int): string {
+        if (strength >= 75)
+            return "signal_wifi_4_bar";
+        if (strength >= 50)
+            return "network_wifi_3_bar";
+        if (strength >= 25)
+            return "network_wifi_2_bar";
+        return "network_wifi_1_bar";
     }
 
     function volume(level: real, mute: bool): string {

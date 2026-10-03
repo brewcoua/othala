@@ -72,6 +72,8 @@ Item {
                         return clock;
                     case "power":
                         return power;
+                    case "status":
+                        return status;
                     case "spacer":
                         return null;
                     default:
@@ -135,6 +137,12 @@ Item {
         id: clock
 
         Clock {}
+    }
+
+    Component {
+        id: status
+
+        StatusModule {}
     }
 
     Component {

@@ -18,6 +18,7 @@ import qs.services
 import qs.modules.bar
 import qs.modules.dashboard
 import qs.modules.notifications
+import qs.modules.utilities
 
 Variants {
     model: Quickshell.screens
@@ -38,7 +39,8 @@ Variants {
             readonly property bool focused: Hyprland.focusedMonitor === Hyprland.monitorFor(win.screen)
             readonly property bool centreOpen: Ui.centre && win.focused
             readonly property bool dashboardOpen: Ui.dashboard && win.focused
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen
+            readonly property bool utilitiesOpen: Ui.utilities && win.focused
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen
 
             readonly property rect inner: Qt.rect(Look.edge("left"), Look.edge("top"), win.width - Look.edge("left") - Look.edge("right"), win.height - Look.edge("top") - Look.edge("bottom"))
 
@@ -72,11 +74,21 @@ Variants {
                     item: dashboard
                     intersection: Intersection.Subtract
                 }
+
+                Region {
+                    item: utilities
+                    intersection: Intersection.Subtract
+                }
             }
 
             onCentreOpenChanged: {
                 if (win.centreOpen)
                     centrePanel.forceActiveFocus();
+            }
+
+            onUtilitiesOpenChanged: {
+                if (win.utilitiesOpen)
+                    utilitiesPanel.forceActiveFocus();
             }
 
             onDashboardOpenChanged: {
@@ -129,6 +141,10 @@ Variants {
 
                     DrawerShape {
                         drawer: dashboard
+                    }
+
+                    DrawerShape {
+                        drawer: utilities
                     }
                 }
             }
@@ -187,6 +203,28 @@ Variants {
 
                     anchors.fill: parent
                     shown: win.dashboardOpen
+                }
+            }
+
+            Drawer {
+                id: utilities
+
+                edge: "right"
+                open: win.utilitiesOpen
+                contentWidth: utilitiesPanel.implicitWidth
+                contentHeight: utilitiesPanel.implicitHeight
+
+                anchors.right: parent.right
+                anchors.rightMargin: Look.edge("right")
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Look.edge("bottom") + Look.rounding.large
+
+                Utilities {
+                    id: utilitiesPanel
+
+                    anchors.fill: parent
+                    shown: win.utilitiesOpen
+                    maxHeight: Math.round(win.inner.height * 0.85)
                 }
             }
 
