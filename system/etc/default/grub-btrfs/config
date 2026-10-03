@@ -48,11 +48,14 @@ GRUB_BTRFS_IGNORE_SPECIFIC_PATH=("@")
 GRUB_BTRFS_IGNORE_PREFIX_PATH=("var/lib/docker" "@var/lib/docker" "@/var/lib/docker")
 
 # grub-btrfs's own, separate from GRUB_ENABLE_CRYPTODISK in
-# /etc/default/grub. Without it the submenu still generates under LUKS, but
-# every snapshot entry fails to find its root at boot — which reads as a
-# grub-btrfs bug rather than as a missing setting, and is the single most
-# confusing failure on this layout.
+# /etc/default/grub. "true" makes 41_snapshots-btrfs scrape the LUKS UUID out
+# of a `cryptdevice=UUID=<uuid>:cryptdev...` in GRUB_CMDLINE_LINUX_DEFAULT.
+# No othala machine has one: sd-encrypt reads /etc/crypttab instead, and
+# docs/00-arch-install.md names the volume cryptroot. The scrape then finds
+# nothing, and under the script's `set -e` grub-mkconfig stops right after
+# "Detecting snapshots ..." without an error, leaving grub.cfg.new behind.
 #
-# Harmless on an unencrypted machine, which is what keeps this file identical
-# everywhere.
-GRUB_BTRFS_ENABLE_CRYPTODISK="true"
+# Not needed under LUKS either: GRUB_ENABLE_CRYPTODISK=y has GRUB unlock the
+# volume before it can read grub.cfg at all, so the snapshot entries run
+# against a disk that is already open.
+GRUB_BTRFS_ENABLE_CRYPTODISK="false"

@@ -104,12 +104,17 @@ systemctl status grub-btrfsd.service
 sudo grub-mkconfig -o /boot/grub/grub.cfg     # the submenu is written into grub.cfg
 ```
 
-If the submenu lists snapshots but booting one drops to a GRUB rescue prompt, and the disk is
-encrypted, the cause is almost certainly a missing `GRUB_BTRFS_ENABLE_CRYPTODISK="true"` in
-`/etc/default/grub-btrfs/config`. That is a **separate** setting from GRUB's own
-`GRUB_ENABLE_CRYPTODISK`, and without it the entries are generated but cannot find their root. It is
-in the repository's copy; `othala system` installs it. This is the single most confusing failure on
-this layout, because everything looks correct until you try to boot.
+If `grub-mkconfig` prints `Detecting snapshots ...` and then stops without an error, leaving
+`/boot/grub/grub.cfg.new` behind and `grub.cfg` unchanged, check
+`GRUB_BTRFS_ENABLE_CRYPTODISK` in `/etc/default/grub-btrfs/config`. Set to `"true"`, it makes
+`41_snapshots-btrfs` look for a `cryptdevice=UUID=<luks uuid>:cryptdev...` in
+`GRUB_CMDLINE_LINUX_DEFAULT`, finds none on this layout, and exits under `set -e`. The repository's
+copy sets `"false"`; `othala system` installs it. To find any other silent failure in that script,
+trace it:
+
+```sh
+sudo bash -x /etc/grub.d/41_snapshots-btrfs 2>&1 >/dev/null | tail -30   # last line is the failing command
+```
 
 If entries are missing rather than broken, check `GRUB_BTRFS_LIMIT` (the repository sets `30`) and
 remember that `GRUB_BTRFS_IGNORE_SNAPSHOT_TYPE=("post")` hides the *post* half of every pacman pair
