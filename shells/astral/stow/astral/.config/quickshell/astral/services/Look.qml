@@ -80,6 +80,14 @@ Singleton {
     readonly property int barSize: Math.round(root.fontSize * (root.compact ? 2.1 : 2.6)) + 2 * root.pad
     readonly property int iconSize: Math.round(root.fontSize * 1.35)
 
+    // The frame around the screen (modules/drawers): this thick on every
+    // side but the bar's, where it is the bar.
+    readonly property int frame: Math.max(2, root.gap)
+
+    function edge(side: string): int {
+        return side === root.barAnchor ? root.barSize : root.frame;
+    }
+
     // Scales for the redesigned surfaces. The steps keep caelestia's
     // proportions but are measured from the look: `radius` is the largest
     // rounding, density scales spacing and padding, and `fonts.size` is the

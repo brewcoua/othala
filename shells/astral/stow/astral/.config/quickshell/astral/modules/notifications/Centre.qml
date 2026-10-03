@@ -6,68 +6,25 @@
 // believing they are still on screen.
 
 import QtQuick
-import Quickshell
-import Quickshell.Wayland
 import qs.services
 import qs.components
 
-PanelWindow {
+// Hangs from the frame's right edge (modules/drawers/Drawers.qml), which
+// sizes it from these implicit sizes and draws its background.
+Item {
     id: root
 
-    visible: Ui.centre
+    property real maxHeight: 0
 
-    WlrLayershell.namespace: "astral-centre"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    implicitWidth: 440
+    implicitHeight: Math.min(root.maxHeight, header.height + list.contentHeight + 3 * Look.pad)
 
-    color: "transparent"
+    Keys.onEscapePressed: Ui.closeAll()
 
-    // Covers the whole screen, bar included: this is a modal overlay, and an
-    // inset one would leave the bar lit while everything else is dimmed.
-    exclusionMode: ExclusionMode.Ignore
-
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
-    // Keys attach to Items, not to the window, so the dismissing MouseArea
-    // carries the focus that Escape needs.
-    onVisibleChanged: {
-        if (root.visible)
-            dismiss.forceActiveFocus();
-    }
-
-    MouseArea {
-        id: dismiss
-
-        anchors.fill: parent
-        focus: true
-        onClicked: Ui.closeAll()
-        Keys.onEscapePressed: Ui.closeAll()
-    }
-
-    Rectangle {
+    Item {
         id: panel
 
-        anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.margins: Look.gap
-        anchors.topMargin: Look.barAnchor === "top" ? Look.barSize + Look.gap : Look.gap
-
-        width: Math.min(440, Math.round(parent.width / 3))
-        height: Math.min(Math.round(parent.height * 0.7), header.height + list.contentHeight + 3 * Look.pad)
-
-        color: Look.fade(Look.c.surface, Look.alpha)
-        radius: Look.radius
-        border.width: Look.border
-        border.color: Look.c.border
-
-        MouseArea {
-            anchors.fill: parent
-        }
+        anchors.fill: parent
 
         Item {
             id: header
