@@ -110,12 +110,16 @@ nothing else. **The real layout belongs in `~/.config/hypr/local.lua`**, which o
 writes nor tracks:
 
 ```lua
-hl.monitor({ name = "eDP-1",  mode = "2880x1800@120", position = "0x0",    scale = 1.5 })
-hl.monitor({ name = "DP-3",   mode = "3440x1440@100", position = "1920x0", scale = 1 })
-hl.monitor({ name = "*",      mode = "preferred",     position = "auto",   scale = 1 })
+hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0",    scale = 1.5 })
+hl.monitor({ output = "DP-3",  mode = "3440x1440@100", position = "1920x0", scale = 1 })
 ```
 
-`hyprctl monitors` prints the names and available modes. A monitor layout is a machine fact, not
+`hyprctl monitors` prints the names and available modes.
+
+Or arrange them live — astral's Displays page, `nwg-displays`, `hyprctl` — and keep the result
+with `othala display save`, which writes every output as Hyprland is running it to
+`~/.local/state/othala/generated/hypr-monitors.lua`. That file loads after `conf.d/` and before
+`local.lua`, so `local.lua` still wins. `othala display reset` removes it. A monitor layout is a machine fact, not
 a configuration choice, which is why it is the one thing deliberately left outside the
 repository — the same reasoning that keeps it out of `local.toml`.
 
