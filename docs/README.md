@@ -35,6 +35,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
 | [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
 | [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |
+| [24-agents.md](24-agents.md) | opencode and Claude Code: shared rules and skills, subagents, permissions |
 
 ## Operations
 
