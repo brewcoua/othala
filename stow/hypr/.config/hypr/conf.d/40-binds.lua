@@ -15,7 +15,7 @@ hl.bind(mod .. " + n", hl.dsp.exec_cmd(othala.screenshot))
 -- Session. With a shell backend installed, SHIFT+e opens its menu, which can
 -- still log out; without one it logs out directly.
 hl.bind(mod .. " + q", hl.dsp.window.close())
-hl.bind(mod .. " + SHIFT + c", hl.dsp.reload_config())
+hl.bind(mod .. " + SHIFT + c", hl.dsp.exec_cmd("hyprctl reload"))
 if othala.session ~= "" then
     hl.bind(mod .. " + SHIFT + e", hl.dsp.exec_cmd(othala.session))
 else

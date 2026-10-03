@@ -17,7 +17,7 @@ hl.config({
             -- Half speed: the default sends a workspace flying.
             scroll_factor = 0.5,
             disable_while_typing = true,
-            tap_to_click = true,
+            ["tap-to-click"] = true,
             -- One finger left, two right, three middle.
             tap_button_map = "lrm",
         },

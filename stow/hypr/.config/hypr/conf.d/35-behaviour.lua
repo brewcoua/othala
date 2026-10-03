@@ -13,11 +13,6 @@ hl.config({
         preserve_split = true,
     },
 
-    misc = {
-        -- Conserve power by rendering only when something changes.
-        vfr = true,
-    },
-
     animations = {
         enabled = true,
     },
