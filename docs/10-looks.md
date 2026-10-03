@@ -64,11 +64,12 @@ commits — the switcher's Tweaks pane writes the same keys.
 }
 ```
 
-`bar_modules` is a flat list read left to right. `spacer` expands to fill what is left over,
+`bar_modules` is a flat list read left to right, or top to bottom when `bar` is `left` or
+`right`, where labels give way to icons. `spacer` expands to fill what is left over,
 which is how one list produces a left, centre and right group without a second schema; a bar
 with no spacer is simply left-aligned. The module names are `workspaces`, `window`, `mpris`,
 `tray`, `audio`, `battery`, `look` (the active look, and the way into the switcher),
-`notifications` and `clock`. A backend warns about a name it does not implement and carries on.
+`notifications`, `clock` and `power` (the session menu). A backend warns about a name it does not implement and carries on.
 
 `shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
 border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
