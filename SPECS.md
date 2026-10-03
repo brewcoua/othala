@@ -1234,7 +1234,9 @@ never leaves an account with an unusable shell). On a terminal it asks for the l
 backend and shows the plan before starting; `--look`, `--shell` and `--yes` answer for it.
 
 Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
-the first step that has not finished; `--from <step>` and `--only <step>` override that.
+the first step that has not finished; `--from <step>` and `--only <step>` override that. The file
+records the version that wrote it, and another version discards it: its steps are not these
+steps. Every step being idempotent is what makes that cheap.
 
 The greeter step is what makes the machine reachable without this repository: after the next
 reboot `greetd` presents `tuigreet` on tty1 and starts the session with

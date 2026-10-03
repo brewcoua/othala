@@ -192,6 +192,12 @@ it again after a failure resumes at the step that failed; once every step has fi
 again runs them all. `--from <step>` starts elsewhere and `--only <step>` runs one. Bringing a
 machine up to date afterwards is `othala update` — see [`90-maintenance.md`](90-maintenance.md).
 
+That file also names the othala that wrote it, and a different binary runs every step again
+rather than resuming: a release can add a step, or change what one does, and resuming would skip
+exactly those. Re-running the one line above installs the latest release, so an upgrade and a
+full re-run come together. Nothing is reinstalled by it — each step finds its work already done
+and says so.
+
 Nothing in bootstrap is destructive except the backups `othala link` makes, and those move files
 to `~/.local/state/othala/backup/<timestamp>/` rather than deleting them. Each step is a
 transaction: one that fails undoes its own changes before bootstrap stops, except for package
