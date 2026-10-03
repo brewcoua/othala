@@ -1,56 +1,51 @@
 pragma Singleton
 
-// Glyphs, by name.
+// Icons, by name: Material Symbols ligatures, drawn by components/Glyph.qml.
 //
-// These are the Font Awesome 4 codepoints that every Nerd Font patch carries
-// in the U+F000 private-use block, so they render in the look's monospace
-// family (`ttf-meslo-nerd` in packages/base.json) with no extra icon font and
-// no icon theme to keep in step with the colours.
-//
-// A codepoint is not a colour, a radius or a font name, so naming them here
-// does not breach the tracked-configuration rule: the family they are drawn
-// in still arrives from the look.
+// A ligature is the icon's name typed in the icon font, which the font itself
+// turns into the symbol. Naming one here is not naming a colour, a radius or
+// a font, so it does not breach the tracked-configuration rule.
 
 import QtQuick
 
 QtObject {
     id: root
 
-    readonly property string volumeHigh: ""
-    readonly property string volumeLow: ""
-    readonly property string volumeOff: ""
-    readonly property string micOff: ""
+    readonly property string volumeHigh: "volume_up"
+    readonly property string volumeLow: "volume_down"
+    readonly property string volumeOff: "volume_off"
+    readonly property string micOff: "mic_off"
 
-    readonly property string batteryFull: ""
-    readonly property string batteryThreeQuarters: ""
-    readonly property string batteryHalf: ""
-    readonly property string batteryQuarter: ""
-    readonly property string batteryEmpty: ""
-    readonly property string charging: ""
+    readonly property string batteryFull: "battery_full"
+    readonly property string batteryThreeQuarters: "battery_5_bar"
+    readonly property string batteryHalf: "battery_3_bar"
+    readonly property string batteryQuarter: "battery_2_bar"
+    readonly property string batteryEmpty: "battery_alert"
+    readonly property string charging: "battery_charging_full"
 
-    readonly property string brightness: ""
-    readonly property string clock: ""
-    readonly property string bell: ""
-    readonly property string search: ""
-    readonly property string close: ""
-    readonly property string warning: ""
+    readonly property string brightness: "brightness_6"
+    readonly property string clock: "schedule"
+    readonly property string bell: "notifications"
+    readonly property string search: "search"
+    readonly property string close: "close"
+    readonly property string warning: "warning"
 
     // The switcher.
-    readonly property string palette: ""
-    readonly property string check: ""
-    readonly property string undo: ""
-    readonly property string refresh: ""
+    readonly property string palette: "palette"
+    readonly property string check: "check"
+    readonly property string undo: "undo"
+    readonly property string refresh: "refresh"
 
-    readonly property string play: ""
-    readonly property string pause: ""
-    readonly property string next: ""
-    readonly property string previous: ""
+    readonly property string play: "play_arrow"
+    readonly property string pause: "pause"
+    readonly property string next: "skip_next"
+    readonly property string previous: "skip_previous"
 
-    readonly property string lock: ""
-    readonly property string logout: ""
-    readonly property string suspend: ""
-    readonly property string reboot: ""
-    readonly property string power: ""
+    readonly property string lock: "lock"
+    readonly property string logout: "logout"
+    readonly property string suspend: "bedtime"
+    readonly property string reboot: "restart_alt"
+    readonly property string power: "power_settings_new"
 
     function battery(percent: real): string {
         if (percent >= 90)

@@ -1,10 +1,13 @@
 // A bar module's clickable body.
 //
 // Children are laid out in a row and the pill sizes itself to them, so a
-// module never has to state a width. Hover, click, right-click and scroll are
-// all the bar ever needs from a pointer.
+// module never has to state a width. The height is fixed to an icon's, so a
+// pill holding only text lines up with one holding an icon, and RowLayout
+// centres each child vertically, which a plain Row does not. Hover, click,
+// right-click and scroll are all the bar ever needs from a pointer.
 
 import QtQuick
+import QtQuick.Layouts
 import qs.services
 
 Rectangle {
@@ -13,7 +16,7 @@ Rectangle {
     default property alias content: layout.data
 
     property bool highlight: false
-    property real hpad: Look.pad
+    property real hpad: Look.padding.normal
 
     signal clicked
     signal rightClicked
@@ -23,36 +26,27 @@ Rectangle {
     readonly property bool hovered: pointer.containsMouse
 
     implicitWidth: layout.implicitWidth + 2 * root.hpad
-    implicitHeight: layout.implicitHeight + Look.pad
+    implicitHeight: Look.iconSize + 2 * Look.padding.small
 
-    radius: Look.innerRadius()
-
-    color: {
-        if (root.highlight)
-            return Look.fade(Look.c.primary, root.hovered ? 1 : 0.85);
-        return Look.fade(Look.c.overlay, root.hovered ? 1 : 0);
-    }
+    radius: Math.min(root.height / 2, Look.rounding.normal)
+    color: root.highlight ? Look.c.primary : "transparent"
 
     Behavior on color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 
-    Row {
+    RowLayout {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.spacing.small
     }
 
-    MouseArea {
+    StateLayer {
         id: pointer
 
-        anchors.fill: parent
-        hoverEnabled: true
+        colour: root.highlight ? Look.c.on_primary : Look.c.on_surface
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        cursorShape: Qt.PointingHandCursor
 
         onClicked: event => {
             if (event.button === Qt.RightButton)
