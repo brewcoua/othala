@@ -16,6 +16,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
 import qs.modules.bar
+import qs.modules.dashboard
 import qs.modules.notifications
 
 Variants {
@@ -36,12 +37,14 @@ Variants {
             // Panels open on the monitor that has focus, not on every one.
             readonly property bool focused: Hyprland.focusedMonitor === Hyprland.monitorFor(win.screen)
             readonly property bool centreOpen: Ui.centre && win.focused
+            readonly property bool dashboardOpen: Ui.dashboard && win.focused
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen
 
             readonly property rect inner: Qt.rect(Look.edge("left"), Look.edge("top"), win.width - Look.edge("left") - Look.edge("right"), win.height - Look.edge("top") - Look.edge("bottom"))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
-            WlrLayershell.keyboardFocus: win.centreOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.anyOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 
@@ -64,6 +67,11 @@ Variants {
                     item: centre
                     intersection: Intersection.Subtract
                 }
+
+                Region {
+                    item: dashboard
+                    intersection: Intersection.Subtract
+                }
             }
 
             onCentreOpenChanged: {
@@ -71,10 +79,15 @@ Variants {
                     centrePanel.forceActiveFocus();
             }
 
+            onDashboardOpenChanged: {
+                if (win.dashboardOpen)
+                    dashboardPanel.forceActiveFocus();
+            }
+
             // A click anywhere outside this window closes what it has open.
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.centreOpen
+                active: win.anyOpen
                 onCleared: Ui.closeAll()
             }
 
@@ -113,6 +126,10 @@ Variants {
                     DrawerShape {
                         drawer: centre
                     }
+
+                    DrawerShape {
+                        drawer: dashboard
+                    }
                 }
             }
 
@@ -121,6 +138,56 @@ Variants {
                 y: Look.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
                 width: Look.vertical ? Look.barSize : win.width
                 height: Look.vertical ? win.height : Look.barSize
+            }
+
+            // With the bar elsewhere, the top edge itself opens the
+            // dashboard on hover, and leaving the dashboard closes it again.
+            MouseArea {
+                x: win.inner.x + win.inner.width / 3
+                y: 0
+                width: win.inner.width / 3
+                height: win.inner.y
+                enabled: Look.barAnchor !== "top" && !Ui.anyOpen
+                hoverEnabled: true
+                onEntered: {
+                    Ui.show("dashboard");
+                    dashboard.byHover = true;
+                }
+            }
+
+            Drawer {
+                id: dashboard
+
+                property bool byHover: false
+
+                edge: "top"
+                open: win.dashboardOpen
+                contentWidth: dashboardPanel.implicitWidth
+                contentHeight: dashboardPanel.implicitHeight
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: (Look.edge("left") - Look.edge("right")) / 2
+                anchors.top: parent.top
+                anchors.topMargin: win.inner.y
+
+                onOpenChanged: {
+                    if (!open)
+                        byHover = false;
+                }
+
+                HoverHandler {
+                    onHoveredChanged: {
+                        if (!hovered && dashboard.byHover && win.dashboardOpen)
+                            Ui.closeAll();
+                    }
+                }
+
+                Dashboard {
+                    id: dashboardPanel
+
+                    anchors.fill: parent
+                    shown: win.dashboardOpen
+                }
             }
 
             Drawer {

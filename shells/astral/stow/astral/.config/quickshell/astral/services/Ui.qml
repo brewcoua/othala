@@ -16,14 +16,16 @@ Singleton {
     property bool centre: false
     property bool session: false
     property bool switcher: false
+    property bool dashboard: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher
+    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher || root.dashboard
 
     function closeAll(): void {
         root.launcher = false;
         root.centre = false;
         root.session = false;
         root.switcher = false;
+        root.dashboard = false;
     }
 
     function show(which: string): void {

@@ -1,6 +1,6 @@
 // The notification centre: everything still tracked, newest first.
 //
-// Opened from the bell or the clock, closed with Escape or by clicking away.
+// Opened from the bell, closed with Escape or by clicking away.
 // Dismissing here closes the notification for good, which is what the sender
 // is told: a notification area that silently drops them leaves applications
 // believing they are still on screen.
