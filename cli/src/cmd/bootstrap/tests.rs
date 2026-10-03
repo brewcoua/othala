@@ -76,7 +76,7 @@ fn an_existing_helper_is_kept() {
     }
     let s = arch();
     bootstrap(&s.ctx("othala bootstrap"), &opts(Some(Step::Helper))).unwrap();
-    assert!(!s.fake.commands().iter().any(|c| c.starts_with("makepkg") || c.contains("paru-bin")));
+    assert!(!s.fake.commands().iter().any(|c| c.starts_with("makepkg") || c.contains("aur.archlinux.org")));
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn a_missing_helper_is_built_from_the_aur() {
     bootstrap(&s.ctx("othala bootstrap"), &opts(Some(Step::Helper))).unwrap();
     let cmds = s.fake.commands();
     assert!(
-        cmds.iter().any(|c| c.contains("clone --quiet --depth 1 -- https://aur.archlinux.org/paru-bin.git")),
+        cmds.iter().any(|c| c.contains("clone --quiet --depth 1 -- https://aur.archlinux.org/paru.git")),
         "{cmds:?}"
     );
     assert!(cmds.contains(&"makepkg -si".to_owned()), "{cmds:?}");

@@ -11,7 +11,10 @@
 //! * the upgrade comes before sync, so a newly declared package installs
 //!   against current databases rather than a stale `-Sy`;
 //! * link comes before the look, because a look's fragments are only read
-//!   through configs that are already linked.
+//!   through configs that are already linked;
+//! * hardware comes after sync, for the same reason sync comes after the
+//!   upgrade: a vendor's packages install against current databases. It also
+//!   picks up a GPU that was swapped since the last run.
 //!
 //! There is no `othala snapshot` around any of it: snap-pac wraps the pacman
 //! transaction in a pre/post pair, and every other step writes into `$HOME`,
@@ -32,7 +35,7 @@ use crate::selfupdate::{self as su, GitLab};
 use crate::sys::Cmd;
 use crate::txn::ops::pkg::{SystemUpgrade, Tool};
 
-const STEPS: usize = 8;
+const STEPS: usize = 9;
 
 /// Set on the binary `update` hands over to, so it does not update itself
 /// again.
@@ -68,6 +71,9 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
 
     steps.next("declared packages");
     steps.must("run othala sync pkg, then othala update", super::sync::packages(ctx, Vec::new()))?;
+
+    steps.next("hardware");
+    check(&steps, "run othala hardware, then othala update", super::hardware::hardware(ctx))?;
 
     steps.next("links");
     check(&steps, "run othala link, then othala update", super::link::link(ctx, Vec::new()))?;

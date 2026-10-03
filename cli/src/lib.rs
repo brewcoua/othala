@@ -12,6 +12,7 @@ pub mod context;
 pub mod doctor;
 pub mod emit;
 pub mod error;
+pub mod hardware;
 pub mod link;
 pub mod look;
 pub mod names;

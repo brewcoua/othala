@@ -229,7 +229,8 @@ and re-run `othala link`, which will back it up again on the next run.
 ### 2.4 Root-owned files
 
 Everything above lives in `$HOME` and is a symlink into the checkout. `system/` is the one
-exception, and `othala system` is the one command that touches it:
+exception, and `othala system` is the command that installs it — `othala hardware` writes two
+generated files under `/etc` as well, at the end of this section:
 
 ```
 system/etc/greetd/config.toml                   →  /etc/greetd/config.toml
@@ -273,6 +274,31 @@ Nothing in `system/` is a §2.2 category, and that is deliberate rather than an 
 a category for the boot stack would fail the check, correctly: these files are not stowed, do
 not live in `$HOME`, and are not generated from a look. They are a fourth kind, and this section
 is the whole specification of it.
+
+Two files under `/etc` are **generated** rather than tracked, because what they say depends on
+the machine rather than on the repository, and `othala hardware` owns both (§9):
+
+```
+/etc/mkinitcpio.conf.d/00-othala-hardware.conf   MODULES+=(…): the GPU's early-KMS module
+/etc/default/grub.hardware                       the kernel parameters that GPU needs
+```
+
+They are installed by the same op as the tracked files — `sudo install`, 0644 root:root, the
+previous file backed up — from content staged under the cache, and they are **drop-ins rather
+than edits**: `mkinitcpio` reads `/etc/mkinitcpio.conf.d/*.conf` after `mkinitcpio.conf` (since
+mkinitcpio 38), and `/etc/default/grub` sources `/etc/default/grub.hardware` and then
+`/etc/default/grub.local` as shell, which is the only drop-in mechanism grub-mkconfig has. Both
+drop-ins **append** to `GRUB_CMDLINE_LINUX_DEFAULT` rather than assigning it.
+
+`grub.local` is the machine's own and othala never writes it. That is what makes the tracked
+`/etc/default/grub` safe to replace on every `othala system`: a `cryptdevice=`, a `resume=` or a
+CPU parameter lives in `grub.local` and survives, where before it was wiped. It is the same
+contract as `~/.config/hypr/local.lua` (§8).
+
+A changed drop-in is followed by what reads it — `mkinitcpio -P`, `grub-mkconfig -o
+/boot/grub/grub.cfg` — in the same transaction, and by nothing when it has not changed: an
+initramfs and a `grub.cfg` are generated, so a drop-in nothing has re-read changes nothing at the
+next boot. `othala doctor` reports an initramfs older than the drop-in for that reason.
 
 `othala system` additionally enables the **system** units those files configure. They have to be
 system units — every one of them either starts a session, or runs when no session exists:
@@ -329,15 +355,15 @@ pair. That is also why `othala update` has no snapshot around it.
 
 `othala update` is the maintenance loop of `docs/90-maintenance.md` as one command, and is
 composition only — every step is a command that exists on its own: `self update`, `repo pull`,
-the system upgrade, `sync pkg`, `link`, `look reapply`, `system`, then `doctor`, whose status is
-the command's. The order matters in four places:
+the system upgrade, `sync pkg`, `hardware`, `link`, `look reapply`, `system`, then `doctor`, whose
+status is the command's. The order matters in four places:
 
 - the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it
   cannot loop, so every later step runs the code the release shipped;
 - the pull comes next, because everything after it acts on what it brought, and the checkout's
   `othala.toml` is checked against the binary right after it (§7.2);
 - the upgrade comes before `sync pkg`, so a newly declared package installs against current
-  databases rather than a stale `-Sy`;
+  databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
 - `link` comes before the look, because fragments are only read through configs that are
   already linked.
 
@@ -506,6 +532,10 @@ only while that backend is installed. `minimal` ships one: `waybar`, writing
 uses waybar, and `emit/` is meant to hold what every machine needs whatever shell it runs, so
 putting it there would make the global set depend on one backend's choices. This is also what
 lets a backend be added without editing `emit/`, which §6.2 requires.
+
+There is deliberately no emitter for hardware either. `generated/hypr-hardware.lua` changes when
+the machine's GPU does, not when the look does, and emitters run on every look switch; it is
+written by `othala hardware`, as `hypr-shell.lua` is by `othala shell use` (§2.4, §9).
 
 There is deliberately no emitter for the shell. A backend reads
 `~/.local/state/othala/look.json` itself, so a fragment rendered for it would be a second copy
@@ -915,9 +945,10 @@ never lives in it (§2).
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the four system units those files configure: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`. Copied, never linked. §2.4. |
+| `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
-| `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
+| `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `hardware` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
 | `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary (§10). `--check` only asks. |
@@ -1121,6 +1152,21 @@ backend's dependencies would defeat the point of having backends (§6).
 Arch official repositories come first, and the AUR only when nothing official provides the
 software: `ttf-rubik-vf` is currently the single AUR entry in the repository.
 
+`packages/hardware.json` is the one file under `packages/` that is **not** a set. It is keyed by
+vendor — `cpu.amd`, `cpu.intel`, `gpu.amd`, `gpu.intel`, `gpu.nvidia` — and `othala hardware`
+installs the groups that match what it detected, which is why `othala sync pkg` never names it
+and `sync pkg hardware` is refused. Official repositories only: a group that needed the AUR
+could not be installed before a machine has a helper, so an `aur` key there is an error.
+
+Detection reads `/proc/cpuinfo` for the CPU vendor and `/sys/bus/pci/devices/*` for every
+display-class device's vendor, rather than calling `lspci`, which is not a declared package.
+`OTHALA_HARDWARE=amd-cpu,amd-gpu` overrides it, as `OTHALA_OS_ID` overrides the distribution.
+Three things follow from what it finds: those packages, the two generated `/etc` drop-ins (§2.4),
+and `generated/hypr-hardware.lua`, which `hyprland.lua` requires between `conf.d` and
+`local.lua`. On an AMD machine the last two are comments only, and that is the right answer —
+amdgpu is in-tree, loads itself and needs no parameter; what matters there is `amd-ucode`,
+`vulkan-radeon` and `MODULES+=(amdgpu)`.
+
 `~/.config/othala/local.toml` holds per-machine state and is gitignored:
 
 ```toml
@@ -1176,10 +1222,11 @@ the one piece of othala that runs unverified. It:
    refusing a path pacman owns;
 6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
 
-`othala bootstrap` then runs thirteen steps, each a command that exists on its own: `base`
-(`git`, `base-devel`), `helper` (paru, built in a temporary directory, unless an AUR helper is
-installed), `checkout` (clone `OTHALA_REPO` into `OTHALA_ROOT`, default
-`~/.local/share/othala/repo`, or fast-forward it), `packages`, `assets` (every wallpaper and
+`othala bootstrap` then runs fourteen steps, each a command that exists on its own: `base`
+(`git`, `base-devel`), `helper` (paru, built from source in a temporary directory, unless a
+working AUR helper is installed), `checkout` (clone `OTHALA_REPO` into `OTHALA_ROOT`, default
+`~/.local/share/othala/repo`, or fast-forward it), `packages`, `hardware` (what this machine's
+CPU and GPU need, §9), `assets` (every wallpaper and
 font), `links`, `plugins` (Neovim and tmux), `index` (render every look), `look` (the default or
 the chosen one), `shell` (`astral` unless told otherwise), `system` (the root-owned files and
 system units, §2.4), `services` (user units) and `login-shell` (`chsh` to zsh, last, so a failure

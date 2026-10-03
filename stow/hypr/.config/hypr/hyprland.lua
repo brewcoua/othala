@@ -46,6 +46,10 @@ pcall(require, generated .. "hypr-shell.lua")
 -- Environment, monitors, input, behaviour, binds, rules, autostart.
 require("./conf.d/*")
 
+-- What this machine's hardware needs: written by `othala hardware`, and
+-- empty but for a comment on a machine whose GPU needs nothing said about it.
+pcall(require, generated .. "hypr-hardware.lua")
+
 -- This machine alone: monitor layout, keyboard layout, per-device tweaks.
 -- ~/.config/hypr/local.lua is yours and othala never writes it.
 pcall(require, "./local.lua")

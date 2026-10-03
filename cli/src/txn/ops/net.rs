@@ -39,6 +39,19 @@ pub fn local(sys: &Sys, dest: &Loc, sha256: &str) -> Result<Local> {
     })
 }
 
+impl Fetch {
+    /// The wallpaper directory does not exist on a fresh machine, and
+    /// `write_stream` opens the parent rather than creating it. `prepare`
+    /// has already recorded these in `Undo::Path`, so `revert` removes
+    /// whatever this made.
+    fn ensure_dest_dir(&self, sys: &Sys) -> Result<()> {
+        if let Some(p) = self.dest.parent() {
+            sys.fs.create_dir_all(&p, 0o755)?;
+        }
+        Ok(())
+    }
+}
+
 impl Action for Fetch {
     fn describe(&self, _: &Sys) -> String {
         format!("fetch {} from {}", self.id, self.url)
@@ -61,6 +74,7 @@ impl Action for Fetch {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
+        self.ensure_dest_dir(sys)?;
         let expect = Expect { sha256: Some(&self.sha256), bytes: Some(self.bytes) };
         net::fetch(&sys.fs, &self.url, &self.dest, self.bytes, 0o644, &expect, TIMEOUT)
             .with_context(|| format!("{}: download failed ({})", self.id, self.url))?;
@@ -113,6 +127,15 @@ mod tests {
         assert!(
             matches!(f.precheck(&s.sys).unwrap(), Precheck::Blocked { reason, .. } if reason.contains("does not match"))
         );
+    }
+
+    #[test]
+    fn apply_creates_the_wallpaper_directory() {
+        let s = Sandbox::new();
+        let dir = s.home().join(".local/share/othala/wallpapers");
+        assert!(!dir.exists());
+        op(b"png").ensure_dest_dir(&s.sys).unwrap();
+        assert!(dir.is_dir());
     }
 
     #[test]

@@ -139,6 +139,71 @@ fn count_links(sys: &Sys, dir: &StowDir, pkg: &crate::names::PackageName) -> Res
 }
 
 /// Every file a package owns must be a link back into the checkout.
+/// What detection says, and whether the machine has what follows from it.
+/// Warnings throughout: a machine missing its microcode or its Vulkan
+/// driver works, slowly and without acceleration, and `othala hardware` is
+/// one command away.
+pub fn hardware(sys: &Sys, s: &mut Section) -> Result<()> {
+    let hw = crate::hardware::detect();
+    if hw.cpu.is_none() && hw.gpus.is_empty() {
+        s.warn("no CPU or GPU vendor detected; OTHALA_HARDWARE overrides detection (SPECS.md §9)");
+        return Ok(());
+    }
+    s.ok(hw.to_string());
+
+    match crate::pkg::read_hardware(sys) {
+        Ok(sets) => {
+            let packages = crate::pkg::hardware_packages(&sets, &hw);
+            if packages.is_empty() {
+                s.warn(format!("packages/hardware.json declares nothing for {hw}"));
+            } else if !sys.run.has("pacman") {
+                s.warn("pacman is missing; cannot tell whether the hardware packages are installed");
+            } else if crate::txn::ops::pkg::installed(sys, &packages).unwrap_or(false) {
+                s.ok(format!("{} hardware package(s) installed", packages.len()));
+            } else {
+                s.warn(format!("missing hardware package(s) from {}; run othala hardware", packages.join(" ")));
+            }
+        }
+        Err(e) => {
+            s.warn(format!("cannot read packages/hardware.json: {e:#}"));
+        }
+    }
+
+    for (rel, current) in crate::cmd::hardware::dropin_states(sys, &hw) {
+        if current {
+            s.ok(format!("/etc/{rel} matches what detection says"));
+        } else {
+            s.warn(format!("/etc/{rel} is missing or stale; run othala hardware"));
+        }
+    }
+    initramfs(sys, s);
+    Ok(())
+}
+
+/// A drop-in nothing has read is a drop-in that changes nothing at the next
+/// boot, the same failure `grub()` checks for below.
+fn initramfs(sys: &Sys, s: &mut Section) {
+    let Ok(dropin) = crate::sys::Loc::new(crate::sys::Root::Etc, "mkinitcpio.conf.d/00-othala-hardware.conf") else {
+        return;
+    };
+    let Ok(Some(meta)) = sys.fs.lstat(&dropin) else { return };
+    let Ambient::Found(entries) = ambient_list(Path::new("/boot")) else {
+        return;
+    };
+    let stale: Vec<&String> = entries
+        .iter()
+        .filter(|(n, m)| n.starts_with("initramfs-") && !n.ends_with("-fallback.img") && m.mtime < meta.mtime)
+        .map(|(n, _)| n)
+        .collect();
+    if stale.is_empty() {
+        return;
+    }
+    s.warn(format!(
+        "{} is older than /etc/mkinitcpio.conf.d/00-othala-hardware.conf; run sudo mkinitcpio -P",
+        stale.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", ")
+    ));
+}
+
 pub fn links(sys: &Sys, s: &mut Section) -> Result<()> {
     let dir = StowDir::main();
     for pkg in dir.packages(sys)? {

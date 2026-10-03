@@ -154,6 +154,7 @@ pub fn run(sys: &Sys) -> Report {
         ("deps", checks::deps),
         ("repo", checks::repo),
         ("platform", checks::platform),
+        ("hardware", checks::hardware),
         ("links", checks::links),
         ("installer", checks::installer),
         ("look", checks::look),

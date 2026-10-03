@@ -6,7 +6,7 @@
 //! removes anything: nothing here can tell a package this repository used
 //! to declare from one installed by hand.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -14,6 +14,7 @@ use serde::Deserialize;
 use toml_edit::Item;
 
 use crate::error::user;
+use crate::hardware::Hardware;
 use crate::look::local_toml::LocalToml;
 use crate::names::SetName;
 use crate::paths;
@@ -33,6 +34,12 @@ pub struct PackageSet {
     pub aur: Vec<String>,
 }
 
+/// `packages/hardware.json` is keyed by vendor rather than split into
+/// pacman and AUR, because what it declares depends on the machine. It is
+/// not a set: `othala hardware` installs the groups that match what it
+/// detected, and nothing installs the whole file.
+pub const HARDWARE: &str = "hardware";
+
 fn set_loc(name: &SetName) -> Result<Loc> {
     Ok(Loc::new(Root::Repo, &format!("packages/{name}.json"))?)
 }
@@ -40,8 +47,14 @@ fn set_loc(name: &SetName) -> Result<Loc> {
 /// Every set under `packages/`, sorted.
 pub fn set_names(sys: &Sys) -> Result<Vec<SetName>> {
     let dir = Loc::new(Root::Repo, "packages")?;
-    let mut out: Vec<SetName> =
-        sys.fs.list(&dir)?.iter().filter_map(|f| f.strip_suffix(".json")).filter_map(|n| n.parse().ok()).collect();
+    let mut out: Vec<SetName> = sys
+        .fs
+        .list(&dir)?
+        .iter()
+        .filter_map(|f| f.strip_suffix(".json"))
+        .filter(|n| *n != HARDWARE)
+        .filter_map(|n| n.parse().ok())
+        .collect();
     out.sort();
     Ok(out)
 }
@@ -51,6 +64,9 @@ pub fn exists(sys: &Sys, name: &SetName) -> Result<bool> {
 }
 
 pub fn read_set(sys: &Sys, name: &SetName) -> Result<PackageSet> {
+    if name.as_str() == HARDWARE {
+        return Err(user(format!("{HARDWARE} is not a package set; othala hardware installs what it declares")));
+    }
     let loc = set_loc(name)?;
     let Some(text) = sys.fs.read_string(&loc)? else {
         return Err(user(format!("unknown package set: {name} (packages/{name}.json does not exist)")));
@@ -72,6 +88,59 @@ fn check_package(name: &str) -> Result<()> {
         bail!("{name:?} is not a valid package name");
     }
     Ok(())
+}
+
+/// One vendor's group in `packages/hardware.json`. Official repositories
+/// only — a group needing the AUR would mean othala could not provision a
+/// machine before it has a helper, so an `aur` key here is an error.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HardwareGroup {
+    #[serde(default)]
+    pub description: Option<String>,
+    pub pacman: Vec<String>,
+}
+
+/// `packages/hardware.json`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HardwareSets {
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub cpu: BTreeMap<String, HardwareGroup>,
+    #[serde(default)]
+    pub gpu: BTreeMap<String, HardwareGroup>,
+}
+
+pub fn read_hardware(sys: &Sys) -> Result<HardwareSets> {
+    let loc = Loc::new(Root::Repo, &format!("packages/{HARDWARE}.json"))?;
+    let Some(text) = sys.fs.read_string(&loc)? else {
+        return Err(user(format!("{} does not exist", sys.show(&loc))));
+    };
+    let sets: HardwareSets = serde_json::from_str(&text).with_context(|| format!("{} is malformed", sys.show(&loc)))?;
+    for g in sets.cpu.values().chain(sets.gpu.values()) {
+        for p in &g.pacman {
+            check_package(p).with_context(|| format!("in {}", sys.show(&loc)))?;
+        }
+    }
+    Ok(sets)
+}
+
+/// What the detected hardware asks for: the CPU vendor's group and one per
+/// GPU vendor, each package once. A vendor with no group is not an error —
+/// othala simply has nothing to install for it.
+pub fn hardware_packages(sets: &HardwareSets, hw: &Hardware) -> Vec<String> {
+    let mut out = BTreeSet::new();
+    let groups = hw
+        .cpu
+        .and_then(|v| sets.cpu.get(v.key()))
+        .into_iter()
+        .chain(hw.gpu_vendors().into_iter().filter_map(|v| sets.gpu.get(v.key())));
+    for g in groups {
+        out.extend(g.pacman.iter().cloned());
+    }
+    out.into_iter().collect()
 }
 
 /// The sets `sync` installs when given none: every one but the shell
@@ -110,10 +179,36 @@ fn installed(sys: &Sys) -> Result<BTreeSet<String>> {
 }
 
 /// paru by preference, yay if that is what the machine has.
-/// `OTHALA_AUR_HELPER` goes first.
+/// `OTHALA_AUR_HELPER` goes first. A helper that cannot run is not one:
+/// see `helper_broken`.
 pub fn helper(sys: &Sys) -> Option<String> {
-    let first = paths::var("OTHALA_AUR_HELPER");
-    first.into_iter().chain(["paru".to_owned(), "yay".to_owned()]).find(|h| sys.run.has(h))
+    candidates(sys).into_iter().find(|h| runs(sys, h))
+}
+
+/// A helper that is installed and does not run. The usual cause is a
+/// pacman upgrade that bumped libalpm's soname under a helper built
+/// against the old one, which is why `bootstrap --only helper` builds paru
+/// from source and can be run again to rebuild it.
+pub fn helper_broken(sys: &Sys) -> Option<String> {
+    candidates(sys).into_iter().find(|h| !runs(sys, h))
+}
+
+/// The helpers this machine has, in the order othala prefers them.
+fn candidates(sys: &Sys) -> Vec<String> {
+    let mut out: Vec<String> = paths::var("OTHALA_AUR_HELPER").into_iter().collect();
+    for h in ["paru", "yay"] {
+        if !out.iter().any(|o| o == h) {
+            out.push(h.to_owned());
+        }
+    }
+    out.retain(|h| sys.run.has(h));
+    out
+}
+
+/// Whether the helper's own binary works. `--version` loads libalpm and
+/// exits, so it fails exactly when the dynamic link is broken.
+fn runs(sys: &Sys, helper: &str) -> bool {
+    sys.run.run(&Cmd::new(helper).arg("--version")).is_ok_and(|o| o.ok())
 }
 
 /// Whether installs pass `--noconfirm`.
@@ -258,6 +353,26 @@ mod tests {
 
     fn names(v: &[&str]) -> Vec<SetName> {
         v.iter().map(|s| s.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn the_repositorys_hardware_file_declares_a_group_per_vendor() {
+        let s = Sandbox::new();
+        s.from_checkout("packages/hardware.json");
+        let sets = read_hardware(&s.sys).unwrap();
+        let hw = Hardware { cpu: Some(crate::hardware::Vendor::Amd), gpus: vec![crate::hardware::Vendor::Amd] };
+        assert_eq!(hardware_packages(&sets, &hw), ["amd-ucode", "mesa", "vulkan-radeon"]);
+        assert!(hardware_packages(&sets, &Hardware::default()).is_empty());
+    }
+
+    #[test]
+    fn hardware_is_not_a_package_set() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.from_checkout("packages/hardware.json");
+        assert!(!set_names(&s.sys).unwrap().iter().any(|n| n.as_str() == HARDWARE));
+        let name: SetName = HARDWARE.parse().unwrap();
+        assert!(read_set(&s.sys, &name).is_err());
     }
 
     #[test]

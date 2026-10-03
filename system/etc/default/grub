@@ -75,6 +75,19 @@ GRUB_DISABLE_RECOVERY=true
 # which os-prober will not mount. docs/91-troubleshooting.md has both.
 GRUB_DISABLE_OS_PROBER=false
 
+# Machine-specific settings, last so that they win. grub-mkconfig sources
+# this file as a shell script, which is the only drop-in mechanism it has:
+#
+#   * grub.hardware is othala's, written by `othala hardware` from what it
+#     detected (SPECS.md §2.4);
+#   * grub.local is yours. othala never writes it and never reads it.
+#
+# Append, never assign, or the line above is lost:
+#
+#   GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT cryptdevice=..."
+if [ -r /etc/default/grub.hardware ]; then . /etc/default/grub.hardware; fi
+if [ -r /etc/default/grub.local ]; then . /etc/default/grub.local; fi
+
 # Not set, and both for the same reason: GRUB_SAVEDEFAULT (with
 # GRUB_DEFAULT=saved) needs to write its environment block back to the disk it
 # booted from, and grub cannot write to btrfs. On this layout it fails

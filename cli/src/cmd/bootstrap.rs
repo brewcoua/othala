@@ -12,6 +12,9 @@
 //!   step reads the checkout or calls a program;
 //! * assets before looks, because a look that matches its colours to its
 //!   wallpaper cannot resolve without the image;
+//! * the hardware step after the packages, because it installs through the
+//!   databases that step refreshed, and before the first reboot, which is
+//!   what reads the initramfs and the boot menu it regenerates;
 //! * links before the look, because the fragments a look writes are only
 //!   read through configs that are already linked;
 //! * the system files after the shell backend, because the greeter they
@@ -31,7 +34,7 @@ use crate::error::hinted;
 use crate::look::local_toml::LocalToml;
 use crate::names::{BackendName, LookName};
 use crate::sys::fs::ambient_stat;
-use crate::sys::{Loc, Root};
+use crate::sys::{Cmd, Loc, Root};
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{PackageInstall, Tool};
@@ -39,11 +42,12 @@ use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
 use crate::{look, paths, pkg, platform, repo, shell};
 
 /// Every step, in order.
-pub const ORDER: [Step; 13] = [
+pub const ORDER: [Step; 14] = [
     Step::Base,
     Step::Helper,
     Step::Checkout,
     Step::Packages,
+    Step::Hardware,
     Step::Assets,
     Step::Links,
     Step::Plugins,
@@ -62,7 +66,7 @@ const USER_UNITS: [&str; 5] =
     ["foot-server.socket", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service", "gpg-agent.socket"];
 
 const BASE_PACKAGES: [&str; 2] = ["base-devel", "git"];
-const PARU: &str = "https://aur.archlinux.org/paru-bin.git";
+const PARU: &str = "https://aur.archlinux.org/paru.git";
 const PUSH_URL: &str = "git@gitlab.com:brewcoua/othala.git";
 
 /// What the options ask for.
@@ -161,6 +165,7 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Helper => helper(ctx),
         Step::Checkout => checkout(ctx),
         Step::Packages => super::sync::packages(ctx, Vec::new()),
+        Step::Hardware => ok(super::hardware::hardware(ctx)),
         Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
         Step::Links => ok(super::link::link(ctx, Vec::new())),
         Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
@@ -200,9 +205,14 @@ fn base(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-/// paru, built from paru-bin, unless an AUR helper is already here.
-/// paru-bin rather than paru: the source package builds a Rust toolchain
-/// first, a long way round for a machine that has none yet.
+/// paru, built from source, unless a working AUR helper is already here.
+/// From source rather than from paru-bin: the binary package is linked
+/// against the libalpm that existed when it was built, so a pacman upgrade
+/// that bumps that soname leaves it unable to run. `makepkg -s` installs
+/// paru's `cargo` makedepend itself, so nothing has to be here first.
+///
+/// A helper that is installed and cannot run counts as absent, which makes
+/// this step the rebuild as well as the install.
 fn helper(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("pkg").entered();
     let sys = &ctx.sys;
@@ -210,7 +220,10 @@ fn helper(ctx: &Ctx) -> Result<()> {
         tracing::info!("{h} is already installed");
         return Ok(());
     }
-    let dir = Loc::new(Root::Cache, "build/paru-bin")?;
+    if let Some(h) = pkg::helper_broken(sys) {
+        tracing::warn!("{h} is installed but will not run; rebuilding paru from source");
+    }
+    let dir = Loc::new(Root::Cache, "build/paru")?;
     if !ctx.dry_run && sys.fs.lstat(&dir)?.is_some() {
         sys.fs.remove_tree(&dir)?;
     }
@@ -220,13 +233,18 @@ fn helper(ctx: &Ctx) -> Result<()> {
         sys.fs.create_dir_all(&parent, 0o700)?;
     }
     let path = sys.fs.abs(&dir);
+    // A rustup with no default toolchain leaves a cargo shim that fails,
+    // and makepkg's own error for that names neither rustup nor the fix.
+    if sys.run.has("rustup") && !sys.run.run(&Cmd::new("cargo").arg("--version")).is_ok_and(|o| o.ok()) {
+        tracing::warn!("cargo does not run; rustup default stable, then othala bootstrap --only helper");
+    }
     let mut txn = ctx.txn("pkg");
     txn.push(Exec::visible(
-        "paru-bin",
+        "paru",
         Argv::new("git", ["-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--depth", "1", "--", PARU])
             .arg(path.to_string_lossy()),
     ));
-    txn.push(Exec::interactive("paru-bin", Argv::new("makepkg", ["-si"]).cwd(&path)));
+    txn.push(Exec::interactive("paru", Argv::new("makepkg", ["-si"]).cwd(&path)));
     txn.run()?;
     if !ctx.dry_run && pkg::helper(sys).is_none() {
         tracing::warn!("paru could not be installed; othala sync will skip the AUR packages");

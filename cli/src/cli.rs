@@ -115,12 +115,15 @@ pub enum Command {
         #[arg(long, value_enum)]
         only: Option<BootstrapStep>,
     },
-    /// The maintenance loop: othala itself, the checkout, packages, links,
-    /// the look, system files, then doctor.
+    /// The maintenance loop: othala itself, the checkout, packages, the
+    /// hardware, links, the look, system files, then doctor.
     Update,
     /// Copy the root-owned files under system/ into /etc and enable the
     /// system units.
     System,
+    /// Detect this machine's CPU and GPU, and install what they need: the
+    /// vendor's packages, the /etc drop-ins and the session environment.
+    Hardware,
     /// Run a command between a snapper pre/post pair; exits with its status.
     /// Global options go before `snapshot`: everything after is the command's.
     Snapshot {
@@ -269,6 +272,8 @@ pub enum BootstrapStep {
     /// Clone or update the checkout.
     Checkout,
     Packages,
+    /// The CPU and GPU vendors' packages, drop-ins and session environment.
+    Hardware,
     Assets,
     Links,
     Plugins,
@@ -289,6 +294,7 @@ impl BootstrapStep {
             Self::Helper => "helper",
             Self::Checkout => "checkout",
             Self::Packages => "packages",
+            Self::Hardware => "hardware",
             Self::Assets => "assets",
             Self::Links => "links",
             Self::Plugins => "plugins",

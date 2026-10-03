@@ -25,6 +25,9 @@ pub struct Argv {
     pub env: Vec<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<PathBuf>,
+    /// Through sudo, which may ask for a password on the terminal.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub privileged: bool,
 }
 
 impl Argv {
@@ -49,6 +52,12 @@ impl Argv {
     }
 
     #[must_use]
+    pub fn privileged(mut self) -> Self {
+        self.privileged = true;
+        self
+    }
+
+    #[must_use]
     pub fn cwd(mut self, d: impl Into<PathBuf>) -> Self {
         self.cwd = Some(d.into());
         self
@@ -56,6 +65,9 @@ impl Argv {
 
     pub fn cmd(&self) -> Cmd {
         let mut c = Cmd::new(&self.program).args(&self.args);
+        if self.privileged {
+            c = c.privileged().stdin(Stdin::Inherit);
+        }
         for (k, v) in &self.env {
             c = c.env(k, v);
         }

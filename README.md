@@ -38,6 +38,7 @@ Once `install.sh` has put `othala` on `PATH`:
 ```sh
 othala bootstrap            # provision this machine; run again, it resumes
 othala sync pkg             # install what packages/*.json declares and is missing
+othala hardware             # this machine's CPU and GPU: microcode, drivers, early KMS
 othala link                 # symlink every package in stow/ into $HOME
 othala diff                 # what link and the look would change, changing nothing
 othala look list            # looks on this machine, marking the active one
@@ -46,7 +47,7 @@ othala look set shape.radius 4  # machine override, kept across look switches
 othala assets fetch         # download the wallpapers this machine is missing, checksummed
 othala shell use astral     # install the desktop shell and tell Hyprland about it
 othala snapshot make install  # wrap a command in a snapper pre/post pair
-othala update               # itself, the checkout, upgrade, sync, link, reapply, system files, doctor
+othala update               # itself, the checkout, upgrade, sync, hardware, link, reapply, system files, doctor
 othala doctor               # check the binary, the checkout, dependencies, links and fragments
 othala history              # what othala changed; othala txn rollback <id> undoes one
 othala unlink tmux          # remove one package's links again
@@ -113,9 +114,9 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 
 That installs `git`, downloads the latest release, checks it against the release's checksum, and
 puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
-offers to start it) installs paru, clones to `~/.local/share/othala/repo`, and runs packages,
-wallpapers, links, plugins, the look, the shell backend, the root-owned files under `system/`,
-user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and
+offers to start it) builds paru, clones to `~/.local/share/othala/repo`, and runs packages, this
+machine's hardware, wallpapers, links, plugins, the look, the shell backend, the root-owned files
+under `system/`, user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and
 both are safe to re-run.
 Getting a machine to that point is documented in
 [`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it, step by step, is

@@ -127,12 +127,25 @@ impl Action for InstallSystemFile {
 
 /// `systemctl enable` a unit (not `--now`: it starts at the next boot, or
 /// for a user unit, the next login).
+///
+/// Only a `disabled` unit has anything to enable. A unit with no
+/// `[Install]` section reports `static` and `systemctl enable` on it is an
+/// error, not a step — `gpg-agent.socket` is the one in othala's lists:
+/// gpg launches its own agent, and the socket is activated by the path it
+/// listens on. `indirect`, `alias`, `generated` and `enabled-runtime` are
+/// each already as enabled as they can get (greetd reaches `enabled`
+/// through its `display-manager.service` alias, SPECS.md §2.4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EnableUnit {
     pub unit: String,
     /// A user unit (`systemctl --user`), which needs no sudo.
     #[serde(default)]
     pub user: bool,
+}
+
+/// Whether a `systemctl is-enabled` state leaves othala nothing to do.
+fn satisfied(state: &str) -> bool {
+    matches!(state, "enabled" | "enabled-runtime" | "static" | "indirect" | "alias" | "generated")
 }
 
 /// What `systemctl is-enabled` says: `enabled`, `disabled`, `static`…
@@ -184,7 +197,12 @@ impl Action for EnableUnit {
     }
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        Ok(if self.state(sys)? == "enabled" { Precheck::AlreadyDone } else { Precheck::Ready })
+        let state = self.state(sys)?;
+        Ok(match state.as_str() {
+            s if satisfied(s) => Precheck::AlreadyDone,
+            "masked" => Precheck::blocked(format!("{} is masked; unmask it first", self.unit)),
+            _ => Precheck::Ready,
+        })
     }
 
     fn prepare(&self, sys: &Sys, _: &Stash) -> Result<Undo> {
@@ -198,13 +216,13 @@ impl Action for EnableUnit {
 
     fn verify(&self, sys: &Sys) -> Result<()> {
         match self.state(sys)?.as_str() {
-            "enabled" => Ok(()),
+            s if satisfied(s) => Ok(()),
             s => bail!("{} is {s} after enabling it", self.unit),
         }
     }
 
     fn revert(&self, sys: &Sys, undo: &Undo) -> Result<()> {
-        let was_enabled = matches!(undo, Undo::Value { prev: Some(p) } if p == "enabled");
+        let was_enabled = matches!(undo, Undo::Value { prev: Some(p) } if satisfied(p));
         if !was_enabled && self.state(sys)? == "enabled" {
             sys.run.check(&self.systemctl("disable"))?;
         }
@@ -289,6 +307,24 @@ mod tests {
         assert!(s.fake.commands().contains(&"systemctl --user enable pipewire.socket".to_owned()));
         u.revert(&s.sys, &Undo::Value { prev: Some("disabled".into()) }).unwrap();
         assert!(!s.fake.commands().iter().any(|c| c.contains("disable pipewire")), "it is still disabled");
+    }
+
+    #[test]
+    fn a_static_unit_is_left_alone() {
+        let s = Sandbox::new();
+        s.fake.on("systemctl --user is-enabled", FakeRunner::stdout(0, "static\n"));
+        let u = EnableUnit::user("gpg-agent.socket");
+        assert_eq!(u.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        u.verify(&s.sys).unwrap();
+        assert!(!s.fake.commands().iter().any(|c| c.contains("--user enable")));
+    }
+
+    #[test]
+    fn a_masked_unit_is_blocked() {
+        let s = Sandbox::new();
+        s.fake.on("systemctl is-enabled", FakeRunner::stdout(1, "masked\n"));
+        let u = EnableUnit::system("greetd.service");
+        assert!(matches!(u.precheck(&s.sys).unwrap(), Precheck::Blocked { reason, .. } if reason.contains("masked")));
     }
 
     #[test]
