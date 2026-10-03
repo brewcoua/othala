@@ -16,7 +16,7 @@ Item {
 
     Component.onCompleted: {
         if (!Look.barSupported)
-            console.warn("astral: layout.bar \"" + Look.barEdge + "\" is not implemented; using the top edge");
+            console.warn("astral: layout.bar \"" + Look.barEdge + "\" is not an edge; using the top one");
     }
 
     // No look applied yet. Say so, rather than showing an empty grey
@@ -28,10 +28,12 @@ Item {
         color: Look.c.warning
     }
 
-    RowLayout {
+    GridLayout {
         anchors.fill: parent
         anchors.margins: Look.pad
-        spacing: Look.pad
+        columns: Look.vertical ? 1 : -1
+        rowSpacing: Look.pad
+        columnSpacing: Look.pad
         visible: Look.ready
 
         Repeater {
@@ -44,8 +46,9 @@ Item {
 
                 readonly property bool spacer: slot.modelData === "spacer"
 
-                Layout.fillWidth: slot.spacer
-                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: slot.spacer && !Look.vertical
+                Layout.fillHeight: slot.spacer && Look.vertical
+                Layout.alignment: Qt.AlignCenter
 
                 sourceComponent: {
                     switch (slot.modelData) {
@@ -67,6 +70,8 @@ Item {
                         return look;
                     case "clock":
                         return clock;
+                    case "power":
+                        return power;
                     case "spacer":
                         return null;
                     default:
@@ -130,5 +135,11 @@ Item {
         id: clock
 
         Clock {}
+    }
+
+    Component {
+        id: power
+
+        PowerModule {}
     }
 }

@@ -22,11 +22,16 @@ BarPill {
     }
 
     Glyph {
+        visible: !Look.vertical
         text: Icons.clock
         color: Look.c.on_surface_dim
     }
 
+    // Stacked hours over minutes on a vertical bar, which is as wide as an
+    // icon and no wider.
     StyledText {
-        text: Qt.formatDateTime(root.now, "ddd d MMM  HH:mm")
+        text: Qt.formatDateTime(root.now, Look.vertical ? "HH\nmm" : "ddd d MMM HH:mm")
+        horizontalAlignment: Text.AlignHCenter
+        font.bold: Look.vertical
     }
 }

@@ -163,6 +163,14 @@ Flickable {
                 {
                     text: "Bottom",
                     value: "bottom"
+                },
+                {
+                    text: "Left",
+                    value: "left"
+                },
+                {
+                    text: "Right",
+                    value: "right"
                 }
             ]
         }

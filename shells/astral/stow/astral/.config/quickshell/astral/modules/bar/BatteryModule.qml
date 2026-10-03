@@ -30,6 +30,7 @@ BarPill {
     }
 
     StyledText {
+        visible: !Look.vertical
         text: root.percent + "%"
         color: root.tone
     }
@@ -37,7 +38,7 @@ BarPill {
     StyledText {
         id: remaining
 
-        visible: remaining.text.length > 0
+        visible: !Look.vertical && remaining.text.length > 0
         text: Battery.timeText()
         color: Look.c.on_surface_dim
     }

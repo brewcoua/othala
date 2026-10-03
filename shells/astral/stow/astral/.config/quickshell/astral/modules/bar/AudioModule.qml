@@ -25,6 +25,7 @@ BarPill {
     }
 
     StyledText {
+        visible: !Look.vertical
         text: Audio.muted ? "muted" : (root.percent + "%")
         color: Audio.muted ? Look.c.on_surface_dim : Look.c.on_surface
     }

@@ -17,6 +17,7 @@ BarPill {
     }
 
     StyledText {
+        visible: !Look.vertical
         text: Look.lookName
         color: Ui.switcher ? Look.c.on_primary : Look.c.on_surface
     }

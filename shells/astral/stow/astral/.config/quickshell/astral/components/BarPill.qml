@@ -1,9 +1,9 @@
 // A bar module's clickable body.
 //
-// Children are laid out in a row and the pill sizes itself to them, so a
-// module never has to state a width. The height is fixed to an icon's, so a
-// pill holding only text lines up with one holding an icon, and RowLayout
-// centres each child vertically, which a plain Row does not. Hover, click,
+// Children are laid out along the bar and the pill sizes itself to them, so
+// a module never has to state its length. Across the bar it is one icon
+// thick, so a pill holding only text lines up with one holding an icon, and
+// the layout centres each child, which a plain Row does not. Hover, click,
 // right-click and scroll are all the bar ever needs from a pointer.
 
 import QtQuick
@@ -25,8 +25,11 @@ Rectangle {
 
     readonly property bool hovered: pointer.containsMouse
 
-    implicitWidth: layout.implicitWidth + 2 * root.hpad
-    implicitHeight: Look.iconSize + 2 * Look.padding.small
+    readonly property real thickness: Look.iconSize + 2 * Look.padding.small
+
+    // Never shorter than it is thick, so an icon alone sits in a circle.
+    implicitWidth: Look.vertical ? root.thickness : Math.max(root.thickness, layout.implicitWidth + 2 * root.hpad)
+    implicitHeight: Look.vertical ? Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad) : root.thickness
 
     radius: Math.min(root.height / 2, Look.rounding.normal)
     color: root.highlight ? Look.c.primary : "transparent"
@@ -35,11 +38,13 @@ Rectangle {
         CAnim {}
     }
 
-    RowLayout {
+    GridLayout {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Look.spacing.small
+        columns: Look.vertical ? 1 : -1
+        rowSpacing: Look.spacing.small
+        columnSpacing: Look.spacing.small
     }
 
     StateLayer {

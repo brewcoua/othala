@@ -3,16 +3,20 @@
 // Only the workspaces that exist are drawn. Named workspaces carry a negative
 // id in Hyprland's IPC, which is how the scratchpad is filtered out: it is
 // reached by its keybind, not by clicking a number.
+//
+// The focused workspace is marked by one pill that slides between numbers,
+// rather than by each number lighting up on its own.
 
 import QtQuick
 import Quickshell
 import qs.services
 import qs.components
 
-Row {
+Item {
     id: root
 
-    spacing: Math.round(Look.pad / 2)
+    implicitWidth: grid.implicitWidth
+    implicitHeight: grid.implicitHeight
 
     readonly property var list: {
         const out = [];
@@ -24,32 +28,67 @@ Row {
         return out;
     }
 
-    Repeater {
-        model: root.list
+    readonly property Item current: {
+        const i = root.list.findIndex(w => w.focused);
+        return i >= 0 && i < pills.count ? pills.itemAt(i) : null;
+    }
 
-        BarPill {
-            id: pill
+    Rectangle {
+        visible: root.current !== null
+        x: root.current?.x ?? 0
+        y: root.current?.y ?? 0
+        width: root.current?.width ?? 0
+        height: root.current?.height ?? 0
+        radius: Math.min(height / 2, Look.rounding.normal)
+        color: Look.c.primary
 
-            required property var modelData
+        Behavior on x {
+            Anim {
+                curve: "emphasized"
+            }
+        }
 
-            readonly property bool focused: this.modelData.focused
-            readonly property bool urgent: this.modelData.urgent
+        Behavior on y {
+            Anim {
+                curve: "emphasized"
+            }
+        }
+    }
 
-            hpad: Math.round(Look.pad * 0.75)
-            highlight: pill.focused
+    Grid {
+        id: grid
 
-            onClicked: pill.modelData.activate()
+        columns: Look.vertical ? 1 : Math.max(1, root.list.length)
+        spacing: Math.round(Look.pad / 2)
 
-            StyledText {
-                text: pill.modelData.name
-                color: {
-                    if (pill.focused)
-                        return Look.c.on_primary;
-                    if (pill.urgent)
-                        return Look.c.error;
-                    return pill.modelData.active ? Look.c.on_surface : Look.c.on_surface_dim;
+        Repeater {
+            id: pills
+
+            model: root.list
+
+            BarPill {
+                id: pill
+
+                required property var modelData
+
+                readonly property bool focused: this.modelData.focused
+                readonly property bool urgent: this.modelData.urgent
+
+                hpad: Look.padding.small
+
+                onClicked: pill.modelData.activate()
+
+                StyledText {
+                    text: pill.modelData.name
+                    color: {
+                        if (pill.focused)
+                            return Look.c.on_primary;
+                        if (pill.urgent)
+                            return Look.c.error;
+                        return pill.modelData.active ? Look.c.on_surface : Look.c.on_surface_dim;
+                    }
+                    font.bold: pill.focused || pill.urgent
                 }
-                font.bold: pill.focused || pill.urgent
             }
         }
     }

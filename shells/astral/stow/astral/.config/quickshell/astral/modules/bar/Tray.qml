@@ -11,9 +11,10 @@ import Quickshell.Widgets
 import qs.services
 import qs.components
 
-Row {
+Grid {
     id: root
 
+    columns: Look.vertical ? 1 : Math.max(1, root.items.length)
     spacing: Math.round(Look.pad / 2)
 
     readonly property var items: {
@@ -33,7 +34,7 @@ Row {
 
             required property var modelData
 
-            hpad: Math.round(Look.pad / 2)
+            hpad: Look.padding.small
 
             onClicked: {
                 if (pill.modelData.onlyMenu)
