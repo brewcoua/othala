@@ -832,7 +832,7 @@ files that run are the files in the checkout — for `astral`,
 | Key | Meaning |
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
-| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher it provides |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard it provides |
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
@@ -868,11 +868,11 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`),
+  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media and
+  system load, opened from the clock),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and
   `session/`.
 
-The dashboard is the one component in §6 that astral does not have yet.
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime
 through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
@@ -885,7 +885,7 @@ opaque can never become translucent afterwards and the look has not been read wh
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc call -c astral <target> <function>`,
-with targets `launcher`, `notifications`, `switcher`, `session`, `lock`, `audio` and
+with targets `launcher`, `notifications`, `dashboard`, `switcher`, `session`, `lock`, `audio` and
 `brightness`.
 `qs ipc show -c astral` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
