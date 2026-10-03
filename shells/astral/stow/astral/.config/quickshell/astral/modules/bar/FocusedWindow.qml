@@ -8,7 +8,7 @@ import qs.components
 StyledText {
     id: root
 
-    visible: root.text.length > 0
+    visible: !Look.vertical && root.text.length > 0
     text: Hypr.activeTitle
     color: Look.c.on_surface_dim
 

@@ -23,6 +23,7 @@ BarPill {
     StyledText {
         id: label
 
+        visible: !Look.vertical
         text: Players.label()
         width: Math.min(label.implicitWidth, Math.round(root.Screen.width / 5))
     }

@@ -117,9 +117,10 @@ Variants {
             }
 
             Bar {
+                x: Look.barAnchor === "right" ? win.inner.x + win.inner.width : 0
                 y: Look.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
-                width: win.width
-                height: Look.barSize
+                width: Look.vertical ? Look.barSize : win.width
+                height: Look.vertical ? win.height : Look.barSize
             }
 
             Drawer {

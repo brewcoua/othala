@@ -29,7 +29,7 @@ PanelWindow {
     // compositor already keeps the toast clear of the bar's exclusive zone,
     // which is why there is no bar-sized margin here.
     anchors {
-        top: Look.barAnchor === "top"
+        top: Look.barAnchor !== "bottom"
         bottom: Look.barAnchor === "bottom"
         right: true
     }

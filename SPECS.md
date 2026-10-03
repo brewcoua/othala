@@ -404,11 +404,13 @@ Switching one is meant to read as a different rice, not a recolour.
 }
 ```
 
-`bar_modules` is a flat list, read left to right on a horizontal bar. The entry `spacer`
+`bar_modules` is a flat list, read left to right on a horizontal bar and top to bottom on a
+vertical one (`bar` is `left` or `right`), where labels give way to icons. The entry `spacer`
 expands to fill the space left over, which is how one list produces a left group, a centre
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
 The other names are `workspaces`, `window`, `mpris`, `tray`, `audio`, `battery`, `look` (the
-active look, and the way into the switcher), `notifications` and `clock`. A backend warns on a
+active look, and the way into the switcher), `notifications`, `clock` and `power` (the session
+menu). A backend warns on a
 name it does not implement and carries on, so a look is never unusable because a bar module is
 missing.
 

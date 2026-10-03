@@ -65,11 +65,12 @@ Singleton {
     // Layout.
     readonly property string barEdge: ready ? root.d.layout.bar : "top"
 
-    // A vertical bar is a different layout, not a rotated one: the window
-    // title and the media label have nowhere to go. Until astral has that
-    // layout, `left` and `right` fall back to the top edge, loudly.
-    readonly property bool barSupported: root.barEdge === "top" || root.barEdge === "bottom"
+    // Any of the four edges. A vertical bar is a different layout, not a
+    // rotated one: modules stack, and the long labels (window title, media,
+    // volume and battery figures) give way to their icons.
+    readonly property bool barSupported: ["top", "bottom", "left", "right"].includes(root.barEdge)
     readonly property string barAnchor: root.barSupported ? root.barEdge : "top"
+    readonly property bool vertical: root.barAnchor === "left" || root.barAnchor === "right"
     readonly property string density: ready ? root.d.layout.density : "comfortable"
     readonly property bool compact: root.density === "compact"
     readonly property var barModules: ready ? root.d.layout.bar_modules : ["workspaces", "clock"]
