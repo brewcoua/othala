@@ -46,8 +46,10 @@ Row {
             onMiddleClicked: pill.modelData.secondaryActivate()
 
             function openMenu(): void {
-                if (pill.modelData.hasMenu)
-                    pill.modelData.display(pill.QsWindow.window, pill.x, pill.height);
+                if (!pill.modelData.hasMenu)
+                    return;
+                const at = pill.mapToItem(null, 0, pill.height);
+                pill.modelData.display(pill.QsWindow.window, at.x, at.y);
             }
 
             IconImage {

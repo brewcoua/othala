@@ -74,7 +74,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   CLI). No module reaches past them.
 - **`components/`** — `StyledText`, `Glyph` and `Icons` (Material Symbols
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
-- **`modules/`** — `bar/` (one `PanelWindow` per monitor, contents from `layout.bar_modules`),
+- **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
+  whose widest side is the bar, with panels such as the notification centre sliding out of
+  it), `bar/` (contents from `layout.bar_modules`),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/`, `lock/`,
   `session/`.
 
@@ -104,8 +106,8 @@ Targets are `launcher`, `notifications`, `switcher`, `session`, `lock`, `audio` 
 `wpctl` so the OSD sees the change. Locking is exposed; unlocking deliberately is not — the only
 way out of the lock screen is the PAM stack.
 
-Layer surfaces are namespaced `astral-bar`, `astral-launcher`, `astral-centre`,
-`astral-notifications`, `astral-osd`, `astral-switcher` and `astral-session`, which is what
+Layer surfaces are namespaced `astral-drawers` (the frame, bar and panels), `astral-border`
+(the frame's exclusive zones), `astral-launcher`, `astral-notifications`, `astral-osd`, `astral-switcher` and `astral-session`, which is what
 `layer_rules` matches on. Layer blur is still gated by `decoration:blur:enabled`, so the look's
 `shape.blur` governs it.
 
