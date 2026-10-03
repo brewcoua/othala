@@ -18,6 +18,7 @@ othala self update        # the binary, from the latest release
 othala repo pull          # the repository, fast-forward only
 paru -Syu                 # every package, repositories and AUR in one transaction
 othala sync pkg           # install anything the repository has started declaring
+othala hardware           # this machine's CPU and GPU: packages, /etc drop-ins, session env
 othala link               # link anything new, relink anything moved
 othala look reapply       # regenerate fragments against the current look
 othala system             # copy any changed root-owned file, enable any missing unit
@@ -58,13 +59,14 @@ Pull, then make the checkout's new state real:
 ```sh
 othala repo pull
 othala sync pkg        # a package set gained an entry
+othala hardware        # packages/hardware.json changed, or the GPU did
 othala link            # a new package under stow/, or a file that moved between packages
 othala look reapply    # an emitter or a scheme changed
 othala shell restart   # a shell backend's QML or config changed
 othala system          # a root-owned file under system/ changed
 ```
 
-The five steps are separate because they answer different questions, and running the wrong one
+The six steps are separate because they answer different questions, and running the wrong one
 wastes time rather than causing harm:
 
 - **`othala sync pkg`** matters when `packages/*.json` changed. It installs what is declared and
@@ -80,6 +82,12 @@ wastes time rather than causing harm:
   edited, a scheme's colours were adjusted, a role was added. It re-runs every emitter against the
   state already in `~/.local/state/othala/look.json` and fires the reload hooks — it does not
   re-resolve the look, so overrides set with `othala look set` survive.
+- **`othala hardware`** matters when `packages/hardware.json` changed, and after a GPU is
+  swapped. It re-detects the CPU and GPU, installs the matching groups, rewrites
+  `/etc/mkinitcpio.conf.d/00-othala-hardware.conf` and `/etc/default/grub.hardware` when
+  detection says something different, and regenerates the initramfs or the boot menu only then.
+  Kernel parameters of your own go in `/etc/default/grub.local`, which othala never writes
+  ([SPECS.md](../SPECS.md) §2.4).
 - **`othala shell restart`** matters when the shell backend's own files changed. QML is read at
   start, so a repaint driven by `look.json` will not pick up new components.
 - **`othala system`** matters when anything under `system/` changed — the greeter's config, the
@@ -289,6 +297,7 @@ What it checks, in order:
 | Dependencies | `git` missing | — |
 | Repository | `OTHALA_ROOT` is not a checkout; `othala.toml` does not accept this binary; `~/.local/bin/othala` or `oth` is still a link into the checkout, left from the shell CLI | no `othala.toml`; the binary is not in `~/.local/bin`, or pacman owns it, so `self update` will not replace it |
 | Platform | — | not Arch: package and service commands will not work; no `openat2` |
+| Hardware | — | nothing detected; a hardware package missing; an `/etc` drop-in missing or stale; an initramfs older than the drop-in |
 | Links | a link points at a missing file; a path is occupied by something othala does not own | files not linked yet |
 | Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `stow/` |
 | Look | the active look no longer exists; a fragment is missing; the look does not render | no look applied; `matugen` absent |

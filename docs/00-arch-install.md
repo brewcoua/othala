@@ -172,7 +172,7 @@ mount --mkdir /dev/nvme0n1p1 /mnt/efi
 
 With LUKS, every `/dev/nvme0n1p2` above is `/dev/mapper/cryptroot`.
 
-`@snapshots` is deliberately **not** mounted yet. `snapper -c root create-config` in section 12
+`@snapshots` is deliberately **not** mounted yet. `snapper create-config` in section 12
 refuses to run when `/.snapshots` already exists, so it goes up afterwards; section 7 adds its
 fstab line by hand for the same reason.
 
@@ -216,6 +216,10 @@ optional on any machine made this decade:
 ```sh
 pacstrap /mnt intel-ucode          # or: pacstrap /mnt amd-ucode
 ```
+
+Section 14's bootstrap installs the right one anyway — its `hardware` step reads the CPU vendor
+and installs `amd-ucode` or `intel-ucode` from `packages/hardware.json` — but it is cheap to do
+here, and it means the first boot after this install already loads it.
 
 With LUKS, add `cryptsetup` as well, so the installed system can open its own disk from a
 rescue shell:
@@ -367,6 +371,12 @@ mkinitcpio -P
 `-P` rebuilds for all installed kernels, so `linux` and `linux-lts` are both covered and there is
 no separate step after installing another one.
 
+`MODULES=` is deliberately left empty here. The GPU's early-KMS module is section 14's job:
+`othala hardware` writes `/etc/mkinitcpio.conf.d/00-othala-hardware.conf` from what it detects —
+`MODULES+=(amdgpu)` on these machines — and runs `mkinitcpio -P` itself. A drop-in is read after
+`mkinitcpio.conf`, so whatever `HOOKS` line was chosen above survives untouched
+([SPECS.md](../SPECS.md) §2.4).
+
 ### The `btrfs` hook is not needed
 
 `mkinitcpio.conf` lists a `btrfs` hook, and on a btrfs root it looks mandatory. It is not. The
@@ -392,7 +402,10 @@ grub-mkconfig -o /boot/grub/grub.cfg
 generated configuration and the modules go. `grub-mkconfig` reads **only** `/etc/default/grub` —
 there is no `/etc/default/grub.d/` drop-in directory, that is Debian patching — and othala tracks
 that file, so section 14 replaces whatever is there now with the repository's copy and
-regenerates. Anything set by hand here is scaffolding for this one boot.
+regenerates. Anything set by hand here is scaffolding for this one boot — the repository's copy
+ends by sourcing `/etc/default/grub.hardware` (othala's, written by `othala hardware`) and
+`/etc/default/grub.local` (yours, never written by othala), which is where a parameter that has
+to survive belongs.
 
 A new kernel does not appear in the menu on its own: `grub.cfg` is generated, and pacman only
 writes `/boot/vmlinuz-linux`. othala tracks
@@ -473,8 +486,10 @@ blkid -s UUID -o value /dev/nvme0n1p2   # the LUKS superblock UUID, not the file
 `/etc/crypttab.initramfs` is deprecated and does not need to exist. This matters beyond tidiness:
 it is what keeps `system/etc/default/grub` free of any machine-specific UUID, and therefore
 trackable in the repository at all. The older `encrypt` hook has no crypttab path — it wants
-`cryptdevice=UUID=<luks uuid>:cryptroot` in `GRUB_CMDLINE_LINUX`, which makes `/etc/default/grub`
-machine-specific — and that is the second reason section 10 prefers `sd-encrypt`.
+`cryptdevice=UUID=<luks uuid>:cryptroot` in `GRUB_CMDLINE_LINUX`, which makes the command line
+machine-specific — and that is the second reason section 10 prefers `sd-encrypt`. On the older
+hook that line goes in `/etc/default/grub.local`, appended rather than assigned, because
+`othala system` replaces `/etc/default/grub` itself.
 
 Finally, `grub-btrfs` has its **own** cryptodisk switch, separate from GRUB's:
 `GRUB_BTRFS_ENABLE_CRYPTODISK="true"` in `/etc/default/grub-btrfs/config`, which othala tracks and
@@ -525,11 +540,16 @@ snapper's configuration for `/` has to be generated before it can be tracked, an
 is the step everyone gets wrong:
 
 ```sh
-snapper -c root create-config /
+snapper --no-dbus -c root create-config /
 btrfs subvolume delete /.snapshots
 mkdir /.snapshots
 mount /.snapshots
 ```
+
+`--no-dbus` is what makes this work inside the chroot: snapper normally hands the request to
+`snapperd` over D-Bus, and the chroot has no D-Bus to hand it to, so without the flag the command
+fails before creating anything. It is a global option, so it comes before `-c`. On the booted
+system in section 14 onwards, plain `snapper` is right again.
 
 `create-config` creates `/.snapshots` as a nested subvolume *inside `@`*, which is not what
 section 4 built. A nested subvolume is not captured by a snapshot of `@`, but it would still be

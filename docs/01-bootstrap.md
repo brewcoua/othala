@@ -49,9 +49,10 @@ steps it will run, and asks before starting; `--look`, `--shell` and `--yes` ans
 | Step | Command underneath | Notes |
 |---|---|---|
 | `base` | `pacman -S --needed base-devel git` | What building from the AUR needs |
-| `helper` | `makepkg -si` on `paru-bin` | Skipped when an AUR helper is installed. `paru-bin`, because the source package builds a Rust toolchain first. A failed build warns and continues: the only AUR package is a font |
+| `helper` | `makepkg -si` on `paru` | Skipped when a working AUR helper is installed. From source, not `paru-bin`: a binary package is linked against the libalpm that existed when it was built, so a pacman soname bump leaves it unable to run. `makepkg -s` pulls the `cargo` makedepend itself. A helper that is installed and will not run counts as absent, so this step is also the rebuild. A failed build warns and continues: the only AUR package is a font |
 | `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` over https into `OTHALA_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
 | Packages | `othala sync pkg` | `packages/*.json` plus `local.toml`'s extras, pacman then AUR |
+| `hardware` | `othala hardware` | What this machine's CPU and GPU need: the matching groups of `packages/hardware.json`, the two generated `/etc` drop-ins, and the session's environment fragment. Asks for a password, like the system files step |
 | Assets | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone |
 | Links | `othala link` | Every stow package, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
 | Plugins | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
@@ -59,15 +60,17 @@ steps it will run, and asks before starting; `--look`, `--shell` and `--yes` ans
 | Look | `othala look use <local.toml `look`>` | Renders fragments, fires reload hooks |
 | Shell | `othala shell use astral` | Installs `packages/shell-astral.json`, stows the backend, writes `hypr-shell.lua`, starts it |
 | System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the four units they configure |
-| Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent |
+| Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
 The step names in the first column are what `--from` and `--only` take; the rest are
-`packages`, `assets`, `links`, `plugins`, `index`, `look`, `shell`, `system`, `services` and
-`login-shell`.
+`packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `look`, `shell`, `system`,
+`services` and `login-shell`.
 
-The order matters in six places. The base packages and the checkout come first, because every
-later step calls a program or reads the checkout.
+The order matters in seven places. The base packages and the checkout come first, because every
+later step calls a program or reads the checkout. The hardware step comes straight after the
+packages: it installs against the databases that step refreshed, and it regenerates the initramfs
+and the boot menu, both of which are read at the next boot.
 Assets come before looks, because a look that matches its colours to a wallpaper cannot resolve
 without the image. Links come before the plugins and the look: lazy.nvim is only reachable
 through a symlinked `~/.config/nvim`, and the fragments a look writes are only read through
@@ -137,7 +140,7 @@ three units that make a snapshot appear in the boot menu and expire on its own:
 
 | File | What it decides |
 |---|---|
-| `/etc/default/grub` | os-prober on, cryptodisk on, no recovery entry. `grub-mkconfig` reads only this file — there is no `grub.d/` drop-in directory on Arch |
+| `/etc/default/grub` | os-prober on, cryptodisk on, no recovery entry. `grub-mkconfig` reads only this file — there is no `grub.d/` drop-in directory on Arch — so it ends by sourcing `/etc/default/grub.hardware` (othala's, from the hardware step) and `/etc/default/grub.local` (yours, never written by othala). Append to `GRUB_CMDLINE_LINUX_DEFAULT` in either; an assignment drops `loglevel=3 quiet` |
 | `/etc/default/grub-btrfs/config` | which snapshots reach the menu, and how their entries read |
 | `/etc/snapper/configs/root` | how much history is kept: `NUMBER_LIMIT="5-10"` plus 3 hourly, 7 daily and 3 weekly |
 | `/etc/conf.d/snapper` | which snapper configs the timers act on — `root`, and only `root` |
@@ -178,6 +181,7 @@ Two ordering facts, because both bite quietly:
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
 | `OTHALA_LOG` | A log filter for `-v`-level detail, e.g. `debug` |
 | `OTHALA_AUR_HELPER` | The helper `othala sync` calls. Defaults to paru, then yay |
+| `OTHALA_HARDWARE` | What the hardware step should act on, as `amd-cpu,amd-gpu`, over what it detects. For testing, and for a machine othala reads wrongly |
 | `OTHALA_NOCONFIRM=1` | Passes `--noconfirm` to pacman and the AUR helper. For an unattended run |
 
 ## Re-running
@@ -208,6 +212,8 @@ followed by a `hint:` line naming the command to run next.
 |---|---|---|
 | `error: othala bootstrap provisions Arch` | Before the first step | Nothing here is portable; see SPECS.md §1 |
 | `warn: paru could not be installed` | The `helper` step | `sudo pacman -S --needed base-devel`, then `othala bootstrap --only helper` |
+| `paru` exits with a libalpm error after an upgrade | Nothing: the binary outlived the pacman it was built against | `othala bootstrap --only helper` rebuilds it |
+| No microcode, or a software-rendered desktop | The `hardware` step skipped | `othala hardware` |
 | Packages installed, nothing linked | Before `othala link` | `othala link` |
 | Links present, everything unstyled | Before `othala look use` | `othala look use nocturne` |
 | A look fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
@@ -234,6 +240,7 @@ othala bootstrap --only base       # base-devel and git
 othala bootstrap --only helper     # paru
 othala bootstrap --only checkout   # clone the repository
 othala sync pkg                    # packages/*.json, pacman then the AUR
+othala hardware                    # this machine's CPU and GPU
 othala assets fetch                # wallpapers, verified against assets/wallpapers.json
 othala link                        # symlink every package in stow/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
@@ -248,8 +255,9 @@ chsh -s /bin/zsh
 
 Any of them takes `--dry-run` first, to see what it would do.
 
-The one command in that list that asks for root is `othala system`, and it is also the one to
-run again after a `git pull` that touched `system/`. It compares before it copies, so running
+Two commands in that list ask for root: `othala system`, which is also the one to run again
+after a `git pull` that touched `system/`, and `othala hardware`, which writes two drop-ins under
+`/etc` and regenerates the initramfs and the boot menu when one of them changed. It compares before it copies, so running
 it when nothing changed prints one line and does nothing.
 
 The two commands bootstrap does *not* wrap are the user services and `chsh`, both of which it
