@@ -11,7 +11,7 @@ Row {
     property var roles: ["primary", "secondary", "tertiary", "accent", "surface", "on_surface"]
     property int dot: Math.round(Look.fontSize * 0.9)
 
-    spacing: Math.round(Look.pad / 2)
+    spacing: Look.padding.small
 
     Repeater {
         model: root.colors ? root.roles : []

@@ -18,7 +18,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: broken.visible ? broken.top : parent.bottom
-        anchors.bottomMargin: broken.visible ? Look.pad : 0
+        anchors.bottomMargin: broken.visible ? Look.padding.normal : 0
 
         clip: true
         model: Looks.looks
@@ -27,7 +27,7 @@ Item {
         readonly property int columns: Math.max(1, Math.floor(grid.width / Math.round(Look.fontSize * 22)))
 
         cellWidth: Math.floor(grid.width / grid.columns)
-        cellHeight: Math.round(grid.cellWidth * 9 / 16) + Math.round(Look.fontSize * 3.4) + 3 * Look.pad
+        cellHeight: Math.round(grid.cellWidth * 9 / 16) + Math.round(Look.fontSize * 3.4) + 3 * Look.padding.normal
 
         delegate: LookCard {
             id: card
@@ -42,7 +42,7 @@ Item {
 
     StyledText {
         anchors.centerIn: grid
-        width: grid.width - 2 * Look.pad
+        width: grid.width - 2 * Look.padding.normal
         visible: Looks.looks.length === 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
@@ -56,7 +56,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.padding.small
         visible: Looks.broken.length > 0
 
         Repeater {
@@ -68,7 +68,7 @@ Item {
                 required property var modelData
 
                 width: broken.width
-                spacing: Look.pad
+                spacing: Look.padding.normal
 
                 Glyph {
                     id: sign
