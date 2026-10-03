@@ -9,8 +9,8 @@ font — that is the look's half ([`10-looks.md`](10-looks.md)).
 `hyprland.lua` loads four things, and the order is load-bearing:
 
 1. **the `othala` table**, naming every command the binds run: `terminal`, `menu`, `lock`,
-   `screenshot`, `session`, `notifications`, `switcher`, and the six media-key commands.
-   `session`, `notifications` and `switcher` are empty by default, and the binds that use them
+   `screenshot`, `session`, `notifications`, `switcher`, `utilities`, and the six media-key
+   commands. `session`, `notifications`, `switcher` and `utilities` are empty by default, and the binds that use them
    are registered only when a backend fills them in — there is no standalone session menu to
    fall back to;
 2. **`generated/hypr-shell.lua`**, the shell backend, which may replace those names. It comes
@@ -53,6 +53,7 @@ workspaces 1 to 10, a scratchpad and a resize mode.
 | `SUPER + n` | Screenshot a region to the clipboard (`grim` + `slurp` + `wl-copy`) |
 | `SUPER + o` | The look switcher. Registered only when a backend provides one |
 | `SUPER + SHIFT + n` | Notification centre. Backend only |
+| `SUPER + a` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
 
 ### Session
 

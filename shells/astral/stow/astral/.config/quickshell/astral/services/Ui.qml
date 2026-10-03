@@ -17,8 +17,9 @@ Singleton {
     property bool session: false
     property bool switcher: false
     property bool dashboard: false
+    property bool utilities: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher || root.dashboard
+    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher || root.dashboard || root.utilities
 
     function closeAll(): void {
         root.launcher = false;
@@ -26,6 +27,7 @@ Singleton {
         root.session = false;
         root.switcher = false;
         root.dashboard = false;
+        root.utilities = false;
     }
 
     function show(which: string): void {

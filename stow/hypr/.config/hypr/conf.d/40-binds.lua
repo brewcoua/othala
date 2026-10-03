@@ -31,6 +31,12 @@ if othala.switcher ~= "" then
     hl.bind(mod .. " + o", hl.dsp.exec_cmd(othala.switcher))
 end
 
+-- Quick settings: networks, Bluetooth, audio devices, displays. A shell
+-- backend's, like the switcher.
+if othala.utilities ~= "" then
+    hl.bind(mod .. " + a", hl.dsp.exec_cmd(othala.utilities))
+end
+
 -- Focus and move, home row and arrows alike
 local directions = {
     h = "left",
