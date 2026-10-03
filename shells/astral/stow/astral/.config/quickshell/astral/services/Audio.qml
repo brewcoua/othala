@@ -24,7 +24,32 @@ Singleton {
     readonly property bool sourceReady: root.source !== null && root.source.audio !== null
     readonly property bool sourceMuted: root.sourceReady ? root.source.audio.muted : true
 
-    readonly property string sinkName: root.sink ? (root.sink.description || root.sink.name) : ""
+    readonly property real sourceVolume: root.sourceReady ? root.source.audio.volume : 0
+
+    readonly property string sinkName: root.sink ? root.label(root.sink) : ""
+
+    // Hardware endpoints, not application streams.
+    readonly property var sinks: Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream)
+    readonly property var sources: Pipewire.nodes.values.filter(n => n.audio && !n.isSink && !n.isStream)
+
+    function label(node: var): string {
+        return node.description || node.nickname || node.name;
+    }
+
+    function setSink(node: var): void {
+        Pipewire.preferredDefaultAudioSink = node;
+    }
+
+    function setSource(node: var): void {
+        Pipewire.preferredDefaultAudioSource = node;
+    }
+
+    function setSourceVolume(value: real): void {
+        if (!root.sourceReady)
+            return;
+        root.source.audio.muted = false;
+        root.source.audio.volume = Math.max(0, Math.min(1, value));
+    }
 
     signal changed
 

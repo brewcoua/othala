@@ -21,6 +21,10 @@ Singleton {
     readonly property var history: server.trackedNotifications
     readonly property int count: root.history.values.length
 
+    // Do not disturb: notifications are still kept, but only critical ones
+    // pop up.
+    property bool dnd: false
+
     property var popups: []
     readonly property bool hasPopups: root.popups.length > 0
 
@@ -74,6 +78,8 @@ Singleton {
             notification.tracked = true;
 
             if (notification.lastGeneration)
+                return;
+            if (root.dnd && notification.urgency !== NotificationUrgency.Critical)
                 return;
 
             root.popups = [notification].concat(root.popups).slice(0, root.maxPopups);
