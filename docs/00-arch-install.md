@@ -491,11 +491,12 @@ machine-specific — and that is the second reason section 10 prefers `sd-encryp
 hook that line goes in `/etc/default/grub.local`, appended rather than assigned, because
 `othala system` replaces `/etc/default/grub` itself.
 
-Finally, `grub-btrfs` has its **own** cryptodisk switch, separate from GRUB's:
-`GRUB_BTRFS_ENABLE_CRYPTODISK="true"` in `/etc/default/grub-btrfs/config`, which othala tracks and
-section 14 installs. Without it the submenu generates and every snapshot entry then fails to find
-its root — which reads like a grub-btrfs bug rather than a missing setting, and is the single most
-confusing failure on this layout.
+Finally, `grub-btrfs` has its **own** cryptodisk switch, separate from GRUB's, and othala keeps it
+off: `GRUB_BTRFS_ENABLE_CRYPTODISK="false"` in `/etc/default/grub-btrfs/config`, which othala
+tracks and section 14 installs. Leave it off. Turned on, it expects a
+`cryptdevice=UUID=<luks uuid>:cryptdev...` in `GRUB_CMDLINE_LINUX_DEFAULT`, which this layout never
+has, and `grub-mkconfig` then stops silently after `Detecting snapshots ...`. GRUB's own
+`GRUB_ENABLE_CRYPTODISK=y` already unlocks the volume before the snapshot entries run.
 
 ### Dual-boot (optional)
 
