@@ -989,7 +989,7 @@ They update separately — the binary from releases, the checkout from git — s
 of the other. `othala.toml` at the root of the checkout says which binaries it needs:
 
 ```toml
-cli = ">=0.1.0"   # a semver requirement on the binary
+cli = ">=0.2.0"   # a semver requirement on the binary
 schema = 1        # the layout of the checkout's data
 ```
 
