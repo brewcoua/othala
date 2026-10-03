@@ -7,6 +7,7 @@
 // away again.
 
 import QtQuick
+import Quickshell.Widgets
 import qs.services
 import qs.components
 
@@ -56,7 +57,7 @@ Item {
         cellWidth: Math.floor(grid.width / grid.columns)
         cellHeight: Math.round(grid.cellWidth * 9 / 16) + Look.gap
 
-        delegate: Rectangle {
+        delegate: ClippingRectangle {
             id: tile
 
             required property var modelData
@@ -69,7 +70,6 @@ Item {
 
             radius: Look.innerRadius()
             color: Look.c.surface_alt
-            clip: true
 
             border.width: tile.active ? Math.max(2, Look.border) : Look.border
             border.color: tile.active ? Look.c.primary : (pointer.containsMouse ? Look.c.border_active : Look.c.border)
