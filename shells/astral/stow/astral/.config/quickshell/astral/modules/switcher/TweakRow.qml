@@ -39,11 +39,11 @@ Item {
         id: chips
 
         anchors.left: name.right
-        anchors.leftMargin: Look.pad
+        anchors.leftMargin: Look.padding.normal
         anchors.right: parent.right
         anchors.top: parent.top
 
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.padding.small
 
         Repeater {
             model: root.options

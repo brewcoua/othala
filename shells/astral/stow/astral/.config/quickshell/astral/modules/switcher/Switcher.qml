@@ -12,6 +12,7 @@
 // `astral-switcher` is what the blur rule in generated/hypr-shell.lua matches.
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import qs.services
@@ -20,7 +21,24 @@ import qs.components
 PanelWindow {
     id: root
 
-    readonly property var tabs: ["Looks", "Wallpapers", "Schemes", "Tweaks"]
+    readonly property var tabs: [
+        {
+            "label": "Looks",
+            "icon": Icons.palette
+        },
+        {
+            "label": "Wallpapers",
+            "icon": Icons.wallpaper
+        },
+        {
+            "label": "Schemes",
+            "icon": Icons.colours
+        },
+        {
+            "label": "Tweaks",
+            "icon": Icons.tune
+        }
+    ]
     property int tab: 0
 
     visible: Ui.switcher
@@ -57,7 +75,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Look.fade(Look.c.base, 0.45)
+        color: Look.fade(Look.c.base, 0.35)
     }
 
     Item {
@@ -92,101 +110,155 @@ PanelWindow {
         height: Math.min(Math.round(parent.height * 0.82), 820)
 
         color: Look.fade(Look.c.surface, Look.alpha)
-        radius: Look.radius
-        border.width: Look.border
-        border.color: Look.c.border
+        radius: Look.rounding.large
 
         // Swallow clicks so the dismissing MouseArea below does not see them.
         MouseArea {
             anchors.fill: parent
         }
 
-        Item {
+        RowLayout {
             id: header
 
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.margins: Look.pad
-            height: Math.round(Look.fontSize * 2.6)
-
-            Glyph {
-                id: mark
-
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.palette
-                color: Look.c.primary
-            }
+            anchors.margins: Look.padding.large
+            spacing: Look.spacing.normal
 
             StyledText {
-                id: title
-
-                anchors.left: mark.right
-                anchors.leftMargin: Look.pad
-                anchors.verticalCenter: parent.verticalCenter
                 text: Look.lookName
-                color: Look.c.on_surface
-                font.pixelSize: Math.round(Look.fontSize * 1.3)
+                font.pixelSize: Look.fontSizes.large
+                font.weight: Font.Medium
             }
 
             // Says out loud that what is on screen is not what is applied.
-            StyledText {
-                anchors.left: title.right
-                anchors.leftMargin: Look.pad
-                anchors.right: actions.left
-                anchors.rightMargin: Look.pad
-                anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
                 visible: Look.preview !== null
-                text: "preview"
-                color: Look.c.accent
+                implicitWidth: previewLabel.implicitWidth + 2 * Look.padding.normal
+                implicitHeight: previewLabel.implicitHeight + Look.padding.small
+                radius: Look.rounding.full
+                color: Look.fade(Look.c.accent, 0.2)
+
+                StyledText {
+                    id: previewLabel
+
+                    anchors.centerIn: parent
+                    text: "preview"
+                    color: Look.c.accent
+                    font.pixelSize: Look.fontSizes.small
+                }
             }
 
-            Row {
-                id: actions
+            Item {
+                Layout.fillWidth: true
+            }
 
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Math.round(Look.pad / 2)
+            IconButton {
+                icon: Icons.refresh
+                enabled: !Looks.busy
+                onClicked: Looks.refresh()
+            }
 
-                Chip {
-                    anchors.verticalCenter: parent.verticalCenter
-                    glyph: Icons.refresh
-                    enabled: !Looks.busy
-                    onClicked: Looks.refresh()
-                }
-
-                Chip {
-                    anchors.verticalCenter: parent.verticalCenter
-                    glyph: Icons.close
-                    onClicked: Ui.closeAll()
-                }
+            IconButton {
+                icon: Icons.close
+                onClicked: Ui.closeAll()
             }
         }
 
-        Row {
+        Item {
             id: tabs
 
             anchors.top: header.bottom
-            anchors.topMargin: Look.pad
+            anchors.topMargin: Look.spacing.small
             anchors.left: parent.left
-            anchors.leftMargin: Look.pad
-            spacing: Math.round(Look.pad / 2)
+            anchors.right: parent.right
+            anchors.leftMargin: Look.padding.large
+            anchors.rightMargin: Look.padding.large
+            height: Look.iconSize + 2 * Look.padding.normal + indicator.height
 
-            Repeater {
-                model: root.tabs
+            Row {
+                id: tabRow
 
-                delegate: Chip {
-                    id: pick
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Look.spacing.small
 
-                    required property int index
-                    required property string modelData
+                Repeater {
+                    id: tabItems
 
-                    text: pick.modelData
-                    selected: root.tab === pick.index
+                    model: root.tabs
 
-                    onClicked: root.tab = pick.index
+                    delegate: Item {
+                        id: tab
+
+                        required property int index
+                        required property var modelData
+
+                        readonly property bool current: root.tab === tab.index
+                        readonly property color tint: tab.current ? Look.c.primary : Look.c.on_surface_dim
+
+                        width: tabContent.implicitWidth + 2 * Look.padding.larger
+                        height: Look.iconSize + 2 * Look.padding.normal
+
+                        Row {
+                            id: tabContent
+
+                            anchors.centerIn: parent
+                            spacing: Look.spacing.small
+
+                            Glyph {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: tab.modelData.icon
+                                fill: tab.current ? 1 : 0
+                                color: tab.tint
+                            }
+
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: tab.modelData.label
+                                color: tab.tint
+                            }
+                        }
+
+                        StateLayer {
+                            radius: Look.rounding.normal
+                            onClicked: root.tab = tab.index
+                        }
+                    }
                 }
+            }
+
+            Rectangle {
+                id: indicator
+
+                readonly property Item current: tabItems.itemAt(root.tab)
+
+                y: tabRow.height
+                x: tabRow.x + (indicator.current ? indicator.current.x + Look.padding.larger : 0)
+                width: indicator.current ? indicator.current.width - 2 * Look.padding.larger : 0
+                height: Math.max(2, Math.round(Look.padding.small * 0.6))
+                radius: Look.rounding.full
+                color: Look.c.primary
+
+                Behavior on x {
+                    Anim {
+                        curve: "emphasized"
+                    }
+                }
+
+                Behavior on width {
+                    Anim {
+                        curve: "emphasized"
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: indicator.bottom
+                height: 1
+                color: Look.layer(3)
             }
         }
 
@@ -194,13 +266,13 @@ PanelWindow {
             id: content
 
             anchors.top: tabs.bottom
-            anchors.topMargin: Look.pad
+            anchors.topMargin: Look.spacing.normal
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: footer.top
-            anchors.leftMargin: Look.pad
-            anchors.rightMargin: Look.pad
-            anchors.bottomMargin: Look.pad
+            anchors.leftMargin: Look.padding.large
+            anchors.rightMargin: Look.padding.large
+            anchors.bottomMargin: Look.spacing.small
 
             // All four are instantiated: they cost a scroll position apiece
             // and buy an instant tab change over a catalogue that is already
@@ -226,19 +298,24 @@ PanelWindow {
             }
         }
 
-        Item {
+        RowLayout {
             id: footer
 
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Look.pad
-            height: Math.round(Look.fontSize * 1.8)
+            anchors.margins: Look.padding.large
+            spacing: Look.spacing.small
+
+            Glyph {
+                visible: Looks.error !== "" || Looks.busy
+                text: Looks.error !== "" ? Icons.warning : Icons.refresh
+                color: Looks.error !== "" ? Look.c.error : Look.c.on_surface_dim
+                font.pixelSize: Look.fontSizes.larger
+            }
 
             StyledText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.fillWidth: true
 
                 text: {
                     if (Looks.error !== "")
@@ -249,6 +326,7 @@ PanelWindow {
                 }
 
                 color: Looks.error !== "" ? Look.c.error : Look.c.on_surface_dim
+                font.pixelSize: Look.fontSizes.small
             }
         }
     }

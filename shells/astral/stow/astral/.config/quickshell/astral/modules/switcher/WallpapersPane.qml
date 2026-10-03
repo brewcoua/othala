@@ -22,7 +22,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Look.pad
+        spacing: Look.padding.normal
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
@@ -43,7 +43,7 @@ Item {
         id: grid
 
         anchors.top: header.bottom
-        anchors.topMargin: Look.pad
+        anchors.topMargin: Look.padding.normal
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -68,11 +68,11 @@ Item {
             width: grid.cellWidth - Look.gap
             height: grid.cellHeight - Look.gap
 
-            radius: Look.innerRadius()
-            color: Look.c.surface_alt
+            radius: Look.rounding.normal
+            color: Look.layer(2)
 
-            border.width: tile.active ? Math.max(2, Look.border) : Look.border
-            border.color: tile.active ? Look.c.primary : (pointer.containsMouse ? Look.c.border_active : Look.c.border)
+            border.width: tile.active ? Math.max(2, Look.border) : 0
+            border.color: Look.c.primary
 
             Image {
                 anchors.fill: parent
@@ -90,7 +90,7 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: label.implicitHeight + Look.pad
+                height: label.implicitHeight + Look.padding.normal
                 visible: pointer.containsMouse || tile.active
                 color: Look.fade(Look.c.base, 0.75)
 
@@ -98,8 +98,8 @@ Item {
                     id: label
 
                     anchors.fill: parent
-                    anchors.leftMargin: Look.pad
-                    anchors.rightMargin: Look.pad
+                    anchors.leftMargin: Look.padding.normal
+                    anchors.rightMargin: Look.padding.normal
                     text: tile.modelData.id
                     color: Look.c.on_surface
                     font.pixelSize: Math.round(Look.fontSize * 0.85)
@@ -120,7 +120,7 @@ Item {
 
     StyledText {
         anchors.centerIn: grid
-        width: grid.width - 2 * Look.pad
+        width: grid.width - 2 * Look.padding.normal
         visible: Looks.wallpapers.length === 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap

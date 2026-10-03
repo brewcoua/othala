@@ -21,11 +21,11 @@ ClippingRectangle {
     readonly property bool hovered: pointer.containsMouse
     readonly property string image: root.entry.wallpaper ? (root.entry.wallpaper.thumb || root.entry.wallpaper.path || "") : ""
 
-    radius: Look.innerRadius()
-    color: Look.c.surface_alt
+    radius: Look.rounding.normal
+    color: root.hovered ? Look.layer(3) : Look.layer(2)
 
-    border.width: root.active ? Math.max(2, Look.border) : Look.border
-    border.color: root.active ? Look.c.primary : (root.hovered ? Look.c.border_active : Look.c.border)
+    border.width: root.active ? Math.max(2, Look.border) : 0
+    border.color: Look.c.primary
 
     Behavior on border.color {
         ColorAnimation {
@@ -47,7 +47,7 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: footer.top
-        anchors.bottomMargin: Look.pad
+        anchors.bottomMargin: Look.padding.normal
 
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -62,15 +62,15 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Look.pad
-        spacing: Math.round(Look.pad / 2)
+        anchors.margins: Look.padding.normal
+        spacing: Look.padding.small
 
         Row {
             width: parent.width
-            spacing: Look.pad
+            spacing: Look.padding.normal
 
             StyledText {
-                width: parent.width - marker.width - Look.pad
+                width: parent.width - marker.width - Look.padding.normal
                 text: root.entry.name
                 color: Look.c.on_surface
                 font.pixelSize: Math.round(Look.fontSize * 1.1)

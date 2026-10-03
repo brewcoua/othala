@@ -39,7 +39,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Look.pad
+        spacing: Look.padding.normal
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
@@ -63,13 +63,13 @@ Item {
         id: list
 
         anchors.top: header.bottom
-        anchors.topMargin: Look.pad
+        anchors.topMargin: Look.padding.normal
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
         clip: true
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.padding.small
         model: Looks.schemes
 
         delegate: Rectangle {
@@ -81,10 +81,10 @@ Item {
 
             width: list.width
             height: Math.round(Look.fontSize * 3.6)
-            radius: Look.innerRadius()
-            color: pointer.containsMouse ? Look.c.overlay : Look.fade(Look.c.overlay, 0)
+            radius: Look.rounding.normal
+            color: pointer.containsMouse ? Look.layer(3) : Look.fade(Look.layer(3), 0)
 
-            border.width: row.active ? Look.border : 0
+            border.width: row.active ? Math.max(2, Look.border) : 0
             border.color: Look.c.primary
 
             Behavior on color {
@@ -95,7 +95,7 @@ Item {
 
             Column {
                 anchors.left: parent.left
-                anchors.leftMargin: Look.pad
+                anchors.leftMargin: Look.padding.normal
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 0
 
@@ -113,7 +113,7 @@ Item {
 
             Swatches {
                 anchors.right: parent.right
-                anchors.rightMargin: Look.pad
+                anchors.rightMargin: Look.padding.normal
                 anchors.verticalCenter: parent.verticalCenter
                 colors: row.modelData.colors
                 dot: Math.round(Look.fontSize * 1.2)

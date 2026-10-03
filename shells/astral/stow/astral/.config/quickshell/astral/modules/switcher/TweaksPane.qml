@@ -25,7 +25,7 @@ Flickable {
         id: rows
 
         width: root.width
-        spacing: Look.pad
+        spacing: Look.padding.normal
 
         TweakRow {
             width: rows.width
@@ -238,11 +238,11 @@ Flickable {
 
         Item {
             width: rows.width
-            height: Look.pad
+            height: Look.padding.normal
         }
 
         Row {
-            spacing: Look.pad
+            spacing: Look.padding.normal
 
             Chip {
                 text: "Reset every tweak"
