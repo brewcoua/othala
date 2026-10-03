@@ -20,32 +20,20 @@ Rectangle {
 
     signal dismissed
 
-    implicitHeight: body.implicitHeight + 2 * Look.pad
-    radius: Look.innerRadius()
-    color: Look.c.surface_alt
-    border.width: Look.border
-    border.color: root.critical ? Look.c.error : Look.c.border
-
-    // Urgency stripe. A critical notification has to be distinguishable at a
-    // glance from one that merely arrived.
-    Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: Look.border
-        width: Math.max(2, Look.border * 2)
-        radius: width
-        color: root.critical ? Look.c.error : Look.c.primary
-    }
+    implicitHeight: Math.max(body.implicitHeight, appIcon.implicitSize, close.height) + 2 * Look.padding.normal
+    radius: Look.rounding.normal
+    color: Look.layer(2)
+    border.width: root.critical ? Math.max(1, Look.border) : 0
+    border.color: Look.c.error
 
     IconImage {
         id: appIcon
 
         anchors.left: parent.left
-        anchors.leftMargin: Look.pad * 2
+        anchors.leftMargin: Look.padding.normal
         anchors.top: parent.top
-        anchors.topMargin: Look.pad
-        implicitSize: Math.round(Look.fontSize * 2)
+        anchors.topMargin: Look.padding.normal
+        implicitSize: Math.round(Look.iconSize * 1.6)
         source: Quickshell.iconPath(root.notification.appIcon, true)
         visible: appIcon.source !== ""
     }
@@ -54,11 +42,11 @@ Rectangle {
         id: body
 
         anchors.left: appIcon.visible ? appIcon.right : parent.left
-        anchors.leftMargin: Look.pad
+        anchors.leftMargin: Look.padding.normal
         anchors.right: close.left
-        anchors.rightMargin: Look.pad
+        anchors.rightMargin: Look.spacing.small
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.padding.small
 
         StyledText {
             width: parent.width
@@ -83,7 +71,8 @@ Rectangle {
         }
 
         Row {
-            spacing: Look.pad
+            topPadding: Look.padding.small
+            spacing: Look.spacing.small
             visible: root.notification.actions.length > 0
 
             Repeater {
@@ -94,25 +83,19 @@ Rectangle {
 
                     required property var modelData
 
-                    implicitWidth: label.implicitWidth + 2 * Look.pad
-                    implicitHeight: label.implicitHeight + Look.pad
-                    radius: Look.innerRadius()
-                    color: hover.containsMouse ? Look.c.primary : Look.c.overlay
+                    implicitWidth: label.implicitWidth + 2 * Look.padding.larger
+                    implicitHeight: label.implicitHeight + 2 * Look.padding.small
+                    radius: Look.rounding.full
+                    color: Look.layer(4)
 
                     StyledText {
                         id: label
 
                         anchors.centerIn: parent
                         text: action.modelData.text
-                        color: hover.containsMouse ? Look.c.on_primary : Look.c.on_surface
                     }
 
-                    MouseArea {
-                        id: hover
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                    StateLayer {
                         onClicked: action.modelData.invoke()
                     }
                 }
@@ -120,25 +103,16 @@ Rectangle {
         }
     }
 
-    Glyph {
+    IconButton {
         id: close
 
         anchors.right: parent.right
-        anchors.rightMargin: Look.pad
+        anchors.rightMargin: Look.padding.small
         anchors.top: parent.top
-        anchors.topMargin: Look.pad
+        anchors.topMargin: Look.padding.small
 
-        text: Icons.close
-        color: closeArea.containsMouse ? Look.c.error : Look.c.on_surface_dim
-
-        MouseArea {
-            id: closeArea
-
-            anchors.fill: parent
-            anchors.margins: -Look.pad / 2
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.dismissed()
-        }
+        icon: Icons.close
+        size: Math.round(Look.iconSize * 1.4)
+        onClicked: root.dismissed()
     }
 }

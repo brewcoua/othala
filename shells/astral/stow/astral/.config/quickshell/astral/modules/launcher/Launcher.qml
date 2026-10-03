@@ -1,44 +1,42 @@
 // The application launcher.
 //
-// Exclusive keyboard focus while it is open, so typing goes here and not to
-// whatever was focused underneath. The list is rebuilt on every keystroke
-// from DesktopEntries, which is cheap enough at a few hundred entries and
-// means a freshly installed application is findable immediately.
+// Rises out of the frame's bottom edge (modules/drawers/Drawers.qml), which
+// gives it exclusive keyboard focus while it is open. The list is rebuilt on
+// every keystroke from DesktopEntries, which is cheap enough at a few
+// hundred entries and means a freshly installed application is findable
+// immediately. Best match sits nearest the search field, at the bottom.
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
 import qs.components
 
-PanelWindow {
+FocusScope {
     id: root
+
+    property bool shown: false
+    // Rows visible at once; more scroll.
+    readonly property int rows: 7
+    readonly property int rowHeight: Look.iconSize * 2 + Look.padding.small
 
     readonly property var results: Apps.search(query.text)
     property int selected: 0
 
-    visible: Ui.launcher
+    implicitWidth: Math.round(Look.fontSize * 38)
+    implicitHeight: search.height + list.height + Look.spacing.small + 2 * Look.padding.large
 
-    WlrLayershell.namespace: "astral-launcher"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
+    Behavior on implicitHeight {
+        Anim {
+            duration: Look.anim.durations.small
+        }
     }
 
-    onVisibleChanged: {
-        if (root.visible) {
+    onShownChanged: {
+        if (root.shown) {
             query.text = "";
             root.selected = 0;
-            query.forceActiveFocus();
         }
     }
 
@@ -59,177 +57,139 @@ PanelWindow {
         entry.execute();
     }
 
-    // Clicking outside the card dismisses, which is what every overlay on
-    // this desktop does.
-    MouseArea {
-        anchors.fill: parent
-        onClicked: Ui.closeAll()
-    }
+    ListView {
+        id: list
 
-    Rectangle {
-        anchors.fill: parent
-        color: Look.fade(Look.c.base, 0.45)
-    }
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: search.top
+        anchors.margins: Look.padding.large
+        anchors.bottomMargin: Look.spacing.small
 
-    Rectangle {
-        id: card
+        height: Math.max(root.rowHeight, Math.min(root.results.length, root.rows) * root.rowHeight)
+        clip: true
+        verticalLayoutDirection: ListView.BottomToTop
+        currentIndex: root.selected
+        highlightMoveDuration: Look.anim.durations.small
+        model: root.results
 
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(parent.height / 6)
-
-        width: Math.min(Math.round(parent.width * 0.5), 720)
-        height: header.height + list.height + 3 * Look.pad
-
-        color: Look.fade(Look.c.surface, Look.alpha)
-        radius: Look.radius
-        border.width: Look.border
-        border.color: Look.c.border
-
-        // Swallow clicks so the dismissing MouseArea below does not see them.
-        MouseArea {
-            anchors.fill: parent
+        highlight: Rectangle {
+            radius: Look.rounding.normal
+            color: Look.layer(3)
         }
 
-        Item {
-            id: header
+        delegate: Item {
+            id: row
 
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: Look.pad
-            height: Math.round(Look.fontSize * 2.6)
+            required property int index
+            required property var modelData
 
-            Glyph {
-                id: magnifier
+            width: list.width
+            height: root.rowHeight
 
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.search
-                color: Look.c.on_surface_dim
-            }
-
-            TextInput {
-                id: query
-
-                anchors.left: magnifier.right
-                anchors.leftMargin: Look.pad
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-
-                color: Look.c.on_surface
-                selectionColor: Look.c.primary
-                selectedTextColor: Look.c.on_primary
-                font.family: Look.fontUi
-                font.pixelSize: Math.round(Look.fontSize * 1.3)
-                focus: true
-                selectByMouse: true
-
-                Keys.onEscapePressed: Ui.closeAll()
-                Keys.onReturnPressed: root.launch()
-                Keys.onEnterPressed: root.launch()
-                Keys.onUpPressed: root.move(-1)
-                Keys.onDownPressed: root.move(1)
-                Keys.onTabPressed: root.move(1)
-                Keys.onBacktabPressed: root.move(-1)
-
-                StyledText {
-                    anchors.fill: parent
-                    visible: query.text.length === 0
-                    text: "Search applications"
-                    color: Look.c.on_surface_dim
-                    font.pixelSize: query.font.pixelSize
+            StateLayer {
+                radius: Look.rounding.normal
+                onEntered: root.selected = row.index
+                onClicked: {
+                    root.selected = row.index;
+                    root.launch();
                 }
             }
-        }
 
-        ListView {
-            id: list
-
-            anchors.top: header.bottom
-            anchors.topMargin: Look.pad
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.margins: Look.pad
-
-            height: Math.min(list.contentHeight, Math.round(root.height / 2))
-            clip: true
-            currentIndex: root.selected
-            highlightMoveDuration: 120
-            model: root.results
-
-            delegate: Rectangle {
-                id: row
-
-                required property int index
-                required property var modelData
-
-                readonly property bool current: row.index === root.selected
-
-                width: list.width
-                height: Math.round(Look.fontSize * 2.8)
-                radius: Look.innerRadius()
-                color: row.current ? Look.c.overlay : Look.fade(Look.c.overlay, 0)
-
-                Behavior on color {
-                    ColorAnimation {
-                        duration: 100
-                    }
-                }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Look.padding.normal
+                anchors.rightMargin: Look.padding.normal
+                spacing: Look.spacing.normal
 
                 IconImage {
-                    id: icon
-
-                    anchors.left: parent.left
-                    anchors.leftMargin: Look.pad
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitSize: Math.round(Look.fontSize * 1.8)
-                    source: Quickshell.iconPath(row.modelData.icon, true)
-                    visible: icon.source !== ""
+                    implicitSize: Math.round(Look.iconSize * 1.5)
+                    source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                 }
 
-                Column {
-                    anchors.left: icon.visible ? icon.right : parent.left
-                    anchors.leftMargin: Look.pad
-                    anchors.right: parent.right
-                    anchors.rightMargin: Look.pad
-                    anchors.verticalCenter: parent.verticalCenter
+                ColumnLayout {
+                    Layout.fillWidth: true
                     spacing: 0
 
                     StyledText {
-                        width: parent.width
+                        Layout.fillWidth: true
                         text: row.modelData.name
-                        color: row.current ? Look.c.on_surface : Look.c.on_surface_dim
                     }
 
                     StyledText {
-                        id: subtitle
-
-                        width: parent.width
-                        visible: subtitle.text.length > 0
+                        Layout.fillWidth: true
+                        visible: text.length > 0
                         text: row.modelData.genericName || row.modelData.comment || ""
                         color: Look.c.on_surface_dim
-                        font.pixelSize: Math.round(Look.fontSize * 0.85)
-                    }
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onEntered: root.selected = row.index
-                    onClicked: {
-                        root.selected = row.index;
-                        root.launch();
+                        font.pixelSize: Look.fontSizes.small
                     }
                 }
             }
         }
 
         StyledText {
-            anchors.centerIn: list
+            anchors.centerIn: parent
             visible: root.results.length === 0
             text: "Nothing matches"
             color: Look.c.on_surface_dim
+        }
+    }
+
+    Rectangle {
+        id: search
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Look.padding.large
+
+        height: Look.iconSize + 2 * Look.padding.normal
+        radius: Look.rounding.full
+        color: Look.layer(2)
+
+        Glyph {
+            id: magnifier
+
+            anchors.left: parent.left
+            anchors.leftMargin: Look.padding.larger
+            anchors.verticalCenter: parent.verticalCenter
+            text: Icons.search
+            color: Look.c.on_surface_dim
+        }
+
+        TextInput {
+            id: query
+
+            anchors.left: magnifier.right
+            anchors.leftMargin: Look.spacing.small
+            anchors.right: parent.right
+            anchors.rightMargin: Look.padding.larger
+            anchors.verticalCenter: parent.verticalCenter
+
+            color: Look.c.on_surface
+            selectionColor: Look.c.primary
+            selectedTextColor: Look.c.on_primary
+            font.family: Look.fontUi
+            font.pixelSize: Look.fontSizes.larger
+            focus: true
+            selectByMouse: true
+
+            // The list grows upwards, so up is the next result.
+            Keys.onEscapePressed: Ui.closeAll()
+            Keys.onReturnPressed: root.launch()
+            Keys.onEnterPressed: root.launch()
+            Keys.onUpPressed: root.move(1)
+            Keys.onDownPressed: root.move(-1)
+            Keys.onTabPressed: root.move(1)
+            Keys.onBacktabPressed: root.move(-1)
+
+            StyledText {
+                anchors.fill: parent
+                visible: query.text.length === 0
+                text: "Search applications"
+                color: Look.c.on_surface_dim
+                font.pixelSize: query.font.pixelSize
+            }
         }
     }
 }

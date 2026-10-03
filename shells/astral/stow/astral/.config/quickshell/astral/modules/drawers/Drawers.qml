@@ -17,7 +17,9 @@ import Quickshell.Wayland
 import qs.services
 import qs.modules.bar
 import qs.modules.dashboard
+import qs.modules.launcher
 import qs.modules.notifications
+import qs.modules.session
 import qs.modules.utilities
 
 Variants {
@@ -40,7 +42,11 @@ Variants {
             readonly property bool centreOpen: Ui.centre && win.focused
             readonly property bool dashboardOpen: Ui.dashboard && win.focused
             readonly property bool utilitiesOpen: Ui.utilities && win.focused
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen
+            readonly property bool launcherOpen: Ui.launcher && win.focused
+            readonly property bool sessionOpen: Ui.session && win.focused
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen || win.launcherOpen || win.sessionOpen
+            // Toasts make way for any panel on the right edge.
+            readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities && !Ui.session
 
             readonly property rect inner: Qt.rect(Look.edge("left"), Look.edge("top"), win.width - Look.edge("left") - Look.edge("right"), win.height - Look.edge("top") - Look.edge("bottom"))
 
@@ -79,6 +85,21 @@ Variants {
                     item: utilities
                     intersection: Intersection.Subtract
                 }
+
+                Region {
+                    item: launcher
+                    intersection: Intersection.Subtract
+                }
+
+                Region {
+                    item: session
+                    intersection: Intersection.Subtract
+                }
+
+                Region {
+                    item: toasts
+                    intersection: Intersection.Subtract
+                }
             }
 
             onCentreOpenChanged: {
@@ -94,6 +115,16 @@ Variants {
             onDashboardOpenChanged: {
                 if (win.dashboardOpen)
                     dashboardPanel.forceActiveFocus();
+            }
+
+            onLauncherOpenChanged: {
+                if (win.launcherOpen)
+                    launcherPanel.forceActiveFocus();
+            }
+
+            onSessionOpenChanged: {
+                if (win.sessionOpen)
+                    sessionPanel.forceActiveFocus();
             }
 
             // A click anywhere outside this window closes what it has open.
@@ -145,6 +176,18 @@ Variants {
 
                     DrawerShape {
                         drawer: utilities
+                    }
+
+                    DrawerShape {
+                        drawer: launcher
+                    }
+
+                    DrawerShape {
+                        drawer: session
+                    }
+
+                    DrawerShape {
+                        drawer: toasts
                     }
                 }
             }
@@ -246,6 +289,68 @@ Variants {
 
                     anchors.fill: parent
                     maxHeight: Math.round(win.inner.height * 0.7)
+                }
+            }
+
+            Drawer {
+                id: toasts
+
+                edge: "right"
+                open: win.toastsOpen
+                contentWidth: Math.min(toastsPanel.implicitWidth, Math.round(win.width / 3))
+                contentHeight: toastsPanel.implicitHeight
+
+                anchors.right: parent.right
+                anchors.rightMargin: Look.edge("right")
+                anchors.top: parent.top
+                anchors.topMargin: win.inner.y + Look.rounding.large
+
+                Toasts {
+                    id: toastsPanel
+
+                    anchors.fill: parent
+                }
+            }
+
+            Drawer {
+                id: session
+
+                edge: "right"
+                open: win.sessionOpen
+                contentWidth: sessionPanel.implicitWidth
+                contentHeight: sessionPanel.implicitHeight
+
+                anchors.right: parent.right
+                anchors.rightMargin: Look.edge("right")
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: (Look.edge("top") - Look.edge("bottom")) / 2
+
+                SessionMenu {
+                    id: sessionPanel
+
+                    anchors.fill: parent
+                    shown: win.sessionOpen
+                }
+            }
+
+            Drawer {
+                id: launcher
+
+                edge: "bottom"
+                open: win.launcherOpen
+                contentWidth: launcherPanel.implicitWidth
+                contentHeight: launcherPanel.implicitHeight
+
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: (Look.edge("left") - Look.edge("right")) / 2
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Look.edge("bottom")
+
+                Launcher {
+                    id: launcherPanel
+
+                    anchors.fill: parent
+                    shown: win.launcherOpen
                 }
             }
         }

@@ -892,10 +892,11 @@ with targets `launcher`, `notifications`, `dashboard`, `utilities`, `switcher`, 
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
 unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
 
-Layer surfaces are namespaced `astral-drawers` (the frame, bar and panels), `astral-border`
-(the frame's exclusive zones), `astral-launcher`, `astral-notifications`, `astral-osd`, `astral-switcher` and `astral-session`, which is what the
-`layer_rules` in `profile.json` match on. Layer blur is still gated by
-`decoration:blur:enabled`, so the look's `shape.blur` governs it.
+Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
+out of it: panels, launcher, toasts, session menu), `astral-border` (the frame's exclusive
+zones), `astral-osd` (its own window so it can show above the lock screen) and
+`astral-switcher`, which is what the `layer_rules` in `profile.json` match on. Layer blur is
+still gated by `decoration:blur:enabled`, so the look's `shape.blur` governs it.
 
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
 caelestia IPC, no vendored QML.
