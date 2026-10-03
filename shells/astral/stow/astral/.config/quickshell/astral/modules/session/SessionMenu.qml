@@ -58,11 +58,20 @@ PanelWindow {
         }
     ]
 
-    Keys.onEscapePressed: Ui.closeAll()
+    // Keys attach to Items, not to the window, so the dismissing MouseArea
+    // carries the focus that Escape needs.
+    onVisibleChanged: {
+        if (root.visible)
+            dismiss.forceActiveFocus();
+    }
 
     MouseArea {
+        id: dismiss
+
         anchors.fill: parent
+        focus: true
         onClicked: Ui.closeAll()
+        Keys.onEscapePressed: Ui.closeAll()
     }
 
     Rectangle {

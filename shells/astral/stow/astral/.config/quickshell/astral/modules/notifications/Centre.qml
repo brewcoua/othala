@@ -18,7 +18,7 @@ PanelWindow {
 
     WlrLayershell.namespace: "astral-centre"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     color: "transparent"
 
@@ -33,11 +33,20 @@ PanelWindow {
         right: true
     }
 
-    Keys.onEscapePressed: Ui.closeAll()
+    // Keys attach to Items, not to the window, so the dismissing MouseArea
+    // carries the focus that Escape needs.
+    onVisibleChanged: {
+        if (root.visible)
+            dismiss.forceActiveFocus();
+    }
 
     MouseArea {
+        id: dismiss
+
         anchors.fill: parent
+        focus: true
         onClicked: Ui.closeAll()
+        Keys.onEscapePressed: Ui.closeAll()
     }
 
     Rectangle {
