@@ -1,9 +1,13 @@
 // Volume and brightness feedback.
 //
-// Shown when either changes, from the keyboard or from the bar, and gone
-// again a moment later. It is deliberately the same widget for both: two
-// overlays that can appear in the same corner at the same time is a bug
-// waiting for someone to hold two keys down.
+// A vertical meter that slides in beside the frame's right edge when either
+// changes, from the keyboard or from the bar, and slides out a moment later.
+// One widget for both: two overlays that can appear in the same place at the
+// same time is a bug waiting for someone to hold two keys down.
+//
+// Its own window rather than a drawer of the frame, because it is the one
+// surface that has to show over the lock screen (`astral-osd` is
+// `above_lock` in profile.json).
 
 import QtQuick
 import Quickshell
@@ -17,9 +21,9 @@ PanelWindow {
     // Which reading to show. Empty means nothing is showing.
     property string mode: ""
 
-    readonly property real level: root.mode === "volume" ? Audio.volume : (Brightness.percent / 100)
+    readonly property real level: Math.max(0, Math.min(1, root.mode === "brightness" ? Brightness.percent / 100 : Audio.volume))
 
-    visible: root.mode !== ""
+    visible: root.mode !== "" || pill.x < root.width
 
     WlrLayershell.namespace: "astral-osd"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -27,19 +31,14 @@ PanelWindow {
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
+    anchors.right: true
+    margins.right: Look.edge("right")
 
-    anchors {
-        bottom: Look.barAnchor !== "bottom"
-        top: Look.barAnchor === "bottom"
-    }
+    // Shown, not touched: clicks go through to whatever is underneath.
+    mask: Region {}
 
-    margins {
-        top: Math.round(Look.barSize * 2)
-        bottom: Math.round(Look.barSize * 2)
-    }
-
-    implicitWidth: Math.round(Look.fontSize * 24)
-    implicitHeight: Math.round(Look.fontSize * 3.4)
+    implicitWidth: Look.iconSize + 2 * Look.padding.normal + Look.spacing.normal
+    implicitHeight: Math.round(Look.fontSize * 16)
 
     function show(which: string): void {
         root.mode = which;
@@ -70,59 +69,51 @@ PanelWindow {
     }
 
     Rectangle {
-        anchors.fill: parent
+        id: pill
+
+        width: root.width - Look.spacing.normal
+        height: root.height
+        x: root.mode !== "" ? Look.spacing.normal : root.width
+        radius: Look.rounding.full
         color: Look.fade(Look.c.surface, Look.alpha)
-        radius: Look.radius
-        border.width: Look.border
-        border.color: Look.c.border
 
-        Glyph {
-            id: symbol
-
-            anchors.left: parent.left
-            anchors.leftMargin: Look.pad * 2
-            anchors.verticalCenter: parent.verticalCenter
-
-            text: root.mode === "volume" ? Icons.volume(Audio.volume, Audio.muted) : Icons.brightness
-            color: Look.c.primary
+        Behavior on x {
+            Anim {
+                curve: "emphasized"
+            }
         }
 
         Rectangle {
             id: track
 
-            anchors.left: symbol.right
-            anchors.leftMargin: Look.pad * 2
-            anchors.right: readout.left
-            anchors.rightMargin: Look.pad * 2
-            anchors.verticalCenter: parent.verticalCenter
-
-            height: Math.max(4, Math.round(Look.fontSize / 3))
-            radius: track.height
-            color: Look.c.overlay
+            anchors.fill: parent
+            anchors.margins: Look.padding.small
+            radius: Look.rounding.full
+            color: Look.layer(3)
 
             Rectangle {
-                width: Math.round(track.width * Math.max(0, Math.min(1, root.level)))
-                height: track.height
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Math.max(track.width, track.height * root.level)
                 radius: track.radius
                 color: Look.c.primary
 
-                Behavior on width {
-                    NumberAnimation {
-                        duration: 100
+                Behavior on height {
+                    Anim {
+                        duration: Look.anim.durations.small
                     }
                 }
             }
-        }
 
-        StyledText {
-            id: readout
-
-            anchors.right: parent.right
-            anchors.rightMargin: Look.pad * 2
-            anchors.verticalCenter: parent.verticalCenter
-
-            text: Math.round(root.level * 100) + "%"
-            color: Look.c.on_surface_dim
+            Glyph {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: (track.width - height) / 2
+                text: root.mode === "brightness" ? Icons.brightness : Icons.volume(Audio.volume, Audio.muted)
+                fill: 1
+                color: Look.c.on_primary
+            }
         }
     }
 }

@@ -21,11 +21,8 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.drawers
-import qs.modules.launcher
 import qs.modules.lock
-import qs.modules.notifications
 import qs.modules.osd
-import qs.modules.session
 import qs.modules.switcher
 
 ShellRoot {
@@ -34,17 +31,15 @@ ShellRoot {
     // repaints the running shell — which is the only way to iterate on it.
     settings.watchFiles: true
 
-    // The frame, the bar and the panels that slide out of them: one window
-    // per monitor, by way of Variants.
+    // The frame, the bar and the panels that slide out of them — launcher,
+    // toasts, session menu and the rest: one window per monitor, by way of
+    // Variants.
     Drawers {}
 
     // Single-surface overlays. Each is hidden until something in services/Ui
     // or services/Session says otherwise, so instantiating them all up front
     // costs a hidden window apiece and buys an instant first open.
-    Launcher {}
-    SessionMenu {}
     Switcher {}
-    Toasts {}
     Osd {}
     Lock {}
 
