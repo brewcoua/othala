@@ -856,7 +856,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs`, `Session`, `Ui`
   (what is currently open) and `Looks` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
-- `components/` — `StyledText`, `Glyph`, `Surface`, `BarPill`, `Chip`, `Icons`.
+- `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
+  ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `bar/` (one `PanelWindow` per monitor, contents from `layout.bar_modules`),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and
   `session/`.
@@ -866,7 +867,10 @@ The dashboard is the one component in §6 that astral does not have yet.
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime
 through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
 is the only file that reads it, and nothing else in the shell names a colour, a radius or a
-font. Every window maps transparent and draws its own background, because a surface that maps
+font. The one font it names is the icon font, Material Symbols Rounded, which belongs to the
+shell rather than the look — icons are its ligatures, so no other family could draw them —
+and ships in `packages/shell-astral.json`.
+Every window maps transparent and draws its own background, because a surface that maps
 opaque can never become translucent afterwards and the look has not been read when the first
 window appears.
 
