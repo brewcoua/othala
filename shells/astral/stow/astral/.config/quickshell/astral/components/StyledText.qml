@@ -16,8 +16,6 @@ Text {
     elide: Text.ElideRight
 
     Behavior on color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 }

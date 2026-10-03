@@ -22,14 +22,10 @@ Rectangle {
     border.color: root.active ? Look.c.border_active : Look.c.border
 
     Behavior on color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 
     Behavior on border.color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 }

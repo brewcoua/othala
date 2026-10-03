@@ -2,7 +2,7 @@
 // a button. The switcher is largely rows of these, so the hover and selected
 // states are written once here rather than four times over.
 //
-// `enabled` comes from Item and propagates to the MouseArea, so a disabled
+// `enabled` comes from Item and propagates to the StateLayer, so a disabled
 // chip only has to look disabled.
 
 import QtQuick
@@ -18,62 +18,52 @@ Rectangle {
     signal clicked
 
     readonly property bool hovered: pointer.containsMouse
+    readonly property color foreground: root.selected ? Look.c.on_primary : Look.c.on_surface
 
-    implicitWidth: layout.implicitWidth + 3 * Look.pad
-    implicitHeight: layout.implicitHeight + Look.pad
+    implicitWidth: layout.implicitWidth + 2 * (root.text === "" ? Look.padding.small : Look.padding.larger)
+    implicitHeight: Look.iconSize + 2 * Look.padding.small
 
-    radius: Look.innerRadius()
+    radius: Math.min(root.height / 2, Look.rounding.normal)
     opacity: root.enabled ? 1 : 0.4
-
-    color: {
-        if (root.selected)
-            return Look.fade(Look.c.primary, root.hovered ? 1 : 0.9);
-        return Look.fade(Look.c.overlay, root.hovered ? 1 : 0);
-    }
+    color: root.selected ? Look.c.primary : Look.layer(2)
 
     border.width: root.selected ? 0 : Look.border
     border.color: root.hovered ? Look.c.border_active : Look.c.border
 
     Behavior on color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 
     Behavior on border.color {
-        ColorAnimation {
-            duration: 120
-        }
+        CAnim {}
     }
 
     Row {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Math.round(Look.pad / 2)
+        spacing: Look.spacing.small
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.glyph !== ""
             text: root.glyph
-            color: root.selected ? Look.c.on_primary : Look.c.on_surface
+            fill: root.selected ? 1 : 0
+            color: root.foreground
         }
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.text !== ""
             text: root.text
-            color: root.selected ? Look.c.on_primary : Look.c.on_surface
+            color: root.foreground
         }
     }
 
-    MouseArea {
+    StateLayer {
         id: pointer
 
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-
+        colour: root.foreground
         onClicked: root.clicked()
     }
 }
