@@ -6,10 +6,13 @@
 // Neovim and everything else outside this process.
 
 import QtQuick
+import Quickshell.Widgets
 import qs.services
 import qs.components
 
-Rectangle {
+// ClippingRectangle, because clip ignores radius: a plain Rectangle lets the
+// wallpaper's square corners stick out over its own rounded ones.
+ClippingRectangle {
     id: root
 
     required property var entry
@@ -20,7 +23,6 @@ Rectangle {
 
     radius: Look.innerRadius()
     color: Look.c.surface_alt
-    clip: true
 
     border.width: root.active ? Math.max(2, Look.border) : Look.border
     border.color: root.active ? Look.c.primary : (root.hovered ? Look.c.border_active : Look.c.border)
@@ -50,7 +52,6 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         smooth: true
-        clip: true
         source: root.image === "" ? "" : "file://" + root.image
         sourceSize.width: Math.round(root.width)
     }
