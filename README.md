@@ -59,8 +59,9 @@ othala unlink tmux          # remove one package's links again
 command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
-manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat` and `librewolf`.
-`packages/{base,desktop,dev}.json` list what they need — 102 packages, one of them from the AUR —
+manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`
+and `agents` (opencode and Claude Code).
+`packages/{base,desktop,dev}.json` list what they need — 104 packages, two of them from the AUR —
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
@@ -139,7 +140,7 @@ in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 | [10-looks.md](docs/10-looks.md) | The look schema, the role vocabulary, adding a look or an emitter |
 | [11-switcher.md](docs/11-switcher.md) | The in-shell switcher, and where a click lands |
 | [12-shell-backends.md](docs/12-shell-backends.md) | Backend anatomy, switching, writing a new one |
-| [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) | Per-component guides |
+| [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
 | [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables |
 

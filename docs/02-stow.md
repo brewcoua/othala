@@ -18,7 +18,8 @@ stow/zsh/.zshenv                  →   ~/.zshenv
 stow/zsh/.config/zsh/.zshrc       →   ~/.config/zsh/.zshrc
 ```
 
-Packages today: `hypr`, `zsh`, `nvim`, `foot`, `tmux`, `git`, `starship`, `bat`, `librewolf`.
+Packages today: `hypr`, `zsh`, `nvim`, `foot`, `tmux`, `git`, `starship`, `bat`, `librewolf`,
+`agents` (opencode and Claude Code, [`24-agents.md`](24-agents.md)).
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 ([`01-bootstrap.md`](01-bootstrap.md)).
 
@@ -56,7 +57,7 @@ breaks look switching or clobbers a tracked file.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `zsh` |
+| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `zsh`, `agents` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf` |
 | **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and stow owns no package | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 

@@ -1,5 +1,5 @@
 {
-  "description": "Language toolchains and the LSP servers lua/plugins/lsp.lua enables. A server that is not installed never attaches, so this set is safe to trim.",
+  "description": "Language toolchains, the LSP servers lua/plugins/lsp.lua enables, and the coding agents stow/agents configures. A server that is not installed never attaches, so this set is safe to trim.",
   "pacman": [
     "bash-language-server",
     "clang",
@@ -10,6 +10,7 @@
     "lua-language-server",
     "nodejs",
     "npm",
+    "opencode",
     "pyright",
     "python",
     "rust-analyzer",
@@ -20,5 +21,7 @@
     "uv",
     "yaml-language-server"
   ],
-  "aur": []
+  "aur": [
+    "claude-code"
+  ]
 }
