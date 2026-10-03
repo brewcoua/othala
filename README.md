@@ -46,6 +46,7 @@ othala look use aurora
 othala look set shape.radius 4  # machine override, kept across look switches
 othala assets fetch         # download the wallpapers this machine is missing, checksummed
 othala shell use astral     # install the desktop shell and tell Hyprland about it
+othala display save         # keep the monitor layout Hyprland is running now
 othala snapshot make install  # wrap a command in a snapper pre/post pair
 othala update               # itself, the checkout, upgrade, sync, hardware, link, reapply, system files, doctor
 othala doctor               # check the binary, the checkout, dependencies, links and fragments
@@ -76,10 +77,13 @@ untested. `assets/wallpapers.json` describes all 23 wallpapers by checksum;
 `othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
 does not match, and it is the only command here that touches the network.
 
-**astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. Bar, launcher,
-notification centre and toasts, volume and brightness OSD, look switcher, lock screen and
-session menu, all of them reading the same `look.json` as everything else, live, so a look
-switch repaints the shell without restarting it. The switcher resolves nothing itself: the CLI
+**astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. A frame around the
+screen whose widest side is the bar, with everything else sliding out of it: a dashboard
+(calendar, media, system load) under the clock, a control centre (Wi-Fi, Bluetooth, audio
+devices, displays, power profile, do not disturb, night light), the launcher, notifications and
+the session menu. Volume and brightness OSD, look switcher and lock screen complete it, all of
+them reading the same `look.json` as everything else, live, so a look switch repaints the shell
+without restarting it. The switcher resolves nothing itself: the CLI
 writes a catalogue of every resolved look to `~/.local/state/othala/looks.json`, which is what
 makes hovering a card a repaint rather than a subprocess, and clicking one runs the same
 `othala look use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks

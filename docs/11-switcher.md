@@ -3,7 +3,7 @@
 The switcher is a module inside the shell, not a CLI chore. It is the primary way a look
 changes, and the seamlessness of that switch is the point of the project.
 
-`SUPER + o` opens it, and the bar's `look` module is the other way in. It ships with `astral`;
+`SUPER + o` opens it; the bar's `look` module and the control centre's Looks row are the other ways in. It ships with `astral`;
 `minimal` has no switcher, and `othala look use` from a terminal is how a look changes there.
 
 ## The four tabs
