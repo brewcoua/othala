@@ -5,6 +5,7 @@
 pub mod assets;
 pub mod bootstrap;
 pub mod diff;
+pub mod display;
 pub mod doctor;
 pub mod hardware;
 pub mod link;
@@ -45,6 +46,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Shell { cmd } => shell::run(ctx, cmd),
         Command::System => system::system(ctx),
         Command::Hardware => hardware::hardware(ctx),
+        Command::Display { cmd } => display::run(ctx, cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Look { cmd } => look::run(ctx, cmd),
         Command::Emit { app, stdout } => look::emit(ctx, &app, stdout),

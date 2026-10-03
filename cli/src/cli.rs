@@ -124,6 +124,11 @@ pub enum Command {
     /// Detect this machine's CPU and GPU, and install what they need: the
     /// vendor's packages, the /etc drop-ins and the session environment.
     Hardware,
+    /// Monitors: keep the layout Hyprland is running now.
+    Display {
+        #[command(subcommand)]
+        cmd: DisplayCmd,
+    },
     /// Run a command between a snapper pre/post pair; exits with its status.
     /// Global options go before `snapshot`: everything after is the command's.
     Snapshot {
@@ -227,6 +232,14 @@ pub enum AssetsCmd {
     Verify { ids: Vec<WallpaperId> },
     /// Delete wallpapers and thumbnails the manifest no longer lists.
     Prune,
+}
+
+#[derive(Clone, Copy, Debug, Subcommand)]
+pub enum DisplayCmd {
+    /// Write the current layout to generated/hypr-monitors.lua.
+    Save,
+    /// Remove it, back to the fallback in 20-monitors.lua and local.lua.
+    Reset,
 }
 
 #[derive(Debug, Subcommand)]
@@ -353,6 +366,7 @@ impl Command {
                 | Self::Cd
                 | Self::Completions { .. }
                 | Self::Snapshot { .. }
+                | Self::Display { .. }
                 | Self::Repo(_)
                 | Self::Bootstrap { .. }
                 | Self::Update

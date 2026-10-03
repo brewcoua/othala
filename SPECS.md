@@ -961,6 +961,7 @@ never lives in it (§2).
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
+| `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. §8, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
 | `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `hardware` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
@@ -1049,8 +1050,9 @@ Nothing in either sets a colour, a gap, a radius or a font: that is the look's h
 2. `generated/hypr-shell.lua`, the shell backend, which may replace those names. It comes
    before the binds because `hl.bind` captures a command when the bind is registered, so a
    later change would not reach a bind already made;
-3. `require("./conf.d/*")`, then `~/.config/hypr/local.lua` for this machine's monitors and
-   keyboard layout, which othala never writes;
+3. `require("./conf.d/*")`, then `generated/hypr-hardware.lua` and
+   `generated/hypr-monitors.lua` (`othala display save`), then `~/.config/hypr/local.lua` for
+   this machine's monitors and keyboard layout, which othala never writes;
 4. `generated/hypr-look.lua`, the appearance, last so that it wins.
 
 Both generated files are loaded with `pcall(require, …)`, which makes their absence a no-op
@@ -1209,7 +1211,10 @@ and ordering survive everywhere, inside those sections included.
 
 This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. Monitor
 layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
-(§8), because transliterating Hyprland syntax through TOML buys nothing.
+(§8), because transliterating Hyprland syntax through TOML buys nothing — or in
+`generated/hypr-monitors.lua`, which `othala display save` writes from what Hyprland is running,
+so a layout arranged live (astral's Displays page, nwg-displays) survives a reload. `local.lua`
+loads after it and wins.
 
 `[update] require_signed = true` makes `othala repo pull` refuse a commit whose signature
 `git verify-commit` does not accept (§10).
