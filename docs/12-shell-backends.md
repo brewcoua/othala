@@ -145,6 +145,8 @@ waybar is the genuinely new part, and what makes this a real test:
   spell one.
 - Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
   `SIGUSR2`.
+- waybar's bar here is horizontal only: a look whose bar is on the left or right, such as
+  `aurora`, gets it along the top.
 
 Adding this backend required no edit to `stow/hypr/`, `looks/`, `schemes/` or `emit/`. The one
 change outside `shells/` was to the look engine, which learned that a backend may ship emitters —

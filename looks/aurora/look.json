@@ -4,21 +4,21 @@
   "match_wallpaper": true,
   "wallpaper": "wallhaven-rrl8rw",
   "shape": {
-    "radius": 18,
-    "gap": 6,
-    "border": 3,
+    "radius": 25,
+    "gap": 10,
+    "border": 0,
     "blur": true,
     "opacity": 0.9
   },
   "layout": {
-    "bar": "bottom",
+    "bar": "left",
     "density": "comfortable",
-    "dock": true,
-    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer", "tray", "audio", "battery", "look", "notifications", "clock"]
+    "dock": false,
+    "bar_modules": ["workspaces", "spacer", "tray", "look", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
     "mono": "MesloLGS Nerd Font Mono",
-    "size": 12
+    "size": 13
   }
 }

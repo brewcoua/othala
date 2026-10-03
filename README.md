@@ -71,7 +71,7 @@ colours.
 
 Four looks ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (colours derived from
 its wallpaper with matugen) and `ember` (charcoal and firelight) — chosen to cover both
-variants, both colour sources, both bar edges and both densities, so nothing in the engine goes
+variants, both colour sources, three bar edges and both densities, so nothing in the engine goes
 untested. `assets/wallpapers.json` describes all 23 wallpapers by checksum;
 `othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
 does not match, and it is the only command here that touches the network.
