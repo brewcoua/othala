@@ -26,6 +26,11 @@ Singleton {
         return state + "/othala/looks.json";
     }
 
+    // By path, not by name: a session started by greetd and uwsm never reads
+    // .zshenv, so ~/.local/bin is not on the PATH qs inherits, and a bare
+    // "othala" would fail to start without a word.
+    readonly property string bin: Quickshell.env("HOME") + "/.local/bin/othala"
+
     property var data: null
     readonly property bool ready: root.data !== null
 
@@ -116,7 +121,7 @@ Singleton {
             return;
         }
         root.queued = null;
-        proc.exec(["othala"].concat(args));
+        proc.exec([root.bin].concat(args));
     }
 
     // The CLI logs to stderr with info:/warn:/error: prefixes; the last
@@ -133,9 +138,6 @@ Singleton {
     Process {
         id: proc
 
-        // othala is installed to ~/.local/bin by install.sh, and found on
-        // PATH the same way qs itself is: a shell running without either on
-        // PATH has larger problems than the switcher.
         stderr: StdioCollector {
             id: errors
         }
@@ -153,7 +155,7 @@ Singleton {
             const next = root.queued;
             root.queued = null;
             if (next !== null)
-                proc.exec(["othala"].concat(next));
+                proc.exec([root.bin].concat(next));
         }
     }
 
