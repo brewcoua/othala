@@ -33,7 +33,7 @@ step.
 | Key | Meaning |
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
-| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard it provides |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities it provides |
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
@@ -79,7 +79,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media and
-  system load, opened from the clock),
+  system load, opened from the clock), `utilities/` (the control centre: sliders, quick toggles,
+  and pages for networks, Bluetooth, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/`, `lock/`,
   `session/`.
 
