@@ -3,6 +3,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use super::*;
+use crate::compat;
 use crate::sys::proc::FakeRunner;
 use crate::testing::Sandbox;
 
@@ -23,6 +24,20 @@ fn an_unfinished_run_resumes_and_a_finished_one_starts_over() {
     assert_eq!(selected(&ORDER, None, None), ORDER);
     assert_eq!(selected(&[], Some(Step::System), None), [Step::System, Step::Services, Step::LoginShell]);
     assert_eq!(selected(&[], None, Some(Step::Look)), [Step::Look]);
+}
+
+#[test]
+fn another_othala_wrote_the_progress_so_it_is_forgotten() {
+    let mine = Progress { version: compat::VERSION.to_owned(), done: vec![Step::Base] };
+    let theirs = Progress { version: "0.0.1".to_owned(), done: vec![Step::Base] };
+    let older = Progress { done: vec![Step::Base], ..Progress::default() };
+
+    assert!(!stale(&mine, &opts(None)));
+    assert!(stale(&theirs, &opts(None)));
+    assert!(stale(&older, &opts(None)));
+    assert!(!stale(&Progress { version: "0.0.1".to_owned(), done: Vec::new() }, &opts(None)));
+    assert!(!stale(&theirs, &opts(Some(Step::Look))));
+    assert!(!stale(&theirs, &Options { look: None, shell: None, from: Some(Step::Look), only: None }));
 }
 
 #[test]
@@ -55,6 +70,7 @@ fn user_units_the_machine_lacks_are_skipped() {
     assert_eq!(enabled, ["systemctl --user enable pipewire.socket"]);
     let p = s.read(&s.sys.paths.state.join("bootstrap.json")).unwrap();
     assert!(p.contains("\"services\""), "{p}");
+    assert!(p.contains(compat::VERSION), "{p}");
 }
 
 #[test]

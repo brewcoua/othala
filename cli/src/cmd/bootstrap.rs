@@ -4,7 +4,9 @@
 //! Composition only. Every step is a command that exists on its own, so a
 //! bootstrap that stops halfway can be finished by hand, and any step can be
 //! run again later. Progress is kept in `$XDG_STATE_HOME/othala/bootstrap.json`
-//! so that running bootstrap again resumes where the last run stopped.
+//! so that running bootstrap again resumes where the last run stopped. It
+//! belongs to the othala that wrote it: a different binary has different
+//! steps, so it starts over.
 //!
 //! The order matters:
 //!
@@ -39,7 +41,7 @@ use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{PackageInstall, Tool};
 use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
-use crate::{look, paths, pkg, platform, repo, shell};
+use crate::{compat, look, paths, pkg, platform, repo, shell};
 
 /// Every step, in order.
 pub const ORDER: [Step; 14] = [
@@ -77,9 +79,14 @@ pub struct Options {
     pub only: Option<Step>,
 }
 
-/// `bootstrap.json`: the steps the last run finished.
+/// `bootstrap.json`: the steps the last run finished, and what ran them.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Progress {
+    /// Missing in a file written before this field existed, which reads as
+    /// `""` and so counts as another version: starting over is right there
+    /// too.
+    #[serde(default)]
+    version: String,
     done: Vec<Step>,
 }
 
@@ -103,6 +110,15 @@ fn write_progress(ctx: &Ctx, p: &Progress) -> Result<()> {
         return Ok(());
     }
     ctx.sys.fs.write_atomic(&progress_loc()?, &serde_json::to_vec_pretty(p)?, 0o600)
+}
+
+/// Whether what the last run recorded says nothing about this one, because
+/// another othala wrote it. Any difference counts, not only an upgrade: a
+/// downgrade has the same mismatched steps, and a string compare needs no
+/// ordering. `--from` and `--only` are left alone, so running one step by
+/// hand still runs one step.
+fn stale(p: &Progress, opts: &Options) -> bool {
+    p.version != compat::VERSION && !p.done.is_empty() && opts.from.is_none() && opts.only.is_none()
 }
 
 /// The steps to run: `--only`, `--from`, the rest of an unfinished run, or
@@ -133,6 +149,12 @@ pub fn bootstrap(ctx: &Ctx, opts: &Options) -> Result<ExitCode> {
     }
     let _lock = ctx.mutating()?;
     let mut progress = read_progress(ctx)?;
+    if stale(&progress, opts) {
+        let was = if progress.version.is_empty() { "an older othala" } else { progress.version.as_str() };
+        tracing::info!("{was} recorded the last bootstrap, this is {}; running every step again", compat::VERSION);
+        progress.done.clear();
+    }
+    compat::VERSION.clone_into(&mut progress.version);
     let todo = selected(&progress.done, opts.from, opts.only);
     if opts.only.is_none() && opts.from.is_none() && todo.len() < ORDER.len() {
         tracing::info!("resuming the last bootstrap at {}", todo[0].name());
