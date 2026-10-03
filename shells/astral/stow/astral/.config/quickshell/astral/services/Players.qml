@@ -34,6 +34,16 @@ Singleton {
     readonly property bool playing: root.has && root.active.isPlaying
     readonly property string title: root.has ? root.active.trackTitle : ""
     readonly property string artist: root.has ? root.active.trackArtists : ""
+    readonly property string art: root.has ? root.active.trackArtUrl : ""
+    readonly property real length: root.has && root.active.lengthSupported ? root.active.length : 0
+    readonly property real position: root.has && root.active.positionSupported ? root.active.position : 0
+
+    // MPRIS does not signal the position as it advances; whatever shows it
+    // calls this on a timer while it is visible.
+    function tick(): void {
+        if (root.playing)
+            root.active.positionChanged();
+    }
 
     function label(): string {
         if (!root.has)

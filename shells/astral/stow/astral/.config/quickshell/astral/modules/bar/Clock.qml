@@ -13,7 +13,7 @@ BarPill {
 
     readonly property date now: clock.date
 
-    onClicked: Ui.toggle("centre")
+    onClicked: Ui.toggle("dashboard")
 
     SystemClock {
         id: clock

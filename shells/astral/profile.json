@@ -9,7 +9,8 @@
     "osd",
     "lock",
     "session",
-    "switcher"
+    "switcher",
+    "dashboard"
   ],
 
   "packages": [

@@ -87,6 +87,22 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "dashboard"
+
+        function toggle(): void {
+            Ui.toggle("dashboard");
+        }
+
+        function open(): void {
+            Ui.show("dashboard");
+        }
+
+        function close(): void {
+            Ui.closeAll();
+        }
+    }
+
+    IpcHandler {
         target: "switcher"
 
         function toggle(): void {
