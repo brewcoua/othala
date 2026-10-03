@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "rtk hook claude"
+          }
+        ]
+      }
+    ]
+  },
+  "worktree": {
+    "baseRef": "fresh"
+  },
+  "enabledPlugins": {
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "honey@greenpt": true,
+    "caveman@caveman": true
+  },
+  "extraKnownMarketplaces": {
+    "greenpt": {
+      "source": {
+        "source": "github",
+        "repo": "Green-PT/honey-for-devs"
+      }
+    },
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "JuliusBrussee/caveman"
+      }
+    }
+  },
+  "effortLevel": "medium",
+  "askUserQuestionTimeout": "never",
+  "tui": "fullscreen",
+  "theme": "dark",
+  "editorMode": "normal",
+  "remoteControlAtStartup": false,
+  "autoCompactWindow": 300000,
+  "permissions": {
+    "allow": [
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(file:*)",
+      "Bash(stat:*)",
+      "Bash(tree:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(fd:*)",
+      "Bash(find:*)",
+      "Bash(which:*)",
+      "Bash(jq:*)",
+      "Bash(date:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch --list:*)",
+      "Bash(git branch --show-current:*)",
+      "Bash(git remote -v:*)",
+      "Bash(git stash list:*)",
+      "Bash(git blame:*)",
+      "Bash(git tag --list:*)",
+      "Bash(git worktree list:*)",
+      "Bash(git submodule status:*)",
+      "Bash(git merge-base:*)",
+      "Bash(pwd)",
+      "WebFetch",
+      "WebSearch",
+      "Read(//tmp/**)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(git rebase:*)",
+      "Bash(git merge:*)",
+      "Bash(git commit --amend:*)",
+      "Bash(git cherry-pick:*)",
+      "Bash(git revert:*)",
+      "Bash(git restore:*)",
+      "Bash(git checkout -f:*)",
+      "Bash(git checkout --:*)",
+      "Bash(git switch -f:*)",
+      "Bash(git switch --discard-changes:*)",
+      "Bash(git branch -d:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git branch --delete:*)",
+      "Bash(git branch -m:*)",
+      "Bash(git branch -M:*)",
+      "Bash(git tag -d:*)",
+      "Bash(git tag --delete:*)",
+      "Bash(git remote remove:*)",
+      "Bash(git remote rm:*)",
+      "Bash(git worktree remove:*)",
+      "Bash(git submodule deinit:*)",
+      "Bash(git update-ref -d:*)",
+      "Bash(sed -i:*)",
+      "Bash(truncate:*)",
+      "Bash(chmod -R:*)",
+      "Bash(chown -R:*)"
+    ],
+    "deny": [
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git clean -fd:*)",
+      "Bash(git clean -fdx:*)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git reflog delete:*)",
+      "Bash(git reflog expire:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git filter-repo:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(rm -r -f:*)",
+      "Bash(sudo:*)",
+      "Bash(shred:*)",
+      "Bash(mkfs:*)",
+      "Bash(dd:*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(~/.ssh/id_*)"
+    ]
+  }
+}
