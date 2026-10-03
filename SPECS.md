@@ -300,8 +300,9 @@ A changed drop-in is followed by what reads it — `mkinitcpio -P`, `grub-mkconf
 initramfs and a `grub.cfg` are generated, so a drop-in nothing has re-read changes nothing at the
 next boot. `othala doctor` reports an initramfs older than the drop-in for that reason.
 
-`othala system` additionally enables the **system** units those files configure. They have to be
-system units — every one of them either starts a session, or runs when no session exists:
+`othala system` additionally enables the **system** units those files configure, and the daemons
+the desktop's control centre drives. They have to be system units — every one of them either
+starts a session, runs when no session exists, or is a system bus service:
 
 | Unit | Why othala enables it |
 |---|---|
@@ -309,6 +310,9 @@ system units — every one of them either starts a session, or runs when no sess
 | `grub-btrfsd.service` | watches `/.snapshots` and regenerates the snapshot submenu. Without it a snapshot exists on disk but never appears in the boot menu — the half of the feature you only find missing when you need it |
 | `snapper-timeline.timer` | creates the hourly snapshots the daily and weekly buckets in `/etc/snapper/configs/root` are filled from. snapper has no "create daily" setting; the buckets are retention, not creation |
 | `snapper-cleanup.timer` | the only thing that applies `NUMBER_LIMIT` and the timeline buckets. snap-pac creates a pair per pacman transaction and nothing else ever deletes one, so without this timer the whole retention config is decorative and the disk fills |
+| `NetworkManager.service` | brings networks up, and is what astral's network panel talks to through `nmcli` |
+| `bluetooth.service` | BlueZ, which astral's Bluetooth panel drives over D-Bus |
+| `power-profiles-daemon.service` | the power profiles astral's control centre switches between |
 
 Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
 bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's
@@ -855,7 +859,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
 - `services/` — singletons, and the only things that talk to the outside world: `Look` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
-  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs`, `Session`, `Ui`
+  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
+  disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ), `Monitors` (`hyprctl`), `Power` (power
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`), `Session`, `Ui`
   (what is currently open) and `Looks` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
@@ -952,7 +958,7 @@ never lives in it (§2).
 | `othala emit <app> [--stdout]` | Render one emitter against the active look (§3.5). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
-| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the four system units those files configure: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`. Copied, never linked. §2.4. |
+| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |

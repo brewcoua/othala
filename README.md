@@ -59,7 +59,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat` and `librewolf`.
-`packages/{base,desktop,dev}.json` list what they need — 97 packages, one of them from the AUR —
+`packages/{base,desktop,dev}.json` list what they need — 102 packages, one of them from the AUR —
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 

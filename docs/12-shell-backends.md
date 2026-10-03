@@ -69,7 +69,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
 - **`services/`** — singletons, and the only things that talk to the outside world: `Look` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
-  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs`, `Session`, `Ui`
+  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
+  disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ), `Monitors` (`hyprctl`), `Power` (power
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`), `Session`, `Ui`
   (what is currently open) and `Looks` (the catalogue, and the only place the shell runs the
   CLI). No module reaches past them.
 - **`components/`** — `StyledText`, `Glyph` and `Icons` (Material Symbols
