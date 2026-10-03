@@ -9,10 +9,10 @@ Four ship:
 |---|---|---|---|---|
 | `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
 | `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
-| `aurora` | `nocturne-dark` | **the wallpaper**, via matugen | radius 18, gap 6, border 3, blurred | bottom, comfortable, dock |
+| `aurora` | `nocturne-dark` | **the wallpaper**, via matugen | radius 25, gap 10, no border, blurred | left, comfortable |
 | `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
 
-They span both variants, both colour sources, both bar edges, both densities and radii from
+They span both variants, both colour sources, three bar edges, both densities and radii from
 nearly square to fully rounded — so an engine change that breaks one of those paths breaks a
 look somebody would notice. A fifth should earn its place the same way.
 
@@ -58,7 +58,7 @@ commits — the switcher's Tweaks pane writes the same keys.
     "density": "comfortable",       // compact | comfortable
     "dock": false,
     "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
-                    "tray", "audio", "battery", "look", "notifications", "clock"]
+                    "tray", "look", "notifications", "status", "clock", "power"]
   },
   "fonts":  { "ui": "Rubik", "mono": "MesloLGS Nerd Font Mono", "size": 13 }
 }

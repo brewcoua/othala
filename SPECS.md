@@ -398,7 +398,7 @@ Switching one is meant to read as a different rice, not a recolour.
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
     "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
-                    "tray", "audio", "battery", "look", "notifications", "clock"]
+                    "tray", "look", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
@@ -603,10 +603,13 @@ something.
 |---|---|---|---|---|
 | `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
 | `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
-| `aurora` | `nocturne-dark` | **the wallpaper** (matugen) | radius 18, gap 6, border 3, blurred | bottom, comfortable, dock |
+| `aurora` | `nocturne-dark` | **the wallpaper** (matugen) | radius 25, gap 10, no border, blurred | left, comfortable |
 | `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
 
-Between them they cover both variants, both colour sources (§3.3), both bar edges, both
+`aurora` is the flagship: astral's frame at its fullest, a vertical bar on the left and wide
+rounding, so it is the look the shell is designed against first.
+
+Between them they cover both variants, both colour sources (§3.3), three bar edges, both
 densities, radii from nearly square to fully rounded, and two UI typefaces — so a change to the
 engine that breaks one of those paths breaks a look somebody would notice, and
 `.ci/render-looks.sh` renders every one of them on every commit.
