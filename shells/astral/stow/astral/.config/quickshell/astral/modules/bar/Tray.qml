@@ -1,6 +1,7 @@
 // The system tray.
 //
-// Left click activates an item, right click opens its menu where it has one.
+// Left click activates an item, right click opens its menu where it has one,
+// and hovering one with a menu shows that menu beside the bar.
 // Items marked Passive are hidden: the specification means them to be, and a
 // tray full of dormant icons is what made trays unpopular.
 
@@ -34,6 +35,8 @@ Column {
             required property var modelData
 
             hpad: Theme.padding.small
+            popout: pill.modelData.hasMenu ? "traymenu" : ""
+            popoutData: pill.modelData
 
             onClicked: {
                 if (pill.modelData.onlyMenu)

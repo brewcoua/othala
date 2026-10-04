@@ -17,6 +17,10 @@ Rectangle {
 
     property bool highlight: false
     property real hpad: Theme.padding.normal
+    // The popout that hovering opens beside the bar (Ui.hoverPopout), if any,
+    // and what it is about.
+    property string popout: ""
+    property var popoutData: null
 
     signal clicked
     signal rightClicked
@@ -24,6 +28,15 @@ Rectangle {
     signal scrolled(int delta)
 
     readonly property bool hovered: pointer.containsMouse
+
+    onHoveredChanged: {
+        if (root.popout === "")
+            return;
+        if (root.hovered)
+            Ui.hoverPopout(root.popout, root, root.popoutData);
+        else
+            Ui.leavePopout(root);
+    }
 
     readonly property real thickness: Theme.iconSize + 2 * Theme.padding.small
 

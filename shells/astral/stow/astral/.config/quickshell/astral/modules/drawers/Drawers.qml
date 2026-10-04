@@ -15,6 +15,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
+import qs.components
 import qs.modules.bar
 import qs.modules.dashboard
 import qs.modules.launcher
@@ -96,6 +97,30 @@ Variants {
             readonly property bool launcherOpen: Ui.launcher && win.focused
             readonly property bool sessionOpen: Ui.session && win.focused
             readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen || win.launcherOpen || win.sessionOpen
+            // The bar's popout, on the monitor of the bar item it hangs from.
+            // It closes a moment after the pointer has left both.
+            readonly property bool popoutOpen: Ui.popout !== "" && Ui.popoutItem?.QsWindow.window === win
+            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered
+
+            onPopoutInsideChanged: {
+                if (win.popoutInside)
+                    popoutGrace.stop();
+                else
+                    popoutGrace.restart();
+            }
+
+            onPopoutOpenChanged: win.followPopout()
+
+            // Takes on what Ui says only while open, so the popout keeps its
+            // content and place as it slides shut.
+            function followPopout(): void {
+                if (!win.popoutOpen)
+                    return;
+                const item = Ui.popoutItem;
+                popoutPanel.name = Ui.popout;
+                popoutPanel.about = Ui.popoutData;
+                popout.centre = item.mapToItem(null, 0, item.height / 2).y;
+            }
             // Toasts make way for any panel on the right edge.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities && !Ui.session
             // The sliders are not one of Ui's panels: they show while hovered
@@ -117,7 +142,7 @@ Variants {
             // OnDemand, not Exclusive: with Exclusive, Hyprland 0.56 clears
             // the focus grab below the moment a panel opens, which closed it
             // again mid-animation.
-            WlrLayershell.keyboardFocus: win.anyOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.anyOpen || win.popoutOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 
@@ -168,6 +193,11 @@ Variants {
 
                 Region {
                     item: osd
+                    intersection: Intersection.Subtract
+                }
+
+                Region {
+                    item: popout
                     intersection: Intersection.Subtract
                 }
             }
@@ -263,6 +293,10 @@ Variants {
                     DrawerShape {
                         drawer: osd
                     }
+
+                    DrawerShape {
+                        drawer: popout
+                    }
                 }
             }
 
@@ -297,6 +331,24 @@ Variants {
                 id: osdGrace
 
                 interval: 200
+            }
+
+            Timer {
+                id: popoutGrace
+
+                interval: 200
+                onTriggered: {
+                    if (!win.popoutInside)
+                        Ui.closePopout();
+                }
+            }
+
+            Connections {
+                target: Ui
+
+                function onPopoutItemChanged(): void {
+                    win.followPopout();
+                }
             }
 
             Timer {
@@ -464,6 +516,39 @@ Variants {
 
                 Sliders {
                     id: osdPanel
+                }
+            }
+
+            // Level with the bar item it belongs to, kept inside the frame.
+            Drawer {
+                id: popout
+
+                property real centre: 0
+
+                edge: "left"
+                open: win.popoutOpen
+                contentWidth: popoutPanel.implicitWidth
+                contentHeight: popoutPanel.implicitHeight
+
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.edge("left")
+                y: Math.max(win.inner.y + Theme.rounding.large, Math.min(popout.centre - popout.height / 2, win.inner.y + win.inner.height - Theme.rounding.large - popout.height))
+
+                Behavior on y {
+                    enabled: popout.visible
+
+                    Anim {}
+                }
+
+                Behavior on contentHeight {
+                    Anim {}
+                }
+
+                Popouts {
+                    id: popoutPanel
+
+                    anchors.fill: parent
+                    maxHeight: Math.round(win.inner.height * 0.7)
                 }
             }
 

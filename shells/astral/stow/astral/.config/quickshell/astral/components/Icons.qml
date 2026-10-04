@@ -7,6 +7,7 @@ pragma Singleton
 // a font, so it does not breach the tracked-configuration rule.
 
 import QtQuick
+import Quickshell
 
 QtObject {
     id: root
@@ -80,6 +81,28 @@ QtObject {
     readonly property string suspend: "bedtime"
     readonly property string reboot: "restart_alt"
     readonly property string power: "power_settings_new"
+
+    // The bar's stand-in for an application: no window, the desktop.
+    readonly property string desktop: "desktop_windows"
+    readonly property string window: "web_asset"
+    readonly property string special: "star"
+
+    // A desktop entry's categories as one symbol, first match wins, so the
+    // specific categories come before the broad ones they usually sit with.
+    readonly property var categoryIcons: [["WebBrowser", "language"], ["TerminalEmulator", "terminal"], ["IDE", "code"], ["TextEditor", "edit_note"], ["Development", "code"], ["InstantMessaging", "forum"], ["Chat", "forum"], ["Email", "mail"], ["Game", "sports_esports"], ["Music", "music_note"], ["Video", "movie"], ["AudioVideo", "play_circle"], ["Graphics", "photo_library"], ["FileManager", "folder"], ["Office", "description"], ["Settings", "settings"], ["System", "settings_applications"]]
+
+    // A window's application as a symbol, from its desktop entry.
+    function app(appId: string): string {
+        if (appId === "")
+            return root.desktop;
+        const entry = DesktopEntries.heuristicLookup(appId);
+        const categories = entry ? entry.categories : [];
+        for (const [name, icon] of root.categoryIcons) {
+            if (categories.includes(name))
+                return icon;
+        }
+        return root.window;
+    }
 
     function battery(percent: real): string {
         if (percent >= 90)

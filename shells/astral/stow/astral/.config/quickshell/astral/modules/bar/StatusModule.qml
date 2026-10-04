@@ -1,40 +1,53 @@
-// The machine's state at a glance — network, Bluetooth, volume, battery —
-// as icons in one pill that opens the control centre.
+// The machine's state at a glance: network, Bluetooth, volume and battery,
+// one icon each. Hovering an icon opens its popout beside the bar.
 
 import QtQuick
 import qs.services
 import qs.components
 
-BarPill {
+Column {
     id: root
 
-    highlight: Ui.utilities
+    spacing: 0
 
-    readonly property color tint: Ui.utilities ? Theme.c.on_primary : Theme.c.on_surface
+    BarPill {
+        popout: "network"
 
-    onClicked: Ui.toggle("utilities")
-    onScrolled: delta => Audio.addVolume(delta * 0.05)
-
-    Glyph {
-        text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
-        color: root.tint
+        Glyph {
+            text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
+            color: Theme.c.secondary
+        }
     }
 
-    Glyph {
-        visible: Bluetooth.enabled
-        text: Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : Icons.bluetooth
-        color: root.tint
+    BarPill {
+        popout: "bluetooth"
+
+        Glyph {
+            text: !Bluetooth.enabled ? Icons.bluetoothOff : (Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : Icons.bluetooth)
+            color: Theme.c.secondary
+        }
     }
 
-    Glyph {
+    BarPill {
         visible: Audio.ready
-        text: Icons.volume(Audio.volume, Audio.muted)
-        color: root.tint
+        popout: "audio"
+
+        onClicked: Audio.toggleMute()
+        onScrolled: delta => Audio.addVolume(delta * 0.05)
+
+        Glyph {
+            text: Icons.volume(Audio.volume, Audio.muted)
+            color: Theme.c.secondary
+        }
     }
 
-    Glyph {
+    BarPill {
         visible: Battery.present
-        text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
-        color: root.tint
+        popout: "battery"
+
+        Glyph {
+            text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
+            color: Battery.low ? Theme.c.error : Theme.c.secondary
+        }
     }
 }
