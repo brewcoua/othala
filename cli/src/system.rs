@@ -30,6 +30,9 @@ pub const UNITS: &[(&str, &str)] = &[
     ("NetworkManager.service", "nothing will bring a network up"),
     ("bluetooth.service", "skipping it"),
     ("power-profiles-daemon.service", "skipping it"),
+    // NTP: what `timedatectl set-ntp true` enables. A clock left to drift
+    // fails package signatures and TLS once it is far enough off.
+    ("systemd-timesyncd.service", "the clock will drift"),
 ];
 
 pub fn root() -> Loc {

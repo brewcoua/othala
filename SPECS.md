@@ -313,6 +313,7 @@ starts a session, runs when no session exists, or is a system bus service:
 | `NetworkManager.service` | brings networks up, and is what astral's network panel talks to through `nmcli` |
 | `bluetooth.service` | BlueZ, which astral's Bluetooth panel drives over D-Bus |
 | `power-profiles-daemon.service` | the power profiles astral's control centre switches between |
+| `systemd-timesyncd.service` | keeps the clock on time over NTP, which is what `timedatectl set-ntp true` enables. A clock left to drift fails package signatures and TLS once it is far enough off, and a dual boot with Windows moves it by hours |
 
 Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
 bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's
@@ -994,7 +995,7 @@ never lives in it (§2).
 | `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the active theme (§3.5), or with `--stdin` against a theme state read from stdin, which is how the shell previews Hyprland (§4.2). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
-| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`. Copied, never linked. §2.4. |
+| `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`, `systemd-timesyncd.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
 | `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. §8, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
