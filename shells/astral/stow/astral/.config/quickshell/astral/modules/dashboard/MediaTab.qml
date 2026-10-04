@@ -464,10 +464,14 @@ RowLayout {
                 // middle lights up as it passes, and the player seeks to it
                 // once, when the list comes to rest. The list then holds that
                 // line a moment, until the player reports the new position.
+                // Landing there is instant: the list is already in place, and
+                // the highlight sliding over from the old line would drag the
+                // view back with it.
                 ListView {
                     id: lyrics
 
                     property int held: -1
+                    property bool landing: false
                     readonly property int middle: {
                         const y = lyrics.contentY + lyrics.height / 2;
                         const at = lyrics.indexAt(lyrics.width / 2, y);
@@ -484,13 +488,21 @@ RowLayout {
                     highlightRangeMode: ListView.ApplyRange
                     preferredHighlightBegin: height / 2 - Theme.fontSize
                     preferredHighlightEnd: height / 2 + Theme.fontSize
-                    highlightMoveDuration: Theme.anim.durations.normal
+                    highlightMoveDuration: lyrics.landing ? 0 : Theme.anim.durations.normal
 
+                    // Before the first line, nothing is lit and the list
+                    // waits at the top.
+                    onCurrentIndexChanged: {
+                        if (lyrics.currentIndex < 0 && !lyrics.moving)
+                            lyrics.positionViewAtBeginning();
+                    }
                     onMovementStarted: settle.stop()
                     onMovementEnded: {
                         if (!Lyrics.synced || lyrics.middle < 0)
                             return;
+                        lyrics.landing = true;
                         lyrics.held = lyrics.middle;
+                        Qt.callLater(() => lyrics.landing = false);
                         Players.seek(Lyrics.lines[lyrics.held].time);
                         settle.restart();
                     }
