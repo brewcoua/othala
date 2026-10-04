@@ -10,9 +10,11 @@ pragma Singleton
 // the centre until dismissed. `popups` is the short-lived subset drawn as
 // toasts; a notification leaves `popups` when its timeout expires but stays
 // in `history`, which is the distinction a notification area exists for.
+// The centre shows `history` as `groups`, one per application.
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Notifications
 
 Singleton {
@@ -22,8 +24,55 @@ Singleton {
     readonly property int count: root.history.values.length
 
     // Do not disturb: notifications are still kept, but only critical ones
-    // pop up.
-    property bool dnd: false
+    // pop up. It survives a restart, in the shell's own state file.
+    property alias dnd: state.dnd
+
+    // One entry per application, most recently heard from first:
+    // { app, icon, notifications (newest first) }.
+    readonly property var groups: {
+        const byApp = new Map();
+        const all = root.history.values;
+        for (let i = all.length - 1; i >= 0; i--) {
+            const n = all[i];
+            const app = n.appName || "Unknown";
+            if (!byApp.has(app))
+                byApp.set(app, {
+                    "app": app,
+                    "icon": root.icon(n),
+                    "notifications": []
+                });
+            byApp.get(app).notifications.push(n);
+        }
+        return Array.from(byApp.values());
+    }
+
+    // The sender's icon, else its application's: most senders, browsers
+    // among them, leave app_icon empty and name their desktop entry instead.
+    function icon(notification: var): string {
+        return notification.appIcon || DesktopEntries.heuristicLookup(notification.desktopEntry || notification.appName)?.icon || "";
+    }
+
+    // When each notification arrived, by id: the specification carries no
+    // timestamp. One restored across a reload counts from the reload.
+    property var arrived: ({})
+
+    SystemClock {
+        id: clock
+
+        precision: SystemClock.Minutes
+    }
+
+    // How long ago a notification arrived, as the centre and toasts label it.
+    function age(id: int): string {
+        const minutes = Math.floor((clock.date - (root.arrived[id] ?? clock.date)) / 60000);
+        if (minutes < 1)
+            return "now";
+        if (minutes < 60)
+            return minutes + "m";
+        if (minutes < 24 * 60)
+            return Math.floor(minutes / 60) + "h";
+        return Math.floor(minutes / (24 * 60)) + "d";
+    }
 
     property var popups: []
     readonly property bool hasPopups: root.popups.length > 0
@@ -54,6 +103,13 @@ Singleton {
         notification.dismiss();
     }
 
+    function dismissApp(app: string): void {
+        for (const notification of root.history.values.slice()) {
+            if ((notification.appName || "Unknown") === app)
+                root.dismiss(notification);
+        }
+    }
+
     function clear(): void {
         for (const notification of root.history.values.slice())
             notification.dismiss();
@@ -76,6 +132,7 @@ Singleton {
 
         onNotification: notification => {
             notification.tracked = true;
+            root.arrived[notification.id] = Date.now();
 
             if (notification.lastGeneration)
                 return;
@@ -85,6 +142,23 @@ Singleton {
             root.popups = [notification].concat(root.popups).slice(0, root.maxPopups);
 
             notification.closed.connect(() => root.dismissPopup(notification));
+        }
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala/astral.json"
+        printErrors: false
+        // A missing file is the first run: write the defaults.
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound)
+                this.writeAdapter();
+        }
+        onAdapterUpdated: this.writeAdapter()
+
+        JsonAdapter {
+            id: state
+
+            property bool dnd: false
         }
     }
 }

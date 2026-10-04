@@ -68,6 +68,8 @@ QtObject {
     readonly property string display: "monitor"
     readonly property string tune: "tune"
     readonly property string forward: "chevron_right"
+    readonly property string expand: "expand_more"
+    readonly property string collapse: "expand_less"
     readonly property string back: "arrow_back"
     readonly property string add: "add"
     readonly property string remove: "remove"

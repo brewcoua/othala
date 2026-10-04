@@ -3,6 +3,11 @@
 // Body text arrives as Pango-flavoured markup from most senders, so it is
 // rendered as styled text; summary is not, because a sender that puts markup
 // in a one-line title is doing something the specification does not allow.
+//
+// Swiping it sideways past a third of its width dismisses it; short of that
+// it springs back. The body shows two lines until expanded. A toast passes
+// `timeout`: the bar along its foot runs down, holds while the pointer is
+// on the card, and `expired` fires when it is empty.
 
 import QtQuick
 import Quickshell
@@ -11,108 +16,272 @@ import Quickshell.Services.Notifications
 import qs.services
 import qs.components
 
-Rectangle {
+Item {
     id: root
 
     required property var notification
+    // The centre names the application once per group, a toast on itself.
+    property bool showApp: true
+    // Seconds before `expired`; zero for never.
+    property real timeout: 0
+    property bool expanded: false
 
-    readonly property bool critical: root.notification.urgency === NotificationUrgency.Critical
+    // What is drawn, held once the notification is gone: a sender closing
+    // its own destroys the object while the toast is still fading out.
+    property int nid
+    property string appName
+    property string appIcon
+    property string image
+    property string summary
+    property string body
+    property int urgency
 
-    signal dismissed
-
-    implicitHeight: Math.max(body.implicitHeight, appIcon.implicitSize, close.height) + 2 * Theme.padding.normal
-    radius: Theme.rounding.normal
-    color: Theme.layer(2)
-    border.width: root.critical ? Math.max(1, Theme.border) : 0
-    border.color: Theme.c.error
-
-    IconImage {
-        id: appIcon
-
-        anchors.left: parent.left
-        anchors.leftMargin: Theme.padding.normal
-        anchors.top: parent.top
-        anchors.topMargin: Theme.padding.normal
-        implicitSize: Math.round(Theme.iconSize * 1.6)
-        source: Quickshell.iconPath(root.notification.appIcon, true)
-        visible: appIcon.source !== ""
+    Binding {
+        root.nid: root.notification?.id ?? root.nid
+        root.appName: root.notification?.appName ?? root.appName
+        root.appIcon: root.notification ? Notifs.icon(root.notification) : root.appIcon
+        root.image: root.notification?.image ?? root.image
+        root.summary: root.notification?.summary ?? root.summary
+        root.body: root.notification?.body ?? root.body
+        root.urgency: root.notification?.urgency ?? root.urgency
     }
 
-    Column {
-        id: body
+    readonly property bool critical: root.urgency === NotificationUrgency.Critical
+    readonly property bool hovered: hover.hovered
 
-        anchors.left: appIcon.visible ? appIcon.right : parent.left
-        anchors.leftMargin: Theme.padding.normal
-        anchors.right: close.left
-        anchors.rightMargin: Theme.spacing.small
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.padding.small
+    signal dismissed
+    signal expired
 
-        StyledText {
-            width: parent.width
-            text: root.notification.summary
-            font.bold: true
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-            maximumLineCount: 2
+    implicitHeight: card.implicitHeight
+
+    // Out the side it was swiped to, then gone.
+    function fling(direction: int): void {
+        settle.stop();
+        out.to = direction * (root.width + Theme.padding.large);
+        out.start();
+    }
+
+    HoverHandler {
+        id: hover
+    }
+
+    DragHandler {
+        id: swipe
+
+        target: card
+        yAxis.enabled: false
+        // Clicks and presses on the buttons stay theirs.
+        dragThreshold: Theme.padding.normal
+
+        onActiveChanged: {
+            if (swipe.active)
+                return;
+            if (Math.abs(card.x) > root.width * 0.3)
+                root.fling(card.x > 0 ? 1 : -1);
+            else
+                settle.start();
+        }
+    }
+
+    Anim {
+        id: settle
+
+        target: card
+        property: "x"
+        to: 0
+        curve: "expressiveFastSpatial"
+    }
+
+    Anim {
+        id: out
+
+        target: card
+        property: "x"
+        curve: "emphasizedAccel"
+        duration: Theme.anim.durations.small
+        onFinished: root.dismissed()
+    }
+
+    Rectangle {
+        id: card
+
+        width: root.width
+        implicitHeight: Math.max(content.implicitHeight, picture.height) + 2 * Theme.padding.normal
+        opacity: 1 - Math.min(1, Math.abs(card.x) / root.width)
+        radius: Theme.rounding.normal
+        color: root.critical ? Theme.fade(Theme.c.error, 0.16) : Theme.layer(2)
+        border.width: root.critical ? Math.max(1, Theme.border) : 0
+        border.color: Theme.c.error
+        clip: true
+
+        Behavior on implicitHeight {
+            Anim {
+                duration: Theme.anim.durations.small
+            }
         }
 
-        StyledText {
-            id: message
+        // The sender's image when it sends one, with its icon as a badge;
+        // otherwise the icon alone.
+        Item {
+            id: picture
 
-            width: parent.width
-            visible: message.text.length > 0
-            text: root.notification.body
-            textFormat: Text.StyledText
-            color: Theme.c.on_surface_dim
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-            maximumLineCount: 6
+            readonly property bool image: root.image !== ""
+            readonly property string icon: Quickshell.iconPath(root.appIcon, true)
+
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.padding.normal
+            anchors.top: parent.top
+            anchors.topMargin: Theme.padding.normal
+            width: Math.round(Theme.iconSize * 2)
+            height: width
+            visible: picture.image || picture.icon !== ""
+
+            ClippingRectangle {
+                anchors.fill: parent
+                visible: picture.image
+                radius: Theme.rounding.small
+                color: Theme.layer(3)
+
+                Image {
+                    anchors.fill: parent
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    source: root.image
+                    sourceSize: Qt.size(parent.width, parent.height)
+                }
+            }
+
+            IconImage {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                implicitSize: picture.image ? Math.round(parent.width * 0.45) : parent.width
+                source: picture.icon
+                visible: picture.icon !== ""
+            }
         }
 
-        Row {
-            topPadding: Theme.padding.small
-            spacing: Theme.spacing.small
-            visible: root.notification.actions.length > 0
+        Column {
+            id: content
 
-            Repeater {
-                model: root.notification.actions
+            anchors.left: picture.visible ? picture.right : parent.left
+            anchors.leftMargin: Theme.padding.normal
+            anchors.right: buttons.left
+            anchors.rightMargin: Theme.spacing.small
+            anchors.top: parent.top
+            anchors.topMargin: Theme.padding.normal
+            spacing: Theme.padding.small
 
-                Rectangle {
-                    id: action
+            StyledText {
+                width: parent.width
+                text: (root.showApp && root.appName ? root.appName + " · " : "") + Notifs.age(root.nid)
+                color: Theme.c.on_surface_dim
+                font.pixelSize: Theme.fontSizes.small
+            }
 
-                    required property var modelData
+            StyledText {
+                width: parent.width
+                text: root.summary
+                font.bold: true
+                color: root.critical ? Theme.c.error : Theme.c.on_surface
+                wrapMode: Text.Wrap
+                elide: Text.ElideRight
+                maximumLineCount: root.expanded ? 4 : 1
+            }
 
-                    implicitWidth: label.implicitWidth + 2 * Theme.padding.larger
-                    implicitHeight: label.implicitHeight + 2 * Theme.padding.small
-                    radius: Theme.rounding.full
-                    color: Theme.layer(4)
+            StyledText {
+                id: message
 
-                    StyledText {
-                        id: label
+                width: parent.width
+                visible: message.text.length > 0
+                text: root.body
+                textFormat: Text.StyledText
+                color: Theme.c.on_surface_dim
+                wrapMode: Text.Wrap
+                elide: Text.ElideRight
+                maximumLineCount: root.expanded ? 12 : 2
+                onLinkActivated: link => Qt.openUrlExternally(link)
+            }
 
-                        anchors.centerIn: parent
-                        text: action.modelData.text
-                    }
+            Flow {
+                width: parent.width
+                topPadding: Theme.padding.small
+                spacing: Theme.spacing.small
+                visible: actions.count > 0
 
-                    StateLayer {
-                        onClicked: action.modelData.invoke()
+                Repeater {
+                    id: actions
+
+                    model: root.notification?.actions ?? []
+
+                    Rectangle {
+                        id: action
+
+                        required property var modelData
+
+                        implicitWidth: label.implicitWidth + 2 * Theme.padding.larger
+                        implicitHeight: label.implicitHeight + 2 * Theme.padding.small
+                        radius: Theme.rounding.full
+                        color: Theme.layer(4)
+
+                        StyledText {
+                            id: label
+
+                            anchors.centerIn: parent
+                            text: action.modelData.text
+                        }
+
+                        StateLayer {
+                            onClicked: action.modelData.invoke()
+                        }
                     }
                 }
             }
         }
-    }
 
-    IconButton {
-        id: close
+        Column {
+            id: buttons
 
-        anchors.right: parent.right
-        anchors.rightMargin: Theme.padding.small
-        anchors.top: parent.top
-        anchors.topMargin: Theme.padding.small
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.padding.small
+            anchors.top: parent.top
+            anchors.topMargin: Theme.padding.small
 
-        icon: Icons.close
-        size: Math.round(Theme.iconSize * 1.4)
-        onClicked: root.dismissed()
+            IconButton {
+                icon: Icons.close
+                size: Math.round(Theme.iconSize * 1.4)
+                onClicked: root.fling(1)
+            }
+
+            // Only when there is more to show, or it is showing.
+            IconButton {
+                visible: root.expanded || message.truncated
+                icon: root.expanded ? Icons.collapse : Icons.expand
+                size: Math.round(Theme.iconSize * 1.4)
+                onClicked: root.expanded = !root.expanded
+            }
+        }
+
+        Rectangle {
+            id: remaining
+
+            property real fraction: 1
+
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            visible: root.timeout > 0
+            width: parent.width * remaining.fraction
+            height: Math.max(2, Math.round(Theme.padding.small / 2))
+            color: root.critical ? Theme.c.error : Theme.c.primary
+            opacity: 0.6
+
+            NumberAnimation on fraction {
+                running: root.timeout > 0
+                paused: running && (root.hovered || swipe.active)
+                from: 1
+                to: 0
+                duration: Math.round(root.timeout * 1000)
+                onFinished: root.expired()
+            }
+        }
     }
 }
