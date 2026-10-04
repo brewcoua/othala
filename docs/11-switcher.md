@@ -15,7 +15,7 @@ Type `>` in the launcher to list them. The rest of the line filters what a comma
 | Command | Lists | Enter |
 |---|---|---|
 | `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
-| `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), and "The theme's own" while one is overridden | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
+| `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), and "The theme's own" while one is overridden; Up opens it as a five-across grid, Down past the last row closes it; the six closest in hue to the applied scheme's primary and secondary colours carry a palette badge and lead while nothing is typed | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
 | `>scheme` | every scheme as swatches, and "Follow the theme" while one is pinned | `othala theme set scheme <name>`, or `othala theme unset scheme` |
 | `>tweak` | radius, gap, border width, blur, opacity, density, font size and "match colours to wallpaper", a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
 | `>index` | | `othala theme index` |

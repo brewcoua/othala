@@ -28,6 +28,9 @@ FocusScope {
     // command list.
     readonly property string mode: root.command && !commands.listing ? commands.name : ""
     readonly property bool carousel: root.mode === "wallpaper"
+    // `>wallpaper` as a grid rather than a strip; each opening starts as a
+    // strip.
+    property bool grid: false
     // Themes are told apart by their wallpapers, so their rows are tall
     // enough to show them.
     readonly property int rowHeight: root.mode === "theme" ? Theme.iconSize * 4 : Theme.iconSize * 2 + Theme.padding.small
@@ -46,7 +49,7 @@ FocusScope {
     }
 
     implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.mode === "theme" ? 56 : 44))
-    implicitHeight: search.height + (root.carousel ? wallpapers.height : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
+    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
 
     Behavior on implicitWidth {
         Anim {
@@ -63,6 +66,7 @@ FocusScope {
     // Ui.prompt opens on a command, which is how Mod+O lands on `>theme `.
     onShownChanged: {
         if (root.shown) {
+            root.grid = false;
             query.text = Ui.launcherText;
             Ui.launcherText = "";
             root.pick();
@@ -106,6 +110,16 @@ FocusScope {
         if (count === 0)
             return;
         root.selected = (root.selected + delta + count) % count;
+    }
+
+    // A row up or down the grid, stopping at its edges; down from the last
+    // row goes back to the strip.
+    function step(rows: int): void {
+        const last = Math.floor((root.results.length - 1) / gallery.columns);
+        if (rows > 0 && Math.floor(root.selected / gallery.columns) >= last)
+            root.grid = false;
+        else
+            root.selected = Math.max(0, Math.min(root.results.length - 1, root.selected + rows * gallery.columns));
     }
 
     function launch(): void {
@@ -235,8 +249,126 @@ FocusScope {
         }
     }
 
+    // One wallpaper row as a picture, for the strip and the grid.
+    component WallpaperCard: ClippingRectangle {
+        id: card
+
+        required property int index
+        required property var modelData
+
+        readonly property bool selected: root.selected === card.index
+        // The selected card's scale; the grid's neighbours sit closer.
+        property real lift: 1.12
+
+        height: Math.round(card.width * 9 / 16)
+        scale: card.selected ? card.lift : 0.92
+        radius: Theme.rounding.normal
+        color: Theme.layer(2)
+        border.width: card.modelData.current ? Math.max(2, Theme.border) : 0
+        border.color: Theme.c.primary
+
+        Behavior on scale {
+            Anim {}
+        }
+
+        Image {
+            anchors.fill: parent
+            anchors.margins: card.border.width
+            visible: card.modelData.image !== undefined
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            source: card.modelData.image ? "file://" + card.modelData.image : ""
+            sourceSize.width: card.width
+        }
+
+        Glyph {
+            anchors.centerIn: parent
+            visible: card.modelData.icon !== undefined
+            text: card.modelData.icon ?? ""
+            font.pixelSize: Theme.iconSize * 2
+            color: Theme.c.on_surface_dim
+        }
+
+        // Among the closest to the scheme (Commands.qml).
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.margins: Theme.padding.small
+            visible: card.modelData.fits === true
+            width: badge.implicitWidth + Theme.padding.small * 2
+            height: width
+            radius: width / 2
+            color: Theme.fade(Theme.c.base, 0.75)
+
+            Glyph {
+                id: badge
+
+                anchors.centerIn: parent
+                text: Icons.palette
+                color: Theme.c.primary
+                font.pixelSize: Theme.iconSize
+            }
+        }
+
+        // The name is only legible over an arbitrary photograph if it
+        // carries its own ground.
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: label.implicitHeight + Theme.padding.small
+            visible: card.selected
+            color: Theme.fade(Theme.c.base, 0.75)
+
+            StyledText {
+                id: label
+
+                anchors.left: parent.left
+                anchors.right: dots.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Theme.padding.normal
+                anchors.rightMargin: Theme.spacing.small
+                text: card.modelData.title
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontSizes.small
+            }
+
+            Row {
+                id: dots
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: Theme.padding.normal
+                spacing: Theme.padding.small
+
+                Repeater {
+                    model: card.modelData.palette ?? []
+
+                    delegate: Rectangle {
+                        required property string modelData
+
+                        width: Math.round(Theme.fontSize * 0.8)
+                        height: width
+                        radius: width / 2
+                        color: modelData
+                        border.width: 1
+                        border.color: Theme.fade(Theme.c.on_surface, 0.3)
+                    }
+                }
+            }
+        }
+
+        StateLayer {
+            onEntered: root.selected = card.index
+            onClicked: {
+                root.selected = card.index;
+                root.launch();
+            }
+        }
+    }
+
     // `>wallpaper`: the same rows, as a strip of pictures with the selected
-    // one centred.
+    // one centred; Up opens them as a grid.
     ListView {
         id: wallpapers
 
@@ -248,7 +380,7 @@ FocusScope {
         anchors.margins: Theme.padding.large
         anchors.bottomMargin: Theme.spacing.small
 
-        visible: root.carousel
+        visible: root.carousel && !root.grid
         height: Math.round(wallpapers.cardWidth * 9 / 16 * 1.15)
         orientation: ListView.Horizontal
         clip: true
@@ -259,101 +391,63 @@ FocusScope {
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: (wallpapers.width - wallpapers.cardWidth) / 2
         preferredHighlightEnd: (wallpapers.width + wallpapers.cardWidth) / 2
-        model: root.carousel ? root.results : []
+        model: root.carousel && !root.grid ? root.results : []
 
-        delegate: ClippingRectangle {
-            id: card
+        delegate: WallpaperCard {
+            anchors.verticalCenter: parent?.verticalCenter
+            width: wallpapers.cardWidth
+        }
+
+        StyledText {
+            anchors.centerIn: parent
+            visible: root.results.length === 0
+            text: Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches"
+            color: Theme.c.on_surface_dim
+        }
+    }
+
+    // `>wallpaper`, all at once: `columns` across, scrolling by rows, the
+    // closest fits to the scheme first. Down past the last row goes back to
+    // the strip.
+    GridView {
+        id: gallery
+
+        readonly property int columns: 5
+        readonly property int gap: Theme.spacing.normal
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: status.visible ? status.top : search.top
+        anchors.margins: Theme.padding.large
+        anchors.bottomMargin: Theme.spacing.small
+
+        visible: root.carousel && root.grid
+        cellWidth: Math.floor(gallery.width / gallery.columns)
+        cellHeight: Math.round((gallery.cellWidth - gallery.gap) * 9 / 16) + gallery.gap
+        height: gallery.cellHeight * 4
+        clip: true
+        currentIndex: root.selected
+        highlightMoveDuration: Theme.anim.durations.normal
+        highlightRangeMode: GridView.ApplyRange
+        preferredHighlightBegin: 0
+        preferredHighlightEnd: gallery.height
+        model: root.carousel && root.grid ? root.results : []
+
+        delegate: Item {
+            id: cell
 
             required property int index
             required property var modelData
 
-            readonly property bool selected: root.selected === card.index
+            width: gallery.cellWidth
+            height: gallery.cellHeight
 
-            anchors.verticalCenter: parent?.verticalCenter
-            width: wallpapers.cardWidth
-            height: Math.round(wallpapers.cardWidth * 9 / 16)
-            scale: card.selected ? 1.12 : 0.92
-            radius: Theme.rounding.normal
-            color: Theme.layer(2)
-            border.width: card.modelData.current ? Math.max(2, Theme.border) : 0
-            border.color: Theme.c.primary
-
-            Behavior on scale {
-                Anim {}
-            }
-
-            Image {
-                anchors.fill: parent
-                anchors.margins: card.border.width
-                visible: card.modelData.image !== undefined
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                source: card.modelData.image ? "file://" + card.modelData.image : ""
-                sourceSize.width: card.width
-            }
-
-            Glyph {
+            WallpaperCard {
                 anchors.centerIn: parent
-                visible: card.modelData.icon !== undefined
-                text: card.modelData.icon ?? ""
-                font.pixelSize: Theme.iconSize * 2
-                color: Theme.c.on_surface_dim
-            }
-
-            // The name is only legible over an arbitrary photograph if it
-            // carries its own ground.
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: label.implicitHeight + Theme.padding.small
-                visible: card.selected
-                color: Theme.fade(Theme.c.base, 0.75)
-
-                StyledText {
-                    id: label
-
-                    anchors.left: parent.left
-                    anchors.right: dots.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: Theme.padding.normal
-                    anchors.rightMargin: Theme.spacing.small
-                    text: card.modelData.title
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSizes.small
-                }
-
-                Row {
-                    id: dots
-
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.rightMargin: Theme.padding.normal
-                    spacing: Theme.padding.small
-
-                    Repeater {
-                        model: card.modelData.palette ?? []
-
-                        delegate: Rectangle {
-                            required property string modelData
-
-                            width: Math.round(Theme.fontSize * 0.8)
-                            height: width
-                            radius: width / 2
-                            color: modelData
-                            border.width: 1
-                            border.color: Theme.fade(Theme.c.on_surface, 0.3)
-                        }
-                    }
-                }
-            }
-
-            StateLayer {
-                onEntered: root.selected = card.index
-                onClicked: {
-                    root.selected = card.index;
-                    root.launch();
-                }
+                width: gallery.cellWidth - gallery.gap
+                index: cell.index
+                modelData: cell.modelData
+                lift: 1.06
             }
         }
 
@@ -435,12 +529,24 @@ FocusScope {
             onTextChanged: root.pick()
 
             // The list grows upwards, so up is the next result; the
-            // wallpaper strip runs left to right.
+            // wallpaper strip runs left to right, and Up opens it as a grid.
             Keys.onEscapePressed: Ui.closeAll()
             Keys.onReturnPressed: root.launch()
             Keys.onEnterPressed: root.launch()
-            Keys.onUpPressed: root.move(1)
-            Keys.onDownPressed: root.move(-1)
+            Keys.onUpPressed: {
+                if (root.carousel && root.grid)
+                    root.step(-1);
+                else if (root.carousel)
+                    root.grid = true;
+                else
+                    root.move(1);
+            }
+            Keys.onDownPressed: {
+                if (root.carousel && root.grid)
+                    root.step(1);
+                else
+                    root.move(-1);
+            }
             Keys.onTabPressed: root.move(1)
             Keys.onBacktabPressed: root.move(-1)
             Keys.onLeftPressed: event => {

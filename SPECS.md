@@ -652,7 +652,12 @@ filters what a command offers:
   to and a row of swatches. Themes the engine could not resolve are listed after them with the
   reason it gave, rather than quietly dropped.
 - **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes,
-  searched by id, tag and colour name (§4.6), the selected one showing its main colours.
+  searched by id, tag and colour name (§4.6), the selected one showing its main colours. Up
+  opens them as a grid, five across; Down past its last row goes back to the strip. The six
+  whose colourful swatches sit closest in hue to the applied scheme's primary and secondary
+  colours, and whose lightness is nearest its ground, carry a palette badge and, while nothing
+  is typed, come first. For a theme that matches its wallpaper the scheme is
+  redone on apply, so there the badge means close to the colours now on screen.
   Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts
   its own wallpaper back.
 - **`>scheme`**: a swatch list. A theme names its own scheme in the repository, so choosing one
