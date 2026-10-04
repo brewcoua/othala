@@ -520,6 +520,8 @@ Variants {
             }
 
             // Level with the bar item it belongs to, kept inside the frame.
+            // Placed by the content's final height, not the animated one, so
+            // position and size move together instead of y chasing a target.
             Drawer {
                 id: popout
 
@@ -532,7 +534,7 @@ Variants {
 
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.edge("left")
-                y: Math.max(win.inner.y + Theme.rounding.large, Math.min(popout.centre - popout.height / 2, win.inner.y + win.inner.height - Theme.rounding.large - popout.height))
+                y: Math.max(win.inner.y + Theme.rounding.large, Math.min(popout.centre - popoutPanel.implicitHeight / 2, win.inner.y + win.inner.height - Theme.rounding.large - popoutPanel.implicitHeight))
 
                 Behavior on y {
                     enabled: popout.visible
