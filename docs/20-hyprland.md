@@ -2,7 +2,7 @@
 
 Hyprland configures in **Lua** as of 0.56, which is what Arch ships. `hyprland.lua` is the entry
 point and `conf.d/*.lua` carries the rest. Nothing in either sets a colour, a gap, a radius or a
-font — that is the look's half ([`10-looks.md`](10-looks.md)).
+font — that is the theme's half ([`10-themes.md`](10-themes.md)).
 
 ## Load order
 
@@ -19,7 +19,7 @@ font — that is the look's half ([`10-looks.md`](10-looks.md)).
 3. **`conf.d/*`**, then the saved monitor layouts (`generated/hypr-monitors.lua`, then
    nwg-displays' `~/.config/hypr/monitors.lua`), then **`~/.config/hypr/local.lua`** for this
    machine's monitors and keyboard, which othala never writes;
-4. **`generated/hypr-look.lua`**, the appearance, last so that it wins.
+4. **`generated/hypr-theme.lua`**, the appearance, last so that it wins.
 
 Both generated files load with `pcall(require, …)`, which makes their absence a no-op rather
 than a config error. Paths carry the `.lua` suffix while wildcards do not, matching Hyprland's
@@ -52,7 +52,7 @@ workspaces 1 to 10, a scratchpad and a resize mode.
 | `SUPER + Return` | Launcher — the backend's, or `fuzzel` |
 | `SUPER + escape` | Lock — the backend's, or `hyprlock` |
 | `SUPER + n` | Screenshot a region to the clipboard (`grim` + `slurp` + `wl-copy`) |
-| `SUPER + o` | The look switcher. Registered only when a backend provides one |
+| `SUPER + o` | The theme switcher. Registered only when a backend provides one |
 | `SUPER + SHIFT + n` | Notification centre. Backend only |
 | `SUPER + a` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
 
@@ -140,7 +140,7 @@ the default sends a workspace flying. Three fingers sideways switches workspace.
 
 ## Window rules
 
-Appearance rules — opacity, rounding — belong to the look, not here. What is here is behaviour:
+Appearance rules — opacity, rounding — belong to the theme, not here. What is here is behaviour:
 
 | Rule | Why |
 |---|---|
@@ -161,15 +161,15 @@ effect), `MOZ_ENABLE_WAYLAND`, `ELECTRON_OZONE_PLATFORM_HINT`, and
 so Qt 5 applications keep the system default unless launched with `QT_QPA_PLATFORMTHEME=qt5ct`.
 Their palette is generated regardless.
 
-## What the look controls
+## What the theme controls
 
-`generated/hypr-look.lua` is written by the `hypr` emitter (`emit/hypr/`) on every look switch and sets:
+`generated/hypr-theme.lua` is written by the `hypr` emitter (`emit/hypr/`) on every theme switch and sets:
 `general:gaps_in`/`gaps_out` from `shape.gap`, `general:border_size` from `shape.border`,
 `decoration:rounding` from `shape.radius`, `decoration:blur:enabled` from `shape.blur`,
 `decoration:active_opacity`/`inactive_opacity` from `shape.opacity`, and the active and inactive
 border colours from the `border_active` and `border` roles.
 
-Editing any of those in `conf.d/` would be overwritten on the next look switch, and
+Editing any of those in `conf.d/` would be overwritten on the next theme switch, and
 `.ci/check-colours.sh` fails on a colour literal in a tracked config before that can happen.
 
 ## Migration from Sway

@@ -463,7 +463,7 @@ mkinitcpio -P
 chmod 600 /boot/initramfs-linux*.img
 ```
 
-`systemd-cryptsetup` looks in `/etc/cryptsetup-keys.d/<name>.key` by itself when the crypttab
+`systemd-cryptsetup` themes in `/etc/cryptsetup-keys.d/<name>.key` by itself when the crypttab
 password field is `none`, so nothing else has to name the file.
 
 This is safe *because of* this layout rather than in spite of it: the initramfs lives on `/boot`,

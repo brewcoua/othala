@@ -1,7 +1,7 @@
 # Shell backends
 
 A backend is a whole shell implementation — bar, launcher, notifications, lock. This axis is the
-escape hatch from lock-in, and it changes rarely. It is not the switcher: a *look* changes what
+escape hatch from lock-in, and it changes rarely. It is not the switcher: a *theme* changes what
 the desktop looks like, a *backend* changes what draws it.
 
 ```sh
@@ -58,22 +58,22 @@ runs `start`. That handler does not displace the one in `conf.d/60-autostart.lua
 keeps a vector of callbacks per event and runs all of them.
 
 It is written by `othala shell use`, not by an emitter, because it changes when the backend
-changes and emitters run on every look switch.
+changes and emitters run on every theme switch.
 
-Nothing in `stow/hypr/`, `looks/`, `schemes/` or `emit/` changes when the backend does. If a
+Nothing in `stow/hypr/`, `themes/`, `schemes/` or `emit/` changes when the backend does. If a
 backend needs one of them edited, the abstraction has sprung a leak.
 
 ## astral
 
 Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
-- **`services/`** — singletons, and the only things that talk to the outside world: `Look` (the
+- **`services/`** — singletons, and the only things that talk to the outside world: `Theme` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
   profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Session`, `Ui`
-  (what is currently open) and `Looks` (the catalogue, and the only place the shell runs the
+  (what is currently open) and `Themes` (the catalogue, and the only place the shell runs the
   CLI). No module reaches past them.
 - **`components/`** — `StyledText`, `Glyph` and `Icons` (Material Symbols
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
@@ -88,14 +88,14 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   `session/`.
 
 
-Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime,
-through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
+Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime,
+through a `FileView` with `watchChanges`, so a theme switch needs no QML reload. `services/Theme`
 is the only file that reads it, and nothing else in the shell names a colour, a radius or a
 font. The one font it names is the icon font, Material Symbols Rounded, which belongs to the
-shell rather than the look — icons are its ligatures, so no other family could draw them —
+shell rather than the theme — icons are its ligatures, so no other family could draw them —
 and ships in `packages/shell-astral.json`.
 Every window maps transparent and draws its own background: a surface that maps opaque can
-never become translucent afterwards, and the look has not been read when the first window
+never become translucent afterwards, and the theme has not been read when the first window
 appears.
 
 Hyprland reaches the shell over Quickshell's IPC:
@@ -116,7 +116,7 @@ Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everythi
 out of it: panels, launcher, toasts, session menu), `astral-border` (the frame's exclusive
 zones), `astral-osd` (its own window so it can show above the lock screen) and
 `astral-switcher`, which is what `layer_rules` matches on. Layer blur is still gated by
-`decoration:blur:enabled`, so the look's `shape.blur` governs it.
+`decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
 No `caelestia-cli`, no caelestia IPC, no vendored QML. That constraint is why this project
 exists.
@@ -128,12 +128,12 @@ to prove the abstraction is real, and it was built after astral worked, so it ha
 existing design rather than shape one.
 
 It provides bar, launcher, notifications and lock. No OSD, no session menu, no switcher — under
-this backend a look changes with `othala look use` from a terminal, which is the same path the
+this backend a theme changes with `othala theme use` from a terminal, which is the same path the
 CLI already has to support headlessly.
 
 Three of its four programs are the ones every machine has anyway: `fuzzel`, `mako` and
 `hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
-emitters in `emit/` already render for every look. So `minimal` declares no `programs` at all —
+emitters in `emit/` already render for every theme. So `minimal` declares no `programs` at all —
 its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
 contains only waybar's layer rule and its start hook.
 
@@ -141,18 +141,18 @@ waybar is the genuinely new part, and what makes this a real test:
 
 - `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
   but no `var()`, so a radius or a font size cannot be reached through a variable.
-- `~/.config/waybar/config.jsonc` is generated too, but holds only what the look decides — edge,
+- `~/.config/waybar/config.jsonc` is generated too, but holds only what the theme decides — edge,
   height, spacing, margins — and pulls in the hand-written
   `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
   names no colour. waybar's `include` takes an absolute path, and a generated file is free to
   spell one.
 - Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
   `SIGUSR2`.
-- waybar's bar here is horizontal only: a look whose bar is on the left or right, such as
+- waybar's bar here is horizontal only: a theme whose bar is on the left or right, such as
   `aurora`, gets it along the top.
 
-Adding this backend required no edit to `stow/hypr/`, `looks/`, `schemes/` or `emit/`. The one
-change outside `shells/` was to the look engine, which learned that a backend may ship emitters —
+Adding this backend required no edit to `stow/hypr/`, `themes/`, `schemes/` or `emit/`. The one
+change outside `shells/` was to the theme engine, which learned that a backend may ship emitters —
 a generalisation of the mechanism, not a mention of `minimal`.
 
 ## Writing a new one
@@ -163,8 +163,8 @@ a generalisation of the mechanism, not a mention of `minimal`.
    radius or font in any of it.
 3. `packages/<name>.json` for what it needs.
 4. If it drives programs that need repainting, `shells/<name>/emit/<app>.sh` — the same emitter
-   contract as [`10-looks.md`](10-looks.md), and `.ci/render-looks.sh` will run it against every
-   look automatically.
+   contract as [`10-themes.md`](10-themes.md), and `.ci/render-themes.sh` will run it against every
+   theme automatically.
 5. `replaces` for anything that must not run alongside it. `othala doctor` reports a conflict;
    two notification daemons is the case worth naming, because neither can detect the other and
    the only symptom is notifications going somewhere nobody is looking.

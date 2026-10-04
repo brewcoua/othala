@@ -101,19 +101,19 @@ repos:
         pass_filenames: false
         files: \.md$
 
-      - id: looks-consistent
-        name: schemes, looks and wallpaper manifest agree
-        entry: .ci/check-looks.sh
+      - id: themes-consistent
+        name: schemes, themes and wallpaper manifest agree
+        entry: .ci/check-themes.sh
         language: script
         pass_filenames: false
-        files: ^(looks|schemes|assets|cli)/
+        files: ^(themes|schemes|assets|cli)/
 
-      - id: render-looks
-        name: every emitter renders every look
-        entry: .ci/render-looks.sh
+      - id: render-themes
+        name: every emitter renders every theme
+        entry: .ci/render-themes.sh
         language: script
         pass_filenames: false
-        files: ^(looks|schemes|assets|emit|shells/[^/]+/emit|cli|stow/starship)/
+        files: ^(themes|schemes|assets|emit|shells/[^/]+/emit|cli|stow/starship)/
 
       # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
       # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).

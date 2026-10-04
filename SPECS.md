@@ -4,10 +4,10 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-**Status: implemented.** The CLI, the linker, the shell environment, the look engine and its
-emitters, astral and its switcher, the look library, the minimal backend, the documentation, the
+**Status: implemented.** The CLI, the linker, the shell environment, the theme engine and its
+emitters, astral and its switcher, the theme library, the minimal backend, the documentation, the
 static checks and `install.sh` all exist and work: `install.sh` puts one binary on a
-fresh Arch install, and `othala bootstrap` takes it from there to a desktop whose entire look
+fresh Arch install, and `othala bootstrap` takes it from there to a desktop whose entire theme
 changes from inside the shell. The CLI is a Rust program in `cli/`; it replaced the bash one it
 started as, keeping its behaviour and its contracts (§7). §13 tracks what is done. Read this
 document before adding a file to this repository.
@@ -21,7 +21,7 @@ is referenced throughout; it is not a supported target.
 othala exists to do two things well:
 
 1. take a bare Arch install to a complete, personal working environment with one command;
-2. let the entire desktop look change at runtime, from inside the shell, with no flicker and no
+2. let the entire desktop theme change at runtime, from inside the shell, with no flicker and no
    provisioning step.
 
 Nine rules follow from that. They are enforceable, and a change that breaks one is a bug.
@@ -30,22 +30,22 @@ Nine rules follow from that. They are enforceable, and a change that breaks one 
 is the aesthetic reference and nothing more: no `caelestia-cli`, no caelestia IPC, no vendored
 QML. Every dependency must be replaceable without touching an unrelated component.
 
-**Modular.** Components swap independently. The shell backend, the look, the terminal and the
+**Modular.** Components swap independently. The shell backend, the theme, the terminal and the
 launcher are separate axes.
 
 **Shape is hand-written and stowed; appearance is generated and included.** No tracked config
 file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 
-**One resolved look state, two front-ends.** See §3 and §4.
+**One resolved theme state, two front-ends.** See §3 and §4.
 
 **Idempotent.** Every command is safe to re-run. Re-running with nothing drifted changes
 nothing and exits zero.
 
-**Declarative data, dumb templates.** Behaviour lives in JSON under `looks/`, `schemes/`,
+**Declarative data, dumb templates.** Behaviour lives in JSON under `themes/`, `schemes/`,
 `assets/` and `packages/`, and what each application is told lives in a template under `emit/`.
-The CLI only applies them: no look, package or application is named in its code.
+The CLI only applies them: no theme, package or application is named in its code.
 
-**Everything preinstalled.** Bootstrap installs every look, scheme, wallpaper and font. A look
+**Everything preinstalled.** Bootstrap installs every theme, scheme, wallpaper and font. A theme
 switch never downloads, installs, or waits.
 
 **Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap`, with no
@@ -72,8 +72,8 @@ othala/
 │   ├── zsh/{.zshenv,.config/zsh/…}
 │   ├── nvim/.config/nvim/…
 │   └── foot/ tmux/ git/ starship/ bat/ librewolf/
-├── looks/<name>/look.json   # the switchable unit
-├── schemes/<name>.json      # colour schemes, shared between looks
+├── themes/<name>/theme.json   # the switchable unit
+├── schemes/<name>.json      # colour schemes, shared between themes
 ├── emit/<app>/              # one emitter per app: emit.toml plus its *.j2 templates
 ├── assets/
 │   ├── wallpapers.json
@@ -105,7 +105,7 @@ othala/
 The CLI's output is coloured only when stderr is a terminal, `NO_COLOR` is unset and `TERM` is
 not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and
 `FORCE_COLOR`. Everywhere else every line starts with the plain `info:`, `warn:` or `error:`
-prefix, which scripts and the look switcher parse (§7.1). The scripts under `.ci/` share the same
+prefix, which scripts and the theme switcher parse (§7.1). The scripts under `.ci/` share the same
 prefixes through `.ci/lib.sh`.
 
 The CLI is not in the checkout's `PATH` and is not linked from it. `install.sh` puts the released
@@ -143,7 +143,7 @@ out of `$HOME`.
 ### 2.2 Three categories of config file
 
 Every managed application falls into exactly one category. Placing an application in the wrong
-one either breaks look switching or clobbers a tracked file, so the classification is part of
+one either breaks theme switching or clobbers a tracked file, so the classification is part of
 the contract.
 
 | Category | Meaning | Applications |
@@ -166,7 +166,7 @@ named `<random>.<profile>`, so nothing inside it has a path stow could target: t
 generated, which is what §1's rule asks for; only the direction differs.
 
 Kvantum was listed as generated and is not managed at all. A Kvantum theme is a palette *and*
-an SVG sheet, so generating one from a look would mean vendoring SVGs to recolour — the kind of
+an SVG sheet, so generating one from a theme would mean vendoring SVGs to recolour — the kind of
 dependency this repository exists without (§1). qt5ct and qt6ct with the Fusion style give full
 palette control and carry no asset, which is what `emit/qt/` writes.
 
@@ -211,7 +211,7 @@ checking whether its config format supports an include directive. `foot` has `in
 Hyprland configures in Lua as of 0.56 and includes with `require`, tmux has `source-file`,
 starship has no include at all: its config ends with an `# othala:palette` marker, and the
 emitter copies everything above that marker into the state directory followed by the active
-look's palette. `mako` and `hyprpaper` have neither an include nor a marker trick, which is why
+theme's palette. `mako` and `hyprpaper` have neither an include nor a marker trick, which is why
 they are fully generated.
 
 ### 2.3 Conflicts and backups
@@ -264,15 +264,15 @@ those packages, not a conflict to resolve. The other two are not any package's f
 `/etc/snapper/configs/root` is generated once by `snapper -c root create-config /` and then
 owned by this repository, and the pacman hook is othala's own invention.
 
-The greeter is also the one screen that cannot follow the look. It runs before any user
+The greeter is also the one screen that cannot follow the theme. It runs before any user
 session exists, so it has no access to the resolved state, no fragments to include, and no way
-to be reloaded when a look changes — which is why `system/etc/greetd/config.toml` is
+to be reloaded when a theme changes — which is why `system/etc/greetd/config.toml` is
 hand-written, contains no colour, and is not a category in §2.2.
 
 Nothing in `system/` is a §2.2 category, and that is deliberate rather than an omission.
 `.ci/check-categories.sh` cross-checks every row of that table against a package in `stow/`, so
 a category for the boot stack would fail the check, correctly: these files are not stowed, do
-not live in `$HOME`, and are not generated from a look. They are a fourth kind, and this section
+not live in `$HOME`, and are not generated from a theme. They are a fourth kind, and this section
 is the whole specification of it.
 
 Two files under `/etc` are **generated** rather than tracked, because what they say depends on
@@ -359,7 +359,7 @@ pair. That is also why `othala update` has no snapshot around it.
 
 `othala update` is the maintenance loop of `docs/90-maintenance.md` as one command, and is
 composition only — every step is a command that exists on its own: `self update`, `repo pull`,
-the system upgrade, `sync pkg`, `hardware`, `link`, `look reapply`, `system`, then `doctor`, whose
+the system upgrade, `sync pkg`, `hardware`, `link`, `theme reapply`, `system`, then `doctor`, whose
 status is the command's. The order matters in four places:
 
 - the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it
@@ -368,18 +368,18 @@ status is the command's. The order matters in four places:
   `othala.toml` is checked against the binary right after it (§7.2);
 - the upgrade comes before `sync pkg`, so a newly declared package installs against current
   databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
-- `link` comes before the look, because fragments are only read through configs that are
+- `link` comes before the theme, because fragments are only read through configs that are
   already linked.
 
-## 3. The look model
+## 3. The theme model
 
-A **look** is a complete visual identity: colours, wallpaper, geometry, and fonts together.
+A **theme** is a complete visual identity: colours, wallpaper, geometry, and fonts together.
 Switching one is meant to read as a different rice, not a recolour.
 
-### 3.1 Look schema
+### 3.1 Theme schema
 
 ```jsonc
-// looks/nocturne/look.json
+// themes/nocturne/theme.json
 {
   "name": "Nocturne",
   "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
@@ -412,15 +412,15 @@ Switching one is meant to read as a different rice, not a recolour.
 vertical one (`bar` is `left` or `right`), where labels give way to icons. The entry `spacer`
 expands to fill the space left over, which is how one list produces a left group, a centre
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
-The other names are `workspaces`, `window`, `mpris`, `tray`, `audio`, `battery`, `look` (the
-active look, and the way into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
+The other names are `workspaces`, `window`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
+active theme, and the way into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
 the control centre) and `power` (the session menu). A backend warns on a
-name it does not implement and carries on, so a look is never unusable because a bar module is
+name it does not implement and carries on, so a theme is never unusable because a bar module is
 missing.
 
 `shape` and `fonts` are not decoration for the shell alone. They reach Hyprland (rounding,
 gaps, blur, border width), GTK and Qt (font, corner radius), and the terminal (font family and
-size). An emitter that ignores them produces a look that only half applies.
+size). An emitter that ignores them produces a theme that only half applies.
 
 ### 3.2 Colour schemes and the role vocabulary
 
@@ -458,10 +458,10 @@ produces an unreadable widget somewhere nobody looks.
 
 ### 3.3 Two colour sources, one output
 
-Every look names a curated scheme. `"match_wallpaper": true` additionally runs
-[matugen](https://github.com/InioX/matugen) over the look's wallpaper and overlays the result
+Every theme names a curated scheme. `"match_wallpaper": true` additionally runs
+[matugen](https://github.com/InioX/matugen) over the theme's wallpaper and overlays the result
 onto that scheme. Emitters never learn which was used, and no emitter branches on it. The
-switcher exposes this as the per-look "match colours to wallpaper" toggle.
+switcher exposes this as the per-theme "match colours to wallpaper" toggle.
 
 It is an overlay rather than a replacement because matugen does not produce the whole
 vocabulary. It supplies the fifteen Material 3 roles (`base` through `border_active`, minus
@@ -477,23 +477,23 @@ between candidate source colours when it has no terminal to ask.
 ### 3.4 Resolution
 
 ```
-looks/<name>/look.json
-  → [overrides] from ~/.config/othala/local.toml, merged over the look
+themes/<name>/theme.json
+  → [overrides] from ~/.config/othala/local.toml, merged over the theme
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
-        → ~/.local/state/othala/look.json      (canonical resolved state)
+        → ~/.local/state/othala/theme.json      (canonical resolved state)
 ```
 
-Overrides are merged into the look *before* the scheme is read, so `[overrides] scheme = …`
-picks a different scheme and `[overrides.shape] radius = 4` reshapes every look on this
+Overrides are merged into the theme *before* the scheme is read, so `[overrides] scheme = …`
+picks a different scheme and `[overrides.shape] radius = 4` reshapes every theme on this
 machine. `[overrides.colors]` is applied afterwards, since it overrides the scheme's output
-rather than the look's input.
+rather than the theme's input.
 
-`look.json` in the state directory is the only thing downstream consumers read:
+`theme.json` in the state directory is the only thing downstream consumers read:
 
 ```jsonc
 {
-  "look": "nocturne", "name": "Nocturne",
+  "theme": "nocturne", "name": "Nocturne",
   "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
   "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
   "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },   // every role, resolved to hex
@@ -502,12 +502,12 @@ rather than the look's input.
 }
 ```
 
-`wallpaper.override` records that the path came from `othala look wallpaper <file>` rather than
-from the look, so `othala look reapply` keeps it instead of snapping back.
+`wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
+from the theme, so `othala theme reapply` keeps it instead of snapping back.
 
 Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
 exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
-look missing `shape`, `fonts` or `layout` each abort before anything is written.
+theme missing `shape`, `fonts` or `layout` each abort before anything is written.
 
 ### 3.5 Emitters
 
@@ -517,12 +517,12 @@ resolved state as their context. Required emitters:
 
 | Emitter | Output | Reload |
 |---|---|---|
-| `hypr` | `generated/hypr-look.lua` | `hyprctl reload` |
+| `hypr` | `generated/hypr-theme.lua` | `hyprctl reload` |
 | `hyprpaper` | `~/.config/hypr/hyprpaper.conf` | `hyprctl hyprpaper wallpaper` |
 | `foot` | `generated/foot.ini` | none: applies to new windows; running windows keep their colours |
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
-| `nvim` | `generated/look.lua` | `nvim --server … --remote-expr` to each listening instance |
+| `nvim` | `generated/theme.lua` | `nvim --server … --remote-expr` to each listening instance |
 | `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` and `gtk.css` | `gsettings set` poke, which the portal broadcasts to running applications |
 | `qt` | `~/.config/qt{5,6}ct/qt{5,6}ct.conf` and `colors/othala.conf` | none: Qt offers no way to push a palette into a running process; restart |
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
@@ -540,14 +540,14 @@ putting it there would make the global set depend on one backend's choices. This
 lets a backend be added without editing `emit/`, which §6.2 requires.
 
 There is deliberately no emitter for hardware either. `generated/hypr-hardware.lua` changes when
-the machine's GPU does, not when the look does, and emitters run on every look switch; it is
+the machine's GPU does, not when the theme does, and emitters run on every theme switch; it is
 written by `othala hardware`, as `hypr-shell.lua` is by `othala shell use` (§2.4, §9).
 
 There is deliberately no emitter for the shell. A backend reads
-`~/.local/state/othala/look.json` itself, so a fragment rendered for it would be a second copy
+`~/.local/state/othala/theme.json` itself, so a fragment rendered for it would be a second copy
 of the file it is already watching, stale between the two writes (§4.3).
 
-Applications that cannot live-reload are listed as such deliberately. Do not claim a look
+Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
 switch is instant for them; document the restart.
 
 An emitter may own several files, one `[[output]]` each. It may also own none: the `librewolf`
@@ -557,7 +557,7 @@ LibreWolf has created a profile, which on a fresh machine is not a failure.
 Two omissions are deliberate and must not be quietly filled in. Qt fonts: qt5ct and qt6ct
 serialise them as `@Variant(...)` `QDataStream` blobs, which cannot be written by hand in any
 way that survives a Qt version bump, so Qt applications use the fontconfig default rather than
-the look's UI font. GTK 4 corner radius: libadwaita hard-codes its radii and exposes no
+the theme's UI font. GTK 4 corner radius: libadwaita hard-codes its radii and exposes no
 colour-like override, so there is nothing to write that would not be a guess at a selector.
 GTK 3 does take the radius, through its `decoration` rule.
 
@@ -588,18 +588,18 @@ not land in the checkout or `/etc`.
 
 Reloads are built into the CLI, never a command from the spec: `hyprctl-reload`, `hyprpaper`,
 `tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, and `signal` with a `process` and a
-`signal`. A reload hook must succeed when the application is not running: a look switch cannot
+`signal`. A reload hook must succeed when the application is not running: a theme switch cannot
 fail because nothing was listening. Every output of every emitter is rendered before anything is
 written, and then all of them are written in one transaction, so a template that fails leaves
 every file as it was. `othala emit <app>` renders one emitter on its own.
 
 ### 3.6 The library
 
-Four looks ship, chosen to span the axes the schema exposes rather than to be four variations on
-one idea. A fifth should earn its place the same way: by being the first look to demonstrate
+Four themes ship, chosen to span the axes the schema exposes rather than to be four variations on
+one idea. A fifth should earn its place the same way: by being the first theme to demonstrate
 something.
 
-| Look | Scheme | Colours from | Shape | Bar |
+| Theme | Scheme | Colours from | Shape | Bar |
 |---|---|---|---|---|
 | `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
 | `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
@@ -607,83 +607,83 @@ something.
 | `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
 
 `aurora` is the flagship: astral's frame at its fullest, a vertical bar on the left and wide
-rounding, so it is the look the shell is designed against first.
+rounding, so it is the theme the shell is designed against first.
 
 Between them they cover both variants, both colour sources (§3.3), three bar edges, both
 densities, radii from nearly square to fully rounded, and two UI typefaces — so a change to the
-engine that breaks one of those paths breaks a look somebody would notice, and
-`.ci/render-looks.sh` renders every one of them on every commit.
+engine that breaks one of those paths breaks a theme somebody would notice, and
+`.ci/render-themes.sh` renders every one of them on every commit.
 
-`aurora` is the one that reaches for matugen (`extra/matugen`), which makes it the look that
+`aurora` is the one that reaches for matugen (`extra/matugen`), which makes it the theme that
 fails first when matugen is missing. That is deliberate: the other three are unaffected, and the switcher lists
 it as broken rather than refusing to open (§4.6).
 
 ### 3.7 Checklists
 
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
-`othala look reapply`. Run the CI role check locally.
+`othala theme reapply`. Run the CI role check locally.
 
-**Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme, and set
+**Add a theme.** Create `themes/<name>/theme.json`. Reference an existing scheme, and set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
-exists in `assets/wallpapers.json`, and add the look to that entry's `looks`. Every font it
-names must be in `assets/fonts.json`. Run `othala look use <name>`.
+exists in `assets/wallpapers.json`, and add the theme to that entry's `themes`. Every font it
+names must be in `assets/fonts.json`. Run `othala theme use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
 stowed config and a package under `stow/`. Write `emit/<app>/emit.toml` with its outputs and, if
 the application can be told, a built-in reload hook, and the templates it names; a reload the CLI
 does not have yet is a change to `cli/src/emit/`. Check the result with `othala emit <app>`. Add
-it to the emitter table above and to `docs/10-looks.md`.
+it to the emitter table above and to `docs/10-themes.md`.
 
 ## 4. The switcher
 
 The switcher is a Quickshell module inside the shell, not a CLI chore. It is the primary way a
-look changes, and the seamlessness of that switch is the point of the project.
+theme changes, and the seamlessness of that switch is the point of the project.
 
 ### 4.1 Surfaces
 
 A single overlay with four tabs:
 
-- **Looks**: a card grid. Each card carries the look's wallpaper thumbnail, its name, the
-  scheme it resolves to and a row of swatches. Looks the engine could not resolve are listed
+- **Themes**: a card grid. Each card carries the theme's wallpaper thumbnail, its name, the
+  scheme it resolves to and a row of swatches. Themes the engine could not resolve are listed
   underneath with the reason it gave, rather than quietly dropped.
-- **Wallpapers**: a grid over every wallpaper installed on this machine, independent of looks.
-  Picking one is `othala look wallpaper`: the active look stays active, and one chip puts its
+- **Wallpapers**: a grid over every wallpaper installed on this machine, independent of themes.
+  Picking one is `othala theme wallpaper`: the active theme stays active, and one chip puts its
   own wallpaper back.
-- **Schemes**: a swatch list. A look names its own scheme in the repository, so choosing one
-  here is an override — it writes `scheme` into `[overrides]` and pins every look to it until
-  it is dropped again. The pane says so, because a setting that silently outlives the look it
+- **Schemes**: a swatch list. A theme names its own scheme in the repository, so choosing one
+  here is an override — it writes `scheme` into `[overrides]` and pins every theme to it until
+  it is dropped again. The pane says so, because a setting that silently outlives the theme it
   was chosen for is the kind of thing one spends an evening hunting.
 - **Tweaks**: radius, gap, border width, blur, opacity, bar edge, density, font size, and the
   "match colours to wallpaper" toggle. Each writes an `[overrides…]` key in
-  `~/.config/othala/local.toml`, so a tweak survives a look switch until it is reset.
+  `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
 
-Bound to `SUPER + o`, and reachable from the bar's `look` module.
+Bound to `SUPER + o`, and reachable from the bar's `theme` module.
 
 ### 4.2 Interaction
 
-Hovering a look card assigns its resolved catalogue entry to `Look.preview`, and every colour,
+Hovering a theme card assigns its resolved catalogue entry to `Theme.preview`, and every colour,
 radius, gap and font in the shell is a binding over the preview when there is one and the
 applied state otherwise — so the whole shell repaints under the cursor, having written nothing
-and spawned nothing. Hovering a scheme previews the colour swap alone, and a look that derives
+and spawned nothing. Hovering a scheme previews the colour swap alone, and a theme that derives
 its colours from its wallpaper gets no scheme preview rather than a wrong one: what a scheme
-means for a look is the engine's decision, not the shell's.
+means for a theme is the engine's decision, not the shell's.
 
 Clicking commits, and the preview deliberately outlives the click: an apply takes a moment, and
-falling back to the old look for the length of it is the flicker the switcher exists to avoid.
-Moving the pointer away clears it, by which time `look.json` has caught up. `Esc` closes and
+falling back to the old theme for the length of it is the flicker the switcher exists to avoid.
+Moving the pointer away clears it, by which time `theme.json` has caught up. `Esc` closes and
 clears the preview, which is the same thing as reverting.
 
 ### 4.3 Apply path
 
 The shell resolves nothing and writes nothing. A click spawns the CLI, and the CLI's own write
-of `look.json` is what repaints the shell.
+of `theme.json` is what repaints the shell.
 
 ```
 click
- └─ spawn `othala look use <name>`   (or look wallpaper / look set / look unset)
-      ├─ resolve: look → scheme → overrides → matugen   (§3.4)
-      ├─ write ~/.local/state/othala/look.json
-      │    → services/Look.qml FileView
+ └─ spawn `othala theme use <name>`   (or theme wallpaper / theme set / theme unset)
+      ├─ resolve: theme → scheme → overrides → matugen   (§3.4)
+      ├─ write ~/.local/state/othala/theme.json
+      │    → services/Theme.qml FileView
       │    → shell repaints, no restart, no reload
       ├─ emitters write fragments
       │    → reload hooks fire: hyprctl reload, makoctl reload,
@@ -691,13 +691,13 @@ click
       └─ refresh the catalogue (§4.6) if anything it derives from has moved
 ```
 
-The shell **never writes application fragments itself**, and never resolves a look. That logic
-lives once, in the CLI, for two reasons: looks must work headlessly over SSH with no Wayland
+The shell **never writes application fragments itself**, and never resolves a theme. That logic
+lives once, in the CLI, for two reasons: themes must work headlessly over SSH with no Wayland
 session, and they must survive swapping the shell backend for one that is not QML.
 
 One command runs at a time. A click that lands mid-apply replaces whatever was queued rather
 than interrupting the run, because an apply is half a dozen emitters and a reload hook each,
-and killing it halfway leaves the fragments disagreeing with `look.json`. A non-zero exit
+and killing it halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit
 surfaces the CLI's last `error:` line in the switcher's footer.
 
 ### 4.4 Thumbnails
@@ -705,12 +705,12 @@ surfaces the CLI's last `error:` line in the switcher's footer.
 `~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the
 CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection is roughly
 113 MB across 23 files, so the gallery must not decode originals at open time. Thumbnails are
-built by the look engine as it builds the catalogue, and only when the source is newer than the
+built by the theme engine as it builds the catalogue, and only when the source is newer than the
 thumbnail. A thumbnail that cannot be made is not an error: the switcher falls back to the
 full-size image.
 
-Resolving a look that matches its wallpaper runs matugen, which is far too slow to repeat for
-every look on every catalogue build, so matugen output is cached under
+Resolving a theme that matches its wallpaper runs matugen, which is far too slow to repeat for
+every theme on every catalogue build, so matugen output is cached under
 `~/.cache/othala/matugen/`, keyed by the image path, its mtime and size, and the variant.
 
 ### 4.5 Locality
@@ -720,28 +720,28 @@ present under `~/.local/share/othala/wallpapers`. No network call, no install st
 
 ### 4.6 The catalogue
 
-§4.3 forbids the shell from resolving a look; §4.2 requires it to show what every look would
-look like before any of them is applied. The reconciliation is a file. `othala look index`
-resolves every look and writes `~/.local/state/othala/looks.json`, which the shell watches with
-the same kind of `FileView` it uses for `look.json`, so a hover preview is a binding rather than
+§4.3 forbids the shell from resolving a theme; §4.2 requires it to show what every theme would
+look like before any of them is applied. The reconciliation is a file. `othala theme index`
+resolves every theme and writes `~/.local/state/othala/themes.json`, which the shell watches with
+the same kind of `FileView` it uses for `theme.json`, so a hover preview is a binding rather than
 a subprocess.
 
 ```jsonc
 {
   "generated_at": "2026-09-23T11:04:12Z",
-  "looks":      [ /* each look exactly as look.json would hold it, minus applied_at and plus
+  "themes":      [ /* each theme exactly as theme.json would hold it, minus applied_at and plus
                      wallpaper.thumb — so an entry can be previewed unchanged */ ],
   "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
-                    "looks": ["nocturne"], "attribution": "…" } ],
-  "broken":     [ { "look": "aurora", "error": "…is not on this machine" } ],
+                    "themes": ["nocturne"], "attribution": "…" } ],
+  "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for the Tweaks pane */ }
 }
 ```
 
-A look that does not resolve is listed in `broken` rather than aborting the build: one unusable
-look must not cost the switcher the other three. The catalogue is derived data, so every apply
-rebuilds it when anything it derives from — `looks/`, `schemes/`, `assets/wallpapers.json`,
+A theme that does not resolve is listed in `broken` rather than aborting the build: one unusable
+theme must not cost the switcher the other three. The catalogue is derived data, so every apply
+rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
 `local.toml`, or the installed wallpapers — is newer, and the switcher offers a manual rebuild.
 A shell that finds no catalogue at all builds one, once.
 
@@ -757,7 +757,7 @@ A shell that finds no catalogue at all builds one, once.
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml9g38.png",
     "sha256": "<64 hex chars>",
     "bytes": 17729585,
-    "looks": ["nocturne"],
+    "themes": ["nocturne"],
     "attribution": "wallhaven.cc/w/ml9g38"
   }
 }
@@ -769,20 +769,20 @@ means the file at the other end is not the file the manifest describes, and deci
 the two is right is a person's job.
 
 The manifest covers the whole collection — all 23 files, every one a wallhaven id, which is why
-it is keyed that way. `looks` is the reverse index: the looks that name this wallpaper, empty
+it is keyed that way. `themes` is the reverse index: the themes that name this wallpaper, empty
 for one that is only ever picked from the switcher's Wallpapers tab. The checksums were computed
 from the local files rather than taken from the remote, which is also how a new entry is added:
 drop the file in, hash it, record the URL it came from.
 
 A wallpaper the manifest describes but the machine does not have is a warning, not a failure.
-The look still resolves and its colours still apply; only the image is missing. What the
+The theme still resolves and its colours still apply; only the image is missing. What the
 switcher offers, though, is narrower: it lists the wallpapers actually on this machine, because
 it must never show something it cannot apply instantly (§4.5).
 
 ### 5.2 Fonts
 
-`assets/fonts.json` lists the union of every look's font stack, keyed by the family name as a
-look writes it, so no look can render with fallback glyphs:
+`assets/fonts.json` lists the union of every theme's font stack, keyed by the family name as a
+theme writes it, so no theme can render with fallback glyphs:
 
 ```jsonc
 {
@@ -791,15 +791,15 @@ look writes it, so no look can render with fallback glyphs:
 ```
 
 Fonts are installed as packages, not fetched: `othala bootstrap` installs them long before it
-applies a look. So the manifest records where a family comes from, and the check that matters is
+applies a theme. So the manifest records where a family comes from, and the check that matters is
 whether fontconfig can see it — not whether a package is recorded as installed. Every font in
 use is packaged for Arch today; the release-archive flow the previous repository used for Nerd
 Fonts (download, unzip into `~/.local/share/fonts`, `fc-cache`) is the documented fallback for a
 family that is not, and is deliberately not implemented until one is.
 
-A font a look names and the manifest does not list is a check failure (§12.2), because the
-symptom on a fresh machine is a look quietly rendering in the wrong face. `used_for` is checked
-against the slot a look actually puts the family in, since swapping `ui` and `mono` is a typo
+A font a theme names and the manifest does not list is a check failure (§12.2), because the
+symptom on a fresh machine is a theme quietly rendering in the wrong face. `used_for` is checked
+against the slot a theme actually puts the family in, since swapping `ui` and `mono` is a typo
 that yields a valid config and an unreadable terminal.
 
 ### 5.3 Command
@@ -817,7 +817,7 @@ match is never silently replaced — `fetch` stops and says so.
 `prune` deletes data that may exist nowhere else, so it lists every file first and asks. With no
 terminal to ask it refuses rather than assuming; `--yes` is how a script means it.
 
-This is the one command allowed to reach the network. Everything else — resolving a look,
+This is the one command allowed to reach the network. Everything else — resolving a theme,
 applying one, opening the switcher — works offline, by construction (§1, §4.5).
 
 ## 6. Shell backends
@@ -854,19 +854,19 @@ holds three things: the `othala` table overrides, the layer rules, and one
 `hl.on("hyprland.start", …)` that runs `start`. That handler does not displace the one in
 `conf.d/60-autostart.lua` — Hyprland keeps a vector of callbacks per event and runs all of
 them. It is written by `othala shell use`, not by an emitter, because it changes when the
-backend changes and emitters run on every look switch.
+backend changes and emitters run on every theme switch.
 
 ### 6.1 astral (primary)
 
 Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
-- `services/` — singletons, and the only things that talk to the outside world: `Look` (the
+- `services/` — singletons, and the only things that talk to the outside world: `Theme` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
   profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Session`, `Ui`
-  (what is currently open) and `Looks` (the catalogue of §4.6, and the only place the shell
+  (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
@@ -881,14 +881,14 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   `session/`.
 
 
-Colours, shape, layout and fonts arrive from `~/.local/state/othala/look.json` at runtime
-through a `FileView` with `watchChanges`, so a look switch needs no QML reload. `services/Look`
+Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime
+through a `FileView` with `watchChanges`, so a theme switch needs no QML reload. `services/Theme`
 is the only file that reads it, and nothing else in the shell names a colour, a radius or a
 font. The one font it names is the icon font, Material Symbols Rounded, which belongs to the
-shell rather than the look — icons are its ligatures, so no other family could draw them —
+shell rather than the theme — icons are its ligatures, so no other family could draw them —
 and ships in `packages/shell-astral.json`.
 Every window maps transparent and draws its own background, because a surface that maps
-opaque can never become translucent afterwards and the look has not been read when the first
+opaque can never become translucent afterwards and the theme has not been read when the first
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
@@ -902,7 +902,7 @@ Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everythi
 out of it: panels, launcher, toasts, session menu), `astral-border` (the frame's exclusive
 zones), `astral-osd` (its own window so it can show above the lock screen) and
 `astral-switcher`, which is what the `layer_rules` in `profile.json` match on. Layer blur is
-still gated by `decoration:blur:enabled`, so the look's `shape.blur` governs it.
+still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
 caelestia IPC, no vendored QML.
@@ -914,12 +914,12 @@ to prove the abstraction is real, and it was built after `astral` worked, so tha
 an existing design rather than shape it.
 
 It provides bar, launcher, notifications and lock. There is no OSD, no session menu and no
-switcher: `othala look use` from a terminal is what switches a look under this backend, which
+switcher: `othala theme use` from a terminal is what switches a theme under this backend, which
 is the same path §4.3 already requires the CLI to support headlessly.
 
 Three of its four programs are the ones every machine has anyway — `fuzzel`, `mako` and
 `hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
-emitters in `emit/` already render for every look. So `minimal` declares no `programs` at all:
+emitters in `emit/` already render for every theme. So `minimal` declares no `programs` at all:
 its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
 contains only waybar's layer rule and its start hook.
 
@@ -929,7 +929,7 @@ than a formality:
 - `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
   but no `var()`, so a radius or a font size cannot be reached through a variable the way
   librewolf's can (§2.2).
-- `~/.config/waybar/config.jsonc` is generated too, but holds only what the look decides —
+- `~/.config/waybar/config.jsonc` is generated too, but holds only what the theme decides —
   edge, height, spacing, margins — and pulls in the hand-written
   `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
   names no colour. waybar's `include` takes an absolute path, and the generated file is free to
@@ -937,8 +937,8 @@ than a formality:
 - Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
   `SIGUSR2`.
 
-The test this backend exists to pass: adding it required no edit to `stow/hypr/`, `looks/`,
-`schemes/` or `emit/`. The one change outside `shells/` was to the look engine, which learned
+The test this backend exists to pass: adding it required no edit to `stow/hypr/`, `themes/`,
+`schemes/` or `emit/`. The one change outside `shells/` was to the theme engine, which learned
 that a backend may ship emitters — a generalisation of the mechanism, not a mention of
 `minimal`.
 
@@ -950,28 +950,28 @@ never lives in it (§2).
 
 | Command | Contract |
 |---|---|
-| `othala bootstrap [--look L] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. §10. Composition only; no logic of its own. |
+| `othala bootstrap [--theme L] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. §10. Composition only; no logic of its own. |
 | `othala link [pkg…]` | Link packages into `$HOME`, backing up whatever is in the way. §2.1, §2.3. Defaults to every package. |
 | `othala unlink <pkg…>\|--all` | Remove a package's links. Leaves generated files and state alone. |
-| `othala diff [--json]` | What `link` and `look reapply` would change: links and generated files. Changes nothing. |
-| `othala look list [--json]` | Looks available locally, marking the active one. |
-| `othala look use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
-| `othala look show [--json]` | Print the resolved state. |
-| `othala look wallpaper <path>` | Set wallpaper without changing look; re-derives colours when the look matches them to its wallpaper. Survives `reapply`. |
-| `othala look reapply` | Re-run emitters against the current state. Use after editing a scheme. |
-| `othala look set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
-| `othala look unset <key>…\|--all` | Drop overrides, then apply. |
-| `othala look index` | Rebuild the switcher's catalogue (§4.6). |
-| `othala look check` | Looks, schemes and the wallpaper manifest agree (§12.2). |
-| `othala emit <app> [--stdout]` | Render one emitter against the active look (§3.5). |
-| `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the looks' fonts. §5.3. |
+| `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
+| `othala theme list [--json]` | Themes available locally, marking the active one. |
+| `othala theme use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
+| `othala theme show [--json]` | Print the resolved state. |
+| `othala theme wallpaper <path>` | Set wallpaper without changing theme; re-derives colours when the theme matches them to its wallpaper. Survives `reapply`. |
+| `othala theme reapply` | Re-run emitters against the current state. Use after editing a scheme. |
+| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
+| `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
+| `othala theme index` | Rebuild the switcher's catalogue (§4.6). |
+| `othala theme check` | Themes, schemes and the wallpaper manifest agree (§12.2). |
+| `othala emit <app> [--stdout]` | Render one emitter against the active theme (§3.5). |
+| `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
 | `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. §8, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
-| `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `hardware` → `link` → `look reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
+| `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `hardware` → `link` → `theme reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
 | `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary (§10). `--check` only asks. |
@@ -1046,7 +1046,7 @@ the switcher and a command in a terminal run one after the other.
 ### Hyprland
 Hyprland configures in **Lua** as of 0.56, which is what Arch ships. `hyprland.lua` is the
 entry point; `conf.d/*.lua` covers environment, monitors, input, behaviour, binds and rules.
-Nothing in either sets a colour, a gap, a radius or a font: that is the look's half.
+Nothing in either sets a colour, a gap, a radius or a font: that is the theme's half.
 
 `hyprland.lua` loads four things in this order, and the order is load-bearing:
 
@@ -1061,7 +1061,7 @@ Nothing in either sets a colour, a gap, a radius or a font: that is the look's h
    `generated/hypr-monitors.lua` (`othala display save`) and `~/.config/hypr/monitors.lua`
    (nwg-displays), then `~/.config/hypr/local.lua` for
    this machine's monitors and keyboard layout, which othala never writes;
-4. `generated/hypr-look.lua`, the appearance, last so that it wins.
+4. `generated/hypr-theme.lua`, the appearance, last so that it wins.
 
 Both generated files are loaded with `pcall(require, …)`, which makes their absence a no-op
 rather than a config error, and paths carry the `.lua` suffix while wildcards do not, matching
@@ -1104,13 +1104,13 @@ When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
 Replaces tide: two lines, sparse, dotted connection to a right-hand side carrying the language
 versions and a 12-hour clock. Style strings name roles from §3.2, never colours. The stowed
 config ends with a fallback `[palettes.othala]` mapping each role to a terminal colour, so the
-prompt is themed by the terminal palette before any look is applied; from the `# othala:palette`
+prompt is themed by the terminal palette before any theme is applied; from the `# othala:palette`
 marker down is what the emitter replaces.
 
 ### Neovim
 `init.lua`; `lua/core/{options,keymaps,autocmds}.lua`;
 `lua/plugins/{lsp,completion,treesitter,ui,git,editor}.lua`; lazy.nvim with its lockfile
-committed; `lua/look.lua` reading the generated colours. No distribution: the reason for
+committed; `lua/theme.lua` reading the generated colours. No distribution: the reason for
 avoiding caelestia applies equally to LazyVim.
 
 Keep the habits from the current `init.vim`: `;` opens the file finder, `<C-h/j/k/l>` moves
@@ -1197,9 +1197,9 @@ amdgpu is in-tree, loads itself and needs no parameter; what matters there is `a
 ```toml
 hostname = "thurisaz"
 profile  = "laptop"          # laptop | desktop
-look     = "nocturne"        # the look to apply when none is active yet
+theme     = "nocturne"        # the theme to apply when none is active yet
 
-[overrides]                  # merged over the active look (§3.4)
+[overrides]                  # merged over the active theme (§3.4)
 scheme = "daybreak-light"
 
 [overrides.shape]            # switcher Tweaks land here
@@ -1213,7 +1213,7 @@ primary = "#ff0066"
 extra = []
 ```
 
-`othala look set` and `othala look unset` own the `[overrides]` and `[overrides.<table>]`
+`othala theme set` and `othala theme unset` own the `[overrides]` and `[overrides.<table>]`
 sections and nothing else in the file. The file is edited in place with `toml_edit`, so comments
 and ordering survive everywhere, inside those sections included.
 
@@ -1256,11 +1256,11 @@ the one piece of othala that runs unverified. It:
 working AUR helper is installed), `checkout` (clone `OTHALA_REPO` into `OTHALA_ROOT`, default
 `~/.local/share/othala/repo`, or fast-forward it), `packages`, `hardware` (what this machine's
 CPU and GPU need, §9), `assets` (every wallpaper and
-font), `links`, `plugins` (Neovim and tmux), `index` (render every look), `look` (the default or
+font), `links`, `plugins` (Neovim and tmux), `index` (render every theme), `theme` (the default or
 the chosen one), `shell` (`astral` unless told otherwise), `system` (the root-owned files and
 system units, §2.4), `services` (user units) and `login-shell` (`chsh` to zsh, last, so a failure
-never leaves an account with an unusable shell). On a terminal it asks for the look and the
-backend and shows the plan before starting; `--look`, `--shell` and `--yes` answer for it.
+never leaves an account with an unusable shell). On a terminal it asks for the theme and the
+backend and shows the plan before starting; `--theme`, `--shell` and `--yes` answer for it.
 
 Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
 the first step that has not finished; `--from <step>` and `--only <step>` override that. The file
@@ -1292,7 +1292,7 @@ link and says so.
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
 | `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
 | `docs/02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package. |
-| `docs/10-looks.md` | Look schema, role vocabulary, adding a look, scheme or emitter, wallpaper mode. |
+| `docs/10-themes.md` | Theme schema, role vocabulary, adding a theme, scheme or emitter, wallpaper mode. |
 | `docs/11-switcher.md` | Using the switcher, and how one click reaches every application. |
 | `docs/12-shell-backends.md` | Backend anatomy, switching, writing a new one. |
 | `docs/20-hyprland.md` | Keybind map, monitor configuration, window rules. |
@@ -1350,20 +1350,20 @@ toolchain `cli/rust-toolchain.toml` pins; the pipeline adds `cargo deny`.
 | `.ci/check-lua.sh` | Lua parses. Hyprland and Neovim only report a syntax error when the session or the editor next starts, which is the worst possible moment |
 | `.ci/check-qml.sh` | QML parses. A backend that will not parse is a session with no bar, no launcher and no way to lock. Syntax only: qmllint cannot resolve Quickshell's modules, so its semantic warnings are all false and are filtered out. Skips loudly when qmllint is absent |
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
-| `.ci/check-looks.sh` | Every scheme resolves through the engine's own resolver; every look names a scheme, a wallpaper and fonts that exist; the manifest and the looks agree about each other |
-| `.ci/render-looks.sh` | Every emitter renders every look, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
-| `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a look switch clobbering tracked content |
+| `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every theme names a scheme, a wallpaper and fonts that exist; the manifest and the themes agree about each other |
+| `.ci/render-themes.sh` | Every emitter renders every theme, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
+| `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a theme switch clobbering tracked content |
 | `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
-`.ci/render-looks.sh` is the smoke test this section used to describe. It checks that every
+`.ci/render-themes.sh` is the smoke test this section used to describe. It checks that every
 fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
 Neovim and LibreWolf receive all 34 roles, that each Qt palette is exactly 20 colours long —
 the file is positional, so a short line recolours widgets at random rather than failing — that
 both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
-profile in the throwaway `HOME`, since that emitter writes nothing without one. A look that
+profile in the throwaway `HOME`, since that emitter writes nothing without one. A theme that
 matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
-absent. Every look is applied once more under each backend that ships emitters (§6.2), so a
-look cannot become unrenderable under a backend nobody has installed on the machine running the
+absent. Every theme is applied once more under each backend that ships emitters (§6.2), so a
+theme cannot become unrenderable under a backend nobody has installed on the machine running the
 check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both scripts
 drive the CLI itself (`cli/target/debug/othala`, built first, or `OTHALA_BIN`), so they check
 the engine that ships rather than a copy of its rules.
@@ -1376,11 +1376,11 @@ Each phase has an explicit completion condition.
 |---|---|---|
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
-| 2. Hyprland and look engine | `othala look use` changes colours across Hyprland, foot, tmux and Neovim | done |
+| 2. Hyprland and theme engine | `othala theme use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
-| 4. Switcher | A look change from inside the shell repaints without a restart | done |
-| 5. Look library | Three or four complete looks over the existing wallpaper collection | done |
-| 6. Browser, GTK, Qt | Application chrome follows the active look | done |
+| 4. Switcher | A theme change from inside the shell repaints without a restart | done |
+| 5. Theme library | Three or four complete themes over the existing wallpaper collection | done |
+| 6. Browser, GTK, Qt | Application chrome follows the active theme | done |
 | 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
@@ -1400,4 +1400,4 @@ Phase 10 replaced the bash CLI once it had outgrown what bash does safely: hooks
 `sh -c`, a `die` inside `$(…)` only ended a subshell, the `local.toml` writer dropped comments,
 and updating the CLI meant pulling the checkout it ran from. The Rust CLI was built beside the
 bash one and held to it — the linker against stow's own plan, every emitter byte for byte against
-its script for every look — before the scripts were deleted.
+its script for every theme — before the scripts were deleted.

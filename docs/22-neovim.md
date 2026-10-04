@@ -8,20 +8,20 @@ fight. Nine plugin specs and four core files are small enough to read end to end
 surprising behaviour can always be traced to a line someone wrote on purpose.
 
 The config is a stowed package (`stow/nvim/.config/nvim/`) in the *hybrid* category: everything is
-hand-written except the colours, which arrive from the active look through a generated Lua file.
+hand-written except the colours, which arrive from the active theme through a generated Lua file.
 
 ## Layout
 
 ```
 stow/nvim/.config/nvim/
-├── init.lua                  # leader keys, lazy.nvim bootstrap, plugin import, look setup
+├── init.lua                  # leader keys, lazy.nvim bootstrap, plugin import, theme setup
 ├── lazy-lock.json            # committed: the exact plugin revisions a reset restores
 └── lua/
     ├── core/
     │   ├── options.lua       # vim.opt
     │   ├── keymaps.lua       # mappings that need no plugin
     │   └── autocmds.lua      # the four autocommands worth having
-    ├── look.lua              # applies the generated othala look
+    ├── theme.lua              # applies the generated othala theme
     └── plugins/
         ├── lsp.lua           # nvim-lspconfig + server list
         ├── completion.lua    # nvim-cmp + LuaSnip
@@ -40,7 +40,7 @@ stow/nvim/.config/nvim/
    release branch rather than the full history of the default branch.
 3. `require("core.options")`, `require("core.keymaps")`, `require("core.autocmds")`.
 4. `require("lazy").setup({ import = "plugins" }, …)`.
-5. `require("look").setup()` — **last**, so it runs after every plugin has had its say about
+5. `require("theme").setup()` — **last**, so it runs after every plugin has had its say about
    highlight groups.
 
 lazy.nvim is configured with `checker.enabled = false`: nothing phones home for updates on
@@ -60,12 +60,12 @@ defaults-with-extra-steps:
 | Option | Value | Why |
 |---|---|---|
 | `number`, `relativenumber` | both on | relative for `5j`-style motions, absolute on the cursor line so `:42` is still easy |
-| `cursorline` | on | the look draws it, so it costs nothing visually |
+| `cursorline` | on | the theme draws it, so it costs nothing visually |
 | `scrolloff` | `6` | keeps context under the cursor without the jumpiness of a larger value |
 | `expandtab`, `shiftwidth`/`tabstop`/`softtabstop` | `4` | matches `shfmt -i 4` and the repo's shell style; per-language overrides come from the formatter, not from Neovim |
 | `ignorecase` + `smartcase` | on | lowercase searches are case-insensitive, a capital makes the search exact |
 | `splitright`, `splitbelow` | on | new splits appear where the eye already is |
-| `termguicolors` | on | required: the look's colours are 24-bit hex |
+| `termguicolors` | on | required: the theme's colours are 24-bit hex |
 | `undofile` | on | undo survives closing the buffer; the history lives under `XDG_STATE_HOME` |
 | `swapfile` | off | with `undofile` on and files under git, the swap prompts are pure noise |
 | `updatetime` | `250` | gitsigns and diagnostics feel immediate instead of lagging |
@@ -199,30 +199,30 @@ editor adds is per-hunk work while the cursor is already there.
 | `<leader>hr` | reset the hunk |
 | `<leader>hb` | blame the line, full commit message |
 
-## How the look reaches Neovim
+## How the theme reaches Neovim
 
 The `nvim` emitter writes a Lua file into `~/.local/state/othala/generated/`, containing the resolved
 palette as a plain table — role names to hex strings, plus the sixteen terminal slots. It is data,
 not code that sets highlights.
 
-`lua/look.lua` reads it and does the highlighting:
+`lua/theme.lua` reads it and does the highlighting:
 
 - `M.apply()` loads the generated table, defines the highlight groups from it, and sets
   `vim.g.terminal_color_0` through `terminal_color_15` so `:terminal` matches foot.
-- `:OthalaLook` re-reads it in a running Neovim and warns if no generated look exists yet.
-- A `ColorScheme` autocommand re-applies the look whenever anything sets a colorscheme. This is
+- `:OthalaTheme` re-reads it in a running Neovim and warns if no generated theme exists yet.
+- A `ColorScheme` autocommand re-applies the theme whenever anything sets a colorscheme. This is
   the piece that took a debugging session to find: plugins that define highlights lazily — on
-  their first load, well after startup — would otherwise overwrite the look and leave one window
-  in default colours. Re-applying on `ColorScheme` means the look always wins.
+  their first load, well after startup — would otherwise overwrite the theme and leave one window
+  in default colours. Re-applying on `ColorScheme` means the theme always wins.
 - `M.setup()` registers the command and the autocommand, then calls `M.apply()` once.
 
-Because the file is read at startup and on command, a running Neovim picks up a look switch
-without restarting: `othala look use <name>` rewrites the generated file, and the reload hook in
-The emitter sends `:OthalaLook` to every listening instance through `--remote-expr`. A Neovim
-that was not listening on a socket picks the new look up the next time it starts.
+Because the file is read at startup and on command, a running Neovim picks up a theme switch
+without restarting: `othala theme use <name>` rewrites the generated file, and the reload hook in
+The emitter sends `:OthalaTheme` to every listening instance through `--remote-expr`. A Neovim
+that was not listening on a socket picks the new theme up the next time it starts.
 
 No colorscheme plugin is installed. There is nothing for tokyonight or catppuccin to do here —
-the look *is* the colorscheme, and adding one would mean two sources of truth for every highlight
+the theme *is* the colorscheme, and adding one would mean two sources of truth for every highlight
 group.
 
 ## Adding a language
@@ -234,5 +234,5 @@ group.
 4. Treesitter grammars install on demand; add the language to `ensure_installed` in
    `lua/plugins/treesitter.lua` only if you want it present after a cold reset.
 
-Nothing in `look.lua` or the emitters needs touching — a new filetype inherits the look through
+Nothing in `theme.lua` or the emitters needs touching — a new filetype inherits the theme through
 the same highlight groups as everything else.

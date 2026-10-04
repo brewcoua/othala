@@ -1,4 +1,4 @@
-# starship. The look engine renders the palette into the state directory
+# starship. The theme engine renders the palette into the state directory
 # (SPECS.md §3.5); until it has, the stowed config's fallback palette applies.
 
 if (( $+commands[starship] )); then

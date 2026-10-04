@@ -1,7 +1,7 @@
 -- othala Neovim.
 --
 -- Shape, keymaps and plugin choices are hand-written here. Colour is not: it
--- comes from the look engine through lua/look.lua (SPECS.md §3.5). No
+-- comes from the theme engine through lua/theme.lua (SPECS.md §3.5). No
 -- distribution sits underneath this config, for the same reason othala does
 -- not build on caelestia.
 
@@ -46,4 +46,4 @@ require("lazy").setup({
     },
 })
 
-require("look").setup()
+require("theme").setup()

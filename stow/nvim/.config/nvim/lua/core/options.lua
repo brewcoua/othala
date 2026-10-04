@@ -28,7 +28,7 @@ o.incsearch = true
 o.splitright = true
 o.splitbelow = true
 
--- Truecolour, so the look engine's highlights are exact.
+-- Truecolour, so the theme engine's highlights are exact.
 o.termguicolors = true
 
 -- Files and undo.

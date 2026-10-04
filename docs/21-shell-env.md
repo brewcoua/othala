@@ -96,7 +96,7 @@ gets a working shell.
 | Tool | Integration |
 |---|---|
 | `eza` | the `ls` family above |
-| `bat` | `cat`, and the pager for `--help` output. Themed by the look ([`10-looks.md`](10-looks.md)) |
+| `bat` | `cat`, and the pager for `--help` output. Themed by the theme ([`10-themes.md`](10-themes.md)) |
 | `fzf` | `source <(fzf --zsh)`, guarded on a terminal — its widgets warn when there is none, as in `zsh -ic …` from a script |
 | `zoxide` | `eval "$(zoxide init zsh)"`, after fzf because interactive `zi` needs it |
 | `yazi` | the `y` function: runs yazi, then `cd`s to wherever it exited |
@@ -119,9 +119,9 @@ language versions and a 12-hour clock. Finished prompts redraw in their short fo
 
 Style strings name **roles**, never colours. The stowed `starship.toml` ends with a fallback
 `[palettes.othala]` mapping each role to a terminal colour, so the prompt is themed by the
-terminal's own palette before any look is applied. From the `# othala:palette` marker down is
+terminal's own palette before any theme is applied. From the `# othala:palette` marker down is
 what the emitter replaces: the `starship` emitter copies everything above the marker into
-`~/.local/state/othala/generated/starship.toml` and appends the active look's palette, and
+`~/.local/state/othala/generated/starship.toml` and appends the active theme's palette, and
 `50-prompt.zsh` points `STARSHIP_CONFIG` at that file when it exists.
 
 starship has no include mechanism, which is why the whole config is regenerated rather than a
@@ -135,7 +135,7 @@ fragment for font and colours. foot only accepts `include=` in the top-level sec
 above the first header.
 
 An absent include file is a hard error in foot, which is why `othala link` is expected to be
-followed by `othala look use`. foot rereads on `SIGUSR1`, but colour changes only reach windows
+followed by `othala theme use`. foot rereads on `SIGUSR1`, but colour changes only reach windows
 opened afterwards, so othala fires no reload hook for it.
 
 Notable bindings: `Control+Shift+r` starts a search, `Control+Shift+y`/`o` launch and copy URLs
@@ -161,7 +161,7 @@ as a meta prefix makes Neovim's mode switches lag.
 
 Status bar at the top, `#S` on the left. Colour arrives from the fragment sourced at the end of
 the file, and the `tmux` emitter reloads it with `tmux source-file` on every running server — so a
-look switch repaints tmux immediately.
+theme switch repaints tmux immediately.
 
 Plugins live at `~/.config/tmux/plugins` via tpm — `sensible`, `resurrect` and `continuum`, with
 restore on and pane contents captured. tpm defaults to `~/.tmux/plugins`, so

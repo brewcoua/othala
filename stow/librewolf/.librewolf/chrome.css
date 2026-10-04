@@ -3,8 +3,8 @@
  *
  * Every colour, radius and font here is a custom property defined by
  * userChrome.css, which othala generates into each profile from the active
- * look (SPECS.md §3.5). This file is the shape; it holds no value of its own,
- * and switching a look never rewrites it.
+ * theme (SPECS.md §3.5). This file is the shape; it holds no value of its own,
+ * and switching a theme never rewrites it.
  *
  * Requires toolkit.legacyUserProfileCustomizations.stylesheets, set in
  * librewolf.overrides.cfg beside this file.
@@ -45,7 +45,7 @@
   --link-color-visited: var(--othala-accent) !important;
 }
 
-/* Corners and spacing follow the look, so a browser window is shaped like
+/* Corners and spacing follow the theme, so a browser window is shaped like
  * every other window on the desktop. */
 #navigator-toolbox {
   font-family: var(--othala-font-ui) !important;

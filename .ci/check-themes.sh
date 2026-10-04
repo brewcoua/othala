@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Validate the data the look engine reads: every scheme resolves, every look
+# Validate the data the theme engine reads: every scheme resolves, every theme
 # names a scheme, a wallpaper and fonts that exist, and the wallpaper manifest
-# and the looks agree about each other.
+# and the themes agree about each other.
 #
-# This is `othala look check`, so it cannot drift from what `othala look use`
+# This is `othala theme check`, so it cannot drift from what `othala theme use`
 # will accept: both call the same resolver.
 set -eu
 
@@ -17,4 +17,4 @@ if [ -z "${OTHALA_BIN:-}" ]; then
     # the working directory, and only there does it see rust-toolchain.toml.
     (cd "$OTHALA_ROOT/cli" && cargo build --quiet --locked)
 fi
-exec "$othala" look check
+exec "$othala" theme check

@@ -1,11 +1,11 @@
-# Looks
+# Themes
 
-A **look** is a complete visual identity — colours, wallpaper, geometry and fonts together.
+A **theme** is a complete visual identity — colours, wallpaper, geometry and fonts together.
 Switching one is meant to read as a different rice, not a recolour.
 
 Four ship:
 
-| Look | Scheme | Colours from | Shape | Bar |
+| Theme | Scheme | Colours from | Shape | Bar |
 |---|---|---|---|---|
 | `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
 | `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
@@ -14,27 +14,27 @@ Four ship:
 
 They span both variants, both colour sources, three bar edges, both densities and radii from
 nearly square to fully rounded — so an engine change that breaks one of those paths breaks a
-look somebody would notice. A fifth should earn its place the same way.
+theme somebody would notice. A fifth should earn its place the same way.
 
 ## Using them
 
 ```sh
-othala look list                 # what is installed, marking the active one
-othala look use ember
-othala look show                 # the resolved state, human-readable
-othala look show --json          # the same file every consumer reads
-othala look wallpaper ~/pic.png  # change the image, keep the look
-othala look reapply              # re-render after editing a scheme
+othala theme list                 # what is installed, marking the active one
+othala theme use ember
+othala theme show                 # the resolved state, human-readable
+othala theme show --json          # the same file every consumer reads
+othala theme wallpaper ~/pic.png  # change the image, keep the theme
+othala theme reapply              # re-render after editing a scheme
 ```
 
-Machine-local overrides, which survive look switches until dropped:
+Machine-local overrides, which survive theme switches until dropped:
 
 ```sh
-othala look set shape.radius 4
-othala look set layout.bar bottom match_wallpaper true
-othala look set colors.primary '#ff0066'
-othala look unset shape.radius
-othala look unset --all
+othala theme set shape.radius 4
+othala theme set layout.bar bottom match_wallpaper true
+othala theme set colors.primary '#ff0066'
+othala theme unset shape.radius
+othala theme unset --all
 ```
 
 Keys are dotted: `scheme`, `match_wallpaper`, `shape.*`, `layout.*`, `colors.*`. A value is read
@@ -44,7 +44,7 @@ commits — the switcher's Tweaks pane writes the same keys.
 
 ## The schema
 
-`looks/<name>/look.json`:
+`themes/<name>/theme.json`:
 
 ```jsonc
 {
@@ -68,13 +68,13 @@ commits — the switcher's Tweaks pane writes the same keys.
 `right`, where labels give way to icons. `spacer` expands to fill what is left over,
 which is how one list produces a left, centre and right group without a second schema; a bar
 with no spacer is simply left-aligned. The module names are `workspaces`, `window`, `mpris`,
-`tray`, `audio`, `battery`, `look` (the active look, and the way into the switcher),
+`tray`, `audio`, `battery`, `theme` (the active theme, and the way into the switcher),
 `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
 the control centre) and `power` (the session menu). A backend warns about a name it does not implement and carries on.
 
 `shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
 border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
-that ignores them produces a look that only half applies.
+that ignores them produces a theme that only half applies.
 
 ## The role vocabulary
 
@@ -119,8 +119,8 @@ produces an unreadable widget somewhere nobody looks.
 
 ## Wallpaper mode
 
-`"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the look's
-wallpaper and overlays the result onto the scheme the look already names. It is an overlay, not
+`"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the theme's
+wallpaper and overlays the result onto the scheme the theme already names. It is an overlay, not
 a replacement, because matugen does not produce the whole vocabulary: it supplies the fifteen
 Material 3 roles (`base` through `border_active`, minus `success` and `warning`), and the
 scheme underneath keeps `success`, `warning` and `ansi0`–`ansi15`.
@@ -135,31 +135,31 @@ choose between candidate source colours when it has no terminal to ask.
 
 Emitters never learn which source was used, and none of them branches on it.
 
-matugen is the only extra dependency in the look path — `extra/matugen`, listed in
-`packages/desktop.json` — so `aurora` is the look that fails first when it is missing. That is
+matugen is the only extra dependency in the theme path — `extra/matugen`, listed in
+`packages/desktop.json` — so `aurora` is the theme that fails first when it is missing. That is
 deliberate: the other three are unaffected, and the switcher lists `aurora` as broken rather
 than refusing to open.
 
 ## Resolution
 
 ```
-looks/<name>/look.json
-  → [overrides] from ~/.config/othala/local.toml, merged over the look
+themes/<name>/theme.json
+  → [overrides] from ~/.config/othala/local.toml, merged over the theme
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
-        → ~/.local/state/othala/look.json      (canonical resolved state)
+        → ~/.local/state/othala/theme.json      (canonical resolved state)
 ```
 
-Overrides merge into the look *before* the scheme is read, so `[overrides] scheme = …` picks a
-different scheme and `[overrides.shape] radius = 4` reshapes every look on this machine.
+Overrides merge into the theme *before* the scheme is read, so `[overrides] scheme = …` picks a
+different scheme and `[overrides.shape] radius = 4` reshapes every theme on this machine.
 `[overrides.colors]` applies afterwards, because it overrides the scheme's output rather than
-the look's input.
+the theme's input.
 
 The resolved state is the only thing downstream consumers read:
 
 ```jsonc
 {
-  "look": "nocturne", "name": "Nocturne",
+  "theme": "nocturne", "name": "Nocturne",
   "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
   "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
   "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },
@@ -168,12 +168,12 @@ The resolved state is the only thing downstream consumers read:
 }
 ```
 
-`wallpaper.override` records that the path came from `othala look wallpaper <file>` rather than
-from the look, so `reapply` keeps it instead of snapping back.
+`wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
+from the theme, so `reapply` keeps it instead of snapping back.
 
 Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
 exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
-look missing `shape`, `fonts` or `layout` each abort before anything is written.
+theme missing `shape`, `fonts` or `layout` each abort before anything is written.
 
 ## Emitters
 
@@ -182,12 +182,12 @@ application is told, and the templates those files are rendered from.
 
 | Emitter | Output | Reload |
 |---|---|---|
-| `hypr` | `generated/hypr-look.lua` | `hyprctl reload` |
+| `hypr` | `generated/hypr-theme.lua` | `hyprctl reload` |
 | `hyprpaper` | `~/.config/hypr/hyprpaper.conf` | `hyprctl hyprpaper wallpaper` |
 | `foot` | `generated/foot.ini` | none: applies to new windows |
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` | none: applies to the next prompt |
-| `nvim` | `generated/look.lua` | `nvim --server … --remote-expr` to each listening instance |
+| `nvim` | `generated/theme.lua` | `nvim --server … --remote-expr` to each listening instance |
 | `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` and `gtk.css` | a `gsettings` poke, which the portal broadcasts |
 | `qt` | `~/.config/qt{5,6}ct/…` and `colors/othala.conf` | none: restart the application |
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
@@ -197,7 +197,7 @@ application is told, and the templates those files are rendered from.
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build` |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile | none: restart |
 
-Applications that cannot live-reload are listed as such on purpose. Do not claim a look switch
+Applications that cannot live-reload are listed as such on purpose. Do not claim a theme switch
 is instant for them.
 
 A shell backend may ship emitters of its own in `shells/<name>/emit/<app>/`, which othala runs only
@@ -229,7 +229,7 @@ font={{ fonts.ui }} {{ fonts.size }}
 background-color={{ c.surface }}{{ alpha }}
 ```
 
-A template sees the resolved state as it is in `look.json` (`colors`, `shape`, `layout`,
+A template sees the resolved state as it is in `theme.json` (`colors`, `shape`, `layout`,
 `fonts`, `wallpaper`, `variant`, …) plus:
 
 | Name | What it is |
@@ -251,7 +251,7 @@ one Qt template serves both qt5ct and qt6ct.
 Reloads are built into the CLI, never a command in the spec: `hyprctl-reload`, `hyprpaper`,
 `tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, and `signal` with a `process` and a
 `signal`. An application that needs another is a change to `cli/src/emit/`. Two rules every hook
-obeys: it succeeds when the application is not running — a look switch cannot fail because
+obeys: it succeeds when the application is not running — a theme switch cannot fail because
 nothing was listening — and it does not block.
 
 Every output of every emitter is rendered before anything is written, then written together in
@@ -259,7 +259,7 @@ one transaction, so a template that fails leaves every file as it was. An emitte
 several files, one `[[output]]` each, or none: `librewolf` has nothing to write until LibreWolf
 has created a profile, and a fresh machine is not a failure.
 
-`othala emit <app> --stdout` prints what an emitter would write against the active look, which
+`othala emit <app> --stdout` prints what an emitter would write against the active theme, which
 is the quickest way to see a template change; `othala emit <app>` writes it and fires its reload.
 
 Two omissions are deliberate. **Qt fonts**: qt5ct and qt6ct serialise them as `@Variant(…)`
@@ -270,12 +270,12 @@ radii and exposes no colour-like override. GTK 3 does take the radius, through `
 ## Checklists
 
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role.
-`.ci/check-looks.sh` to verify, then `othala look reapply`.
+`.ci/check-themes.sh` to verify, then `othala theme reapply`.
 
-**Add a look.** Create `looks/<name>/look.json`. Reference an existing scheme; set
+**Add a theme.** Create `themes/<name>/theme.json`. Reference an existing scheme; set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
-exists in `assets/wallpapers.json`, and add the look to that entry's `looks` array. Every font
-it names must be in `assets/fonts.json`. Then `othala look use <name>`.
+exists in `assets/wallpapers.json`, and add the theme to that entry's `themes` array. Every font
+it names must be in `assets/fonts.json`. Then `othala theme use <name>`.
 
 **Add an application.** Decide its category ([`02-stow.md`](02-stow.md)). If hybrid, add the
 include line to the stowed config and the package under `stow/`. Write `emit/<app>/emit.toml`
@@ -293,7 +293,7 @@ is why it is keyed that way:
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml9g38.png",
     "sha256": "<64 hex chars>",
     "bytes": 17729585,
-    "looks": ["nocturne"],
+    "themes": ["nocturne"],
     "attribution": "wallhaven.cc/w/ml9g38"
   }
 }
@@ -315,16 +315,16 @@ is a person's job.
 terminal to ask, it refuses; `--yes` is how a script means it.
 
 To add a wallpaper: drop the file into `~/.local/share/othala/wallpapers/`, hash it with
-`sha256sum`, and record the URL it came from. `looks` is the reverse index — the looks naming
+`sha256sum`, and record the URL it came from. `themes` is the reverse index — the themes naming
 this wallpaper — and is empty for one only ever picked from the switcher.
 
-A wallpaper the manifest describes but the machine does not have is a warning: the look still
+A wallpaper the manifest describes but the machine does not have is a warning: the theme still
 resolves and its colours still apply. The switcher is narrower, and lists only what is present,
 because it must never offer something it cannot apply instantly.
 
-`assets/fonts.json` lists the union of every look's font stack, keyed by family name as a look
+`assets/fonts.json` lists the union of every theme's font stack, keyed by family name as a theme
 writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a typo that yields
 a valid config and an unreadable terminal. Fonts are installed as packages, not fetched.
 
 `othala assets fetch` is the one command in othala allowed to reach the network. Resolving a
-look, applying one and opening the switcher all work offline, by construction.
+theme, applying one and opening the switcher all work offline, by construction.

@@ -89,7 +89,6 @@
       "Bash(git worktree remove:*)",
       "Bash(git submodule deinit:*)",
       "Bash(git update-ref -d:*)",
-      "Bash(sed -i:*)",
       "Bash(truncate:*)",
       "Bash(chmod -R:*)",
       "Bash(chown -R:*)"
