@@ -1,9 +1,12 @@
-// The overview: who and where, the weather, the time, the month, how hard
-// the machine is working, and what is playing.
+// The overview, laid out as caelestia's: the weather and who is here on
+// top, the time, the month and how hard the machine is working below, and
+// what is playing down the right. The weather is as wide as the player, so
+// the user card sits in the middle.
 
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
@@ -15,7 +18,9 @@ GridLayout {
 
     property bool shown: false
 
-    columns: 4
+    readonly property real side: Math.round(Theme.fontSize * 15)
+
+    columns: 6
     rowSpacing: Theme.spacing.normal
     columnSpacing: Theme.spacing.normal
 
@@ -46,10 +51,93 @@ GridLayout {
         printErrors: false
     }
 
+    // One of the three load bars: filled from the bottom, its icon under it.
+    component Bar: ColumnLayout {
+        id: bar
+
+        property string icon: ""
+        property real value: 0
+        property color colour: Theme.c.primary
+        property real shown: Math.max(0, Math.min(1, bar.value))
+
+        Behavior on shown {
+            Anim {
+                duration: Theme.anim.durations.large
+            }
+        }
+
+        Layout.fillHeight: true
+        spacing: Theme.spacing.small
+
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillHeight: true
+            implicitWidth: Math.round(Theme.fontSize * 0.75)
+            radius: width / 2
+            color: Theme.layer(3)
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Math.max(parent.width, parent.height * bar.shown)
+                radius: parent.radius
+                color: bar.colour
+            }
+        }
+
+        Glyph {
+            Layout.alignment: Qt.AlignHCenter
+            text: bar.icon
+            color: bar.colour
+        }
+    }
+
+    // The weather, small; the Weather tab has the rest.
+    Card {
+        Layout.row: 0
+        Layout.column: 0
+        Layout.columnSpan: 2
+        Layout.preferredWidth: root.side
+        Layout.fillHeight: true
+        implicitHeight: sky.implicitHeight + 2 * Theme.padding.large
+
+        RowLayout {
+            id: sky
+
+            anchors.centerIn: parent
+            spacing: Theme.spacing.normal
+
+            Glyph {
+                text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : Icons.weather(2, true)
+                font.pixelSize: Theme.iconSize * 2.5
+                color: Theme.c.tertiary
+            }
+
+            ColumnLayout {
+                spacing: 0
+
+                StyledText {
+                    text: Weather.ready ? Math.round(Weather.current.temp) + "°C" : "--"
+                    font.pixelSize: Theme.fontSizes.large
+                    font.bold: true
+                    color: Theme.c.primary
+                }
+
+                StyledText {
+                    text: Weather.ready ? Weather.describe(Weather.current.code) : Weather.error
+                    color: Theme.c.on_surface_dim
+                }
+            }
+        }
+    }
+
     // Who, on what, for how long. The avatar is ~/.face, as display
     // managers use it.
     Card {
-        Layout.columnSpan: 2
+        Layout.row: 0
+        Layout.column: 2
+        Layout.columnSpan: 3
         Layout.fillWidth: true
         Layout.fillHeight: true
         implicitWidth: user.implicitWidth + 2 * Theme.padding.large
@@ -58,14 +146,13 @@ GridLayout {
         RowLayout {
             id: user
 
-            anchors.fill: parent
-            anchors.margins: Theme.padding.large
+            anchors.centerIn: parent
             spacing: Theme.spacing.larger
 
             ClippingRectangle {
                 implicitWidth: Math.round(Theme.fontSize * 5)
                 implicitHeight: implicitWidth
-                radius: Theme.rounding.normal
+                radius: width / 2
                 color: Theme.layer(3)
 
                 Image {
@@ -87,138 +174,163 @@ GridLayout {
                 }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.spacing.small / 2
+            GridLayout {
+                columns: 2
+                rowSpacing: Theme.spacing.small / 2
+                columnSpacing: Theme.spacing.small
 
                 StyledText {
-                    text: Quickshell.env("USER")
-                    font.pixelSize: Theme.fontSizes.larger
-                    font.bold: true
-                    color: Theme.c.primary
+                    text: ""
+                    color: Theme.c.tertiary
                 }
 
                 StyledText {
-                    text: "  " + hostname.text().trim()
-                    color: Theme.c.on_surface_dim
+                    text: Quickshell.env("USER") + "@" + hostname.text().trim()
+                    font.bold: true
+                }
+
+                Glyph {
+                    text: Icons.desktop
+                    color: Theme.c.tertiary
                 }
 
                 StyledText {
                     text: "Hyprland"
-                    color: Theme.c.on_surface_dim
+                }
+
+                Glyph {
+                    text: Icons.clock
+                    color: Theme.c.tertiary
                 }
 
                 StyledText {
                     text: "up " + root.since(SysStats.uptime)
-                    color: Theme.c.on_surface_dim
                 }
             }
         }
     }
 
-    // The weather, small; the Weather tab has the rest.
+    // What is playing: the cover with the track's progress arched over it,
+    // the track, the controls, and a cat drumming at the music's tempo.
     Card {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitWidth: sky.implicitWidth + 2 * Theme.padding.large
-        implicitHeight: sky.implicitHeight + 2 * Theme.padding.large
+        id: player
 
-        ColumnLayout {
-            id: sky
+        readonly property real progress: Players.length > 0 ? Players.position / Players.length : 0
+        property real shownProgress: player.progress
 
-            anchors.centerIn: parent
-            spacing: Theme.spacing.small / 2
-
-            Glyph {
-                Layout.alignment: Qt.AlignHCenter
-                text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : Icons.weather(2, true)
-                font.pixelSize: Theme.iconSize * 2.5
-                color: Theme.c.tertiary
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Weather.ready ? Math.round(Weather.current.temp) + "°" : "--"
-                font.pixelSize: Theme.fontSizes.large
-                font.bold: true
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Weather.ready ? Weather.describe(Weather.current.code) : Weather.error
-                color: Theme.c.on_surface_dim
+        Behavior on shownProgress {
+            Anim {
+                duration: Theme.anim.durations.large
             }
         }
-    }
 
-    // What is playing, small; the Media tab has the rest.
-    Card {
+        Layout.row: 0
+        Layout.column: 5
         Layout.rowSpan: 2
+        Layout.preferredWidth: root.side
         Layout.fillHeight: true
-        implicitWidth: Math.round(Theme.fontSize * 15)
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Theme.padding.large
             spacing: Theme.spacing.small
 
-            ClippingRectangle {
+            Item {
+                id: disc
+
+                readonly property real thickness: Math.round(Theme.fontSize * 0.45)
+                readonly property real gap: Theme.spacing.small
+
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
-                radius: Theme.rounding.normal
-                color: Theme.layer(2)
 
-                Image {
+                Shape {
                     anchors.fill: parent
-                    source: Players.art
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    visible: Players.art !== ""
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        strokeColor: Theme.layer(3)
+                        strokeWidth: disc.thickness
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+
+                        PathAngleArc {
+                            centerX: disc.width / 2
+                            centerY: disc.height / 2
+                            radiusX: (disc.width - disc.thickness) / 2
+                            radiusY: radiusX
+                            startAngle: -180
+                            sweepAngle: 180
+                        }
+                    }
+
+                    ShapePath {
+                        strokeColor: Theme.c.primary
+                        strokeWidth: disc.thickness
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+
+                        PathAngleArc {
+                            centerX: disc.width / 2
+                            centerY: disc.height / 2
+                            radiusX: (disc.width - disc.thickness) / 2
+                            radiusY: radiusX
+                            startAngle: -180
+                            sweepAngle: 180 * player.shownProgress
+                        }
+                    }
                 }
 
-                Glyph {
-                    anchors.centerIn: parent
-                    visible: Players.art === ""
-                    text: Icons.music
-                    font.pixelSize: Theme.iconSize * 2
-                    color: Theme.c.on_surface_dim
+                ClippingRectangle {
+                    anchors.fill: parent
+                    anchors.margins: disc.thickness + disc.gap
+                    radius: width / 2
+                    color: Theme.layer(2)
+
+                    Image {
+                        anchors.fill: parent
+                        source: Players.art
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        visible: Players.art !== ""
+                    }
+
+                    Glyph {
+                        anchors.centerIn: parent
+                        visible: Players.art === ""
+                        text: Icons.music
+                        font.pixelSize: Theme.iconSize * 2
+                        color: Theme.c.on_surface_dim
+                    }
                 }
             }
 
             StyledText {
                 Layout.fillWidth: true
-                text: Players.has ? (Players.title || Players.active.identity) : "Nothing playing"
+                text: Players.has ? (Players.title || "Unknown title") : "Nothing playing"
                 font.bold: true
+                color: Theme.c.primary
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
             }
 
             StyledText {
                 Layout.fillWidth: true
-                visible: Players.artist !== ""
-                text: Players.artist
+                visible: Players.has
+                text: Players.album || "Unknown album"
+                font.pixelSize: Theme.fontSizes.small
                 color: Theme.c.on_surface_dim
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
             }
 
-            Rectangle {
+            StyledText {
                 Layout.fillWidth: true
-                visible: Players.length > 0
-                implicitHeight: 4
-                radius: 2
-                color: Theme.layer(3)
-
-                Rectangle {
-                    width: parent.width * Math.min(1, Players.position / Math.max(1, Players.length))
-                    height: parent.height
-                    radius: parent.radius
-                    color: Theme.c.primary
-                }
-            }
-
-            Item {
-                Layout.fillHeight: true
+                visible: Players.has
+                text: Players.artist || "Unknown artist"
+                color: Theme.c.secondary
+                elide: Text.ElideRight
+                horizontalAlignment: Text.AlignHCenter
             }
 
             RowLayout {
@@ -234,7 +346,6 @@ GridLayout {
                 IconButton {
                     icon: Players.playing ? Icons.pause : Icons.play
                     filled: true
-                    size: Theme.iconSize + 2 * Theme.padding.normal
                     onClicked: Players.playPause()
                 }
 
@@ -243,13 +354,27 @@ GridLayout {
                     onClicked: Players.next()
                 }
             }
+
+            // From caelestia's assets. Its native pace is a 300 BPM track.
+            AnimatedImage {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: Math.round(Theme.fontSize * 3)
+                source: Qt.resolvedUrl("../../assets/bongocat.gif")
+                playing: Players.playing
+                speed: Cava.bpm / 300
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
         }
     }
 
     // The time, hours over minutes.
     Card {
+        Layout.row: 1
+        Layout.column: 0
         Layout.fillHeight: true
-        implicitWidth: time.implicitWidth + 2 * Theme.padding.large * 1.5
+        implicitWidth: time.implicitWidth + 3 * Theme.padding.large
 
         ColumnLayout {
             id: time
@@ -281,7 +406,9 @@ GridLayout {
 
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDateTime(clock.date, "ss")
+                Layout.topMargin: Theme.spacing.small
+                text: Qt.formatDateTime(clock.date, "ddd, d")
+                font.pixelSize: Theme.fontSizes.small
                 color: Theme.c.on_surface_dim
             }
         }
@@ -294,6 +421,10 @@ GridLayout {
         property int offset: 0
         readonly property date shown: new Date(clock.date.getFullYear(), clock.date.getMonth() + month.offset, 1)
 
+        Layout.row: 1
+        Layout.column: 1
+        Layout.columnSpan: 3
+        Layout.fillWidth: true
         Layout.fillHeight: true
         implicitWidth: calendar.implicitWidth + 2 * Theme.padding.large
         implicitHeight: calendar.implicitHeight + 2 * Theme.padding.large
@@ -370,55 +501,36 @@ GridLayout {
         }
     }
 
-    // CPU, memory and disk, as rings.
+    // CPU, memory and disk, as bars.
     Card {
-        Layout.fillWidth: true
+        Layout.row: 1
+        Layout.column: 4
         Layout.fillHeight: true
-        implicitWidth: rings.implicitWidth + 2 * Theme.padding.large
-        implicitHeight: rings.implicitHeight + 2 * Theme.padding.large
+        implicitWidth: bars.implicitWidth + 2 * Theme.padding.large
 
-        ColumnLayout {
-            id: rings
+        RowLayout {
+            id: bars
 
-            anchors.centerIn: parent
-            spacing: Theme.spacing.small
+            anchors.fill: parent
+            anchors.margins: Theme.padding.large
+            spacing: Theme.spacing.normal
 
-            Repeater {
-                model: [
-                    {
-                        "icon": Icons.cpu,
-                        "value": SysStats.cpu,
-                        "temp": SysStats.cpuTemp
-                    },
-                    {
-                        "icon": Icons.ram,
-                        "value": SysStats.memory,
-                        "temp": 0
-                    },
-                    {
-                        "icon": Icons.storage,
-                        "value": SysStats.disk,
-                        "temp": 0
-                    }
-                ]
+            Bar {
+                icon: Icons.cpu
+                value: SysStats.cpu
+                colour: Theme.c.primary
+            }
 
-                Ring {
-                    id: ring
+            Bar {
+                icon: Icons.ram
+                value: SysStats.memory
+                colour: Theme.c.secondary
+            }
 
-                    required property var modelData
-
-                    Layout.alignment: Qt.AlignHCenter
-                    size: Math.round(Theme.fontSize * 3.6)
-                    thickness: Math.round(Theme.fontSize * 0.4)
-                    value: modelData.value
-                    temp: modelData.temp
-
-                    Glyph {
-                        anchors.centerIn: parent
-                        text: ring.modelData.icon
-                        color: Theme.c.on_surface_dim
-                    }
-                }
+            Bar {
+                icon: Icons.storage
+                value: SysStats.disk
+                colour: Theme.c.tertiary
             }
         }
     }
