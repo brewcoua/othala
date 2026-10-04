@@ -23,12 +23,12 @@ Singleton {
     readonly property string track: Players.has ? Players.artist + "\u0000" + Players.title : ""
     property string fetched: ""
 
-    readonly property int current: {
-        if (!root.synced)
-            return -1;
-        const at = Players.position;
+    readonly property int current: root.synced ? root.lineAt(Players.position) : -1
+
+    // The line sung at `time` seconds, or -1 before the first.
+    function lineAt(time: real): int {
         let found = -1;
-        for (let i = 0; i < root.lines.length && root.lines[i].time <= at; i++)
+        for (let i = 0; i < root.lines.length && root.lines[i].time <= time; i++)
             found = i;
         return found;
     }
