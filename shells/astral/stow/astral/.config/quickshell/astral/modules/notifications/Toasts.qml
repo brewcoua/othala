@@ -5,11 +5,15 @@
 // The window takes no keyboard focus for them, so a toast never steals a
 // keystroke; it draws over whatever is there and goes away again.
 //
-// Each toast times itself out. A critical notification has no timeout at all
-// and stays until it is dismissed, which is the one case where covering part
-// of the screen is the correct behaviour.
+// Each toast times itself out, holding while the pointer is on it. A critical
+// notification has no timeout at all and stays until it is dismissed, which
+// is the one case where covering part of the screen is the correct
+// behaviour. A toast slides in from the edge and out again; the ScriptModel
+// turns each change to Notifs.popups into one insertion or removal, so the
+// ones that stay keep their place instead of being rebuilt.
 
 import QtQuick
+import Quickshell
 import qs.services
 import qs.components
 
@@ -17,7 +21,7 @@ Item {
     id: root
 
     implicitWidth: Math.round(Theme.fontSize * 30)
-    implicitHeight: stack.implicitHeight + 2 * Theme.padding.normal
+    implicitHeight: list.contentHeight + 2 * Theme.padding.normal
 
     Behavior on implicitHeight {
         Anim {
@@ -25,34 +29,59 @@ Item {
         }
     }
 
-    Column {
-        id: stack
+    ListView {
+        id: list
 
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
+        anchors.fill: parent
         anchors.margins: Theme.padding.normal
         spacing: Theme.spacing.small
+        interactive: false
 
-        Repeater {
-            model: Notifs.popups
+        model: ScriptModel {
+            values: Notifs.popups
+        }
 
-            NotificationCard {
-                id: toast
-
-                required property var modelData
-
-                width: stack.width
-                notification: toast.modelData
-
-                onDismissed: Notifs.dismiss(toast.modelData)
-
-                Timer {
-                    interval: Math.round(Notifs.timeout(toast.modelData) * 1000)
-                    running: interval > 0
-                    onTriggered: Notifs.dismissPopup(toast.modelData)
-                }
+        add: Transition {
+            Anim {
+                property: "x"
+                from: list.width
+                to: 0
             }
+        }
+
+        remove: Transition {
+            Anim {
+                property: "opacity"
+                to: 0
+                curve: "standardAccel"
+                duration: Theme.anim.durations.small
+            }
+        }
+
+        // Also finishes the slide in: a toast displaced while still sliding
+        // would otherwise stop where the add transition was interrupted.
+        displaced: Transition {
+            Anim {
+                property: "y"
+            }
+
+            Anim {
+                property: "x"
+                to: 0
+            }
+        }
+
+        delegate: NotificationCard {
+            id: toast
+
+            required property var modelData
+
+            width: list.width
+            notification: toast.modelData
+            timeout: Notifs.timeout(toast.modelData)
+
+            onDismissed: Notifs.dismiss(toast.modelData)
+            onExpired: Notifs.dismissPopup(toast.modelData)
         }
     }
 }

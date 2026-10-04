@@ -327,9 +327,9 @@ Variants {
             }
 
             // Pushing the pointer to an edge opens the panel that hangs there:
-            // the middle of the top edge the dashboard, the middle of the
-            // right edge the sliders and, lower down, the control centre, the
-            // bottom edge the launcher. The session menu opens only from the
+            // the middle of the top edge the dashboard; the top of the right
+            // edge the notification centre, its middle the sliders and its
+            // foot the control centre; the bottom edge the launcher. The session menu opens only from the
             // power button or its key. Declared before the bar, so the bar's
             // modules, drawn above, keep their clicks.
             HoverZone {
@@ -339,6 +339,15 @@ Variants {
                 height: win.inner.y
                 panel: "dashboard"
                 drawer: dashboard
+            }
+
+            HoverZone {
+                x: win.inner.x + win.inner.width
+                y: win.inner.y
+                width: win.width - x
+                height: win.inner.height / 3
+                panel: "centre"
+                drawer: centre
             }
 
             MouseArea {
