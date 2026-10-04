@@ -66,6 +66,17 @@ Singleton {
         root.dispatch("hl.dsp.workspace.toggle_special(\"" + name + "\")", "togglespecialworkspace " + name);
     }
 
+    // Windows by their Hyprland address, as HyprlandToplevel.address gives it
+    // (hexadecimal, without the 0x).
+    function focusWindow(address: string): void {
+        root.dispatch("hl.dsp.focus({ window = \"address:0x" + address + "\" })", "focuswindow address:0x" + address);
+    }
+
+    // Moves a window without following it there.
+    function moveWindow(address: string, workspace: int): void {
+        root.dispatch("hl.dsp.window.move({ workspace = " + workspace + ", follow = false, window = \"address:0x" + address + "\" })", "movetoworkspacesilent " + workspace + ",address:0x" + address);
+    }
+
     function exit(): void {
         root.dispatch("hl.dsp.exit()", "exit");
     }
