@@ -19,6 +19,9 @@ GridLayout {
     property bool shown: false
 
     readonly property real side: Math.round(Theme.fontSize * 15)
+    // The time and the load bars flank the month at one width, as they share
+    // its height.
+    readonly property real flank: Math.max(time.implicitWidth + 3 * Theme.padding.large, bars.implicitWidth + 2 * Theme.padding.large)
 
     columns: 6
     rowSpacing: Theme.spacing.normal
@@ -66,6 +69,7 @@ GridLayout {
             }
         }
 
+        Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: Theme.spacing.small
 
@@ -374,7 +378,7 @@ GridLayout {
         Layout.row: 1
         Layout.column: 0
         Layout.fillHeight: true
-        implicitWidth: time.implicitWidth + 3 * Theme.padding.large
+        Layout.preferredWidth: root.flank
 
         ColumnLayout {
             id: time
@@ -506,7 +510,7 @@ GridLayout {
         Layout.row: 1
         Layout.column: 4
         Layout.fillHeight: true
-        implicitWidth: bars.implicitWidth + 2 * Theme.padding.large
+        Layout.preferredWidth: root.flank
 
         RowLayout {
             id: bars

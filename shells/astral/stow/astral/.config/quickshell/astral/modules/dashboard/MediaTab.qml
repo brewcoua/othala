@@ -1,10 +1,11 @@
-// What is playing, in full: which player, the cover turning inside a ring
-// of the spectrum (Cava), the track, a seek bar, the controls, and the
-// lyrics (Lyrics) following along.
+// What is playing, in full: the cover turning inside a ring of the spectrum
+// (Cava), the track, a seek bar and the controls; beside it every player,
+// and the lyrics (Lyrics) following along, or bongocat when there are none.
 
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Widgets
 import qs.services
@@ -14,12 +15,189 @@ RowLayout {
     id: root
 
     readonly property var player: Players.active
+    // Every control in the row stands this tall; play is the wide one.
+    readonly property real control: Math.round(Theme.iconSize * 2.6)
 
     spacing: Theme.spacing.normal
 
     function clock(seconds: real): string {
         const s = Math.max(0, Math.floor(seconds));
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    // caelestia's seek bar: the played part and the rest, split by a tall
+    // handle. A drag moves only the handle; the player seeks once, on release,
+    // since every seek makes some players (Spotify) buffer again. The handle
+    // then holds the target a moment, until the player reports it.
+    component SeekBar: Item {
+        id: seek
+
+        property real held: -1
+        readonly property real value: seek.held >= 0 ? seek.held : Math.min(1, Players.position / Math.max(1, Players.length))
+        readonly property real track: Math.round(seek.height / 3)
+        readonly property real gap: Math.round(seek.height / 6)
+        readonly property real inner: Math.round(seek.height / 15)
+
+        implicitHeight: Theme.padding.normal * 3
+        opacity: seek.enabled ? 1 : 0.4
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, handle.x - seek.gap)
+            height: seek.track
+            radius: height / 2
+            topRightRadius: seek.inner
+            bottomRightRadius: seek.inner
+            color: Theme.c.primary
+        }
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: handle.x + handle.width + seek.gap
+            width: Math.max(0, seek.width - x)
+            height: seek.track
+            radius: height / 2
+            topLeftRadius: seek.inner
+            bottomLeftRadius: seek.inner
+            color: Theme.layer(3)
+        }
+
+        Rectangle {
+            id: handle
+
+            x: seek.value * (seek.width - width)
+            width: Math.round(seek.height / 4.5)
+            height: seek.height
+            radius: width / 2
+            color: Theme.c.primary
+
+            Behavior on x {
+                enabled: !area.pressed
+
+                Anim {
+                    duration: Theme.anim.durations.small
+                }
+            }
+        }
+
+        MouseArea {
+            id: area
+
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+
+            function hold(event: var): void {
+                seek.held = Math.max(0, Math.min(1, event.x / width));
+            }
+
+            onPressed: event => {
+                settle.stop();
+                area.hold(event);
+            }
+            onPositionChanged: event => area.hold(event)
+            onReleased: {
+                Players.seek(seek.held * Players.length);
+                settle.restart();
+            }
+            onCanceled: seek.held = -1
+        }
+
+        Timer {
+            id: settle
+
+            interval: 1000
+            onTriggered: seek.held = -1
+        }
+    }
+
+    // One player: its application's icon, whether it plays, and buttons to
+    // bring up its window or quit it. Choosing it makes it the one shown.
+    component PlayerRow: Rectangle {
+        id: row
+
+        required property var modelData
+
+        readonly property string icon: {
+            const entry = DesktopEntries.heuristicLookup(row.modelData.desktopEntry || row.modelData.identity);
+            return entry ? Quickshell.iconPath(entry.icon, true) : "";
+        }
+        readonly property string status: row.modelData.isPlaying ? "Playing" : (row.modelData.playbackState === MprisPlaybackState.Paused ? "Paused" : "Stopped")
+
+        Layout.fillWidth: true
+        implicitHeight: line.implicitHeight + 2 * Theme.padding.small
+        radius: Theme.rounding.normal
+        color: row.modelData === Players.active ? Theme.layer(3) : "transparent"
+
+        Behavior on color {
+            CAnim {}
+        }
+
+        // Under the buttons, so they keep their own clicks.
+        StateLayer {
+            onClicked: Players.choose(row.modelData)
+        }
+
+        RowLayout {
+            id: line
+
+            anchors.fill: parent
+            anchors.margins: Theme.padding.small
+            anchors.leftMargin: Theme.padding.normal
+            spacing: Theme.spacing.small
+
+            Item {
+                implicitWidth: Math.round(Theme.iconSize * 1.6)
+                implicitHeight: implicitWidth
+
+                IconImage {
+                    anchors.fill: parent
+                    visible: row.icon !== ""
+                    source: row.icon
+                    asynchronous: true
+                }
+
+                Glyph {
+                    anchors.centerIn: parent
+                    visible: row.icon === ""
+                    text: Icons.music
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: row.modelData.identity
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: row.status
+                    font.pixelSize: Theme.fontSizes.small
+                    color: row.modelData.isPlaying ? Theme.c.primary : Theme.c.on_surface_dim
+                    elide: Text.ElideRight
+                }
+            }
+
+            IconButton {
+                icon: Icons.raise
+                enabled: row.modelData.canRaise
+                onClicked: {
+                    row.modelData.raise();
+                    Ui.closeAll();
+                }
+            }
+
+            IconButton {
+                icon: Icons.close
+                enabled: row.modelData.canQuit
+                onClicked: row.modelData.quit()
+            }
+        }
     }
 
     Card {
@@ -33,26 +211,6 @@ RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.padding.large
             spacing: Theme.spacing.normal
-
-            // Which player, when there is more than one.
-            Flow {
-                Layout.fillWidth: true
-                visible: Players.players.values.length > 1
-                spacing: Theme.spacing.small
-
-                Repeater {
-                    model: Players.players.values
-
-                    Chip {
-                        required property var modelData
-
-                        text: modelData.identity
-                        glyph: modelData.isPlaying ? Icons.play : Icons.speaker
-                        selected: modelData === root.player
-                        onClicked: Players.choose(modelData)
-                    }
-                }
-            }
 
             // The cover, turning while it plays, in a ring of bars.
             Item {
@@ -167,17 +325,17 @@ RowLayout {
                 visible: Players.length > 0
                 spacing: 0
 
-                Slider {
+                SeekBar {
+                    id: seekBar
+
                     Layout.fillWidth: true
                     enabled: root.player?.canSeek ?? false
-                    value: Players.position / Math.max(1, Players.length)
-                    onMoved: v => Players.seek(v * Players.length)
                 }
 
                 RowLayout {
                     StyledText {
                         Layout.fillWidth: true
-                        text: root.clock(Players.position)
+                        text: root.clock(seekBar.value * Players.length)
                         font.pixelSize: Theme.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
@@ -197,24 +355,51 @@ RowLayout {
 
                 IconButton {
                     visible: root.player?.shuffleSupported ?? false
+                    size: root.control
                     icon: Icons.shuffle
                     filled: root.player?.shuffle ?? false
                     onClicked: root.player.shuffle = !root.player.shuffle
                 }
 
                 IconButton {
+                    size: root.control
+                    fill: 1
                     icon: Icons.previous
                     onClicked: Players.previous()
                 }
 
-                IconButton {
-                    icon: Players.playing ? Icons.pause : Icons.play
-                    filled: true
-                    size: Theme.iconSize + 2 * Theme.padding.large
-                    onClicked: Players.playPause()
+                // Round while paused, squarer while playing, as caelestia's.
+                Rectangle {
+                    implicitWidth: Math.round(root.control * 1.6)
+                    implicitHeight: root.control
+                    radius: Players.playing ? Theme.rounding.normal : height / 2
+                    color: Players.playing ? Theme.c.primary : Theme.fade(Theme.c.primary, 0.2)
+
+                    Behavior on radius {
+                        Anim {}
+                    }
+
+                    Behavior on color {
+                        CAnim {}
+                    }
+
+                    Glyph {
+                        anchors.centerIn: parent
+                        text: Players.playing ? Icons.pause : Icons.play
+                        fill: 1
+                        color: Players.playing ? Theme.c.on_primary : Theme.c.primary
+                        font.pixelSize: Math.round(root.control * 0.6)
+                    }
+
+                    StateLayer {
+                        colour: Players.playing ? Theme.c.on_primary : Theme.c.primary
+                        onClicked: Players.playPause()
+                    }
                 }
 
                 IconButton {
+                    size: root.control
+                    fill: 1
                     icon: Icons.next
                     onClicked: Players.next()
                 }
@@ -222,6 +407,7 @@ RowLayout {
                 // None, then the playlist, then the track.
                 IconButton {
                     visible: root.player?.loopSupported ?? false
+                    size: root.control
                     icon: root.player?.loopState === MprisLoopState.Track ? Icons.repeatOne : Icons.repeat
                     filled: (root.player?.loopState ?? MprisLoopState.None) !== MprisLoopState.None
                     onClicked: {
@@ -233,62 +419,110 @@ RowLayout {
         }
     }
 
-    // The lyrics, the current line held in the middle.
     Card {
         Layout.fillHeight: true
         implicitWidth: Math.round(Theme.fontSize * 24)
 
-        ListView {
-            id: lyrics
-
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: Theme.padding.large
-            clip: true
-            spacing: Theme.spacing.small
-            model: Lyrics.lines
-            currentIndex: Lyrics.current
-            highlightRangeMode: ListView.ApplyRange
-            preferredHighlightBegin: height / 2 - Theme.fontSize
-            preferredHighlightEnd: height / 2 + Theme.fontSize
-            highlightMoveDuration: Theme.anim.durations.normal
+            spacing: Theme.spacing.normal
 
-            delegate: StyledText {
-                required property var modelData
-                required property int index
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: Players.list.length > 0
+                spacing: Theme.spacing.small / 2
 
-                readonly property bool current: index === Lyrics.current
+                Repeater {
+                    model: Players.list
 
-                width: lyrics.width
-                text: modelData.text || "♪"
-                wrapMode: Text.Wrap
-                horizontalAlignment: Text.AlignHCenter
-                font.bold: current
-                font.pixelSize: current ? Theme.fontSizes.larger : Theme.fontSizes.normal
-                color: current ? Theme.c.primary : Theme.c.on_surface_dim
-                opacity: !Lyrics.synced || current ? 1 : 0.7
-
-                Behavior on font.pixelSize {
-                    Anim {}
+                    PlayerRow {}
                 }
             }
-        }
 
-        ColumnLayout {
-            anchors.centerIn: parent
-            visible: Lyrics.lines.length === 0
-            spacing: Theme.spacing.small
+            // The lyrics, the current line held in the middle. Without any,
+            // bongocat takes the space; with them, it keeps to the corner.
+            Item {
+                id: stage
 
-            Glyph {
-                Layout.alignment: Qt.AlignHCenter
-                text: Icons.lyrics
-                font.pixelSize: Theme.iconSize * 2
-                color: Theme.c.on_surface_dim
-            }
+                readonly property bool corner: Lyrics.lines.length > 0
+                readonly property real small: Math.round(Theme.fontSize * 5)
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Lyrics.loading ? "Looking for lyrics" : "No lyrics"
-                color: Theme.c.on_surface_dim
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ListView {
+                    id: lyrics
+
+                    anchors.fill: parent
+                    anchors.bottomMargin: stage.corner ? cat.height + Theme.spacing.small : 0
+                    clip: true
+                    spacing: Theme.spacing.small
+                    model: Lyrics.lines
+                    currentIndex: Lyrics.current
+                    highlightRangeMode: ListView.ApplyRange
+                    preferredHighlightBegin: height / 2 - Theme.fontSize
+                    preferredHighlightEnd: height / 2 + Theme.fontSize
+                    highlightMoveDuration: Theme.anim.durations.normal
+
+                    delegate: StyledText {
+                        required property var modelData
+                        required property int index
+
+                        readonly property bool current: index === Lyrics.current
+
+                        width: lyrics.width
+                        text: modelData.text || "♪"
+                        wrapMode: Text.Wrap
+                        horizontalAlignment: Text.AlignHCenter
+                        font.bold: current
+                        font.pixelSize: current ? Theme.fontSizes.larger : Theme.fontSizes.normal
+                        color: current ? Theme.c.primary : Theme.c.on_surface_dim
+                        opacity: !Lyrics.synced || current ? 1 : 0.7
+
+                        Behavior on font.pixelSize {
+                            Anim {}
+                        }
+                    }
+                }
+
+                // From caelestia's assets. Its native pace is a 300 BPM track.
+                AnimatedImage {
+                    id: cat
+
+                    width: stage.corner ? stage.small : Math.min(stage.width, Math.round(Theme.fontSize * 16))
+                    height: Math.round(width * 126 / 200)
+                    x: stage.corner ? stage.width - width : (stage.width - width) / 2
+                    y: stage.corner ? stage.height - height : (stage.height - height - note.height - Theme.spacing.small) / 2
+                    source: Qt.resolvedUrl("../../assets/bongocat.gif")
+                    playing: Players.playing
+                    speed: Cava.bpm / 300
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+
+                    Behavior on width {
+                        Anim {}
+                    }
+
+                    Behavior on x {
+                        Anim {}
+                    }
+
+                    Behavior on y {
+                        Anim {}
+                    }
+                }
+
+                StyledText {
+                    id: note
+
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: cat.bottom
+                    anchors.topMargin: Theme.spacing.small
+                    visible: !stage.corner
+                    text: Lyrics.loading ? "Looking for lyrics" : "No lyrics"
+                    color: Theme.c.on_surface_dim
+                }
             }
         }
     }

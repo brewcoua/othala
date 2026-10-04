@@ -1,5 +1,6 @@
 // A round button holding one icon. `filled` puts it on the primary colour,
-// for the one action in a group that matters most.
+// for the one action in a group that matters most; `fill` fills the glyph
+// without it.
 
 import QtQuick
 import qs.services
@@ -9,6 +10,7 @@ Rectangle {
 
     property string icon: ""
     property bool filled: false
+    property real fill: root.filled ? 1 : 0
     property real size: Theme.iconSize + 2 * Theme.padding.small
 
     signal clicked
@@ -28,7 +30,7 @@ Rectangle {
     Glyph {
         anchors.centerIn: parent
         text: root.icon
-        fill: root.filled ? 1 : 0
+        fill: root.fill
         color: root.foreground
         font.pixelSize: Math.round(root.size * 0.55)
     }

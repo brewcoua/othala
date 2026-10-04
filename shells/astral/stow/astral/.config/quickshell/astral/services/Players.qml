@@ -11,6 +11,9 @@ pragma Singleton
 // subscribes to all of them, and a player starting re-runs this.
 //
 // Choosing a player (`choose`) pins it as `active` for as long as it exists.
+//
+// playerctld is left out of `list`: it re-exports whichever player it last
+// saw, so it would show every player twice.
 
 import QtQuick
 import Quickshell
@@ -19,14 +22,14 @@ import Quickshell.Services.Mpris
 Singleton {
     id: root
 
-    readonly property var players: Mpris.players
+    readonly property var list: Mpris.players.values.filter(player => !player.dbusName.endsWith(".playerctld"))
     property var chosen: null
 
     readonly property var active: {
-        if (root.chosen !== null && root.players.values.includes(root.chosen))
+        if (root.chosen !== null && root.list.includes(root.chosen))
             return root.chosen;
         let fallback = null;
-        for (const player of root.players.values) {
+        for (const player of root.list) {
             if (player.isPlaying)
                 return player;
             if (fallback === null)
