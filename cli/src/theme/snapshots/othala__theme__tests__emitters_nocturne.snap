@@ -241,7 +241,7 @@ theme[upload_end]="#f0a45c"
 font=JetBrainsMono Nerd Font Mono:size=13
 pad=8x8
 
-[colors]
+[colors-dark]
 alpha=0.94
 cursor=0e1119 7fb0f2
 background=0e1119
