@@ -398,7 +398,7 @@ Switching one is meant to read as a different rice, not a recolour.
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
     "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
-                    "tray", "look", "notifications", "status", "clock", "power"]
+                    "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
@@ -871,8 +871,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media and
-  system load, opened from the clock), `utilities/` (the control centre: sliders, quick toggles,
+  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, system load,
+  quick toggles and shortcuts into the switcher, utilities pages and session; opened from the
+  clock), `utilities/` (the control centre: sliders, quick toggles,
   and pages for networks, Bluetooth, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and
   `session/`.
@@ -888,10 +889,10 @@ Every window maps transparent and draws its own background, because a surface th
 opaque can never become translucent afterwards and the look has not been read when the first
 window appears.
 
-Hyprland reaches the shell over Quickshell's IPC: `qs ipc call -c astral <target> <function>`,
+Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
 with targets `launcher`, `notifications`, `dashboard`, `utilities`, `switcher`, `session`, `lock`, `audio` and
 `brightness`.
-`qs ipc show -c astral` lists them. The media keys route through `audio` and `brightness`
+`qs ipc -c astral show` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
 unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
 
@@ -1055,7 +1056,8 @@ Nothing in either sets a colour, a gap, a radius or a font: that is the look's h
    before the binds because `hl.bind` captures a command when the bind is registered, so a
    later change would not reach a bind already made;
 3. `require("./conf.d/*")`, then `generated/hypr-hardware.lua` and
-   `generated/hypr-monitors.lua` (`othala display save`), then `~/.config/hypr/local.lua` for
+   `generated/hypr-monitors.lua` (`othala display save`) and `~/.config/hypr/monitors.lua`
+   (nwg-displays), then `~/.config/hypr/local.lua` for
    this machine's monitors and keyboard layout, which othala never writes;
 4. `generated/hypr-look.lua`, the appearance, last so that it wins.
 
@@ -1217,8 +1219,9 @@ This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. 
 layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
 (§8), because transliterating Hyprland syntax through TOML buys nothing — or in
 `generated/hypr-monitors.lua`, which `othala display save` writes from what Hyprland is running,
-so a layout arranged live (astral's Displays page, nwg-displays) survives a reload. `local.lua`
-loads after it and wins.
+so a layout arranged live (astral's Displays page) survives a reload, or in
+`~/.config/hypr/monitors.lua`, which nwg-displays saves and Hyprland loads after it. `local.lua`
+loads after both and wins.
 
 `[update] require_signed = true` makes `othala repo pull` refuse a commit whose signature
 `git verify-commit` does not accept (§10).

@@ -308,7 +308,7 @@ mod tests {
       "stow": ["astral"],
       "start": [["qs", "-c", "astral", "-d", "-n"]],
       "stop": [{"run": ["pkill", "-x", "waybar"], "may_fail": true}],
-      "programs": {"menu": "qs ipc call -c astral launcher toggle"},
+      "programs": {"menu": "qs ipc -c astral call launcher toggle"},
       "layer_rules": [{"name": "astral", "match": "^astral-", "effects": {"blur": true, "ignore_alpha": 0.4}}]
     }"#;
 
@@ -330,7 +330,7 @@ mod tests {
         -- What the keybinds in conf.d/40-binds.lua run. Anything this table
         -- does not name keeps the default from hyprland.lua.
 
-        othala.menu = "qs ipc call -c astral launcher toggle"
+        othala.menu = "qs ipc -c astral call launcher toggle"
 
         -- The backend's layer surfaces, matched on their layershell namespace.
         hl.layer_rule({

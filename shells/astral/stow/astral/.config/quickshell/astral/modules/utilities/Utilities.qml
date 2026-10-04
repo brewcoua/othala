@@ -26,10 +26,7 @@ Item {
     implicitWidth: Math.round(Look.fontSize * 30)
     implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Look.padding.large)
 
-    onShownChanged: {
-        if (!root.shown)
-            root.page = "";
-    }
+    onShownChanged: root.page = root.shown ? Ui.page : ""
 
     Keys.onEscapePressed: {
         if (root.page !== "")
