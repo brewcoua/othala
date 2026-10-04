@@ -89,9 +89,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   there; and the week's weather. Opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
-  `launcher/`, `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `osd/` (volume, microphone and
+  `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
   brightness sliders on hover of the right edge and after a change, and a meter over the lock
-  screen), `switcher/`, `lock/`, `session/` (from the power button or its key).
+  screen), `lock/`, `session/` (from the power button or its key).
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime,
@@ -110,19 +110,19 @@ Hyprland reaches the shell over Quickshell's IPC:
 ```sh
 qs ipc -c astral show                      # what it can call
 qs ipc -c astral call launcher toggle
-qs ipc -c astral call switcher toggle
+qs ipc -c astral call launcher themes     # the launcher on `>theme `
 qs ipc -c astral call audio raise
 ```
 
-Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `switcher`, `session`, `lock`,
-`audio` and `brightness`. The media keys route through `audio` and `brightness` rather than straight to
+Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `session`, `lock`,
+`audio` and `brightness`. `launcher themes` is the switcher's key. The media keys route through `audio` and `brightness` rather than straight to
 `wpctl` so the OSD sees the change. Locking is exposed; unlocking deliberately is not — the only
 way out of the lock screen is the PAM stack.
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
 out of it: panels, launcher, toasts, session menu, sliders), `astral-border` (the frame's exclusive
 zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
-`astral-switcher`, which is what `layer_rules` matches on. Layer blur is still gated by
+`astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what `layer_rules` matches on. Layer blur is still gated by
 `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
 No `caelestia-cli`, no caelestia IPC, no vendored QML. That constraint is why this project
