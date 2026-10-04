@@ -1,9 +1,10 @@
-// Volume and brightness feedback.
+// Volume and brightness feedback over the lock screen.
 //
-// A vertical meter that slides in beside the frame's right edge when either
-// changes, from the keyboard or from the bar, and slides out a moment later.
-// One widget for both: two overlays that can appear in the same place at the
-// same time is a bug waiting for someone to hold two keys down.
+// Unlocked, the frame's slider drawer (Drawers.qml, Sliders.qml) shows every
+// change. Locked, the frame is hidden, so this vertical meter slides in beside
+// the right edge instead and slides out a moment later. One widget for both
+// readings: two overlays that can appear in the same place at the same time
+// is a bug waiting for someone to hold two keys down.
 //
 // Its own window rather than a drawer of the frame, because it is the one
 // surface that has to show over the lock screen (`astral-osd` is
@@ -43,6 +44,8 @@ PanelWindow {
     implicitHeight: Math.round(Theme.fontSize * 16)
 
     function show(which: string): void {
+        if (!Session.locked)
+            return;
         root.mode = which;
         life.restart();
     }
