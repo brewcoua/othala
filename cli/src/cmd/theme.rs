@@ -202,17 +202,21 @@ fn check(ctx: &Ctx) -> Result<ExitCode> {
 }
 
 /// `othala emit <app>`: one emitter against the active theme. With
-/// `--stdout`, print what it would write instead.
-pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool) -> Result<ExitCode> {
+/// `--stdout`, print what it would write instead; with `--stdin` as well,
+/// render the state on stdin rather than the active one.
+pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("emit").entered();
     let sys = &ctx.sys;
-    let loc = theme::state_loc();
-    let text = sys
-        .fs
-        .read_string(&loc)?
-        .ok_or_else(|| hinted("no theme is active, so there is nothing to render", "run othala theme use <name>"))?;
-    let state: State =
-        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?;
+    let state: State = if stdin {
+        serde_json::from_str(&std::io::read_to_string(std::io::stdin())?).context("stdin is not a theme state")?
+    } else {
+        let loc = theme::state_loc();
+        let text = sys
+            .fs
+            .read_string(&loc)?
+            .ok_or_else(|| hinted("no theme is active, so there is nothing to render", "run othala theme use <name>"))?;
+        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?
+    };
     let e = emit::find(sys, app)?;
     let rendered = emit::render(sys, &e, &state)?;
     if stdout {

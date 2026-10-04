@@ -264,6 +264,8 @@ has created a profile, and a fresh machine is not a failure.
 
 `othala emit <app> --stdout` prints what an emitter would write against the active theme, which
 is the quickest way to see a template change; `othala emit <app>` writes it and fires its reload.
+With `--stdin` as well, it renders a theme state read from stdin, shaped like `theme.json`,
+instead of the active one.
 
 Two omissions are deliberate. **Qt fonts**: qt5ct and qt6ct serialise them as `@Variant(…)`
 `QDataStream` blobs, which cannot be hand-written in any way that survives a Qt version bump, so

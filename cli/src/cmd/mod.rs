@@ -49,7 +49,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Display { cmd } => display::run(ctx, cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Theme { cmd } => theme::run(ctx, cmd),
-        Command::Emit { app, stdout } => theme::emit(ctx, &app, stdout),
+        Command::Emit { app, stdout, stdin } => theme::emit(ctx, &app, stdout, stdin),
         Command::Diff { json } => diff::diff(ctx, json),
         Command::Doctor { json } => doctor::doctor(ctx, json),
         Command::Repo(c) => repo::run(ctx, c),

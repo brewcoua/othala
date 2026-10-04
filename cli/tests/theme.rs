@@ -119,6 +119,18 @@ fn use_show_diff_and_overrides() {
     e.othala().args(["emit", "foot"]).assert().success().stderr(predicate::str::contains("info: emitted foot"));
     assert_eq!(std::fs::read(&foot).unwrap(), rendered);
 
+    // A catalogue entry renders from stdin, which is how the shell previews
+    // a theme it has not applied, and nothing is written.
+    let catalogue: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("themes.json")).unwrap()).unwrap();
+    let entry = &catalogue["themes"][0];
+    e.othala()
+        .args(["emit", "foot", "--stdout", "--stdin"])
+        .write_stdin(entry.to_string())
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(format!("({})", entry["theme"].as_str().unwrap())));
+    assert_eq!(std::fs::read(&foot).unwrap(), rendered);
+
     // Overrides land in local.toml and in the resolved theme.
     e.othala().args(["theme", "set", "shape.radius", "3"]).assert().success();
     let local = std::fs::read_to_string(e.home().join(".config/othala/local.toml")).unwrap();

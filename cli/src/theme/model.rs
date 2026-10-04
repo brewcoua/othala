@@ -169,6 +169,8 @@ pub struct State {
     pub shape: Shape,
     pub layout: Layout,
     pub fonts: Fonts,
+    /// Absent from a catalogue entry, which is how `emit --stdin` gets one.
+    #[serde(default)]
     pub applied_at: String,
 }
 

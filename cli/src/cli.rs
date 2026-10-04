@@ -146,6 +146,10 @@ pub enum Command {
         /// Print what it would write, and write nothing.
         #[arg(long)]
         stdout: bool,
+        /// Render a theme state read from stdin, shaped like theme.json,
+        /// instead of the active one. The shell previews a theme this way.
+        #[arg(long, requires = "stdout")]
+        stdin: bool,
     },
     /// What othala would change, without changing it: links and the theme's
     /// generated files.
