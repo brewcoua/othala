@@ -1,4 +1,4 @@
-// Date and time.
+// The time, under a calendar icon: it opens the dashboard.
 //
 // SystemClock ticks on the minute rather than on a Timer, so the bar is not
 // woken once a second to redraw a string that has not changed.
@@ -19,6 +19,11 @@ BarPill {
         id: clock
 
         precision: SystemClock.Minutes
+    }
+
+    Glyph {
+        text: Icons.calendar
+        color: Theme.c.tertiary
     }
 
     // Stacked hours over minutes: the bar is as wide as an icon and no wider.

@@ -398,7 +398,7 @@ Switching one is meant to read as a different rice, not a recolour.
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
     "bar_modules": ["logo", "workspaces", "activeWindow",
-                    "tray", "notifications", "status", "clock", "power"]
+                    "tray", "clock", "status", "power"]
   },
   "fonts": {
     "ui": "Rubik",

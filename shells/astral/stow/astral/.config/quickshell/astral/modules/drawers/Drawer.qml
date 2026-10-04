@@ -18,6 +18,9 @@ Item {
     property bool open: false
     property real contentWidth: 0
     property real contentHeight: 0
+    // Whether its start (top, or left) sits in the frame's corner rather
+    // than along the edge, so it flares into the other edge too.
+    property bool flushStart: false
 
     default property alias content: body.data
 

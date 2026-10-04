@@ -36,6 +36,7 @@ QtObject {
     readonly property string wallpaper: "wallpaper"
     readonly property string colours: "format_paint"
     readonly property string check: "check"
+    readonly property string calendar: "calendar_month"
     readonly property string undo: "undo"
     readonly property string refresh: "refresh"
 

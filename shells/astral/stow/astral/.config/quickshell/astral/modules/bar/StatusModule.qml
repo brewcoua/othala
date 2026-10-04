@@ -1,53 +1,70 @@
 // The machine's state at a glance: network, Bluetooth, volume and battery,
-// one icon each. Hovering an icon opens its popout beside the bar.
+// one icon each, together in one long pill. Hovering an icon opens its
+// popout beside the bar.
 
 import QtQuick
 import qs.services
 import qs.components
 
-Column {
+Rectangle {
     id: root
 
-    spacing: 0
+    implicitWidth: icons.implicitWidth
+    implicitHeight: icons.implicitHeight
+    radius: root.width / 2
+    color: Theme.layer(2)
 
-    BarPill {
-        popout: "network"
-
-        Glyph {
-            text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
-            color: Theme.c.secondary
-        }
+    // Icons in a group sit closer than separate pills would, and the
+    // group's ends keep the same margin as its sides.
+    component Icon: BarPill {
+        implicitHeight: Theme.iconSize + Theme.padding.small
     }
 
-    BarPill {
-        popout: "bluetooth"
+    Column {
+        id: icons
 
-        Glyph {
-            text: !Bluetooth.enabled ? Icons.bluetoothOff : (Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : Icons.bluetooth)
-            color: Theme.c.secondary
+        topPadding: Theme.padding.small / 2
+        bottomPadding: Theme.padding.small / 2
+
+        Icon {
+            popout: "network"
+
+            Glyph {
+                text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
+                color: Theme.c.secondary
+            }
         }
-    }
 
-    BarPill {
-        visible: Audio.ready
-        popout: "audio"
+        Icon {
+            popout: "bluetooth"
 
-        onClicked: Audio.toggleMute()
-        onScrolled: delta => Audio.addVolume(delta * 0.05)
-
-        Glyph {
-            text: Icons.volume(Audio.volume, Audio.muted)
-            color: Theme.c.secondary
+            Glyph {
+                text: !Bluetooth.enabled ? Icons.bluetoothOff : (Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : Icons.bluetooth)
+                color: Theme.c.secondary
+            }
         }
-    }
 
-    BarPill {
-        visible: Battery.present
-        popout: "battery"
+        Icon {
+            visible: Audio.ready
+            popout: "audio"
 
-        Glyph {
-            text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
-            color: Battery.low ? Theme.c.error : Theme.c.secondary
+            onClicked: Audio.toggleMute()
+            onScrolled: delta => Audio.addVolume(delta * 0.05)
+
+            Glyph {
+                text: Icons.volume(Audio.volume, Audio.muted)
+                color: Theme.c.secondary
+            }
+        }
+
+        Icon {
+            visible: Battery.present
+            popout: "battery"
+
+            Glyph {
+                text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
+                color: Battery.low ? Theme.c.error : Theme.c.secondary
+            }
         }
     }
 }
