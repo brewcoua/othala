@@ -11,11 +11,12 @@
 // restart. That is the whole point of the look engine (SPECS.md §4.3).
 //
 // The IpcHandlers at the bottom are how Hyprland reaches the shell. A keybind
-// runs `qs ipc call -c astral launcher toggle` — note that -c belongs to the
-// subcommand, not to qs itself. `othala shell use` writes those commands into
-// generated/hypr-shell.lua, so stow/hypr never learns which shell is running.
+// runs `qs ipc -c astral call launcher toggle` — note that -c belongs to
+// `ipc`, before `call`: Quickshell 0.3 rejects it after. `othala shell use`
+// writes those commands into generated/hypr-shell.lua, so stow/hypr never
+// learns which shell is running.
 //
-// `qs ipc show -c astral` lists every target and function below.
+// `qs ipc -c astral show` lists every target and function below.
 
 import Quickshell
 import Quickshell.Io

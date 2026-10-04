@@ -58,9 +58,12 @@ PanelWindow {
     }
 
     onVisibleChanged: {
-        if (root.visible)
+        if (root.visible) {
+            const asked = root.tabs.findIndex(t => t.label.toLowerCase() === Ui.page);
+            if (asked >= 0)
+                root.tab = asked;
             keys.forceActiveFocus();
-        else
+        } else
             Look.preview = null;
     }
 

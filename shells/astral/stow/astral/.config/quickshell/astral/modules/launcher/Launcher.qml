@@ -1,7 +1,7 @@
 // The application launcher.
 //
 // Rises out of the frame's bottom edge (modules/drawers/Drawers.qml), which
-// gives it exclusive keyboard focus while it is open. The list is rebuilt on
+// gives it keyboard focus while it is open. The list is rebuilt on
 // every keystroke from DesktopEntries, which is cheap enough at a few
 // hundred entries and means a freshly installed application is findable
 // immediately. Best match sits nearest the search field, at the bottom.

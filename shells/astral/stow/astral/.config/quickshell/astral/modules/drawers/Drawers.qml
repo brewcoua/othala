@@ -52,7 +52,10 @@ Variants {
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
-            WlrLayershell.keyboardFocus: win.anyOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // OnDemand, not Exclusive: with Exclusive, Hyprland 0.56 clears
+            // the focus grab below the moment a panel opens, which closed it
+            // again mid-animation.
+            WlrLayershell.keyboardFocus: win.anyOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 

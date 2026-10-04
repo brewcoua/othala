@@ -73,7 +73,7 @@ Item {
                     case "power":
                         return power;
                     case "status":
-                        return status;
+                        return statusPill;
                     case "spacer":
                         return null;
                     default:
@@ -139,8 +139,9 @@ Item {
         Clock {}
     }
 
+    // Not `status`: inside the Loader above that name is Loader.status.
     Component {
-        id: status
+        id: statusPill
 
         StatusModule {}
     }

@@ -30,18 +30,18 @@
   ],
 
   "programs": {
-    "menu": "qs ipc call -c astral launcher toggle",
-    "switcher": "qs ipc call -c astral switcher toggle",
-    "utilities": "qs ipc call -c astral utilities toggle",
-    "lock": "qs ipc call -c astral lock lock",
-    "session": "qs ipc call -c astral session toggle",
-    "notifications": "qs ipc call -c astral notifications toggle",
-    "volume_up": "qs ipc call -c astral audio raise",
-    "volume_down": "qs ipc call -c astral audio lower",
-    "mute": "qs ipc call -c astral audio mute",
-    "mic_mute": "qs ipc call -c astral audio micMute",
-    "brightness_up": "qs ipc call -c astral brightness raise",
-    "brightness_down": "qs ipc call -c astral brightness lower"
+    "menu": "qs ipc -c astral call launcher toggle",
+    "switcher": "qs ipc -c astral call switcher toggle",
+    "utilities": "qs ipc -c astral call utilities toggle",
+    "lock": "qs ipc -c astral call lock lock",
+    "session": "qs ipc -c astral call session toggle",
+    "notifications": "qs ipc -c astral call notifications toggle",
+    "volume_up": "qs ipc -c astral call audio raise",
+    "volume_down": "qs ipc -c astral call audio lower",
+    "mute": "qs ipc -c astral call audio mute",
+    "mic_mute": "qs ipc -c astral call audio micMute",
+    "brightness_up": "qs ipc -c astral call brightness raise",
+    "brightness_down": "qs ipc -c astral call brightness lower"
   },
 
   "layer_rules": [
