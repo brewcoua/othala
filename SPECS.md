@@ -416,7 +416,7 @@ expands to fill the space left over, which is how one list produces a left group
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
 `activeWindow` fills the space left over too, with its title centred in it. The other names
 are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
-`activeWindow`, `mpris`, `tray`, `audio`, `battery`, `theme` (the active theme, and the way
+`activeWindow`, `mpris` (a note that opens a small player on hover), `tray`, `audio`, `battery`, `theme` (the active theme, and the way
 into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery
 icons, each opening its own popout beside the bar on hover) and `power` (the session menu). A backend warns on a
 name it does not implement and carries on, so a theme is never unusable because a bar module is
