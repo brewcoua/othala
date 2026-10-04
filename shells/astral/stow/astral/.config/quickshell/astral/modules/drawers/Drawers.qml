@@ -66,12 +66,18 @@ Variants {
                     leave.restart();
             }
 
+            // Its drawer also closes when its monitor loses focus, while the
+            // panel stays open in Ui and would follow the pointer to the
+            // next monitor; a panel the pointer opened closes instead.
             Connections {
                 target: zone.drawer
 
                 function onOpenChanged(): void {
-                    if (!zone.drawer.open)
-                        zone.opened = false;
+                    if (zone.drawer.open)
+                        return;
+                    if (zone.opened && Ui[zone.panel])
+                        Ui.closeAll();
+                    zone.opened = false;
                 }
             }
 
