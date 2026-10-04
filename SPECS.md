@@ -397,7 +397,7 @@ Switching one is meant to read as a different rice, not a recolour.
     "density": "comfortable",       // compact | comfortable
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
-    "bar_modules": ["workspaces", "spacer",
+    "bar_modules": ["logo", "workspaces", "activeWindow",
                     "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
@@ -413,9 +413,11 @@ vertical one. astral ignores `bar` and always draws a vertical bar on the left, 
 give way to icons; `bar` is for the other backends. The entry `spacer`
 expands to fill the space left over, which is how one list produces a left group, a centre
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
-The other names are `workspaces`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
-active theme, and the way into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
-the control centre) and `power` (the session menu). A backend warns on a
+`activeWindow` fills the space left over too, with its title centred in it. The other names
+are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
+`activeWindow`, `mpris`, `tray`, `audio`, `battery`, `theme` (the active theme, and the way
+into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery
+icons, each opening its own popout beside the bar on hover) and `power` (the session menu). A backend warns on a
 name it does not implement and carries on, so a theme is never unusable because a bar module is
 missing.
 
@@ -873,7 +875,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, and CPU, memory,
+  it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
+  icons, the active window or a tray item opens beside the bar), `dashboard/` (clock, calendar, media, and CPU, memory,
   GPU and disk load with temperatures, a minute of CPU and GPU load, network throughput, the
   busiest processes, uptime and load average; opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and

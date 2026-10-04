@@ -79,7 +79,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `Anim` and `CAnim`.
 - **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, and CPU, memory,
+  it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
+  icons, the active window or a tray item opens beside the bar), `dashboard/` (clock, calendar, media, and CPU, memory,
   GPU and disk load with temperatures, a minute of CPU and GPU load, network throughput, the
   busiest processes, uptime and load average; opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
