@@ -870,7 +870,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
-  ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
+  ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, and CPU, memory,
@@ -878,8 +878,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   busiest processes, uptime and load average; opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
-  `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and
-  `session/`.
+  `launcher/`, `notifications/` (toasts and the centre), `osd/` (volume, microphone and
+  brightness sliders on hover of the right edge and after a change, and a meter over the lock
+  screen), `switcher/` (§4), `lock/` and `session/` (from the power button or its key).
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime
@@ -900,8 +901,8 @@ rather than straight to `wpctl` so that the OSD sees the change; locking is expo
 unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
-out of it: panels, launcher, toasts, session menu), `astral-border` (the frame's exclusive
-zones), `astral-osd` (its own window so it can show above the lock screen) and
+out of it: panels, launcher, toasts, session menu, sliders), `astral-border` (the frame's exclusive
+zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
 `astral-switcher`, which is what the `layer_rules` in `profile.json` match on. Layer blur is
 still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
