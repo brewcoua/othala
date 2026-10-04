@@ -639,42 +639,61 @@ it to the emitter table above and to `docs/10-themes.md`.
 
 ## 4. The switcher
 
-The switcher is a Quickshell module inside the shell, not a CLI chore. It is the primary way a
-theme changes, and the seamlessness of that switch is the point of the project.
+The switcher is the shell's launcher, not a CLI chore. It is the primary way a theme changes,
+and the seamlessness of that switch is the point of the project.
 
 ### 4.1 Surfaces
 
-A single overlay with four tabs:
+Commands in the launcher, typed after `>`. `>` alone lists them, and the rest of the line
+filters what a command offers:
 
-- **Themes**: a card grid. Each card carries the theme's wallpaper thumbnail, its name, the
-  scheme it resolves to and a row of swatches. Themes the engine could not resolve are listed
-  underneath with the reason it gave, rather than quietly dropped.
-- **Wallpapers**: a grid over every wallpaper installed on this machine, independent of themes.
-  Picking one is `othala theme wallpaper`: the active theme stays active, and one chip puts its
-  own wallpaper back.
-- **Schemes**: a swatch list. A theme names its own scheme in the repository, so choosing one
-  here is an override — it writes `scheme` into `[overrides]` and pins every theme to it until
-  it is dropped again. The pane says so, because a setting that silently outlives the theme it
-  was chosen for is the kind of thing one spends an evening hunting.
-- **Tweaks**: radius, gap, border width, blur, opacity, density, font size, and the
-  "match colours to wallpaper" toggle. Each writes an `[overrides…]` key in
+- **`>theme`**: a row per theme with its wallpaper thumbnail, its name, the scheme it resolves
+  to and a row of swatches. Themes the engine could not resolve are listed after them with the
+  reason it gave, rather than quietly dropped.
+- **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes.
+  Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts
+  its own wallpaper back.
+- **`>scheme`**: a swatch list. A theme names its own scheme in the repository, so choosing one
+  here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until
+  it is dropped again. A first row says so and drops it, because a setting that silently
+  outlives the theme it was chosen for is the kind of thing one spends an evening hunting.
+- **`>tweak`**: radius, gap, border width, blur, opacity, density, font size, and the
+  "match colours to wallpaper" toggle, a row per value. Each writes an `[overrides…]` key in
   `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
+- **`>index`** rebuilds the catalogue (§4.6). The launcher also carries `>calc` (qalc, Enter
+  copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and
+  `>shutdown`.
 
-Bound to `SUPER + o`, and reachable from the bar's `theme` module.
+Bound to `SUPER + o`, which opens the launcher on `>theme `, and reachable from the bar's `theme`
+module and the control centre's Themes row.
 
 ### 4.2 Interaction
 
-Hovering a theme card assigns its resolved catalogue entry to `Theme.preview`, and every colour,
-radius, gap and font in the shell is a binding over the preview when there is one and the
-applied state otherwise — so the whole shell repaints under the cursor, having written nothing
-and spawned nothing. Hovering a scheme previews the colour swap alone, and a theme that derives
-its colours from its wallpaper gets no scheme preview rather than a wrong one: what a scheme
-means for a theme is the engine's decision, not the shell's.
+The selected row, under the keyboard or the pointer, assigns its resolved catalogue entry to
+`Theme.preview`, and every colour, radius, gap and font in the shell is a binding over the
+preview when there is one and the applied state otherwise. So the whole shell repaints as the
+selection moves, having written nothing. A selected scheme previews the
+colour swap alone, and a theme that derives its colours from its wallpaper gets no scheme
+preview rather than a wrong one: what a scheme means for a theme is the engine's decision, not
+the shell's.
 
-Clicking commits, and the preview deliberately outlives the click: an apply takes a moment, and
-falling back to the old theme for the length of it is the flicker the switcher exists to avoid.
-Moving the pointer away clears it, by which time `theme.json` has caught up. `Esc` closes and
-clears the preview, which is the same thing as reverting.
+Hyprland follows a theme preview too, without a reload: the shell pipes the previewed state to
+`othala emit hypr --stdout --stdin` and runs the result with `hyprctl eval`, so window gaps,
+borders, rounding and opacity change with the selection. Dropping the preview evaluates the
+applied `generated/hypr-theme.lua` again.
+
+The wallpaper follows a preview as well, from `>theme` and from `>wallpaper`. hyprpaper is not
+asked: setting a wallpaper there takes the keyboard from the launcher, and decodes a full image
+per keypress. The shell draws the previewed picture on the bottom layer instead, above
+hyprpaper's and under every window, and fades it out once the preview is dropped or the apply
+has caught up. A `>wallpaper` preview keeps the applied colours; for a theme that matches its
+wallpaper, the new ones are matugen's to work out on apply.
+
+Enter or a click commits, and the launcher stays open for the next try. The preview outlives
+the apply: an apply takes a moment, and falling back to the old theme for the length of it is
+the flicker the switcher exists to avoid. It follows the selection again once the CLI exits,
+by which time `theme.json` has caught up. `Esc` closes and clears the preview, which is the
+same thing as reverting.
 
 ### 4.3 Apply path
 
@@ -701,7 +720,7 @@ session, and they must survive swapping the shell backend for one that is not QM
 One command runs at a time. A click that lands mid-apply replaces whatever was queued rather
 than interrupting the run, because an apply is half a dozen emitters and a reload hook each,
 and killing it halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit
-surfaces the CLI's last `error:` line in the switcher's footer.
+surfaces the CLI's last `error:` line above the launcher's field.
 
 ### 4.4 Thumbnails
 
@@ -738,14 +757,14 @@ a subprocess.
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
                     "themes": ["nocturne"], "attribution": "…" } ],
   "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
-  "overrides":  { /* the [overrides] sections of local.toml, for the Tweaks pane */ }
+  "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
 ```
 
 A theme that does not resolve is listed in `broken` rather than aborting the build: one unusable
 theme must not cost the switcher the other three. The catalogue is derived data, so every apply
 rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
-`local.toml`, or the installed wallpapers — is newer, and the switcher offers a manual rebuild.
+`local.toml`, or the installed wallpapers — is newer, and `>index` rebuilds it by hand.
 A shell that finds no catalogue at all builds one, once.
 
 ## 5. Assets
@@ -773,7 +792,7 @@ the two is right is a person's job.
 
 The manifest covers the whole collection — all 23 files, every one a wallhaven id, which is why
 it is keyed that way. `themes` is the reverse index: the themes that name this wallpaper, empty
-for one that is only ever picked from the switcher's Wallpapers tab. The checksums were computed
+for one that is only ever picked with `>wallpaper`. The checksums were computed
 from the local files rather than taken from the remote, which is also how a new entry is added:
 drop the file in, hash it, record the URL it came from.
 
@@ -885,9 +904,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   there; and the week's weather. Opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
-  `launcher/`, `notifications/` (toasts and the centre), `osd/` (volume, microphone and
+  `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts and the centre), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
   brightness sliders on hover of the right edge and after a change, and a meter over the lock
-  screen), `switcher/` (§4), `lock/` and `session/` (from the power button or its key).
+  screen), `lock/` and `session/` (from the power button or its key).
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime
@@ -901,8 +920,8 @@ opaque can never become translucent afterwards and the theme has not been read w
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
-with targets `launcher`, `notifications`, `dashboard`, `utilities`, `switcher`, `session`, `lock`, `audio` and
-`brightness`.
+with targets `launcher`, `notifications`, `dashboard`, `utilities`, `session`, `lock`, `audio` and
+`brightness`. `launcher themes` is the switcher's key: it opens the launcher on `>theme `.
 `qs ipc -c astral show` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
 unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
@@ -910,7 +929,7 @@ unlocking deliberately is not, since the only way out of the lock screen is the 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
 out of it: panels, launcher, toasts, session menu, sliders), `astral-border` (the frame's exclusive
 zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
-`astral-switcher`, which is what the `layer_rules` in `profile.json` match on. Layer blur is
+`astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what the `layer_rules` in `profile.json` match on. Layer blur is
 still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
@@ -972,7 +991,7 @@ never lives in it (§2).
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the switcher's catalogue (§4.6). |
 | `othala theme check` | Themes, schemes and the wallpaper manifest agree (§12.2). |
-| `othala emit <app> [--stdout]` | Render one emitter against the active theme (§3.5). |
+| `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the active theme (§3.5), or with `--stdin` against a theme state read from stdin, which is how the shell previews Hyprland (§4.2). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`. Copied, never linked. §2.4. |
@@ -1211,7 +1230,7 @@ theme     = "nocturne"        # the theme to apply when none is active yet
 [overrides]                  # merged over the active theme (§3.4)
 scheme = "daybreak-light"
 
-[overrides.shape]            # switcher Tweaks land here
+[overrides.shape]            # >tweak lands here
 radius = 4
 blur   = false
 

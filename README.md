@@ -7,9 +7,9 @@ desktop whose entire theme changes at runtime from inside the shell.
 
 **Status: the roadmap is done, and so is bootstrap.** The CLI, the linker, the shell
 environment, the theme engine, the Quickshell desktop, the switcher, the theme library, the second
-shell backend and the documentation are all in place: `SUPER + o` opens a gallery over four
-complete themes and the whole wallpaper collection, hovering one repaints the shell under the
-cursor, and clicking it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
+shell backend and the documentation are all in place: `SUPER + o` opens the launcher on four
+complete themes and the whole wallpaper collection, selecting one repaints the shell under the
+cursor, and applying it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
 GTK, Qt and LibreWolf follow the same click, so application windows match the desktop around
 them. One `curl … | sh` and `othala bootstrap` take a fresh Arch install to all of it. The CLI
 is a single Rust binary (`cli/`) that updates itself. [`SPECS.md`](SPECS.md) is the
@@ -82,11 +82,12 @@ does not match, and it is the only command here that touches the network.
 screen whose widest side is the bar, with everything else sliding out of it: a dashboard
 (calendar, media, system load) under the clock, a control centre (Wi-Fi, Bluetooth, audio
 devices, displays, power profile, do not disturb, night light), the launcher, notifications and
-the session menu. Volume and brightness OSD, theme switcher and lock screen complete it, all of
+the session menu. The launcher's `>` commands are the theme switcher. Volume and brightness OSD
+and lock screen complete it, all of
 them reading the same `theme.json` as everything else, live, so a theme switch repaints the shell
 without restarting it. The switcher resolves nothing itself: the CLI
 writes a catalogue of every resolved theme to `~/.local/state/othala/themes.json`, which is what
-makes hovering a card a repaint rather than a subprocess, and clicking one runs the same
+makes selecting a theme a repaint rather than a subprocess, and applying one runs the same
 `othala theme use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
 the old one, links the new one and rewrites the single generated file that tells Hyprland which
 shell is running — nothing in `stow/hypr/`, `themes/` or `emit/` changes. Hyprland drives it over
