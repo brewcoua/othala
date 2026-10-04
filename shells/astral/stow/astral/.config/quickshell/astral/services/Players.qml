@@ -45,14 +45,6 @@ Singleton {
             root.active.positionChanged();
     }
 
-    function label(): string {
-        if (!root.has)
-            return "";
-        if (root.artist.length > 0 && root.title.length > 0)
-            return root.artist + " — " + root.title;
-        return root.title.length > 0 ? root.title : root.active.identity;
-    }
-
     function playPause(): void {
         if (root.has && root.active.canTogglePlaying)
             root.active.togglePlaying();

@@ -116,7 +116,7 @@ Flickable {
                         anchors.rightMargin: Theme.padding.larger
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.c.on_surface
-                        font.family: Theme.fontUi
+                        font.family: Theme.fontMono
                         font.pixelSize: Theme.fontSize
                         focus: parent.visible
                         onAccepted: {

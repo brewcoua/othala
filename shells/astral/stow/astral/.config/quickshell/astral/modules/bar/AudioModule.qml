@@ -11,8 +11,6 @@ import qs.components
 BarPill {
     id: root
 
-    readonly property int percent: Math.round(Audio.volume * 100)
-
     visible: Audio.ready
 
     onClicked: Audio.toggleMute()
@@ -21,12 +19,6 @@ BarPill {
 
     Glyph {
         text: Icons.volume(Audio.volume, Audio.muted)
-        color: Audio.muted ? Theme.c.on_surface_dim : Theme.c.on_surface
-    }
-
-    StyledText {
-        visible: !Theme.vertical
-        text: Audio.muted ? "muted" : (root.percent + "%")
         color: Audio.muted ? Theme.c.on_surface_dim : Theme.c.on_surface
     }
 

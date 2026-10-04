@@ -56,21 +56,14 @@ Singleton {
     readonly property bool blur: ready ? root.d.shape.blur : false
     readonly property real alpha: ready ? root.d.shape.opacity : 1
 
-    // Fonts. The fallbacks are generic families, not a choice of typeface:
-    // naming a real font here would be the tracked-config rule breaking.
-    readonly property string fontUi: ready ? root.d.fonts.ui : "sans-serif"
+    // Fonts. The shell draws all its text in the theme's monospace family.
+    // The fallback is a generic family, not a choice of typeface: naming a
+    // real font here would be the tracked-config rule breaking.
     readonly property string fontMono: ready ? root.d.fonts.mono : "monospace"
     readonly property int fontSize: ready ? root.d.fonts.size : 12
 
-    // Layout.
-    readonly property string barEdge: ready ? root.d.layout.bar : "top"
-
-    // Any of the four edges. A vertical bar is a different layout, not a
-    // rotated one: modules stack, and the long labels (window title, media,
-    // volume and battery figures) give way to their icons.
-    readonly property bool barSupported: ["top", "bottom", "left", "right"].includes(root.barEdge)
-    readonly property string barAnchor: root.barSupported ? root.barEdge : "top"
-    readonly property bool vertical: root.barAnchor === "left" || root.barAnchor === "right"
+    // Layout. The bar is always the left edge, so `layout.bar` is for other
+    // backends only.
     readonly property string density: ready ? root.d.layout.density : "comfortable"
     readonly property bool compact: root.density === "compact"
     readonly property var barModules: ready ? root.d.layout.bar_modules : ["workspaces", "clock"]
@@ -82,11 +75,11 @@ Singleton {
     readonly property int iconSize: Math.round(root.fontSize * 1.35)
 
     // The frame around the screen (modules/drawers): this thick on every
-    // side but the bar's, where it is the bar.
+    // side but the left, where it is the bar.
     readonly property int frame: Math.max(2, root.gap)
 
     function edge(side: string): int {
-        return side === root.barAnchor ? root.barSize : root.frame;
+        return side === "left" ? root.barSize : root.frame;
     }
 
     // Scales for the redesigned surfaces. The steps keep caelestia's
@@ -132,7 +125,8 @@ Singleton {
                 "large": 600,
                 "extraLarge": 1000,
                 "expressiveFast": 350,
-                "expressiveDefault": 500
+                "expressiveDefault": 500,
+                "expressiveSlow": 650
             },
             "curves": {
                 "emphasized": [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1],
@@ -143,6 +137,7 @@ Singleton {
                 "standardDecel": [0, 0, 0, 1, 1, 1],
                 "expressiveFastSpatial": [0.42, 1.67, 0.21, 0.9, 1, 1],
                 "expressiveDefaultSpatial": [0.38, 1.21, 0.22, 1, 1, 1],
+                "expressiveSlowSpatial": [0.39, 1.29, 0.35, 0.98, 1, 1],
                 "expressiveEffects": [0.34, 0.8, 0.34, 1, 1, 1]
             }
         })

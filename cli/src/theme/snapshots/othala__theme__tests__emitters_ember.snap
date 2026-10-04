@@ -238,7 +238,7 @@ theme[upload_end]="#e8768f"
 # written: 2026-01-01T00:00:00Z
 
 [main]
-font=MesloLGS Nerd Font Mono:size=12
+font=JetBrainsMono Nerd Font Mono:size=12
 pad=4x4
 
 [colors]

@@ -14,11 +14,11 @@
     "bar": "top",
     "density": "comfortable",
     "dock": false,
-    "bar_modules": ["workspaces", "window", "spacer", "tray", "notifications", "status", "clock", "power"]
+    "bar_modules": ["workspaces", "spacer", "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
-    "mono": "MesloLGS Nerd Font Mono",
+    "mono": "JetBrainsMono Nerd Font Mono",
     "size": 13
   }
 }

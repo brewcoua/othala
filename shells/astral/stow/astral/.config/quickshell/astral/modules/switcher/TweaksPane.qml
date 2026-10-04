@@ -153,30 +153,6 @@ Flickable {
 
         TweakRow {
             width: rows.width
-            label: "Bar edge"
-            key: "layout.bar"
-            options: [
-                {
-                    text: "Top",
-                    value: "top"
-                },
-                {
-                    text: "Bottom",
-                    value: "bottom"
-                },
-                {
-                    text: "Left",
-                    value: "left"
-                },
-                {
-                    text: "Right",
-                    value: "right"
-                }
-            ]
-        }
-
-        TweakRow {
-            width: rows.width
             label: "Density"
             key: "layout.density"
             options: [

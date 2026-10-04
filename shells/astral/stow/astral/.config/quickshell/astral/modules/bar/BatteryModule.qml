@@ -28,18 +28,4 @@ BarPill {
         text: Battery.charging ? Icons.charging : Icons.battery(root.percent)
         color: root.tone
     }
-
-    StyledText {
-        visible: !Theme.vertical
-        text: root.percent + "%"
-        color: root.tone
-    }
-
-    StyledText {
-        id: remaining
-
-        visible: !Theme.vertical && remaining.text.length > 0
-        text: Battery.timeText()
-        color: Theme.c.on_surface_dim
-    }
 }

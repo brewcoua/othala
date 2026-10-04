@@ -9,9 +9,9 @@
     "package": "inter-font",
     "used_for": "ui"
   },
-  "MesloLGS Nerd Font Mono": {
+  "JetBrainsMono Nerd Font Mono": {
     "source": "pacman",
-    "package": "ttf-meslo-nerd",
+    "package": "ttf-jetbrains-mono-nerd",
     "used_for": "mono"
   }
 }

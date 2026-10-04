@@ -89,11 +89,12 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime,
-through a `FileView` with `watchChanges`, so a theme switch needs no QML reload. `services/Theme`
-is the only file that reads it, and nothing else in the shell names a colour, a radius or a
-font. The one font it names is the icon font, Material Symbols Rounded, which belongs to the
-shell rather than the theme — icons are its ligatures, so no other family could draw them —
-and ships in `packages/shell-astral.json`.
+through a `FileView` with `watchChanges`, so a theme switch needs no QML reload.
+`services/Theme` is the only file that reads it, and nothing else in the shell names a colour,
+a radius or a font. All of the shell's text is set in the theme's `fonts.mono`. The one font it
+names is the icon font, Material Symbols Rounded, which belongs to the shell rather than the
+theme — icons are its ligatures, so no other family could draw them — and ships in
+`packages/shell-astral.json`.
 Every window maps transparent and draws its own background: a surface that maps opaque can
 never become translucent afterwards, and the theme has not been read when the first window
 appears.

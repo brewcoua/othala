@@ -11,10 +11,9 @@ import Quickshell.Widgets
 import qs.services
 import qs.components
 
-Grid {
+Column {
     id: root
 
-    columns: Theme.vertical ? 1 : Math.max(1, root.items.length)
     spacing: Math.round(Theme.pad / 2)
 
     readonly property var items: {

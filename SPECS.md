@@ -393,26 +393,27 @@ Switching one is meant to read as a different rice, not a recolour.
     "opacity": 0.92
   },
   "layout": {
-    "bar": "top",                   // top | bottom | left | right
+    "bar": "top",                   // top | bottom | left | right; astral is always left
     "density": "comfortable",       // compact | comfortable
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
-    "bar_modules": ["workspaces", "window", "spacer",
+    "bar_modules": ["workspaces", "spacer",
                     "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
-    "mono": "MesloLGS Nerd Font Mono",
+    "mono": "JetBrainsMono Nerd Font Mono",
     "size": 13
   }
 }
 ```
 
 `bar_modules` is a flat list, read left to right on a horizontal bar and top to bottom on a
-vertical one (`bar` is `left` or `right`), where labels give way to icons. The entry `spacer`
+vertical one. astral ignores `bar` and always draws a vertical bar on the left, where labels
+give way to icons; `bar` is for the other backends. The entry `spacer`
 expands to fill the space left over, which is how one list produces a left group, a centre
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
-The other names are `workspaces`, `window`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
+The other names are `workspaces`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
 active theme, and the way into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
 the control centre) and `power` (the session menu). A backend warns on a
 name it does not implement and carries on, so a theme is never unusable because a bar module is
@@ -653,7 +654,7 @@ A single overlay with four tabs:
   here is an override — it writes `scheme` into `[overrides]` and pins every theme to it until
   it is dropped again. The pane says so, because a setting that silently outlives the theme it
   was chosen for is the kind of thing one spends an evening hunting.
-- **Tweaks**: radius, gap, border width, blur, opacity, bar edge, density, font size, and the
+- **Tweaks**: radius, gap, border width, blur, opacity, density, font size, and the
   "match colours to wallpaper" toggle. Each writes an `[overrides…]` key in
   `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
 
