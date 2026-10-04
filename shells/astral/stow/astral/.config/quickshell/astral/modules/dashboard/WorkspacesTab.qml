@@ -20,7 +20,8 @@ Grid {
     // The workspace under a window being dragged, or -1.
     property int dropTarget: -1
 
-    readonly property real tileWidth: Math.round(Theme.fontSize * 17)
+    // At least this wide, and as wide as three fit across the panel.
+    readonly property real tileWidth: Math.max(Math.round(Theme.fontSize * 17), Math.floor((root.width - 2 * root.spacing) / 3))
     readonly property var slots: {
         let last = 6;
         for (const workspace of Hypr.workspaces.values)

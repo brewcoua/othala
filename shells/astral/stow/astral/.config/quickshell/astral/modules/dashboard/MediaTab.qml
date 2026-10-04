@@ -110,6 +110,16 @@ RowLayout {
         }
     }
 
+    // From caelestia's assets. Its native pace is a 300 BPM track.
+    component Bongocat: AnimatedImage {
+        height: Math.round(width * 126 / 200)
+        source: Qt.resolvedUrl("../../assets/bongocat.gif")
+        playing: Players.playing
+        speed: Cava.bpm / 300
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+    }
+
     // One player: its application's icon, whether it plays, and buttons to
     // bring up its window or quit it. Choosing it makes it the one shown.
     component PlayerRow: Rectangle {
@@ -243,6 +253,15 @@ RowLayout {
         Layout.fillHeight: true
         implicitWidth: Math.round(Theme.fontSize * 26)
         implicitHeight: main.implicitHeight + 2 * Theme.padding.large
+
+        // In the corner beside the cover, out of the way of the lyrics.
+        Bongocat {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: Theme.padding.normal
+            visible: Lyrics.lines.length > 0
+            width: Math.round(Theme.fontSize * 4)
+        }
 
         ColumnLayout {
             id: main
@@ -459,6 +478,7 @@ RowLayout {
     }
 
     Card {
+        Layout.fillWidth: true
         Layout.fillHeight: true
         implicitWidth: Math.round(Theme.fontSize * 24)
 
@@ -480,12 +500,11 @@ RowLayout {
             }
 
             // The lyrics, the current line held in the middle. Without any,
-            // bongocat takes the space; with them, it keeps to the corner.
+            // bongocat takes the space; with them, it sits by the cover.
             Item {
                 id: stage
 
-                readonly property bool corner: Lyrics.lines.length > 0
-                readonly property real small: Math.round(Theme.fontSize * 5)
+                readonly property bool sung: Lyrics.lines.length > 0
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -512,7 +531,6 @@ RowLayout {
                     readonly property int shown: !Lyrics.synced ? -1 : (lyrics.moving ? lyrics.middle : (lyrics.held >= 0 ? lyrics.held : Lyrics.current))
 
                     anchors.fill: parent
-                    anchors.bottomMargin: stage.corner ? cat.height + Theme.spacing.small : 0
                     anchors.rightMargin: progress.visible ? progress.width + Theme.spacing.normal : 0
                     clip: true
                     spacing: Theme.spacing.small
@@ -714,31 +732,13 @@ RowLayout {
                     }
                 }
 
-                // From caelestia's assets. Its native pace is a 300 BPM track.
-                AnimatedImage {
+                Bongocat {
                     id: cat
 
-                    width: stage.corner ? stage.small : Math.min(stage.width, Math.round(Theme.fontSize * 16))
-                    height: Math.round(width * 126 / 200)
-                    x: stage.corner ? stage.width - width : (stage.width - width) / 2
-                    y: stage.corner ? stage.height - height : (stage.height - height - note.height - Theme.spacing.small) / 2
-                    source: Qt.resolvedUrl("../../assets/bongocat.gif")
-                    playing: Players.playing
-                    speed: Cava.bpm / 300
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-
-                    Behavior on width {
-                        Anim {}
-                    }
-
-                    Behavior on x {
-                        Anim {}
-                    }
-
-                    Behavior on y {
-                        Anim {}
-                    }
+                    visible: !stage.sung
+                    width: Math.min(stage.width, Math.round(Theme.fontSize * 16))
+                    x: (stage.width - width) / 2
+                    y: (stage.height - height - note.height - Theme.spacing.small) / 2
                 }
 
                 StyledText {
@@ -747,7 +747,7 @@ RowLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: cat.bottom
                     anchors.topMargin: Theme.spacing.small
-                    visible: !stage.corner
+                    visible: !stage.sung
                     text: Lyrics.loading ? "Looking for lyrics" : "No lyrics"
                     color: Theme.c.on_surface_dim
                 }
