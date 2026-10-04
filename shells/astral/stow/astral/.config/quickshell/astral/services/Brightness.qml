@@ -91,7 +91,7 @@ Singleton {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                root.displays = [...this.text.matchAll(/^Display (\d+)/gm)].map(m => m[1]);
+                root.displays = (this.text.match(/^Display \d+/gm) ?? []).map(m => m.split(" ")[1]);
                 if (root.displays.length > 0)
                     read.running = true;
             }
