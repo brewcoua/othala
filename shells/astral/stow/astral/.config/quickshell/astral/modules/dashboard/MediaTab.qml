@@ -460,25 +460,53 @@ RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
+                // Synced lyrics can be dragged or scrolled: the line in the
+                // middle lights up as it passes, and the player seeks to it
+                // once, when the list comes to rest. The list then holds that
+                // line a moment, until the player reports the new position.
                 ListView {
                     id: lyrics
+
+                    property int held: -1
+                    readonly property int middle: {
+                        const y = lyrics.contentY + lyrics.height / 2;
+                        const at = lyrics.indexAt(lyrics.width / 2, y);
+                        return at >= 0 ? at : lyrics.indexAt(lyrics.width / 2, y + lyrics.spacing);
+                    }
+                    readonly property int shown: !Lyrics.synced ? -1 : (lyrics.moving ? lyrics.middle : (lyrics.held >= 0 ? lyrics.held : Lyrics.current))
 
                     anchors.fill: parent
                     anchors.bottomMargin: stage.corner ? cat.height + Theme.spacing.small : 0
                     clip: true
                     spacing: Theme.spacing.small
                     model: Lyrics.lines
-                    currentIndex: Lyrics.current
+                    currentIndex: lyrics.held >= 0 ? lyrics.held : Lyrics.current
                     highlightRangeMode: ListView.ApplyRange
                     preferredHighlightBegin: height / 2 - Theme.fontSize
                     preferredHighlightEnd: height / 2 + Theme.fontSize
                     highlightMoveDuration: Theme.anim.durations.normal
 
+                    onMovementStarted: settle.stop()
+                    onMovementEnded: {
+                        if (!Lyrics.synced || lyrics.middle < 0)
+                            return;
+                        lyrics.held = lyrics.middle;
+                        Players.seek(Lyrics.lines[lyrics.held].time);
+                        settle.restart();
+                    }
+
+                    Timer {
+                        id: settle
+
+                        interval: 1000
+                        onTriggered: lyrics.held = -1
+                    }
+
                     delegate: StyledText {
                         required property var modelData
                         required property int index
 
-                        readonly property bool current: index === Lyrics.current
+                        readonly property bool current: index === lyrics.shown
 
                         width: lyrics.width
                         text: modelData.text || "♪"
