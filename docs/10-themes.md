@@ -70,7 +70,7 @@ icons; `bar` is for the other backends. `spacer` expands to fill what is left ov
 which is how one list produces a left, centre and right group without a second schema; a bar
 with no spacer is simply left-aligned. `activeWindow` fills what is left over too, with its
 title centred in it. The module names are `logo` (the way into the launcher), `workspaces`
-(with a symbol per window), `activeWindow`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
+(with a symbol per window), `activeWindow`, `mpris` (a note that opens a small player on hover), `tray`, `audio`, `battery`, `theme` (the
 active theme, and the way into the switcher), `notifications`, `clock`, `status` (network,
 Bluetooth, volume and battery icons, each opening its own popout beside the bar on hover) and
 `power` (the session menu). A backend warns about a name it does not implement and carries on.
