@@ -10,7 +10,8 @@
 //   run (Enter), complete (Enter fills the field with it instead of running),
 //   keep (the launcher stays open after run), preview (a resolved theme for
 //   Theme.preview while the row is selected), palette (a wallpaper's main
-//   colours, as `#rrggbb`).
+//   colours, as `#rrggbb`), fits (a wallpaper among the closest to the
+//   scheme, badged).
 //
 // As in the switcher before it, the shell resolves nothing (SPECS.md §4.3):
 // rows come from the catalogue in services/Themes.qml and every apply is a
@@ -231,8 +232,46 @@ Item {
         });
     }
 
+    // Wallpapers badged as close to the scheme.
+    readonly property int fitting: 6
+
+    // How far a wallpaper sits from the applied scheme, 0 to 1. Mostly hue:
+    // each colourful swatch's distance round the wheel to the primary or
+    // secondary colour (the tertiary is a counterpoint, and pulls in greens),
+    // the biggest swatches counting most, a grey one counting as half a miss
+    // so a speck of the right red does not carry a grey picture; one with no
+    // colour at all misses entirely. The rest is lightness, the biggest
+    // swatch against the ground, so a pale picture loses under a dark scheme.
+    // The applied scheme, not the previewed one, so the order holds while
+    // browsing.
+    function fit(colors: var): real {
+        const accents = ["primary", "secondary"].map(r => Qt.color(Theme.data.colors[r]).hslHue * 360);
+        const chroma = c => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+        let miss = 0, weights = 0, colourful = false;
+        colors.forEach((hex, i) => {
+            const c = Qt.color(hex);
+            let d = 0.5;
+            if (chroma(c) >= 0.12) {
+                colourful = true;
+                const hue = c.hslHue * 360;
+                d = Math.min(...accents.map(a => Math.min(Math.abs(hue - a), 360 - Math.abs(hue - a)))) / 180;
+            }
+            miss += d / (i + 1);
+            weights += 1 / (i + 1);
+        });
+        const hue = colourful ? miss / weights : 1;
+        const light = Math.abs(Qt.color(colors[0]).hslLightness - Qt.color(Theme.data.colors.base).hslLightness);
+        return 0.75 * hue + 0.25 * light;
+    }
+
     function wallpaperRows(): var {
         const current = Theme.data !== null ? Theme.data.wallpaper : null;
+        // The closest `fitting`, by id; nothing to rank against without a
+        // theme applied.
+        const fits = Theme.data === null ? [] : Themes.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => ({
+                    "id": w.id,
+                    "score": root.fit(w.colors)
+                })).sort((a, b) => a.score - b.score).slice(0, root.fitting).map(f => f.id);
         const rows = [];
         if (current !== null && current.override && root.needle === "")
             rows.push({
@@ -243,13 +282,19 @@ Item {
                 "run": () => Themes.use(Theme.data.theme)
             });
         // Searched by id, by the source's tags and by the colour names the
-        // CLI worked out: `>wallpaper orange sunset`.
-        for (const w of Themes.wallpapers) {
+        // CLI worked out: `>wallpaper orange sunset`. Unfiltered, the
+        // closest fits lead, the closest first.
+        const order = root.needle === "" ? Themes.wallpapers.slice().sort((a, b) => {
+            const fa = fits.indexOf(a.id), fb = fits.indexOf(b.id);
+            return (fa < 0 ? fits.length : fa) - (fb < 0 ? fits.length : fb);
+        }) : Themes.wallpapers;
+        for (const w of order) {
             if (root.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" ")))
                 rows.push({
                     "image": w.thumb || w.path,
                     "title": w.id,
                     "palette": w.colors ?? [],
+                    "fits": fits.includes(w.id),
                     "current": current !== null && current.id === w.id,
                     "keep": true,
                     "preview": root.wallpaperPreview(w),
