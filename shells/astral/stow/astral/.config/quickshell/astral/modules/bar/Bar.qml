@@ -39,13 +39,17 @@ Item {
 
                 readonly property bool spacer: slot.modelData === "spacer"
 
-                Layout.fillHeight: slot.spacer
+                Layout.fillHeight: slot.spacer || slot.modelData === "activeWindow"
                 Layout.alignment: Qt.AlignCenter
 
                 sourceComponent: {
                     switch (slot.modelData) {
+                    case "logo":
+                        return logo;
                     case "workspaces":
                         return workspaces;
+                    case "activeWindow":
+                        return activeWindow;
                     case "mpris":
                         return media;
                     case "tray":
@@ -76,9 +80,21 @@ Item {
     }
 
     Component {
+        id: logo
+
+        Logo {}
+    }
+
+    Component {
         id: workspaces
 
         Workspaces {}
+    }
+
+    Component {
+        id: activeWindow
+
+        ActiveWindow {}
     }
 
     Component {

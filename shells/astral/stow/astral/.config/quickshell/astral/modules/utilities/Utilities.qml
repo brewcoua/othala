@@ -1,6 +1,6 @@
 // The control centre: sliders and quick toggles up front, and a page each
 // for networks, Bluetooth, audio devices and displays. Hangs from the
-// frame's right edge (Drawers.qml); the bar's status pill opens it.
+// frame's right edge (Drawers.qml), and opens on hover of its lower part.
 
 import QtQuick
 import QtQuick.Layouts

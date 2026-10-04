@@ -57,7 +57,7 @@ commits — the switcher's Tweaks pane writes the same keys.
     "bar": "top",                   // top | bottom | left | right; astral is always left
     "density": "comfortable",       // compact | comfortable
     "dock": false,
-    "bar_modules": ["workspaces", "spacer",
+    "bar_modules": ["logo", "workspaces", "activeWindow",
                     "tray", "notifications", "status", "clock", "power"]
   },
   "fonts":  { "ui": "Rubik", "mono": "JetBrainsMono Nerd Font Mono", "size": 13 }
@@ -68,10 +68,12 @@ commits — the switcher's Tweaks pane writes the same keys.
 `right`. astral ignores `bar` and always draws its bar on the left, where labels give way to
 icons; `bar` is for the other backends. `spacer` expands to fill what is left over,
 which is how one list produces a left, centre and right group without a second schema; a bar
-with no spacer is simply left-aligned. The module names are `workspaces`, `mpris`,
-`tray`, `audio`, `battery`, `theme` (the active theme, and the way into the switcher),
-`notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
-the control centre) and `power` (the session menu). A backend warns about a name it does not implement and carries on.
+with no spacer is simply left-aligned. `activeWindow` fills what is left over too, with its
+title centred in it. The module names are `logo` (the way into the launcher), `workspaces`
+(with a symbol per window), `activeWindow`, `mpris`, `tray`, `audio`, `battery`, `theme` (the
+active theme, and the way into the switcher), `notifications`, `clock`, `status` (network,
+Bluetooth, volume and battery icons, each opening its own popout beside the bar on hover) and
+`power` (the session menu). A backend warns about a name it does not implement and carries on.
 
 `shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
 border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
