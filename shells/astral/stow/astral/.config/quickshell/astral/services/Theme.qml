@@ -73,7 +73,7 @@ Singleton {
     // so density and font size move the whole layout together.
     readonly property int pad: root.compact ? 4 : 8
     readonly property int barSize: Math.round(root.fontSize * (root.compact ? 2.1 : 2.6)) + 2 * root.pad
-    readonly property int iconSize: Math.round(root.fontSize * 1.35)
+    readonly property int iconSize: Math.round(root.fontSize * (root.compact ? 1.35 : 1.65))
 
     // The frame around the screen (modules/drawers): this thick on every
     // side but the left, where it is the bar.
