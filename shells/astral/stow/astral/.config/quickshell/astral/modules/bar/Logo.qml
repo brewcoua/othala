@@ -14,7 +14,7 @@ BarPill {
 
     StyledText {
         text: ""
-        font.pixelSize: Theme.iconSize
+        font.pixelSize: Math.round(Theme.iconSize * 1.6)
         color: Ui.launcher ? Theme.c.on_primary : Theme.c.tertiary
     }
 }
