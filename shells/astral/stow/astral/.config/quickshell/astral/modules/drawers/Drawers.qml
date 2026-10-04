@@ -333,12 +333,14 @@ Variants {
                 interval: 200
             }
 
+            // Only the monitor showing the popout may close it: on every other
+            // one the pointer is never inside.
             Timer {
                 id: popoutGrace
 
                 interval: 200
                 onTriggered: {
-                    if (!win.popoutInside)
+                    if (win.popoutOpen && !win.popoutInside)
                         Ui.closePopout();
                 }
             }

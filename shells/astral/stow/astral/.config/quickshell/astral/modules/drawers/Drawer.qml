@@ -38,10 +38,6 @@ Item {
     visible: root.progress > 0
     clip: true
 
-    HoverHandler {
-        id: hover
-    }
-
     Item {
         id: body
 
@@ -49,5 +45,16 @@ Item {
         height: root.contentHeight
         x: root.edge === "left" ? root.width - root.contentWidth : 0
         y: root.edge === "top" ? root.height - root.contentHeight : 0
+    }
+
+    // Above the content, not on this item: hover goes to the topmost item
+    // that takes it, so a button inside would hide the pointer from a
+    // handler on its ancestor. Not blocking, so the buttons still see it.
+    Item {
+        anchors.fill: parent
+
+        HoverHandler {
+            id: hover
+        }
     }
 }
