@@ -299,7 +299,8 @@ is why it is keyed that way:
     "sha256": "<64 hex chars>",
     "bytes": 17729585,
     "themes": ["nocturne"],
-    "attribution": "wallhaven.cc/w/ml9g38"
+    "attribution": "wallhaven.cc/w/ml9g38",
+    "tags": ["shirayuki (artist)", "clouds", "scenery"]
   }
 }
 ```
@@ -319,9 +320,19 @@ is a person's job.
 `prune` deletes data that may exist nowhere else, so it lists every file and asks. With no
 terminal to ask, it refuses; `--yes` is how a script means it.
 
-To add a wallpaper: drop the file into `~/.local/share/othala/wallpapers/`, hash it with
-`sha256sum`, and record the URL it came from. `themes` is the reverse index — the themes naming
-this wallpaper — and is empty for one only ever picked from the switcher.
+```sh
+othala wallpaper add https://wallhaven.cc/w/d8vg3g   # download, record, install; brings wallhaven's tags
+othala wallpaper add https://example.com/dune.jpg    # any https image; the id is the file name, or --id
+othala wallpaper rm wallhaven-d8vg3g                  # from the manifest and the machine
+othala wallpaper tag                                  # wallhaven's tags for every wallhaven entry
+othala wallpaper list orange dark                     # search by id, tag and colour name
+```
+
+`add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
+wallpaper a theme names, and the one on screen. `themes` is the reverse index — the themes naming
+this wallpaper — and is empty for one only ever picked from the switcher. `tags` are wallhaven's.
+The colour names (`orange`, `dark`, …) are not stored: they are worked out from the thumbnail
+whenever the catalogue is built, for every wallpaper, wallhaven's or not.
 
 A wallpaper the manifest describes but the machine does not have is a warning: the theme still
 resolves and its colours still apply. The switcher is narrower, and lists only what is present,
@@ -331,5 +342,6 @@ because it must never offer something it cannot apply instantly.
 writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a typo that yields
 a valid config and an unreadable terminal. Fonts are installed as packages, not fetched.
 
-`othala assets fetch` is the one command in othala allowed to reach the network. Resolving a
-theme, applying one and opening the switcher all work offline, by construction.
+`othala assets fetch`, `othala wallpaper add` and `othala wallpaper tag` are the only commands
+in othala that reach the network. Resolving a theme, applying one and opening the switcher all
+work offline, by construction.

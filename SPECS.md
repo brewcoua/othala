@@ -651,7 +651,8 @@ filters what a command offers:
 - **`>theme`**: a row per theme with its wallpaper thumbnail, its name, the scheme it resolves
   to and a row of swatches. Themes the engine could not resolve are listed after them with the
   reason it gave, rather than quietly dropped.
-- **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes.
+- **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes,
+  searched by id, tag and colour name (§4.6), the selected one showing its main colours.
   Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts
   its own wallpaper back.
 - **`>scheme`**: a swatch list. A theme names its own scheme in the repository, so choosing one
@@ -756,7 +757,10 @@ a subprocess.
                      wallpaper.thumb — so an entry can be previewed unchanged */ ],
   "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
-                    "themes": ["nocturne"], "attribution": "…" } ],
+                    "themes": ["nocturne"], "attribution": "…",
+                    "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
+                    "colors": ["#2a4f8c", "#e9eef5"],       // the main colours of the thumbnail
+                    "color_names": ["blue", "white", "light"] } ],
   "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
@@ -767,6 +771,13 @@ theme must not cost the switcher the other three. The catalogue is derived data,
 rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
 `local.toml`, or the installed wallpapers — is newer, and `>index` rebuilds it by hand.
 A shell that finds no catalogue at all builds one, once.
+
+`colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel
+falls into one of twelve families — red, orange, yellow, green, teal, blue, purple, pink, brown,
+black, grey, white — by hue, or by lightness for a neutral one. A family covering at least 8% of
+the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly
+either. The average of each of the five biggest is a swatch. That is what `>wallpaper orange dark`
+searches, along with the id and the tags.
 
 ## 5. Assets
 
@@ -781,7 +792,8 @@ A shell that finds no catalogue at all builds one, once.
     "sha256": "<64 hex chars>",
     "bytes": 17729585,
     "themes": ["nocturne"],
-    "attribution": "wallhaven.cc/w/ml9g38"
+    "attribution": "wallhaven.cc/w/ml9g38",
+    "tags": ["shirayuki (artist)", "clouds", "scenery"]
   }
 }
 ```
@@ -793,9 +805,10 @@ the two is right is a person's job.
 
 The manifest covers the whole collection — all 23 files, every one a wallhaven id, which is why
 it is keyed that way. `themes` is the reverse index: the themes that name this wallpaper, empty
-for one that is only ever picked with `>wallpaper`. The checksums were computed
-from the local files rather than taken from the remote, which is also how a new entry is added:
-drop the file in, hash it, record the URL it came from.
+for one that is only ever picked with `>wallpaper`. `tags` are the source's own, wallhaven's,
+for searching the switcher; absent for an image from anywhere else. The checksums were computed
+from the local files rather than taken from the remote, which is also how `othala wallpaper add`
+records a new entry: download it, hash what arrived, record the URL it came from.
 
 A wallpaper the manifest describes but the machine does not have is a warning, not a failure.
 The theme still resolves and its colours still apply; only the image is missing. What the
@@ -832,6 +845,13 @@ that yields a valid config and an unreadable terminal.
 | `othala assets fetch [id…]` | Download what is missing, verify every checksum, report the fonts. Defaults to the whole manifest. Re-runnable; called by `othala bootstrap`. |
 | `othala assets verify [id…]` | Change nothing. Report what is missing, corrupt or unrenderable. Non-zero exit on problems. |
 | `othala assets prune [--yes]` | Delete local wallpapers no manifest entry describes, and thumbnails whose wallpaper is gone. |
+| `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
+| `othala wallpaper rm <id>…` | Remove from the manifest, the machine and the thumbnail cache, then rebuild the catalogue. Refuses a wallpaper a theme names, or the one on screen. |
+| `othala wallpaper tag [id…]` | Fetch wallhaven's tags into the manifest. Defaults to every wallhaven entry. |
+| `othala wallpaper list [word…] [--json]` | The wallpapers on this machine with their colour names and tags, only those matching every word: a word matches the start of one of the id's, the tags' or the colour names' words. |
+
+`add`, `rm` and `tag` change `assets/wallpapers.json`, which is tracked: commit it, or the next
+`othala repo pull` brings back the old one.
 
 A download lands in a `.part` file and is moved into place only once its checksum matches, so an
 interrupted fetch leaves nothing that looks installed. A local file that is present but does not
@@ -840,8 +860,9 @@ match is never silently replaced — `fetch` stops and says so.
 `prune` deletes data that may exist nowhere else, so it lists every file first and asks. With no
 terminal to ask it refuses rather than assuming; `--yes` is how a script means it.
 
-This is the one command allowed to reach the network. Everything else — resolving a theme,
-applying one, opening the switcher — works offline, by construction (§1, §4.5).
+`assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the
+network. Everything else — resolving a theme, applying one, opening the switcher — works
+offline, by construction (§1, §4.5).
 
 ## 6. Shell backends
 
@@ -994,6 +1015,7 @@ never lives in it (§2).
 | `othala theme check` | Themes, schemes and the wallpaper manifest agree (§12.2). |
 | `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the active theme (§3.5), or with `--stdin` against a theme state read from stdin, which is how the shell previews Hyprland (§4.2). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. §5.3. |
+| `othala wallpaper add <url>\|rm <id>…\|tag\|list [word…]` | Grow, shrink and search the wallpaper collection. §5.3. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`, `systemd-timesyncd.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |

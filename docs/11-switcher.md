@@ -15,7 +15,7 @@ Type `>` in the launcher to list them. The rest of the line filters what a comma
 | Command | Lists | Enter |
 |---|---|---|
 | `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
-| `>wallpaper` | a strip of every wallpaper installed on this machine, and "The theme's own" while one is overridden | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
+| `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), and "The theme's own" while one is overridden | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
 | `>scheme` | every scheme as swatches, and "Follow the theme" while one is pinned | `othala theme set scheme <name>`, or `othala theme unset scheme` |
 | `>tweak` | radius, gap, border width, blur, opacity, density, font size and "match colours to wallpaper", a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
 | `>index` | | `othala theme index` |
@@ -122,7 +122,10 @@ hover preview a binding rather than a subprocess.
                      wallpaper.thumb — so an entry can be previewed unchanged */ ],
   "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
-                    "themes": ["nocturne"], "attribution": "…" } ],
+                    "themes": ["nocturne"], "attribution": "…",
+                    "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
+                    "colors": ["#2a4f8c", "#e9eef5"],       // the main colours of the thumbnail
+                    "color_names": ["blue", "white", "light"] } ],
   "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
@@ -133,6 +136,13 @@ theme must not cost the switcher the other three. The catalogue is derived data,
 rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
 `local.toml` or the installed wallpapers — is newer. `>index` rebuilds it by hand, and
 a shell that finds no catalogue at all builds one, once.
+
+`colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel
+falls into one of twelve families — red, orange, yellow, green, teal, blue, purple, pink, brown,
+black, grey, white — by hue, or by lightness for a neutral one. A family covering at least 8% of
+the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly
+either. The average of each of the five biggest is a swatch. That is what `>wallpaper orange dark`
+searches, along with the id and the tags.
 
 ## Thumbnails
 
