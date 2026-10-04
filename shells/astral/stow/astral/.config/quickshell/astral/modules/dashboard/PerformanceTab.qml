@@ -1,18 +1,24 @@
-// How hard the machine is working: CPU and GPU with their temperatures and
-// last minute, memory, the root disk, the network, and the busiest
-// processes.
+// How hard the machine is working, after caelestia's three gauges: GPU, CPU
+// and memory with storage, each ring split into two arcs. Under them, the
+// network with the last minute of traffic, and the busiest processes.
+//
+// The gauges set the width. The two halves under them take what the gauges
+// give and hold a fixed height, so neither a long process name nor a burst
+// of traffic resizes the panel.
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import qs.services
 import qs.components
 
-GridLayout {
+ColumnLayout {
     id: root
 
-    columns: 3
-    rowSpacing: Theme.spacing.normal
-    columnSpacing: Theme.spacing.normal
+    readonly property real gauge: Math.round(Theme.fontSize * 12)
+    readonly property int rows: 5
+
+    spacing: Theme.spacing.normal
 
     // Bytes, short.
     function bytes(n: real): string {
@@ -22,288 +28,378 @@ GridLayout {
             n /= 1024;
             i++;
         }
-        return (i >= 3 ? n.toFixed(1) : Math.round(n)) + " " + units[i];
+        return (i >= 2 ? n.toFixed(1) : Math.round(n)) + " " + units[i];
     }
 
-    // A processor: its load as a ring, its name and temperature, and the
-    // last minute of load.
-    component Hero: Card {
-        id: hero
+    // One arc of a Gauge, clockwise from `from` degrees (0 is three o'clock).
+    component Arc: ShapePath {
+        id: arc
 
-        property string icon: ""
+        required property Item gauge
+        property real from: 0
+        property real sweep: 0
+
+        strokeWidth: arc.gauge.thickness
+        fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+
+        PathAngleArc {
+            centerX: arc.gauge.width / 2
+            centerY: arc.gauge.height / 2
+            radiusX: arc.gauge.radius
+            radiusY: arc.gauge.radius
+            startAngle: arc.from
+            sweepAngle: arc.sweep
+        }
+    }
+
+    // A process's name, CPU and memory, in fixed columns.
+    component ProcessRow: RowLayout {
         property string name: ""
-        property real value: 0
-        property real temp: 0
-        property var history: []
+        property string cpu: ""
+        property string memory: ""
+        property color colour: Theme.c.on_surface
 
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitWidth: Math.round(Theme.fontSize * 24)
-        implicitHeight: heroRow.implicitHeight + 2 * Theme.padding.large
+        Layout.preferredHeight: Theme.iconSize
+        spacing: Theme.spacing.small
 
-        RowLayout {
-            id: heroRow
+        StyledText {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: parent.name
+            color: parent.colour
+            elide: Text.ElideRight
+        }
 
+        StyledText {
+            Layout.preferredWidth: Theme.fontSize * 4
+            text: parent.cpu
+            color: parent.colour
+            horizontalAlignment: Text.AlignRight
+        }
+
+        StyledText {
+            Layout.preferredWidth: Theme.fontSize * 4
+            text: parent.memory
+            color: parent.colour
+            horizontalAlignment: Text.AlignRight
+        }
+    }
+
+    // A ring in two arcs: the long one, from the lower right round to the
+    // upper left, with its value in the middle; the short one across the top,
+    // with its value beside the gap.
+    component Gauge: Item {
+        id: gauge
+
+        property real value1: 0
+        property real value2: 0
+        property string label1: ""
+        property string label2: ""
+        property string sublabel1: ""
+        property string sublabel2: ""
+        property bool primary: false
+
+        readonly property real scale: gauge.primary ? 1.2 : 1
+        readonly property real thickness: Math.round(Theme.fontSize * 0.75 * gauge.scale)
+        readonly property real radius: (gauge.width - gauge.thickness) / 2
+        property real shown1: Math.max(0, Math.min(1, gauge.value1))
+        property real shown2: Math.max(0, Math.min(1, gauge.value2))
+
+        Behavior on shown1 {
+            Anim {}
+        }
+
+        Behavior on shown2 {
+            Anim {}
+        }
+
+        implicitWidth: Math.round(root.gauge * gauge.scale)
+        implicitHeight: implicitWidth
+
+        Shape {
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.larger
+            preferredRendererType: Shape.CurveRenderer
 
-            Ring {
-                id: ring
-
-                value: hero.value
-                temp: hero.temp
-
-                StyledText {
-                    anchors.centerIn: parent
-                    text: Math.round(hero.value * 100) + "%"
-                    font.pixelSize: Theme.fontSizes.larger
-                    font.bold: true
-                }
+            Arc {
+                gauge: gauge
+                from: 45
+                sweep: 175
+                strokeColor: Theme.layer(3)
             }
 
+            Arc {
+                gauge: gauge
+                from: 45
+                sweep: 175 * gauge.shown1
+                strokeColor: Theme.c.primary
+            }
+
+            Arc {
+                gauge: gauge
+                from: 230
+                sweep: 130
+                strokeColor: Theme.layer(3)
+            }
+
+            Arc {
+                gauge: gauge
+                from: 230
+                sweep: 130 * gauge.shown2
+                strokeColor: Theme.c.secondary
+            }
+        }
+
+        Column {
+            anchors.centerIn: parent
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: gauge.label1
+                font.pixelSize: Math.round(Theme.fontSizes.extraLarge * gauge.scale)
+                font.bold: true
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: gauge.sublabel1
+                font.pixelSize: Math.round(Theme.fontSizes.smaller * gauge.scale)
+                color: Theme.c.on_surface_dim
+            }
+        }
+
+        Column {
+            anchors.horizontalCenter: parent.right
+            anchors.horizontalCenterOffset: -gauge.thickness / 2
+            anchors.top: parent.verticalCenter
+            anchors.topMargin: gauge.thickness / 2 + Theme.spacing.small
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: gauge.label2
+                font.pixelSize: Math.round(Theme.fontSizes.smaller * gauge.scale)
+                font.bold: true
+            }
+
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: gauge.sublabel2
+                font.pixelSize: Math.round(Theme.fontSizes.small * gauge.scale)
+                color: Theme.c.on_surface_dim
+            }
+        }
+    }
+
+    RowLayout {
+        id: gauges
+
+        Layout.alignment: Qt.AlignHCenter
+        Layout.margins: Theme.padding.large
+        Layout.rightMargin: Theme.padding.large * 2.5
+        spacing: Theme.spacing.larger * 3
+
+        Gauge {
+            visible: SysStats.hasGpu
+            value1: SysStats.gpuTemp / 90
+            value2: SysStats.gpu
+            label1: Math.round(SysStats.gpuTemp) + "°C"
+            label2: Math.round(SysStats.gpu * 100) + "%"
+            sublabel1: "GPU temp"
+            sublabel2: "Usage"
+        }
+
+        Gauge {
+            primary: true
+            value1: SysStats.cpuTemp / 90
+            value2: SysStats.cpu
+            label1: Math.round(SysStats.cpuTemp) + "°C"
+            label2: Math.round(SysStats.cpu * 100) + "%"
+            sublabel1: "CPU temp"
+            sublabel2: "Usage"
+        }
+
+        Gauge {
+            value1: SysStats.memory
+            value2: SysStats.disk
+            label1: root.bytes(SysStats.memoryUsed)
+            label2: root.bytes(SysStats.diskUsed)
+            sublabel1: "Memory"
+            sublabel2: "Storage"
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: Theme.spacing.normal
+
+        // The network: what it is, how fast now, how much since boot, and
+        // the last minute, down filled and up as a line on one scale. The
+        // scale is a square root, so one burst does not flatten the rest.
+        Card {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.fillHeight: true
+            implicitHeight: net.implicitHeight + 2 * Theme.padding.large
+
             ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: Theme.spacing.small / 2
+                id: net
+
+                anchors.fill: parent
+                anchors.margins: Theme.padding.large
+                spacing: Theme.spacing.small
 
                 RowLayout {
+                    Layout.fillWidth: true
                     spacing: Theme.spacing.small
 
                     Glyph {
-                        text: hero.icon
+                        text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
                         color: Theme.c.primary
                     }
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: hero.name
+                        text: Network.wired ? "Wired" : (Network.active?.ssid ?? "Offline")
                         font.bold: true
                         elide: Text.ElideRight
                     }
                 }
 
-                RowLayout {
-                    visible: hero.temp > 0
-                    spacing: Theme.spacing.small
+                Item {
+                    id: traffic
+
+                    readonly property real max: Math.sqrt(Math.max(1024, ...SysStats.downHistory, ...SysStats.upHistory)) * 1.1
+
+                    function points(values: var): var {
+                        const step = traffic.width / (SysStats.historyLength - 1);
+                        const start = traffic.width - (values.length - 1) * step;
+                        return values.map((v, i) => Qt.point(start + i * step, traffic.height * (1 - Math.sqrt(v) / traffic.max)));
+                    }
+
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.round(Theme.fontSize * 5.5)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.rounding.small
+                        color: Theme.layer(2)
+                    }
+
+                    Shape {
+                        anchors.fill: parent
+                        visible: SysStats.downHistory.length > 1
+                        preferredRendererType: Shape.CurveRenderer
+
+                        ShapePath {
+                            strokeColor: Theme.c.primary
+                            strokeWidth: 2
+                            fillColor: Theme.fade(Theme.c.primary, 0.2)
+                            joinStyle: ShapePath.RoundJoin
+
+                            PathPolyline {
+                                path: {
+                                    const p = traffic.points(SysStats.downHistory);
+                                    return p.length > 1 ? [Qt.point(p[0].x, traffic.height)].concat(p, [Qt.point(traffic.width, traffic.height)]) : [];
+                                }
+                            }
+                        }
+
+                        ShapePath {
+                            strokeColor: Theme.c.secondary
+                            strokeWidth: 2
+                            fillColor: "transparent"
+                            joinStyle: ShapePath.RoundJoin
+                            capStyle: ShapePath.RoundCap
+
+                            PathPolyline {
+                                path: traffic.points(SysStats.upHistory)
+                            }
+                        }
+                    }
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 3
+                    rowSpacing: 0
+                    columnSpacing: Theme.spacing.small
 
                     Glyph {
-                        text: Icons.temperature
-                        color: ring.strain >= 0.6 ? ring.tint : Theme.c.on_surface_dim
+                        text: Icons.download
+                        color: Theme.c.primary
                     }
-
-                    StyledText {
-                        text: Math.round(hero.temp) + " °C"
-                        color: ring.strain >= 0.6 ? ring.tint : Theme.c.on_surface_dim
-                    }
-                }
-
-                Graph {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: Math.round(Theme.fontSize * 2.5)
-                    values: hero.history
-                    color: ring.tint
-                }
-            }
-        }
-    }
-
-    // Used of total, as a ring.
-    component Usage: Card {
-        id: usage
-
-        property string icon: ""
-        property string name: ""
-        property real used: 0
-        property real total: 0
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitWidth: usageRow.implicitWidth + 2 * Theme.padding.large
-        implicitHeight: usageRow.implicitHeight + 2 * Theme.padding.large
-
-        RowLayout {
-            id: usageRow
-
-            anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.larger
-
-            Ring {
-                value: usage.total > 0 ? usage.used / usage.total : 0
-
-                Glyph {
-                    anchors.centerIn: parent
-                    text: usage.icon
-                    font.pixelSize: Theme.iconSize * 1.3
-                    color: Theme.c.on_surface_dim
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: Theme.spacing.small / 2
-
-                StyledText {
-                    text: usage.name
-                    font.bold: true
-                }
-
-                StyledText {
-                    text: Math.round(usage.total > 0 ? usage.used / usage.total * 100 : 0) + "%"
-                    font.pixelSize: Theme.fontSizes.large
-                    color: Theme.c.primary
-                }
-
-                StyledText {
-                    text: root.bytes(usage.used) + " / " + root.bytes(usage.total)
-                    color: Theme.c.on_surface_dim
-                }
-            }
-        }
-    }
-
-    Hero {
-        icon: Icons.cpu
-        name: SysStats.cpuName || "CPU"
-        value: SysStats.cpu
-        temp: SysStats.cpuTemp
-        history: SysStats.cpuHistory
-    }
-
-    Hero {
-        visible: SysStats.hasGpu
-        icon: Icons.gpu
-        name: SysStats.gpuName || "GPU"
-        value: SysStats.gpu
-        temp: SysStats.gpuTemp
-        history: SysStats.gpuHistory
-    }
-
-    Usage {
-        icon: Icons.ram
-        name: "Memory"
-        used: SysStats.memoryUsed
-        total: SysStats.memoryTotal
-    }
-
-    // Down and up over the last minute, on one scale.
-    Card {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitHeight: net.implicitHeight + 2 * Theme.padding.large
-
-        ColumnLayout {
-            id: net
-
-            anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.small
-
-            RowLayout {
-                spacing: Theme.spacing.small
-
-                Glyph {
-                    text: Icons.download
-                    color: Theme.c.primary
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.bytes(SysStats.netDown) + "/s"
-                }
-
-                Glyph {
-                    text: Icons.upload
-                    color: Theme.c.tertiary
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.bytes(SysStats.netUp) + "/s"
-                }
-            }
-
-            Item {
-                id: traffic
-
-                readonly property real max: Math.max(1024, ...SysStats.downHistory, ...SysStats.upHistory)
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: Math.round(Theme.fontSize * 3)
-
-                Graph {
-                    anchors.fill: parent
-                    values: SysStats.downHistory
-                    max: traffic.max
-                }
-
-                Graph {
-                    anchors.fill: parent
-                    values: SysStats.upHistory
-                    max: traffic.max
-                    color: Theme.c.tertiary
-                }
-            }
-        }
-    }
-
-    Usage {
-        icon: Icons.storage
-        name: "Disk  /"
-        used: SysStats.diskUsed
-        total: SysStats.diskTotal
-    }
-
-    // The busiest processes, by CPU over the last half second.
-    Card {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitHeight: procs.implicitHeight + 2 * Theme.padding.large
-
-        ColumnLayout {
-            id: procs
-
-            anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.small / 2
-
-            StyledText {
-                text: "Processes"
-                font.bold: true
-            }
-
-            Repeater {
-                model: SysStats.processes
-
-                RowLayout {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    spacing: Theme.spacing.small
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: modelData.name
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.fontSizes.small
+                        text: root.bytes(SysStats.netDown) + "/s"
                     }
 
                     StyledText {
-                        text: modelData.cpu.toFixed(1) + "%"
-                        font.pixelSize: Theme.fontSizes.small
+                        text: root.bytes(SysStats.netReceived)
+                        color: Theme.c.on_surface_dim
+                    }
+
+                    Glyph {
+                        text: Icons.upload
+                        color: Theme.c.secondary
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: root.bytes(SysStats.netUp) + "/s"
+                    }
+
+                    StyledText {
+                        text: root.bytes(SysStats.netSent)
                         color: Theme.c.on_surface_dim
                     }
                 }
             }
+        }
 
-            StyledText {
-                Layout.fillWidth: true
-                text: "load " + SysStats.load.map(l => l.toFixed(2)).join(" ")
-                font.pixelSize: Theme.fontSizes.small
-                color: Theme.c.on_surface_dim
+        // The busiest processes, always `rows` lines tall.
+        Card {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            Layout.fillHeight: true
+            implicitHeight: procs.implicitHeight + 2 * Theme.padding.large
+
+            ColumnLayout {
+                id: procs
+
+                anchors.fill: parent
+                anchors.margins: Theme.padding.large
+                spacing: Theme.spacing.small / 2
+
+                ProcessRow {
+                    name: "Process"
+                    cpu: "CPU"
+                    memory: "Mem"
+                    colour: Theme.c.on_surface_dim
+                }
+
+                Repeater {
+                    model: root.rows
+
+                    ProcessRow {
+                        required property int index
+
+                        readonly property var process: SysStats.processes[index] ?? null
+
+                        name: process?.name ?? ""
+                        cpu: process ? process.cpu.toFixed(1) + "%" : ""
+                        memory: process ? process.memory.toFixed(1) + "%" : ""
+                    }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "load " + SysStats.load.map(l => l.toFixed(2)).join("  ")
+                    font.pixelSize: Theme.fontSizes.small
+                    color: Theme.c.on_surface_dim
+                    elide: Text.ElideRight
+                }
             }
         }
     }

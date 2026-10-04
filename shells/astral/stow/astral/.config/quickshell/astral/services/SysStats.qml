@@ -38,6 +38,9 @@ Singleton {
     // Bytes per second, over every interface but loopback.
     property real netDown: 0
     property real netUp: 0
+    // Bytes since boot, every interface but loopback.
+    property real netReceived: 0
+    property real netSent: 0
     property real uptime: 0
     property var load: [0, 0, 0]
     // The three busiest, as {name, cpu} with cpu in percent of one core.
@@ -152,6 +155,8 @@ Singleton {
                 root.downHistory = root.pushed(root.downHistory, root.netDown);
                 root.upHistory = root.pushed(root.upHistory, root.netUp);
             }
+            root.netReceived = rx;
+            root.netSent = tx;
             root.lastNet = {
                 "rx": rx,
                 "tx": tx,
@@ -185,7 +190,8 @@ Singleton {
                 const pass = this.text.split(/^top - /m).pop();
                 root.processes = pass.split("\n").map(l => l.trim().split(/\s+/)).filter(f => f.length >= 12 && /^\d+$/.test(f[0]) && f[11] !== "top").slice(0, 5).map(f => ({
                             "name": f.slice(11).join(" "),
-                            "cpu": Number(f[8])
+                            "cpu": Number(f[8]),
+                            "memory": Number(f[9])
                         }));
             }
         }
