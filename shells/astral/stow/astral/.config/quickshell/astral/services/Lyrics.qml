@@ -33,8 +33,18 @@ Singleton {
         return found;
     }
 
-    onTrackChanged: root.fetch()
+    // A player's metadata changes one property at a time, so switching
+    // players briefly pairs one track's title with another's length, and
+    // lrclib finds nothing for that. Look up once it has settled.
+    onTrackChanged: settle.restart()
     onActiveChanged: root.fetch()
+
+    Timer {
+        id: settle
+
+        interval: 300
+        onTriggered: root.fetch()
+    }
 
     function fetch(): void {
         if (!root.active || root.track === root.fetched)
