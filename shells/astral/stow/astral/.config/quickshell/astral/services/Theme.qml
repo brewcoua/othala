@@ -29,10 +29,11 @@ Singleton {
     // The committed state, as written by `othala theme use`.
     property var data: null
 
-    // What the switcher is hovering over, if anything. Assigning a catalogue
-    // entry here repaints the entire shell in that theme without applying it,
-    // and clearing it snaps back to the committed state — which is all `Esc`
-    // in the switcher does (SPECS.md §4.2). Nothing else writes this, and it
+    // What the switcher (the launcher's `>theme` and `>scheme`) has
+    // selected, if anything. Assigning a catalogue entry here repaints the
+    // entire shell in that theme without applying it, and clearing it snaps
+    // back to the committed state — which is all `Esc` in the switcher does
+    // (SPECS.md §4.2). The launcher is the only writer, and it
     // is never persisted: a preview that outlived the shell would be a theme
     // nobody could find in a file.
     property var preview: null

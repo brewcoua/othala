@@ -31,7 +31,7 @@
 
   "programs": {
     "menu": "qs ipc -c astral call launcher toggle",
-    "switcher": "qs ipc -c astral call switcher toggle",
+    "switcher": "qs ipc -c astral call launcher themes",
     "utilities": "qs ipc -c astral call utilities toggle",
     "lock": "qs ipc -c astral call lock lock",
     "session": "qs ipc -c astral call session toggle",

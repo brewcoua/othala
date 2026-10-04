@@ -13,19 +13,8 @@ import Quickshell
 Singleton {
     id: root
 
-    // The shell's own switcher, findable like an application. Shaped like a
-    // DesktopEntry as far as score() and the launcher read one.
-    readonly property var themes: ({
-            "name": "Themes",
-            "genericName": "Switch the desktop theme",
-            "comment": "",
-            "keywords": ["theme", "colours", "colors", "wallpaper"],
-            "icon": "preferences-desktop-theme",
-            "execute": () => Ui.show("switcher")
-        })
-
     readonly property var all: {
-        const list = [root.themes];
+        const list = [];
         for (const entry of DesktopEntries.applications.values) {
             if (!entry.noDisplay)
                 list.push(entry);

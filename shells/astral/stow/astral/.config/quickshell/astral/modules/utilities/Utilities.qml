@@ -249,7 +249,7 @@ Item {
                 icon: Icons.palette
                 title: "Themes"
                 subtitle: Theme.themeName
-                onClicked: Ui.show("switcher")
+                onClicked: Ui.prompt(">theme ")
 
                 Glyph {
                     text: Icons.forward

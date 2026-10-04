@@ -1,55 +1,72 @@
 # The switcher
 
-The switcher is a module inside the shell, not a CLI chore. It is the primary way a theme
-changes, and the seamlessness of that switch is the point of the project.
+The switcher is the launcher's `>` commands, inside the shell, not a CLI chore. It is the
+primary way a theme changes, and the seamlessness of that switch is the point of the project.
 
-`SUPER + o` opens it; the bar's `theme` module and the control centre's Themes row are the other ways in. It ships with `astral`;
-`minimal` has no switcher, and `othala theme use` from a terminal is how a theme changes there.
+`SUPER + o` opens the launcher on `>theme `; the bar's `theme` module and the control centre's
+Themes row do the same. It ships with `astral`; `minimal` has no switcher, and `othala theme use`
+from a terminal is how a theme changes there.
 
-## The four tabs
+## The commands
 
-**Themes.** A card grid. Each card carries the theme's wallpaper thumbnail, its name, the scheme
-it resolves to and a row of swatches. Themes the engine could not resolve are listed underneath
-with the reason the engine gave, rather than quietly dropped.
+Type `>` in the launcher to list them. The rest of the line filters what a command offers, so
+`>theme ember` leaves one row and `>tweak rad` leaves the corner radii.
 
-**Wallpapers.** A grid over every wallpaper installed on this machine, independent of themes.
-Picking one runs `othala theme wallpaper`: the active theme stays active, only the image changes,
-and one chip puts the theme's own wallpaper back.
+| Command | Lists | Enter |
+|---|---|---|
+| `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
+| `>wallpaper` | a strip of every wallpaper installed on this machine, and "The theme's own" while one is overridden | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
+| `>scheme` | every scheme as swatches, and "Follow the theme" while one is pinned | `othala theme set scheme <name>`, or `othala theme unset scheme` |
+| `>tweak` | radius, gap, border width, blur, opacity, density, font size and "match colours to wallpaper", a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
+| `>index` | | `othala theme index` |
+| `>calc` | the result of the rest of the line, from `qalc` | copies the result with `wl-copy` |
+| `>lock`, `>sleep`, `>logout`, `>reboot`, `>shutdown` | | ends the session that way |
 
-**Schemes.** A swatch list. A theme names its own scheme in the repository, so choosing one here
-is an *override*: it writes `scheme` into `[overrides]` and pins every theme to it until it is
-dropped again. The pane says so, because a setting that silently outlives the theme it was
-chosen for is the kind of thing one spends an evening hunting.
+A scheme chosen here is an *override*: it pins every theme to it until it is dropped again,
+which is why the list opens on the row that drops it. A tweak is one too, written into the
+`[overrides…]` sections of `~/.config/othala/local.toml`, so it survives a theme switch until it
+is reset.
 
-**Tweaks.** Radius, gap, border width, blur, opacity, density, font size, and the
-"match colours to wallpaper" toggle. Each writes an `[overrides…]` key into
-`~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset — from the
-terminal, `othala theme unset --all`.
+`>calc` needs `qalc`, from `libqalculate` in `packages/shell-astral.json`. Without it the row
+says so.
 
-## Hover, click, escape
+## Select, apply, escape
 
-Hovering a theme card assigns its resolved catalogue entry to `Theme.preview`, and every colour,
-radius, gap and font in the shell is a binding over the preview when there is one and the
-applied state otherwise. The whole shell repaints under the cursor, having written nothing and
-spawned nothing.
+The selected row, under the keyboard or the pointer, assigns its resolved catalogue entry to
+`Theme.preview`, and every colour, radius, gap and font in the shell is a binding over the
+preview when there is one and the applied state otherwise. The whole shell repaints as the
+selection moves.
 
-Hovering a scheme previews the colour swap alone. A theme that derives its colours from its
-wallpaper gets no scheme preview rather than a wrong one: what a scheme means for such a theme is
-the engine's decision, not the shell's.
+Hyprland follows a theme preview too, without a reload: the shell pipes the previewed state to
+`othala emit hypr --stdout --stdin` and runs the result with `hyprctl eval`, so window gaps,
+borders, rounding and opacity change with the selection. Nothing is written. Dropping the
+preview evaluates the applied `generated/hypr-theme.lua` again.
 
-Clicking commits, and the preview deliberately outlives the click. An apply takes a moment, and
-falling back to the old theme for the length of it is exactly the flicker the switcher exists to
-avoid. Moving the pointer away clears it, by which time the state file has caught up.
+The wallpaper follows a preview as well, from `>theme` and from `>wallpaper`. hyprpaper is not
+asked: setting a wallpaper there takes the keyboard from the launcher, and decodes a full image
+per keypress. The shell draws the previewed picture on the bottom layer instead, above
+hyprpaper's and under every window, and fades it out once the preview is dropped or the apply
+has caught up. A `>wallpaper` preview keeps the applied colours; for a theme that matches its
+wallpaper, the new ones are matugen's to work out on apply.
+
+A selected scheme previews the colour swap alone. A theme that derives its colours from its
+wallpaper gets no scheme preview rather than a wrong one: what a scheme means for such a theme
+is the engine's decision, not the shell's.
+
+Enter or a click commits, and the launcher stays open for the next try. The preview outlives
+the apply: an apply takes a moment, and falling back to the old theme for the length of it is
+exactly the flicker the switcher exists to avoid. It follows the selection again once the CLI
+exits, by which time the state file has caught up.
 
 `Esc` closes and clears the preview, which is the same thing as reverting.
 
-## What one click actually does
+## What one apply actually does
 
-The shell resolves nothing and writes nothing. A click spawns the CLI, and the CLI's own write
+The shell resolves nothing and writes nothing. An apply spawns the CLI, and the CLI's own write
 of `theme.json` is what repaints the shell.
 
 ```
-click
+Enter
  └─ spawn `othala theme use <name>`   (or theme wallpaper / theme set / theme unset)
       ├─ resolve: theme → scheme → overrides → matugen
       ├─ write ~/.local/state/othala/theme.json
@@ -65,12 +82,12 @@ The shell **never writes application fragments and never resolves a theme**. Tha
 once, in the CLI, for two reasons: themes must work headlessly over SSH with no Wayland session,
 and they must survive swapping the shell backend for one that is not QML.
 
-One command runs at a time. A click landing mid-apply replaces whatever was queued rather than
+One command runs at a time. A second apply landing mid-apply replaces whatever was queued rather than
 interrupting the run — an apply is half a dozen emitters and a reload hook each, and killing it
 halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit surfaces the CLI's
-last `error:` line in the switcher's footer.
+last `error:` line above the launcher's field.
 
-### Where a click lands, application by application
+### Where an apply lands, application by application
 
 | Application | Reaches it | When |
 |---|---|---|
@@ -107,14 +124,14 @@ hover preview a binding rather than a subprocess.
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
                     "themes": ["nocturne"], "attribution": "…" } ],
   "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
-  "overrides":  { /* the [overrides] sections of local.toml, for the Tweaks pane */ }
+  "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
 ```
 
 A theme that does not resolve goes into `broken` rather than aborting the build: one unusable
 theme must not cost the switcher the other three. The catalogue is derived data, so every apply
 rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
-`local.toml` or the installed wallpapers — is newer. The switcher offers a manual rebuild, and
+`local.toml` or the installed wallpapers — is newer. `>index` rebuilds it by hand, and
 a shell that finds no catalogue at all builds one, once.
 
 ## Thumbnails

@@ -24,7 +24,7 @@ import qs.services
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.osd
-import qs.modules.switcher
+import qs.modules.wallpaper
 
 ShellRoot {
     // Quickshell watches its own sources and reloads on change. The config is
@@ -40,25 +40,9 @@ ShellRoot {
     // Single-surface overlays. Each is hidden until something in services/Ui
     // or services/Session says otherwise, so instantiating them all up front
     // costs a hidden window apiece and buys an instant first open.
-    Switcher {}
     Osd {}
     Lock {}
-
-    IpcHandler {
-        target: "launcher"
-
-        function toggle(): void {
-            Ui.toggle("launcher");
-        }
-
-        function open(): void {
-            Ui.show("launcher");
-        }
-
-        function close(): void {
-            Ui.closeAll();
-        }
-    }
+    WallpaperPreview {}
 
     IpcHandler {
         target: "notifications"
@@ -115,18 +99,26 @@ ShellRoot {
     }
 
     IpcHandler {
-        target: "switcher"
+        target: "launcher"
 
         function toggle(): void {
-            Ui.toggle("switcher");
+            Ui.toggle("launcher");
         }
 
         function open(): void {
-            Ui.show("switcher");
+            Ui.show("launcher");
         }
 
         function close(): void {
             Ui.closeAll();
+        }
+
+        // The theme switcher: the launcher, open on `>theme `.
+        function themes(): void {
+            if (Ui.launcher)
+                Ui.closeAll();
+            else
+                Ui.prompt(">theme ");
         }
     }
 

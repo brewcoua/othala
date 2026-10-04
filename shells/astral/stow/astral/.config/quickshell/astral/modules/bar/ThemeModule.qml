@@ -1,4 +1,4 @@
-// The active theme, and the way into the switcher.
+// The active theme, and the way into the switcher: the launcher's `>theme`.
 
 import QtQuick
 import qs.services
@@ -7,12 +7,10 @@ import qs.components
 BarPill {
     id: root
 
-    highlight: Ui.switcher
-
-    onClicked: Ui.toggle("switcher")
+    onClicked: Ui.prompt(">theme ")
 
     Glyph {
         text: Icons.palette
-        color: Ui.switcher ? Theme.c.on_primary : Theme.c.on_surface_dim
+        color: Theme.c.on_surface_dim
     }
 }
