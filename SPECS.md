@@ -868,7 +868,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Session`, `Ui`
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
@@ -876,9 +877,11 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
-  icons, the active window or a tray item opens beside the bar), `dashboard/` (clock, calendar, media, and CPU, memory,
-  GPU and disk load with temperatures, a minute of CPU and GPU load, network throughput, the
-  busiest processes, uptime and load average; opened from the clock or by hovering the top edge),
+  icons, the active window or a tray item opens beside the bar), `dashboard/` (tabs: an overview of user, weather,
+  time, month, load and what is playing; media with a player picker, a spectrum ring and synced
+  lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
+  workspace with live window pictures, where a window dragged onto another workspace moves
+  there; and the week's weather. Opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/` (volume, microphone and

@@ -2,6 +2,7 @@
   "description": "astral: othala's own Quickshell shell. Installed by `othala shell use astral`.",
   "pacman": [
     "adwaita-icon-theme",
+    "cava",
     "hyprsunset",
     "nwg-displays",
     "quickshell",
