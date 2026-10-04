@@ -3,7 +3,8 @@
 // hovering that edge, opens it. Toggles and settings live in the control
 // centre (modules/utilities), not here.
 //
-// The panel takes the size of the tab shown and animates between them. A
+// The panel is as wide as the tab bar, or the tab shown when that is wider,
+// and the tab fills it; the height follows the tab and animates between them. A
 // tab is loaded only while it is shown, and what it polls (SysStats, Cava,
 // Lyrics) runs only then. The wheel over the tabs, or Tab and Shift+Tab,
 // change tab.
@@ -188,7 +189,10 @@ Item {
 
         anchors.top: tabBar.bottom
         anchors.topMargin: Theme.spacing.normal
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: Theme.padding.large
+        anchors.rightMargin: Theme.padding.large
         // Kept while the panel slides shut, so it does not empty first.
         active: root.shown || root.visible
 

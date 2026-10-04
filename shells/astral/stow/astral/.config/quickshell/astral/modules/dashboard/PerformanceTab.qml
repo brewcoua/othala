@@ -264,6 +264,29 @@ ColumnLayout {
                         font.bold: true
                         elide: Text.ElideRight
                     }
+
+                    // The graph's key.
+                    Repeater {
+                        model: [["Down", Theme.c.primary], ["Up", Theme.c.secondary]]
+
+                        RowLayout {
+                            required property var modelData
+
+                            spacing: Theme.spacing.small / 2
+
+                            Rectangle {
+                                implicitWidth: Math.round(Theme.fontSize * 0.9)
+                                implicitHeight: 2
+                                color: parent.modelData[1]
+                            }
+
+                            StyledText {
+                                text: parent.modelData[0]
+                                font.pixelSize: Theme.fontSizes.small
+                                color: Theme.c.on_surface_dim
+                            }
+                        }
+                    }
                 }
 
                 Item {
@@ -284,6 +307,34 @@ ColumnLayout {
                         anchors.fill: parent
                         radius: Theme.rounding.small
                         color: Theme.layer(2)
+                    }
+
+                    // Rates to read the graph by, on its scale: the highest
+                    // three that fit under the top.
+                    Repeater {
+                        model: [[1 << 10, "1 KB/s"], [10 << 10, "10 KB/s"], [100 << 10, "100 KB/s"], [1 << 20, "1 MB/s"], [10 << 20, "10 MB/s"], [100 << 20, "100 MB/s"], [1 << 30, "1 GB/s"]].filter(l => Math.sqrt(l[0]) / traffic.max < 0.85).slice(-3)
+
+                        Item {
+                            required property var modelData
+
+                            width: traffic.width
+                            y: Math.round(traffic.height * (1 - Math.sqrt(modelData[0]) / traffic.max))
+
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: Theme.c.border
+                            }
+
+                            StyledText {
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.padding.small
+                                anchors.bottom: parent.top
+                                text: parent.modelData[1]
+                                font.pixelSize: Theme.fontSizes.small
+                                color: Theme.c.on_surface_dim
+                            }
+                        }
                     }
 
                     Shape {

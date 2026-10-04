@@ -26,6 +26,7 @@ ColumnLayout {
 
     RowLayout {
         visible: Weather.ready
+        Layout.fillWidth: true
         spacing: Theme.spacing.normal
 
         // Now.
@@ -104,6 +105,7 @@ ColumnLayout {
 
         // The week.
         Card {
+            Layout.fillWidth: true
             Layout.fillHeight: true
             implicitWidth: Math.round(Theme.fontSize * 24)
             implicitHeight: week.implicitHeight + 2 * Theme.padding.large
