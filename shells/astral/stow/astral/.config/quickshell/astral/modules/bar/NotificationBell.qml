@@ -14,7 +14,7 @@ BarPill {
 
     Glyph {
         text: Icons.bell
-        color: Notifs.count > 0 ? Look.c.accent : Look.c.on_surface_dim
+        color: Ui.centre ? Look.c.on_primary : (Notifs.count > 0 ? Look.c.accent : Look.c.on_surface_dim)
     }
 
     StyledText {
