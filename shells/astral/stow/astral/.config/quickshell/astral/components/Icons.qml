@@ -114,6 +114,7 @@ QtObject {
     readonly property string repeat: "repeat"
     readonly property string repeatOne: "repeat_one"
     readonly property string raise: "flip_to_front"
+    readonly property string swap: "swap_horiz"
 
     // A desktop entry's categories as one symbol, first match wins, so the
     // specific categories come before the broad ones they usually sit with.
