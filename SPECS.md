@@ -885,7 +885,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - `services/` — singletons, and the only things that talk to the outside world: `Theme` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
-  disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
+  disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
   profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
@@ -904,7 +904,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   there; and the week's weather. Opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
-  `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts and the centre), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
+  `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
   brightness sliders on hover of the right edge and after a change, and a meter over the lock
   screen), `lock/` and `session/` (from the power button or its key).
 
