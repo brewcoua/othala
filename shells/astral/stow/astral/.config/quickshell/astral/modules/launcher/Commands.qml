@@ -329,6 +329,17 @@ Item {
                 "keep": true,
                 "run": () => Themes.unset("scheme")
             });
+        // Under a theme that matches its wallpaper, matugen redoes every
+        // colour but the terminal's on apply, so the rows below neither
+        // preview nor show much; this says why, and is the way out.
+        if (Theme.data?.match_wallpaper && root.needle === "")
+            rows.push({
+                "icon": Icons.wallpaper,
+                "title": "Colours follow the wallpaper",
+                "subtitle": "A scheme sets terminal colours only; Enter to use the scheme instead",
+                "keep": true,
+                "run": () => Themes.set("match_wallpaper", false)
+            });
         for (const s of Themes.schemes) {
             if (root.matches(s.scheme + " " + s.variant))
                 rows.push({
