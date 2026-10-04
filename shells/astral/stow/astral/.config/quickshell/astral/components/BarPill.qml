@@ -51,11 +51,18 @@ Rectangle {
         CAnim {}
     }
 
+    // A layout's items sit on its left by default, so a number above a
+    // wider icon would lean left.
     ColumnLayout {
         id: layout
 
         anchors.centerIn: parent
         spacing: Theme.spacing.small
+
+        onChildrenChanged: {
+            for (const child of layout.children)
+                child.Layout.alignment = Qt.AlignHCenter;
+        }
     }
 
     StateLayer {
