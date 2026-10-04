@@ -55,6 +55,10 @@ pcall(require, generated .. "hypr-hardware.lua")
 -- fallback in conf.d and loses to local.lua.
 pcall(require, generated .. "hypr-monitors.lua")
 
+-- The layout nwg-displays saves. It applies nothing itself and waits for
+-- Hyprland to reload on the file changing, which needs the file loaded here.
+pcall(require, "./monitors.lua")
+
 -- This machine alone: monitor layout, keyboard layout, per-device tweaks.
 -- ~/.config/hypr/local.lua is yours and othala never writes it.
 pcall(require, "./local.lua")

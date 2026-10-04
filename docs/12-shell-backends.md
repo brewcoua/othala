@@ -78,8 +78,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
 - **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media and
-  system load, opened from the clock), `utilities/` (the control centre: sliders, quick toggles,
+  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, system load,
+  quick toggles and shortcuts into the switcher, utilities pages and session; opened from the
+  clock), `utilities/` (the control centre: sliders, quick toggles,
   and pages for networks, Bluetooth, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/`, `lock/`,
   `session/`.
@@ -98,14 +99,14 @@ appears.
 Hyprland reaches the shell over Quickshell's IPC:
 
 ```sh
-qs ipc show -c astral                      # what it can call
-qs ipc call -c astral launcher toggle
-qs ipc call -c astral switcher toggle
-qs ipc call -c astral audio raise
+qs ipc -c astral show                      # what it can call
+qs ipc -c astral call launcher toggle
+qs ipc -c astral call switcher toggle
+qs ipc -c astral call audio raise
 ```
 
-Targets are `launcher`, `notifications`, `switcher`, `session`, `lock`, `audio` and
-`brightness`. The media keys route through `audio` and `brightness` rather than straight to
+Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `switcher`, `session`, `lock`,
+`audio` and `brightness`. The media keys route through `audio` and `brightness` rather than straight to
 `wpctl` so the OSD sees the change. Locking is exposed; unlocking deliberately is not — the only
 way out of the lock screen is the PAM stack.
 

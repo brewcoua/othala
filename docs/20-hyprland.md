@@ -16,8 +16,9 @@ font — that is the look's half ([`10-looks.md`](10-looks.md)).
 2. **`generated/hypr-shell.lua`**, the shell backend, which may replace those names. It comes
    before the binds because `hl.bind` captures a command when the bind is registered, so a later
    change would not reach a bind already made;
-3. **`conf.d/*`**, then **`~/.config/hypr/local.lua`** for this machine's monitors and keyboard,
-   which othala never writes;
+3. **`conf.d/*`**, then the saved monitor layouts (`generated/hypr-monitors.lua`, then
+   nwg-displays' `~/.config/hypr/monitors.lua`), then **`~/.config/hypr/local.lua`** for this
+   machine's monitors and keyboard, which othala never writes;
 4. **`generated/hypr-look.lua`**, the appearance, last so that it wins.
 
 Both generated files load with `pcall(require, …)`, which makes their absence a no-op rather
@@ -116,10 +117,15 @@ hl.monitor({ output = "DP-3",  mode = "3440x1440@100", position = "1920x0", scal
 
 `hyprctl monitors` prints the names and available modes.
 
-Or arrange them live — astral's Displays page, `nwg-displays`, `hyprctl` — and keep the result
+Or arrange them live — astral's Displays page, `hyprctl` — and keep the result
 with `othala display save`, which writes every output as Hyprland is running it to
 `~/.local/state/othala/generated/hypr-monitors.lua`. That file loads after `conf.d/` and before
-`local.lua`, so `local.lua` still wins. `othala display reset` removes it. A monitor layout is a machine fact, not
+`local.lua`, so `local.lua` still wins. `othala display reset` removes it.
+
+`nwg-displays` (the Displays page's Advanced button) works differently: it applies nothing live,
+saves `~/.config/hypr/monitors.lua`, and relies on Hyprland reloading when a file it loaded
+changes. `hyprland.lua` loads that file after `hypr-monitors.lua`, so a stale nwg-displays save
+beats `othala display save`; delete `monitors.lua` to stop using it. A monitor layout is a machine fact, not
 a configuration choice, which is why it is the one thing deliberately left outside the
 repository — the same reasoning that keeps it out of `local.toml`.
 
