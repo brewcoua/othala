@@ -15,7 +15,7 @@ Singleton {
     id: root
 
     property bool active: false
-    // { time (seconds, or -1), text }
+    // { time (seconds, or -1), text, translation }
     property var lines: []
     property bool synced: false
     property bool loading: false
@@ -70,24 +70,29 @@ Singleton {
         request.send();
     }
 
+    // Some uploads carry a translation on the same line, after a caret:
+    // "ないしらせは 良いしらせ^No news is good news".
+    function line(time: real, raw: string): var {
+        const at = raw.indexOf("^");
+        return {
+            "time": time,
+            "text": at < 0 ? raw : raw.slice(0, at).trim(),
+            "translation": at < 0 ? "" : raw.slice(at + 1).trim()
+        };
+    }
+
     function read(entry: var): void {
         if (entry.syncedLyrics) {
             const out = [];
-            for (const line of entry.syncedLyrics.split("\n")) {
-                const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);
+            for (const raw of entry.syncedLyrics.split("\n")) {
+                const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);
                 if (m)
-                    out.push({
-                        "time": Number(m[1]) * 60 + Number(m[2]),
-                        "text": m[3]
-                    });
+                    out.push(root.line(Number(m[1]) * 60 + Number(m[2]), m[3]));
             }
             root.lines = out;
             root.synced = true;
         } else if (entry.plainLyrics) {
-            root.lines = entry.plainLyrics.split("\n").map(text => ({
-                        "time": -1,
-                        "text": text
-                    }));
+            root.lines = entry.plainLyrics.split("\n").map(raw => root.line(-1, raw));
         }
     }
 }

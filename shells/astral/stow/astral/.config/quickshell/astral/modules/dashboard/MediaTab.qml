@@ -521,11 +521,24 @@ RowLayout {
                     highlightMoveDuration: lyrics.landing ? 0 : Theme.anim.durations.normal
 
                     // Before the first line, nothing is lit and the list
-                    // waits at the top.
-                    onCurrentIndexChanged: {
-                        if (lyrics.currentIndex < 0 && !lyrics.moving)
+                    // waits at the top. New lyrics, or a list that has just
+                    // opened or resized, go straight to the current line:
+                    // the highlight only slides from line to line.
+                    function follow(): void {
+                        if (lyrics.moving || lyrics.held >= 0)
+                            return;
+                        if (lyrics.currentIndex < 0)
                             lyrics.positionViewAtBeginning();
+                        else
+                            lyrics.positionViewAtIndex(lyrics.currentIndex, ListView.Center);
                     }
+
+                    onCurrentIndexChanged: {
+                        if (lyrics.currentIndex < 0)
+                            lyrics.follow();
+                    }
+                    onCountChanged: lyrics.follow()
+                    onHeightChanged: lyrics.follow()
                     header: Marker {
                         width: lyrics.width
                         visible: lyrics.count > 0
@@ -556,23 +569,39 @@ RowLayout {
                         onTriggered: lyrics.held = -1
                     }
 
-                    delegate: StyledText {
+                    delegate: Column {
+                        id: entry
+
                         required property var modelData
                         required property int index
 
                         readonly property bool current: index === lyrics.shown
 
                         width: lyrics.width
-                        text: modelData.text || "♪"
-                        wrapMode: Text.Wrap
-                        horizontalAlignment: Text.AlignHCenter
-                        font.bold: current
-                        font.pixelSize: current ? Theme.fontSizes.larger : Theme.fontSizes.normal
-                        color: current ? Theme.c.primary : Theme.c.on_surface_dim
-                        opacity: !Lyrics.synced || current ? 1 : 0.7
+                        opacity: !Lyrics.synced || entry.current ? 1 : 0.7
 
-                        Behavior on font.pixelSize {
-                            Anim {}
+                        StyledText {
+                            width: parent.width
+                            text: entry.modelData.text || "♪"
+                            wrapMode: Text.Wrap
+                            horizontalAlignment: Text.AlignHCenter
+                            font.bold: entry.current
+                            font.pixelSize: entry.current ? Theme.fontSizes.larger : Theme.fontSizes.normal
+                            color: entry.current ? Theme.c.primary : Theme.c.on_surface_dim
+
+                            Behavior on font.pixelSize {
+                                Anim {}
+                            }
+                        }
+
+                        StyledText {
+                            width: parent.width
+                            visible: text !== ""
+                            text: entry.modelData.translation
+                            wrapMode: Text.Wrap
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: Theme.fontSizes.small
+                            color: entry.current ? Theme.c.secondary : Theme.c.on_surface_dim
                         }
                     }
                 }
