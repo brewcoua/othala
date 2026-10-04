@@ -664,6 +664,9 @@ filters what a command offers:
   here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until
   it is dropped again. A first row says so and drops it, because a setting that silently
   outlives the theme it was chosen for is the kind of thing one spends an evening hunting.
+  Under a theme that matches its wallpaper, matugen redoes every colour but the terminal's on
+  apply, so the schemes get no preview; a row says so, and Enter on it sets `match_wallpaper`
+  to false, after which they preview and apply in full.
 - **`>tweak`**: radius, gap, border width, blur, opacity, density, font size, and the
   "match colours to wallpaper" toggle, a row per value. Each writes an `[overrides…]` key in
   `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
