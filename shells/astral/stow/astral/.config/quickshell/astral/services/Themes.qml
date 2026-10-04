@@ -7,7 +7,7 @@ pragma Singleton
 // else. The switcher still has to show what every theme would look like before
 // it is applied, so the CLI writes the answer down — ~/.local/state/othala/themes.json,
 // one fully resolved entry per theme, rebuilt by `othala theme index` and by
-// every apply. Reading it here makes a hover preview a binding rather than a
+// every apply. Reading it here makes a preview a binding rather than a
 // subprocess, over a file watched exactly the way Theme.qml watches theme.json.
 //
 // Applying is the other half. `othala theme use` writes theme.json, renders the
@@ -16,15 +16,14 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 Singleton {
     id: root
 
-    readonly property string catalogPath: {
-        const state = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-        return state + "/othala/themes.json";
-    }
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala"
+    readonly property string catalogPath: root.stateDir + "/themes.json"
 
     // By path, not by name: a session started by greetd and uwsm never reads
     // .zshenv, so ~/.local/bin is not on the PATH qs inherits, and a bare
@@ -45,7 +44,7 @@ Singleton {
     // nobody that its wallpaper is missing.
     readonly property var broken: root.ready ? (root.data.broken || []) : []
 
-    // The [overrides] sections of local.toml, which is what the Tweaks pane
+    // The [overrides] sections of local.toml, which is what `>tweak`
     // edits and the only part of that file othala writes.
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
     readonly property bool tweaked: Object.keys(root.overrides).length > 0
@@ -156,6 +155,46 @@ Singleton {
             root.queued = null;
             if (next !== null)
                 proc.exec([root.bin].concat(next));
+        }
+    }
+
+    // Hyprland follows a preview too. The CLI renders the previewed state's
+    // hypr-theme.lua without writing it, and `hyprctl eval` runs it, which
+    // sets gaps, borders, rounding and opacity with no reload. Dropping the
+    // preview evaluates the applied fragment again. One run at a time: a
+    // change mid-run pushes whatever the preview is once it ends.
+    property bool hyprStale: false
+
+    Connections {
+        target: Theme
+
+        function onPreviewChanged(): void {
+            root.previewHyprland();
+        }
+    }
+
+    function previewHyprland(): void {
+        if (!Hyprland.usingLua)
+            return;
+        if (hypr.running) {
+            root.hyprStale = true;
+            return;
+        }
+        root.hyprStale = false;
+        // Wrapped in do … end, because hyprctl takes the fragment's leading
+        // `--` comment for a flag.
+        if (Theme.preview === null)
+            hypr.exec(["sh", "-c", "hyprctl eval \"do\n$(cat \"$1\")\nend\"", "sh", root.stateDir + "/generated/hypr-theme.lua"]);
+        else
+            hypr.exec(["sh", "-c", "lua=$(printf %s \"$1\" | \"$2\" emit hypr --stdout --stdin) && hyprctl eval \"do\n$lua\nend\"", "sh", JSON.stringify(Theme.preview), root.bin]);
+    }
+
+    Process {
+        id: hypr
+
+        onExited: {
+            if (root.hyprStale)
+                root.previewHyprland();
         }
     }
 

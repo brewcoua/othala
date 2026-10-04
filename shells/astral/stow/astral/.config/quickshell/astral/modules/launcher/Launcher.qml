@@ -1,10 +1,14 @@
-// The application launcher.
+// The application launcher, and the `>` commands (Commands.qml).
 //
 // Rises out of the frame's bottom edge (modules/drawers/Drawers.qml), which
 // gives it keyboard focus while it is open. The list is rebuilt on
 // every keystroke from DesktopEntries, which is cheap enough at a few
 // hundred entries and means a freshly installed application is findable
 // immediately. Best match sits nearest the search field, at the bottom.
+//
+// Applications and commands share one row shape (Commands.qml says which
+// fields), so the list, the keys and Enter treat them alike. The selected
+// row's theme, if it has one, is what Theme.preview shows.
 
 import QtQuick
 import QtQuick.Layouts
@@ -19,13 +23,36 @@ FocusScope {
     property bool shown: false
     // Rows visible at once; more scroll.
     readonly property int rows: 7
-    readonly property int rowHeight: Theme.iconSize * 2 + Theme.padding.small
+    readonly property bool command: query.text.startsWith(">")
+    // The command whose rows are showing, or "" for applications and the
+    // command list.
+    readonly property string mode: root.command && !commands.listing ? commands.name : ""
+    readonly property bool carousel: root.mode === "wallpaper"
+    // Themes are told apart by their wallpapers, so their rows are tall
+    // enough to show them.
+    readonly property int rowHeight: root.mode === "theme" ? Theme.iconSize * 4 : Theme.iconSize * 2 + Theme.padding.small
 
-    readonly property var results: Apps.search(query.text)
+    readonly property var results: root.command ? commands.results : Apps.search(query.text).map(entry => ({
+                "app": entry.icon,
+                "title": entry.name,
+                "subtitle": entry.genericName || entry.comment || "",
+                "run": () => entry.execute()
+            }))
     property int selected: 0
 
-    implicitWidth: Math.round(Theme.fontSize * 38)
-    implicitHeight: search.height + list.height + Theme.spacing.small + 2 * Theme.padding.large
+    readonly property var previewed: {
+        const row = root.results[root.selected];
+        return root.shown && row !== undefined && row.preview ? row.preview : null;
+    }
+
+    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.mode === "theme" ? 56 : 44))
+    implicitHeight: search.height + (root.carousel ? wallpapers.height : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
+
+    Behavior on implicitWidth {
+        Anim {
+            duration: Theme.anim.durations.small
+        }
+    }
 
     Behavior on implicitHeight {
         Anim {
@@ -33,14 +60,46 @@ FocusScope {
         }
     }
 
+    // Ui.prompt opens on a command, which is how Mod+O lands on `>theme `.
     onShownChanged: {
         if (root.shown) {
-            query.text = "";
-            root.selected = 0;
+            query.text = Ui.launcherText;
+            Ui.launcherText = "";
+            root.pick();
         }
     }
 
-    onResultsChanged: root.selected = 0
+    // A command opens on what is applied, so opening it previews nothing
+    // new; a filter starts from the best match.
+    function pick(): void {
+        root.selected = commands.needle === "" ? Math.max(0, root.results.findIndex(row => row.current === true)) : 0;
+    }
+
+    // A rebuild under the same query (an apply rewrote theme.json) keeps the
+    // selection, and with it the preview.
+    onResultsChanged: root.selected = Math.min(root.selected, Math.max(0, root.results.length - 1))
+
+    // While an apply runs the preview stays put, even past closing: dropping
+    // back to the old theme until theme.json catches up is a flicker.
+    onPreviewedChanged: {
+        if (root.previewed !== null || !Themes.busy)
+            Theme.preview = root.previewed;
+    }
+
+    Connections {
+        target: Themes
+
+        function onBusyChanged(): void {
+            if (!Themes.busy)
+                Theme.preview = root.previewed;
+        }
+    }
+
+    Commands {
+        id: commands
+
+        text: query.text
+    }
 
     function move(delta: int): void {
         const count = root.results.length;
@@ -50,11 +109,16 @@ FocusScope {
     }
 
     function launch(): void {
-        const entry = root.results[root.selected];
-        if (entry === undefined)
+        const row = root.results[root.selected];
+        if (row === undefined)
             return;
-        Ui.closeAll();
-        entry.execute();
+        if (row.complete !== undefined) {
+            query.text = row.complete;
+            return;
+        }
+        if (!row.keep)
+            Ui.closeAll();
+        row.run();
     }
 
     ListView {
@@ -62,16 +126,17 @@ FocusScope {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: search.top
+        anchors.bottom: status.visible ? status.top : search.top
         anchors.margins: Theme.padding.large
         anchors.bottomMargin: Theme.spacing.small
 
+        visible: !root.carousel
         height: Math.max(root.rowHeight, Math.min(root.results.length, root.rows) * root.rowHeight)
         clip: true
         verticalLayoutDirection: ListView.BottomToTop
         currentIndex: root.selected
         highlightMoveDuration: Theme.anim.durations.small
-        model: root.results
+        model: root.carousel ? [] : root.results
 
         highlight: Rectangle {
             radius: Theme.rounding.normal
@@ -103,8 +168,32 @@ FocusScope {
                 spacing: Theme.spacing.normal
 
                 IconImage {
+                    visible: row.modelData.app !== undefined
                     implicitSize: Math.round(Theme.iconSize * 1.5)
-                    source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+                    source: row.modelData.app !== undefined ? Quickshell.iconPath(row.modelData.app, "application-x-executable") : ""
+                }
+
+                ClippingRectangle {
+                    visible: row.modelData.image !== undefined
+                    implicitHeight: root.rowHeight - 2 * Theme.padding.small
+                    implicitWidth: Math.round(implicitHeight * 16 / 9)
+                    radius: Theme.rounding.small
+                    color: row.modelData.colors ? row.modelData.colors.surface : Theme.layer(2)
+
+                    Image {
+                        anchors.fill: parent
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        source: row.modelData.image ? "file://" + row.modelData.image : ""
+                        sourceSize.height: parent.height
+                    }
+                }
+
+                Glyph {
+                    visible: row.modelData.icon !== undefined
+                    Layout.preferredWidth: Math.round(Theme.iconSize * 1.5)
+                    text: row.modelData.icon ?? ""
+                    color: row.modelData.icon === Icons.warning ? Theme.c.warning : Theme.c.on_surface_dim
                 }
 
                 ColumnLayout {
@@ -113,16 +202,27 @@ FocusScope {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: row.modelData.name
+                        text: row.modelData.title
                     }
 
                     StyledText {
                         Layout.fillWidth: true
                         visible: text.length > 0
-                        text: row.modelData.genericName || row.modelData.comment || ""
+                        text: row.modelData.subtitle ?? ""
                         color: Theme.c.on_surface_dim
                         font.pixelSize: Theme.fontSizes.small
                     }
+                }
+
+                Swatches {
+                    visible: row.modelData.colors !== undefined
+                    colors: row.modelData.colors ?? null
+                }
+
+                Glyph {
+                    visible: row.modelData.current === true
+                    text: Icons.check
+                    color: Theme.c.primary
                 }
             }
         }
@@ -130,8 +230,139 @@ FocusScope {
         StyledText {
             anchors.centerIn: parent
             visible: root.results.length === 0
-            text: "Nothing matches"
+            text: commands.expression !== "" || !root.command ? "Nothing matches" : "Nothing to show"
             color: Theme.c.on_surface_dim
+        }
+    }
+
+    // `>wallpaper`: the same rows, as a strip of pictures with the selected
+    // one centred.
+    ListView {
+        id: wallpapers
+
+        readonly property int cardWidth: Math.round(width / 3)
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: status.visible ? status.top : search.top
+        anchors.margins: Theme.padding.large
+        anchors.bottomMargin: Theme.spacing.small
+
+        visible: root.carousel
+        height: Math.round(wallpapers.cardWidth * 9 / 16 * 1.15)
+        orientation: ListView.Horizontal
+        clip: true
+        // Room for the selected card's scale.
+        spacing: Math.round(wallpapers.cardWidth * 0.12)
+        currentIndex: root.selected
+        highlightMoveDuration: Theme.anim.durations.normal
+        highlightRangeMode: ListView.StrictlyEnforceRange
+        preferredHighlightBegin: (wallpapers.width - wallpapers.cardWidth) / 2
+        preferredHighlightEnd: (wallpapers.width + wallpapers.cardWidth) / 2
+        model: root.carousel ? root.results : []
+
+        delegate: ClippingRectangle {
+            id: card
+
+            required property int index
+            required property var modelData
+
+            readonly property bool selected: root.selected === card.index
+
+            anchors.verticalCenter: parent?.verticalCenter
+            width: wallpapers.cardWidth
+            height: Math.round(wallpapers.cardWidth * 9 / 16)
+            scale: card.selected ? 1.12 : 0.92
+            radius: Theme.rounding.normal
+            color: Theme.layer(2)
+            border.width: card.modelData.current ? Math.max(2, Theme.border) : 0
+            border.color: Theme.c.primary
+
+            Behavior on scale {
+                Anim {}
+            }
+
+            Image {
+                anchors.fill: parent
+                anchors.margins: card.border.width
+                visible: card.modelData.image !== undefined
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                source: card.modelData.image ? "file://" + card.modelData.image : ""
+                sourceSize.width: card.width
+            }
+
+            Glyph {
+                anchors.centerIn: parent
+                visible: card.modelData.icon !== undefined
+                text: card.modelData.icon ?? ""
+                font.pixelSize: Theme.iconSize * 2
+                color: Theme.c.on_surface_dim
+            }
+
+            // The name is only legible over an arbitrary photograph if it
+            // carries its own ground.
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: label.implicitHeight + Theme.padding.small
+                visible: card.selected
+                color: Theme.fade(Theme.c.base, 0.75)
+
+                StyledText {
+                    id: label
+
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.padding.normal
+                    anchors.rightMargin: Theme.padding.normal
+                    text: card.modelData.title
+                    font.pixelSize: Theme.fontSizes.small
+                }
+            }
+
+            StateLayer {
+                onEntered: root.selected = card.index
+                onClicked: {
+                    root.selected = card.index;
+                    root.launch();
+                }
+            }
+        }
+
+        StyledText {
+            anchors.centerIn: parent
+            visible: root.results.length === 0
+            text: Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches"
+            color: Theme.c.on_surface_dim
+        }
+    }
+
+    // What the CLI is doing with the last command, or why it failed.
+    RowLayout {
+        id: status
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: search.top
+        anchors.leftMargin: Theme.padding.large + Theme.padding.normal
+        anchors.rightMargin: Theme.padding.large + Theme.padding.normal
+        anchors.bottomMargin: Theme.spacing.small
+
+        visible: root.command && (Themes.error !== "" || Themes.busy)
+        spacing: Theme.spacing.small
+
+        Glyph {
+            text: Themes.error !== "" ? Icons.warning : Icons.refresh
+            color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+            font.pixelSize: Theme.fontSizes.larger
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: Themes.error !== "" ? Themes.error : "applying…"
+            color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+            font.pixelSize: Theme.fontSizes.small
         }
     }
 
@@ -153,7 +384,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.leftMargin: Theme.padding.larger
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.search
+            text: root.command ? Icons.forward : Icons.search
             color: Theme.c.on_surface_dim
         }
 
@@ -174,7 +405,10 @@ FocusScope {
             focus: true
             selectByMouse: true
 
-            // The list grows upwards, so up is the next result.
+            onTextChanged: root.pick()
+
+            // The list grows upwards, so up is the next result; the
+            // wallpaper strip runs left to right.
             Keys.onEscapePressed: Ui.closeAll()
             Keys.onReturnPressed: root.launch()
             Keys.onEnterPressed: root.launch()
@@ -182,11 +416,23 @@ FocusScope {
             Keys.onDownPressed: root.move(-1)
             Keys.onTabPressed: root.move(1)
             Keys.onBacktabPressed: root.move(-1)
+            Keys.onLeftPressed: event => {
+                if (root.carousel)
+                    root.move(-1);
+                else
+                    event.accepted = false;
+            }
+            Keys.onRightPressed: event => {
+                if (root.carousel)
+                    root.move(1);
+                else
+                    event.accepted = false;
+            }
 
             StyledText {
                 anchors.fill: parent
                 visible: query.text.length === 0
-                text: "Search applications"
+                text: "Search applications, > for commands"
                 color: Theme.c.on_surface_dim
                 font.pixelSize: query.font.pixelSize
             }

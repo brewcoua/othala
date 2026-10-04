@@ -15,17 +15,15 @@ Singleton {
     property bool launcher: false
     property bool centre: false
     property bool session: false
-    property bool switcher: false
     property bool dashboard: false
     property bool utilities: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.switcher || root.dashboard || root.utilities
+    readonly property bool anyOpen: root.launcher || root.centre || root.session || root.dashboard || root.utilities
 
     function closeAll(): void {
         root.launcher = false;
         root.centre = false;
         root.session = false;
-        root.switcher = false;
         root.dashboard = false;
         root.utilities = false;
     }
@@ -39,6 +37,16 @@ Singleton {
         const wasOpen = root[which];
         root.closeAll();
         root[which] = !wasOpen;
+    }
+
+    // What the launcher's field holds when it next opens, read once.
+    property string launcherText: ""
+
+    // Opens the launcher on a command, such as `>theme `.
+    function prompt(text: string): void {
+        root.closeAll();
+        root.launcherText = text;
+        root.launcher = true;
     }
 
     // The bar's hover popouts. Not panels: they open beside whatever is open,

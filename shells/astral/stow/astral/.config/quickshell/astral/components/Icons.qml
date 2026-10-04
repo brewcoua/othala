@@ -31,7 +31,7 @@ QtObject {
     readonly property string close: "close"
     readonly property string warning: "warning"
 
-    // The switcher.
+    // Themes, in the launcher.
     readonly property string palette: "palette"
     readonly property string wallpaper: "wallpaper"
     readonly property string colours: "format_paint"
@@ -39,6 +39,7 @@ QtObject {
     readonly property string calendar: "calendar_month"
     readonly property string undo: "undo"
     readonly property string refresh: "refresh"
+    readonly property string calculate: "calculate"
 
     readonly property string play: "play_arrow"
     readonly property string pause: "pause"

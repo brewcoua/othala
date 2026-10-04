@@ -148,7 +148,7 @@ Variants {
             // OnDemand, not Exclusive: with Exclusive, Hyprland 0.56 clears
             // the focus grab below the moment a panel opens, which closed it
             // again mid-animation.
-            WlrLayershell.keyboardFocus: win.anyOpen || win.popoutOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: (win.anyOpen || win.popoutOpen) && !refocus.running ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 
@@ -226,6 +226,26 @@ Variants {
             onLauncherOpenChanged: {
                 if (win.launcherOpen)
                     launcherPanel.forceActiveFocus();
+            }
+
+            // Setting a wallpaper in hyprpaper takes the keyboard from this
+            // layer, and an apply from the launcher sets one. A moment at
+            // None and back to OnDemand is how it was granted in the first
+            // place, so that is how it comes back.
+            Timer {
+                id: refocus
+
+                interval: 100
+                onTriggered: launcherPanel.forceActiveFocus()
+            }
+
+            Connections {
+                target: Themes
+
+                function onBusyChanged(): void {
+                    if (!Themes.busy && win.launcherOpen)
+                        refocus.restart();
+                }
             }
 
             onSessionOpenChanged: {

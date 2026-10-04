@@ -1,6 +1,6 @@
 // A small clickable pill: a tab, an option in a segmented control, a toggle,
-// a button. The switcher is largely rows of these, so the hover and selected
-// states are written once here rather than four times over.
+// a button. The control centre's pages use many of these, so the hover and
+// selected states are written once here rather than once per page.
 //
 // `enabled` comes from Item and propagates to the StateLayer, so a disabled
 // chip only has to look disabled.
