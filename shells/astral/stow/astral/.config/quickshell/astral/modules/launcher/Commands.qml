@@ -9,7 +9,8 @@
 //   colors (a palette, drawn as swatches), current (marked with a check),
 //   run (Enter), complete (Enter fills the field with it instead of running),
 //   keep (the launcher stays open after run), preview (a resolved theme for
-//   Theme.preview while the row is selected).
+//   Theme.preview while the row is selected), palette (a wallpaper's main
+//   colours, as `#rrggbb`).
 //
 // As in the switcher before it, the shell resolves nothing (SPECS.md §4.3):
 // rows come from the catalogue in services/Themes.qml and every apply is a
@@ -172,6 +173,13 @@ Item {
         return root.needle.split(/\s+/).every(word => hay.includes(word));
     }
 
+    // Every word of the needle starting one of the text's words, so `red`
+    // finds "red leaves" and not "colored": what `othala wallpaper list` does.
+    function startsWords(text: string): bool {
+        const theirs = text.toLowerCase().split(/[^a-z0-9]+/);
+        return root.needle.split(/\s+/).every(word => theirs.some(t => t.startsWith(word)));
+    }
+
     function commandRows(): var {
         return root.commands.filter(c => c.name.startsWith(root.name)).map(c => ({
                     "icon": c.icon,
@@ -234,11 +242,14 @@ Item {
                 "preview": Themes.themeFor(Theme.data.theme),
                 "run": () => Themes.use(Theme.data.theme)
             });
+        // Searched by id, by the source's tags and by the colour names the
+        // CLI worked out: `>wallpaper orange sunset`.
         for (const w of Themes.wallpapers) {
-            if (root.matches(w.id))
+            if (root.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" ")))
                 rows.push({
                     "image": w.thumb || w.path,
                     "title": w.id,
+                    "palette": w.colors ?? [],
                     "current": current !== null && current.id === w.id,
                     "keep": true,
                     "preview": root.wallpaperPreview(w),

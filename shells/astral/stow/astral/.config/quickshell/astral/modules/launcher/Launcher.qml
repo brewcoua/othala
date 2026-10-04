@@ -313,11 +313,38 @@ FocusScope {
                 StyledText {
                     id: label
 
-                    anchors.fill: parent
+                    anchors.left: parent.left
+                    anchors.right: dots.left
+                    anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: Theme.padding.normal
-                    anchors.rightMargin: Theme.padding.normal
+                    anchors.rightMargin: Theme.spacing.small
                     text: card.modelData.title
+                    elide: Text.ElideRight
                     font.pixelSize: Theme.fontSizes.small
+                }
+
+                Row {
+                    id: dots
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: Theme.padding.normal
+                    spacing: Theme.padding.small
+
+                    Repeater {
+                        model: card.modelData.palette ?? []
+
+                        delegate: Rectangle {
+                            required property string modelData
+
+                            width: Math.round(Theme.fontSize * 0.8)
+                            height: width
+                            radius: width / 2
+                            color: modelData
+                            border.width: 1
+                            border.color: Theme.fade(Theme.c.on_surface, 0.3)
+                        }
+                    }
                 }
             }
 
