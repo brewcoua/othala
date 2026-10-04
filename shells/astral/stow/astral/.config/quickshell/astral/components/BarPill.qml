@@ -1,9 +1,9 @@
 // A bar module's clickable body.
 //
-// Children are laid out along the bar and the pill sizes itself to them, so
-// a module never has to state its length. Across the bar it is one icon
-// thick, so a pill holding only text lines up with one holding an icon, and
-// the layout centres each child, which a plain Row does not. Hover, click,
+// Children stack down the bar and the pill sizes itself to them, so a module
+// never has to state its length. Across the bar it is one icon thick, so a
+// pill holding only text lines up with one holding an icon, and the layout
+// centres each child, which a plain Column does not. Hover, click,
 // right-click and scroll are all the bar ever needs from a pointer.
 
 import QtQuick
@@ -28,8 +28,8 @@ Rectangle {
     readonly property real thickness: Theme.iconSize + 2 * Theme.padding.small
 
     // Never shorter than it is thick, so an icon alone sits in a circle.
-    implicitWidth: Theme.vertical ? root.thickness : Math.max(root.thickness, layout.implicitWidth + 2 * root.hpad)
-    implicitHeight: Theme.vertical ? Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad) : root.thickness
+    implicitWidth: root.thickness
+    implicitHeight: Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad)
 
     radius: Math.min(root.height / 2, Theme.rounding.normal)
     color: root.highlight ? Theme.c.primary : "transparent"
@@ -38,13 +38,11 @@ Rectangle {
         CAnim {}
     }
 
-    GridLayout {
+    ColumnLayout {
         id: layout
 
         anchors.centerIn: parent
-        columns: Theme.vertical ? 1 : -1
-        rowSpacing: Theme.spacing.small
-        columnSpacing: Theme.spacing.small
+        spacing: Theme.spacing.small
     }
 
     StateLayer {

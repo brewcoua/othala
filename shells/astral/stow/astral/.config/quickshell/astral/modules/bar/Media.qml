@@ -19,12 +19,4 @@ BarPill {
         text: Players.playing ? Icons.pause : Icons.play
         color: Players.playing ? Theme.c.primary : Theme.c.on_surface_dim
     }
-
-    StyledText {
-        id: label
-
-        visible: !Theme.vertical
-        text: Players.label()
-        width: Math.min(label.implicitWidth, Math.round(root.Screen.width / 5))
-    }
 }

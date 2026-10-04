@@ -21,17 +21,10 @@ BarPill {
         precision: SystemClock.Minutes
     }
 
-    Glyph {
-        visible: !Theme.vertical
-        text: Icons.clock
-        color: Theme.c.on_surface_dim
-    }
-
-    // Stacked hours over minutes on a vertical bar, which is as wide as an
-    // icon and no wider.
+    // Stacked hours over minutes: the bar is as wide as an icon and no wider.
     StyledText {
-        text: Qt.formatDateTime(root.now, Theme.vertical ? "HH\nmm" : "ddd d MMM HH:mm")
+        text: Qt.formatDateTime(root.now, "HH\nmm")
         horizontalAlignment: Text.AlignHCenter
-        font.bold: Theme.vertical
+        font.bold: true
     }
 }

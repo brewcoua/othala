@@ -288,10 +288,8 @@ Variants {
             }
 
             Bar {
-                x: Theme.barAnchor === "right" ? win.inner.x + win.inner.width : 0
-                y: Theme.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
-                width: Theme.vertical ? Theme.barSize : win.width
-                height: Theme.vertical ? win.height : Theme.barSize
+                width: Theme.barSize
+                height: win.height
             }
 
             Drawer {

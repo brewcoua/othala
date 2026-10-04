@@ -15,10 +15,4 @@ BarPill {
         text: Icons.palette
         color: Ui.switcher ? Theme.c.on_primary : Theme.c.on_surface_dim
     }
-
-    StyledText {
-        visible: !Theme.vertical
-        text: Theme.themeName
-        color: Ui.switcher ? Theme.c.on_primary : Theme.c.on_surface
-    }
 }

@@ -172,7 +172,7 @@ Scope {
                         color: Theme.c.on_surface
                         selectionColor: Theme.c.primary
                         selectedTextColor: Theme.c.on_primary
-                        font.family: Theme.fontUi
+                        font.family: Theme.fontMono
                         font.pixelSize: Theme.fontSizes.larger
                         enabled: !scope.busy
                         focus: true

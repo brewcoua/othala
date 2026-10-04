@@ -42,12 +42,6 @@ Item {
         radius: Math.min(height / 2, Theme.rounding.normal)
         color: Theme.c.primary
 
-        Behavior on x {
-            Anim {
-                curve: "emphasized"
-            }
-        }
-
         Behavior on y {
             Anim {
                 curve: "emphasized"
@@ -55,10 +49,9 @@ Item {
         }
     }
 
-    Grid {
+    Column {
         id: grid
 
-        columns: Theme.vertical ? 1 : Math.max(1, root.list.length)
         spacing: Math.round(Theme.pad / 2)
 
         Repeater {

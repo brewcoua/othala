@@ -8,7 +8,7 @@ Text {
     id: root
 
     color: Theme.c.on_surface
-    font.family: Theme.fontUi
+    font.family: Theme.fontMono
     font.pixelSize: Theme.fontSize
     renderType: Text.NativeRendering
     textFormat: Text.PlainText

@@ -6,7 +6,7 @@
 // the repository, symlink for symlink.
 //
 // Everything visible is assembled here and nothing is configured here:
-// colours, radii, fonts, opacity, bar edge and bar contents all arrive from
+// colours, radii, fonts, opacity and bar contents all arrive from
 // ~/.local/state/othala/theme.json through services/Theme.qml, live, without a
 // restart. That is the whole point of the theme engine (SPECS.md §4.3).
 //

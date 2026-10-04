@@ -14,11 +14,6 @@ import qs.components
 Item {
     id: bar
 
-    Component.onCompleted: {
-        if (!Theme.barSupported)
-            console.warn("astral: layout.bar \"" + Theme.barEdge + "\" is not an edge; using the top one");
-    }
-
     // No theme applied yet. Say so, rather than showing an empty grey
     // strip that reads as a bug in the bar.
     StyledText {
@@ -28,12 +23,10 @@ Item {
         color: Theme.c.warning
     }
 
-    GridLayout {
+    ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.pad
-        columns: Theme.vertical ? 1 : -1
-        rowSpacing: Theme.pad
-        columnSpacing: Theme.pad
+        spacing: Theme.pad
         visible: Theme.ready
 
         Repeater {
@@ -46,16 +39,13 @@ Item {
 
                 readonly property bool spacer: slot.modelData === "spacer"
 
-                Layout.fillWidth: slot.spacer && !Theme.vertical
-                Layout.fillHeight: slot.spacer && Theme.vertical
+                Layout.fillHeight: slot.spacer
                 Layout.alignment: Qt.AlignCenter
 
                 sourceComponent: {
                     switch (slot.modelData) {
                     case "workspaces":
                         return workspaces;
-                    case "window":
-                        return window;
                     case "mpris":
                         return media;
                     case "tray":
@@ -89,12 +79,6 @@ Item {
         id: workspaces
 
         Workspaces {}
-    }
-
-    Component {
-        id: window
-
-        FocusedWindow {}
     }
 
     Component {
