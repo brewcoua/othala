@@ -17,13 +17,13 @@ BarPill {
 
     Glyph {
         text: Players.playing ? Icons.pause : Icons.play
-        color: Players.playing ? Look.c.primary : Look.c.on_surface_dim
+        color: Players.playing ? Theme.c.primary : Theme.c.on_surface_dim
     }
 
     StyledText {
         id: label
 
-        visible: !Look.vertical
+        visible: !Theme.vertical
         text: Players.label()
         width: Math.min(label.implicitWidth, Math.round(root.Screen.width / 5))
     }

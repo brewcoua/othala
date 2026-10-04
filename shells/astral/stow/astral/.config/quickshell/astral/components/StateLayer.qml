@@ -8,7 +8,7 @@ import qs.services
 MouseArea {
     id: root
 
-    property color colour: Look.c.on_surface
+    property color colour: Theme.c.on_surface
     property real radius: parent?.radius ?? 0
 
     anchors.fill: parent
@@ -18,7 +18,7 @@ MouseArea {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: Look.fade(root.colour, root.pressed ? 0.12 : (root.containsMouse ? 0.08 : 0))
+        color: Theme.fade(root.colour, root.pressed ? 0.12 : (root.containsMouse ? 0.08 : 0))
 
         Behavior on color {
             CAnim {}

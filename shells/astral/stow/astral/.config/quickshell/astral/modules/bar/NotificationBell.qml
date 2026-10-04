@@ -14,12 +14,12 @@ BarPill {
 
     Glyph {
         text: Icons.bell
-        color: Ui.centre ? Look.c.on_primary : (Notifs.count > 0 ? Look.c.accent : Look.c.on_surface_dim)
+        color: Ui.centre ? Theme.c.on_primary : (Notifs.count > 0 ? Theme.c.accent : Theme.c.on_surface_dim)
     }
 
     StyledText {
         visible: Notifs.count > 0
         text: Notifs.count
-        color: Ui.centre ? Look.c.on_primary : Look.c.on_surface
+        color: Ui.centre ? Theme.c.on_primary : Theme.c.on_surface
     }
 }

@@ -96,7 +96,7 @@ impl Meta {
     }
 }
 
-/// Outside the roots, read-only: a file named on the command line (`look
+/// Outside the roots, read-only: a file named on the command line (`theme
 /// wallpaper ~/Pictures/x.jpg`), resolved through every symlink. `None` when
 /// it does not exist.
 pub fn ambient_file(path: &Path) -> Result<Option<(PathBuf, Meta)>> {

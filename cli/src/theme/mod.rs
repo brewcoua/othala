@@ -1,14 +1,14 @@
-//! The look engine (SPECS.md §3): resolve a look into
-//! `~/.local/state/othala/look.json`, render every emitter against it, and
+//! The theme engine (SPECS.md §3): resolve a theme into
+//! `~/.local/state/othala/theme.json`, render every emitter against it, and
 //! reload what is running.
 //!
 //! Resolution order (SPECS.md §3.4):
 //!
 //! ```text
-//! looks/<name>/look.json
+//! themes/<name>/theme.json
 //!   → schemes/<scheme>.json, optionally overlaid with matugen
 //!     → [overrides] in ~/.config/othala/local.toml
-//!       → ~/.local/state/othala/look.json
+//!       → ~/.local/state/othala/theme.json
 //! ```
 
 pub mod apply;
@@ -16,6 +16,7 @@ pub mod check;
 pub mod index;
 pub mod local_toml;
 pub mod matugen;
+pub mod migrate;
 pub mod model;
 pub mod overrides;
 pub mod resolve;
@@ -30,7 +31,7 @@ use serde_json::Value;
 use self::local_toml::LocalToml;
 use self::model::{Manifest, Scheme};
 use crate::error::hinted;
-use crate::names::{LookName, SchemeName};
+use crate::names::{SchemeName, ThemeName};
 use crate::sys::{Kind, Loc, Root, Sys};
 
 /// A constant relative path, valid by construction.
@@ -39,37 +40,37 @@ fn fixed(root: Root, rel: &str) -> Loc {
 }
 
 pub fn state_loc() -> Loc {
-    fixed(Root::State, "look.json")
+    fixed(Root::State, "theme.json")
 }
 
 pub fn index_loc() -> Loc {
-    fixed(Root::State, "looks.json")
+    fixed(Root::State, "themes.json")
 }
 
 pub fn manifest_loc() -> Loc {
     fixed(Root::Repo, "assets/wallpapers.json")
 }
 
-pub fn look_loc(name: &LookName) -> Loc {
-    fixed(Root::Repo, &format!("looks/{name}/look.json"))
+pub fn theme_loc(name: &ThemeName) -> Loc {
+    fixed(Root::Repo, &format!("themes/{name}/theme.json"))
 }
 
 pub fn scheme_loc(name: &SchemeName) -> Loc {
     fixed(Root::Repo, &format!("schemes/{name}.json"))
 }
 
-/// Every look in the repository, sorted: the directories under `looks/`
-/// holding a `look.json`. A directory whose name is not a valid look name
-/// is not a look.
-pub fn names(sys: &Sys) -> Result<Vec<LookName>> {
-    let dir = fixed(Root::Repo, "looks");
+/// Every theme in the repository, sorted: the directories under `themes/`
+/// holding a `theme.json`. A directory whose name is not a valid theme name
+/// is not a theme.
+pub fn names(sys: &Sys) -> Result<Vec<ThemeName>> {
+    let dir = fixed(Root::Repo, "themes");
     let mut out = Vec::new();
     for n in sys.fs.list(&dir)? {
-        let Ok(name) = LookName::try_from(n.as_str()) else {
-            tracing::debug!("skipping looks/{n}: not a look name");
+        let Ok(name) = ThemeName::try_from(n.as_str()) else {
+            tracing::debug!("skipping themes/{n}: not a theme name");
             continue;
         };
-        if sys.fs.exists(&look_loc(&name))? {
+        if sys.fs.exists(&theme_loc(&name))? {
             out.push(name);
         }
     }
@@ -122,27 +123,28 @@ pub fn wallpaper_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
     Ok(None)
 }
 
-/// The state file as written, loosely: a damaged one must not stop a look
+/// The state file as written, loosely: a damaged one must not stop a theme
 /// from being applied over it.
 pub fn read_state_value(sys: &Sys) -> Option<Value> {
     read_json(sys, &state_loc()).ok().flatten()
 }
 
-/// The active look's name.
+/// The active theme's name.
 pub fn active(sys: &Sys) -> Option<String> {
-    read_state_value(sys)?.get("look")?.as_str().map(str::to_owned)
+    read_state_value(sys)?.get("theme")?.as_str().map(str::to_owned)
 }
 
-/// The look to act on when none is named: the active one, else the
+/// The theme to act on when none is named: the active one, else the
 /// machine's default from local.toml.
-pub fn default_look(sys: &Sys, local: &LocalToml) -> Result<LookName> {
+pub fn default_theme(sys: &Sys, local: &LocalToml) -> Result<ThemeName> {
     let name = active(sys)
-        .or_else(|| local.look())
-        .ok_or_else(|| hinted("no look is active and local.toml names none", "run othala look use <name>"))?;
-    Ok(LookName::try_from(name)?)
+        .or_else(|| local.theme())
+        .or_else(|| migrate::active(sys))
+        .ok_or_else(|| hinted("no theme is active and local.toml names none", "run othala theme use <name>"))?;
+    Ok(ThemeName::try_from(name)?)
 }
 
-/// A wallpaper set with `othala look wallpaper` is not part of the look, so
+/// A wallpaper set with `othala theme wallpaper` is not part of the theme, so
 /// a reapply carries it over, or it would snap back.
 pub fn wallpaper_override(sys: &Sys) -> Option<PathBuf> {
     let v = read_state_value(sys)?;

@@ -4,7 +4,7 @@
 // One full-screen window per monitor draws all of it. Its input mask is the
 // frame plus whichever panels are open, so the desktop inside stays
 // clickable, and it reserves no space itself — Exclusions does. Frame and
-// panel backgrounds are one Shape inside one layer, given the look's opacity
+// panel backgrounds are one Shape inside one layer, given the theme's opacity
 // as a whole: drawn separately, a panel's flare would double the alpha where
 // it overlaps the frame.
 
@@ -98,7 +98,7 @@ Variants {
             // Toasts make way for any panel on the right edge.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities && !Ui.session
 
-            readonly property rect inner: Qt.rect(Look.edge("left"), Look.edge("top"), win.width - Look.edge("left") - Look.edge("right"), win.height - Look.edge("top") - Look.edge("bottom"))
+            readonly property rect inner: Qt.rect(Theme.edge("left"), Theme.edge("top"), win.width - Theme.edge("left") - Theme.edge("right"), win.height - Theme.edge("top") - Theme.edge("bottom"))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
@@ -189,12 +189,12 @@ Variants {
 
             Item {
                 anchors.fill: parent
-                opacity: Look.alpha
+                opacity: Theme.alpha
                 layer.enabled: true
                 layer.effect: MultiEffect {
                     shadowEnabled: true
                     blurMax: 15
-                    shadowColor: Look.fade(Look.c.base, 0.7)
+                    shadowColor: Theme.fade(Theme.c.base, 0.7)
                 }
 
                 Shape {
@@ -202,7 +202,7 @@ Variants {
                     preferredRendererType: Shape.CurveRenderer
 
                     ShapePath {
-                        fillColor: Look.c.surface
+                        fillColor: Theme.c.surface
                         strokeWidth: -1
                         fillRule: ShapePath.OddEvenFill
 
@@ -215,7 +215,7 @@ Variants {
                             y: win.inner.y
                             width: win.inner.width
                             height: win.inner.height
-                            radius: Look.rounding.large
+                            radius: Theme.rounding.large
                         }
                     }
 
@@ -288,10 +288,10 @@ Variants {
             }
 
             Bar {
-                x: Look.barAnchor === "right" ? win.inner.x + win.inner.width : 0
-                y: Look.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
-                width: Look.vertical ? Look.barSize : win.width
-                height: Look.vertical ? win.height : Look.barSize
+                x: Theme.barAnchor === "right" ? win.inner.x + win.inner.width : 0
+                y: Theme.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
+                width: Theme.vertical ? Theme.barSize : win.width
+                height: Theme.vertical ? win.height : Theme.barSize
             }
 
             Drawer {
@@ -303,7 +303,7 @@ Variants {
                 contentHeight: dashboardPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Look.edge("left") - Look.edge("right")) / 2
+                anchors.horizontalCenterOffset: (Theme.edge("left") - Theme.edge("right")) / 2
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -324,9 +324,9 @@ Variants {
                 contentHeight: utilitiesPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Look.edge("right")
+                anchors.rightMargin: Theme.edge("right")
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Look.edge("bottom") + Look.rounding.large
+                anchors.bottomMargin: Theme.edge("bottom") + Theme.rounding.large
 
                 Utilities {
                     id: utilitiesPanel
@@ -346,9 +346,9 @@ Variants {
                 contentHeight: centrePanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Look.edge("right")
+                anchors.rightMargin: Theme.edge("right")
                 anchors.top: parent.top
-                anchors.topMargin: win.inner.y + Look.rounding.large
+                anchors.topMargin: win.inner.y + Theme.rounding.large
 
                 Centre {
                     id: centrePanel
@@ -367,9 +367,9 @@ Variants {
                 contentHeight: toastsPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Look.edge("right")
+                anchors.rightMargin: Theme.edge("right")
                 anchors.top: parent.top
-                anchors.topMargin: win.inner.y + Look.rounding.large
+                anchors.topMargin: win.inner.y + Theme.rounding.large
 
                 Toasts {
                     id: toastsPanel
@@ -387,9 +387,9 @@ Variants {
                 contentHeight: sessionPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Look.edge("right")
+                anchors.rightMargin: Theme.edge("right")
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: (Look.edge("top") - Look.edge("bottom")) / 2
+                anchors.verticalCenterOffset: (Theme.edge("top") - Theme.edge("bottom")) / 2
 
                 SessionMenu {
                     id: sessionPanel
@@ -408,9 +408,9 @@ Variants {
                 contentHeight: launcherPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Look.edge("left") - Look.edge("right")) / 2
+                anchors.horizontalCenterOffset: (Theme.edge("left") - Theme.edge("right")) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Look.edge("bottom")
+                anchors.bottomMargin: Theme.edge("bottom")
 
                 Launcher {
                     id: launcherPanel

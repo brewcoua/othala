@@ -217,7 +217,7 @@ pub fn grub_dropin(hw: &Hardware) -> String {
 
 /// `generated/hypr-hardware.lua`, required by `hyprland.lua` before
 /// `local.lua` so that the machine's own file still wins. Not an emitter:
-/// an emitter renders from the resolved look and re-renders on every look
+/// an emitter renders from the resolved theme and re-renders on every theme
 /// switch (SPECS.md §3.5), and hardware is neither.
 pub fn hypr_fragment(hw: &Hardware) -> String {
     let mut s = format!("-- {BANNER}\n--\n-- Session environment for {hw}.\n");

@@ -3,7 +3,7 @@
 # SPECS.md §2.2: every managed application falls into exactly one of three
 # categories, and the category decides whether stow owns a package for it.
 # Getting that wrong is not a documentation slip — a stowed file an emitter
-# also writes is a look switch clobbering a tracked file, and a generated app
+# also writes is a theme switch clobbering a tracked file, and a generated app
 # with a stow package is a symlink the emitter writes straight through.
 #
 # So this check reads the table in SPECS.md and holds the repository to it:

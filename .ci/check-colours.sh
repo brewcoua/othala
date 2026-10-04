@@ -2,11 +2,11 @@
 #
 # "Shape is hand-written and stowed; appearance is generated and included"
 # (SPECS.md §1). A colour literal in a stowed config is that rule breaking:
-# the file stops following the look, and no test catches it, because the
-# colour is right until the day someone switches look.
+# the file stops following the theme, and no test catches it, because the
+# colour is right until the day someone switches theme.
 #
 # Comment-only lines are exempt. A colour in a comment documents the contract
-# rather than setting anything, which is how lua/look.lua describes the table
+# rather than setting anything, which is how lua/theme.lua describes the table
 # the emitter writes. To keep a colour out of this check, put it on a line of
 # its own behind a comment marker.
 set -eu

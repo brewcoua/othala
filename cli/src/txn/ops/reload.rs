@@ -30,7 +30,7 @@ pub enum Hook {
     Hyprpaper { wallpaper: String },
     /// `source-file` the configuration in every tmux server of this user.
     Tmux { conf: PathBuf },
-    /// Run `:OthalaLook` in every Neovim listening on a socket.
+    /// Run `:OthalaTheme` in every Neovim listening on a socket.
     Nvim,
     /// The GNOME interface settings GTK 4 and portals read.
     Gsettings { color_scheme: String, icon_theme: String, font: String },
@@ -166,7 +166,7 @@ impl Action for Reload {
             Hook::Nvim => {
                 let cmds = nvim_sockets(sys)
                     .into_iter()
-                    .map(|s| cmd("nvim").arg("--server").arg(s).args(["--remote-expr", "execute('OthalaLook')"]))
+                    .map(|s| cmd("nvim").arg("--server").arg(s).args(["--remote-expr", "execute('OthalaTheme')"]))
                     .collect();
                 return each(sys, "Neovim instance", cmds);
             }

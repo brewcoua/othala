@@ -23,8 +23,8 @@ Item {
             "displays": "Displays"
         })
 
-    implicitWidth: Math.round(Look.fontSize * 30)
-    implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Look.padding.large)
+    implicitWidth: Math.round(Theme.fontSize * 30)
+    implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Theme.padding.large)
 
     onShownChanged: {
         if (!root.shown)
@@ -50,29 +50,29 @@ Item {
         signal toggled
 
         Layout.fillWidth: true
-        implicitHeight: Look.iconSize * 2 + 2 * Look.padding.small
-        radius: Look.rounding.normal
-        color: tile.on ? Look.c.primary : Look.layer(2)
+        implicitHeight: Theme.iconSize * 2 + 2 * Theme.padding.small
+        radius: Theme.rounding.normal
+        color: tile.on ? Theme.c.primary : Theme.layer(2)
 
         Behavior on color {
             CAnim {}
         }
 
         StateLayer {
-            colour: tile.on ? Look.c.on_primary : Look.c.on_surface
+            colour: tile.on ? Theme.c.on_primary : Theme.c.on_surface
             onClicked: tile.toggled()
         }
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Look.padding.larger
-            anchors.rightMargin: Look.padding.small
-            spacing: Look.spacing.small
+            anchors.leftMargin: Theme.padding.larger
+            anchors.rightMargin: Theme.padding.small
+            spacing: Theme.spacing.small
 
             Glyph {
                 text: tile.icon
                 fill: tile.on ? 1 : 0
-                color: tile.on ? Look.c.on_primary : Look.c.on_surface
+                color: tile.on ? Theme.c.on_primary : Theme.c.on_surface
             }
 
             ColumnLayout {
@@ -83,15 +83,15 @@ Item {
                     Layout.fillWidth: true
                     text: tile.label
                     font.bold: true
-                    color: tile.on ? Look.c.on_primary : Look.c.on_surface
+                    color: tile.on ? Theme.c.on_primary : Theme.c.on_surface
                 }
 
                 StyledText {
                     Layout.fillWidth: true
                     visible: tile.detail !== ""
                     text: tile.detail
-                    font.pixelSize: Look.fontSizes.small
-                    color: tile.on ? Look.c.on_primary : Look.c.on_surface_dim
+                    font.pixelSize: Theme.fontSizes.small
+                    color: tile.on ? Theme.c.on_primary : Theme.c.on_surface_dim
                 }
             }
 
@@ -107,13 +107,13 @@ Item {
         id: column
 
         anchors.fill: parent
-        anchors.margins: Look.padding.large
-        spacing: Look.spacing.normal
+        anchors.margins: Theme.padding.large
+        spacing: Theme.spacing.normal
 
         // A page's header: back, and its name.
         RowLayout {
             visible: root.page !== ""
-            spacing: Look.spacing.small
+            spacing: Theme.spacing.small
 
             IconButton {
                 icon: Icons.back
@@ -123,7 +123,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: root.titles[root.page] ?? ""
-                font.pixelSize: Look.fontSizes.larger
+                font.pixelSize: Theme.fontSizes.larger
                 font.bold: true
             }
         }
@@ -131,7 +131,7 @@ Item {
         // The front page.
         ColumnLayout {
             visible: root.page === ""
-            spacing: Look.spacing.normal
+            spacing: Theme.spacing.normal
 
             Slider {
                 Layout.fillWidth: true
@@ -161,8 +161,8 @@ Item {
             GridLayout {
                 Layout.fillWidth: true
                 columns: 2
-                rowSpacing: Look.spacing.small
-                columnSpacing: Look.spacing.small
+                rowSpacing: Theme.spacing.small
+                columnSpacing: Theme.spacing.small
 
                 Tile {
                     icon: Network.wired ? Icons.wired : (Network.wifiEnabled ? Icons.wifi : Icons.wifiOff)
@@ -247,8 +247,8 @@ Item {
             ListItem {
                 Layout.fillWidth: true
                 icon: Icons.palette
-                title: "Looks"
-                subtitle: Look.lookName
+                title: "Themes"
+                subtitle: Theme.themeName
                 onClicked: Ui.show("switcher")
 
                 Glyph {

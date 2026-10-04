@@ -1,4 +1,4 @@
-//! `othala diff`: what `othala link` and `othala look reapply` would change,
+//! `othala diff`: what `othala link` and `othala theme reapply` would change,
 //! on stdout, one line per change or as JSON. Nothing is written.
 
 use std::io::Write;
@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use crate::context::Ctx;
 use crate::link::{self, Change, StowDir};
-use crate::look::apply::{self, Request, Wallpaper};
-use crate::look::local_toml::LocalToml;
+use crate::theme::apply::{self, Request, Wallpaper};
+use crate::theme::local_toml::LocalToml;
 use crate::ui::style::{Mark, paint};
 
 /// One change, both ways it can be shown.
@@ -56,16 +56,16 @@ fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     Ok(rows)
 }
 
-/// What a reapply of the active look would rewrite: a template or a look
+/// What a reapply of the active theme would rewrite: a template or a theme
 /// edited since it was applied, or a generated file changed by hand.
-fn look_rows(ctx: &Ctx) -> Result<Vec<Row>> {
+fn theme_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let sys = &ctx.sys;
-    let Some(active) = crate::look::active(sys) else {
-        tracing::debug!("no look is active, so there is no look drift");
+    let Some(active) = crate::theme::active(sys) else {
+        tracing::debug!("no theme is active, so there is no theme drift");
         return Ok(Vec::new());
     };
-    let look = crate::look::default_look(sys, &LocalToml::read(sys)?)?;
-    let plan = apply::plan(sys, &Request { look, wallpaper: Wallpaper::Carry, overrides: None })?;
+    let theme = crate::theme::default_theme(sys, &LocalToml::read(sys)?)?;
+    let plan = apply::plan(sys, &Request { theme, wallpaper: Wallpaper::Carry, overrides: None })?;
     let rows = plan
         .pending
         .into_iter()
@@ -75,8 +75,8 @@ fn look_rows(ctx: &Ctx) -> Result<Vec<Row>> {
             Row {
                 sign,
                 mark,
-                text: format!("look {} ({what} for {active})", sys.show(&p.loc)),
-                json: json!({ "area": "look", "change": change, "path": sys.fs.abs(&p.loc).display().to_string() }),
+                text: format!("theme {} ({what} for {active})", sys.show(&p.loc)),
+                json: json!({ "area": "theme", "change": change, "path": sys.fs.abs(&p.loc).display().to_string() }),
             }
         })
         .collect();
@@ -86,7 +86,7 @@ fn look_rows(ctx: &Ctx) -> Result<Vec<Row>> {
 pub fn diff(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("diff").entered();
     let mut rows = link_rows(ctx)?;
-    rows.extend(look_rows(ctx)?);
+    rows.extend(theme_rows(ctx)?);
     let mut out = std::io::stdout().lock();
     if json {
         let doc: Vec<&Value> = rows.iter().map(|r| &r.json).collect();
@@ -98,7 +98,7 @@ pub fn diff(ctx: &Ctx, json: bool) -> Result<ExitCode> {
         writeln!(out, "{} {}", paint(caps, r.mark.style(), r.sign), r.text)?;
     }
     if rows.is_empty() {
-        tracing::info!("no drift: every link is in place and the look is current");
+        tracing::info!("no drift: every link is in place and the theme is current");
     }
     Ok(ExitCode::SUCCESS)
 }

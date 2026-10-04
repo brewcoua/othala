@@ -27,13 +27,13 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
 
         StyledText {
             Layout.fillWidth: true
             visible: Network.error !== ""
             text: Network.error
-            color: Look.c.error
+            color: Theme.c.error
             wrapMode: Text.Wrap
         }
 
@@ -114,10 +114,10 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Look.padding.normal
+            Layout.leftMargin: Theme.padding.normal
             visible: !Network.wifiEnabled || Network.networks.length === 0
             text: Network.wifiEnabled ? "Searching…" : "Wi-Fi is off"
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
 
         Repeater {
@@ -129,7 +129,7 @@ Flickable {
                 required property var modelData
 
                 Layout.fillWidth: true
-                spacing: Look.spacing.small
+                spacing: Theme.spacing.small
 
                 ListItem {
                     Layout.fillWidth: true
@@ -154,8 +154,8 @@ Flickable {
                     Glyph {
                         visible: entry.modelData.secure && Network.busy !== entry.modelData.ssid
                         text: Icons.secure
-                        color: Look.c.on_surface_dim
-                        font.pixelSize: Look.fontSizes.normal
+                        color: Theme.c.on_surface_dim
+                        font.pixelSize: Theme.fontSizes.normal
                     }
                 }
 
@@ -163,25 +163,25 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: root.asking === entry.modelData.ssid
-                    spacing: Look.spacing.small
+                    spacing: Theme.spacing.small
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: Look.iconSize + 2 * Look.padding.small
-                        radius: Math.min(height / 2, Look.rounding.normal)
-                        color: Look.layer(2)
+                        implicitHeight: Theme.iconSize + 2 * Theme.padding.small
+                        radius: Math.min(height / 2, Theme.rounding.normal)
+                        color: Theme.layer(2)
 
                         TextInput {
                             id: password
 
                             anchors.fill: parent
-                            anchors.leftMargin: Look.padding.larger
-                            anchors.rightMargin: Look.padding.larger
+                            anchors.leftMargin: Theme.padding.larger
+                            anchors.rightMargin: Theme.padding.larger
                             verticalAlignment: TextInput.AlignVCenter
                             echoMode: TextInput.Password
-                            color: Look.c.on_surface
-                            font.family: Look.fontUi
-                            font.pixelSize: Look.fontSize
+                            color: Theme.c.on_surface
+                            font.family: Theme.fontUi
+                            font.pixelSize: Theme.fontSize
                             focus: parent.parent.visible
                             onAccepted: connectButton.clicked()
                         }
@@ -190,7 +190,7 @@ Flickable {
                             anchors.fill: password
                             visible: password.text === ""
                             text: "Password, or empty if saved"
-                            color: Look.c.on_surface_dim
+                            color: Theme.c.on_surface_dim
                         }
                     }
 

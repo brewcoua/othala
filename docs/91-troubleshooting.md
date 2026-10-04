@@ -225,11 +225,11 @@ Hyprland also ships — asks uwsm to start uwsm, and the session dies immediatel
 
 To get in while fixing it, `Ctrl+Alt+F2` reaches a getty; greetd only takes tty1.
 
-### The greeter is fine but does not follow the look
+### The greeter is fine but does not follow the theme
 
 That is correct, and not fixable by design. greetd runs as root before any user session exists, so
-it has no access to `~/.local/state/othala/look.json`, nothing to include a fragment from, and no
-process to reload when a look changes. `system/etc/greetd/config.toml` is hand-written and contains
+it has no access to `~/.local/state/othala/theme.json`, nothing to include a fragment from, and no
+process to reload when a theme changes. `system/etc/greetd/config.toml` is hand-written and contains
 no colour at all ([SPECS.md](../SPECS.md) §2.4). tuigreet's own flags — `--time`, `--asterisks`,
 `--remember` — are the whole of its appearance, and they live in that file.
 
@@ -264,10 +264,10 @@ fragments, so `othala link` on a fresh machine leaves every hybrid config pointi
 does not exist yet.
 
 ```sh
-othala look use nocturne
+othala theme use nocturne
 ```
 
-`othala link` is always expected to be followed by applying a look. The same applies to tmux,
+`othala link` is always expected to be followed by applying a theme. The same applies to tmux,
 starship, Hyprland and Neovim — they degrade more gracefully, but they are equally unconfigured.
 
 ### `othala link` says a path is occupied
@@ -333,14 +333,14 @@ longer exists; `othala doctor` reports that as a problem. Either way, re-run the
 curl --proto '=https' --tlsv1.2 -fsSL https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
 ```
 
-## Looks
+## Themes
 
-### A look switch changed nothing visible
+### A theme switch changed nothing visible
 
 Check what is actually applied:
 
 ```sh
-othala look show
+othala theme show
 ```
 
 If the state is right and the screen is wrong, a reload hook did not fire. Emitters are
@@ -352,13 +352,13 @@ othala emit hypr --stdout   # what it would write, and where; writes nothing
 othala -v emit hypr         # write it from the current state and run its reload hooks
 ```
 
-If the state is *also* wrong, an override is winning. `othala look set` writes into `local.toml`
-and those overrides outlive the look they were set under, which is the intended behaviour and the
+If the state is *also* wrong, an override is winning. `othala theme set` writes into `local.toml`
+and those overrides outlive the theme they were set under, which is the intended behaviour and the
 most common surprise:
 
 ```sh
-othala look unset --all
-othala look use <name>
+othala theme unset --all
+othala theme use <name>
 ```
 
 ### One application kept its old colours
@@ -366,7 +366,7 @@ othala look use <name>
 Expected for some, by design. The per-application table in [11-switcher.md](11-switcher.md) says
 where each one lands; the ones that are not immediate:
 
-| Application | When the look arrives |
+| Application | When the theme arrives |
 |---|---|
 | LibreWolf | next browser start — `userChrome.css` is parsed once per window and cannot be reloaded |
 | foot | next window — existing windows keep the colours they opened with |
@@ -378,16 +378,16 @@ If it is *not* in that table and it did not change, the emitter failed. Run it b
 
 ### `matugen` is not installed
 
-Looks with `match_wallpaper` cannot resolve their colours. `othala doctor` warns when any look
+Themes with `match_wallpaper` cannot resolve their colours. `othala doctor` warns when any theme
 needs it and it is absent. It is in `extra`, and in `packages/desktop.json`:
 
 ```sh
 sudo pacman -S matugen
 ```
 
-Looks that name a curated scheme are unaffected.
+Themes that name a curated scheme are unaffected.
 
-### A look switch fails on LibreWolf
+### A theme switch fails on LibreWolf
 
 The `librewolf` emitter writes one `userChrome.css` per profile in `~/.librewolf/profiles.ini`.
 `profiles.ini` outlives the directories it names, so a profile deleted by hand leaves an entry
@@ -398,7 +398,7 @@ A machine where LibreWolf has never run has no `profiles.ini` at all, and the em
 nothing. That is silence, not an error: the first launch creates the profile, then
 
 ```sh
-othala look reapply
+othala theme reapply
 ```
 
 fills it in.
@@ -410,7 +410,7 @@ btop **rewrites `btop.conf` on exit**, from its in-memory state. This is why bto
 overwritten by btop itself, turning a normal quit into an edit of the repository.
 
 ```sh
-othala look reapply
+othala theme reapply
 ```
 
 If it keeps happening, something is stowing a btop package that should not exist —
@@ -418,7 +418,7 @@ If it keeps happening, something is stowing a btop package that should not exist
 
 ### A font renders as boxes or the wrong family
 
-The look names a font the machine does not have. `othala doctor` warns per family, with the package
+The theme names a font the machine does not have. `othala doctor` warns per family, with the package
 to install:
 
 ```sh
@@ -426,7 +426,7 @@ othala assets verify   # every family in assets/fonts.json, via fc-list
 fc-list | grep -i rubik
 ```
 
-Bootstrap installs the union of every look's fonts precisely so no look can render with fallback
+Bootstrap installs the union of every theme's fonts precisely so no theme can render with fallback
 glyphs. A missing one means the package list and the font manifest have drifted apart.
 
 ### A wallpaper is missing or corrupt
@@ -446,15 +446,15 @@ fresh download also mismatches, the manifest entry is wrong, not the file.
 Either the generated Lua file is absent, or a plugin overwrote the highlights.
 
 ```vim
-:OthalaLook
+:OthalaTheme
 ```
 
-If it warns that there is no generated look, run `othala look reapply`. If it works, the look was
+If it warns that there is no generated theme, run `othala theme reapply`. If it works, the theme was
 applied after Neovim started and nothing told Neovim — the reload hook uses `--remote-expr`, which
 only reaches instances listening on a socket.
 
 A single window in default colours while others are fine means a plugin set highlights lazily and
-won the race. `lua/look.lua` re-applies on the `ColorScheme` event for exactly this, so report it as
+won the race. `lua/theme.lua` re-applies on the `ColorScheme` event for exactly this, so report it as
 a bug in the config rather than working around it.
 
 ## Hyprland
@@ -486,13 +486,13 @@ othala shell use astral
 session — Hyprland comes up bare instead of not at all. That is deliberate: a broken shell must
 never cost you the ability to open a terminal and fix it.
 
-### The look does not reach Hyprland
+### The theme does not reach Hyprland
 
-`hypr-look.lua` is loaded **last**, after `conf.d/` and after `local.lua`, so it wins. If colours
+`hypr-theme.lua` is loaded **last**, after `conf.d/` and after `local.lua`, so it wins. If colours
 are stock, the file is missing:
 
 ```sh
-othala look reapply
+othala theme reapply
 hyprctl reload
 ```
 
@@ -545,7 +545,7 @@ qs -c astral
 `profile.json` starts it with `-d -n` (daemonised, no new instance), so errors normally go to
 Quickshell's own log rather than anywhere you are looking.
 
-QML is read at start, so an edit to a component needs a restart — a repaint driven by `look.json`
+QML is read at start, so an edit to a component needs a restart — a repaint driven by `theme.json`
 will not pick it up.
 
 ### The switcher opens empty
@@ -553,12 +553,12 @@ will not pick it up.
 The catalogue has not been built, or every entry in it is marked broken:
 
 ```sh
-othala look index
+othala theme index
 ```
 
 It writes the catalogue the switcher reads and regenerates thumbnails into
 `~/.cache/othala/thumbs/`, keyed by wallpaper path, mtime and size. Entries whose wallpaper has no
-local file are marked `broken` rather than omitted, so the switcher can say *why* a look is not
+local file are marked `broken` rather than omitted, so the switcher can say *why* a theme is not
 selectable instead of silently hiding it.
 
 ### Switching backends left something behind
@@ -721,24 +721,24 @@ a QML error can reach a commit locally and fail in CI, where the container insta
 sudo pacman -S qt6-declarative
 ```
 
-### `.ci/render-looks.sh` fails
+### `.ci/render-themes.sh` fails
 
-It renders every emitter against every look, and fails on a missing role, a fragment that does not
+It renders every emitter against every theme, and fails on a missing role, a fragment that does not
 parse, or a wallpaper whose manifest entry has no local file. The output names the emitter and the
-look. It applies each look with `othala look use` in a throwaway `$HOME`, so reproducing a failure
-never changes the look you are looking at; to see one emitter's output against your own look:
+theme. It applies each theme with `othala theme use` in a throwaway `$HOME`, so reproducing a failure
+never changes the theme you are looking at; to see one emitter's output against your own theme:
 
 ```sh
 othala emit <app> --stdout
 ```
 
-A template that uses a value the look does not have fails with the template's file and line,
+A template that uses a value the theme does not have fails with the template's file and line,
 rather than writing an empty string. `OTHALA_BIN` points the script at a release binary instead of
 the debug build it compiles by default.
 
 A missing role means a scheme is incomplete: every scheme must supply the full role vocabulary from
-[10-looks.md](10-looks.md). This check exists so a broken emitter cannot reach a commit. CI skips
-looks that derive their colours from a wallpaper, because the wallpaper collection is not tracked
+[10-themes.md](10-themes.md). This check exists so a broken emitter cannot reach a commit. CI skips
+themes that derive their colours from a wallpaper, because the wallpaper collection is not tracked
 and the container therefore has no image to derive them from.
 
 ## Last resort
@@ -746,7 +746,7 @@ and the container therefore has no image to derive them from.
 Nothing in othala is stateful in a way that resists being rebuilt. In escalating order:
 
 ```sh
-othala look reapply                       # regenerate every fragment
+othala theme reapply                       # regenerate every fragment
 rm -rf ~/.local/state/othala/generated    # then reapply: proves every emitter runs
 othala link                               # relink everything
 othala shell use astral                   # reinstall the backend

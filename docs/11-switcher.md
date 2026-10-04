@@ -1,44 +1,44 @@
 # The switcher
 
-The switcher is a module inside the shell, not a CLI chore. It is the primary way a look
+The switcher is a module inside the shell, not a CLI chore. It is the primary way a theme
 changes, and the seamlessness of that switch is the point of the project.
 
-`SUPER + o` opens it; the bar's `look` module and the control centre's Looks row are the other ways in. It ships with `astral`;
-`minimal` has no switcher, and `othala look use` from a terminal is how a look changes there.
+`SUPER + o` opens it; the bar's `theme` module and the control centre's Themes row are the other ways in. It ships with `astral`;
+`minimal` has no switcher, and `othala theme use` from a terminal is how a theme changes there.
 
 ## The four tabs
 
-**Looks.** A card grid. Each card carries the look's wallpaper thumbnail, its name, the scheme
-it resolves to and a row of swatches. Looks the engine could not resolve are listed underneath
+**Themes.** A card grid. Each card carries the theme's wallpaper thumbnail, its name, the scheme
+it resolves to and a row of swatches. Themes the engine could not resolve are listed underneath
 with the reason the engine gave, rather than quietly dropped.
 
-**Wallpapers.** A grid over every wallpaper installed on this machine, independent of looks.
-Picking one runs `othala look wallpaper`: the active look stays active, only the image changes,
-and one chip puts the look's own wallpaper back.
+**Wallpapers.** A grid over every wallpaper installed on this machine, independent of themes.
+Picking one runs `othala theme wallpaper`: the active theme stays active, only the image changes,
+and one chip puts the theme's own wallpaper back.
 
-**Schemes.** A swatch list. A look names its own scheme in the repository, so choosing one here
-is an *override*: it writes `scheme` into `[overrides]` and pins every look to it until it is
-dropped again. The pane says so, because a setting that silently outlives the look it was
+**Schemes.** A swatch list. A theme names its own scheme in the repository, so choosing one here
+is an *override*: it writes `scheme` into `[overrides]` and pins every theme to it until it is
+dropped again. The pane says so, because a setting that silently outlives the theme it was
 chosen for is the kind of thing one spends an evening hunting.
 
 **Tweaks.** Radius, gap, border width, blur, opacity, bar edge, density, font size, and the
 "match colours to wallpaper" toggle. Each writes an `[overrides…]` key into
-`~/.config/othala/local.toml`, so a tweak survives a look switch until it is reset — from the
-terminal, `othala look unset --all`.
+`~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset — from the
+terminal, `othala theme unset --all`.
 
 ## Hover, click, escape
 
-Hovering a look card assigns its resolved catalogue entry to `Look.preview`, and every colour,
+Hovering a theme card assigns its resolved catalogue entry to `Theme.preview`, and every colour,
 radius, gap and font in the shell is a binding over the preview when there is one and the
 applied state otherwise. The whole shell repaints under the cursor, having written nothing and
 spawned nothing.
 
-Hovering a scheme previews the colour swap alone. A look that derives its colours from its
-wallpaper gets no scheme preview rather than a wrong one: what a scheme means for such a look is
+Hovering a scheme previews the colour swap alone. A theme that derives its colours from its
+wallpaper gets no scheme preview rather than a wrong one: what a scheme means for such a theme is
 the engine's decision, not the shell's.
 
 Clicking commits, and the preview deliberately outlives the click. An apply takes a moment, and
-falling back to the old look for the length of it is exactly the flicker the switcher exists to
+falling back to the old theme for the length of it is exactly the flicker the switcher exists to
 avoid. Moving the pointer away clears it, by which time the state file has caught up.
 
 `Esc` closes and clears the preview, which is the same thing as reverting.
@@ -46,14 +46,14 @@ avoid. Moving the pointer away clears it, by which time the state file has caugh
 ## What one click actually does
 
 The shell resolves nothing and writes nothing. A click spawns the CLI, and the CLI's own write
-of `look.json` is what repaints the shell.
+of `theme.json` is what repaints the shell.
 
 ```
 click
- └─ spawn `othala look use <name>`   (or look wallpaper / look set / look unset)
-      ├─ resolve: look → scheme → overrides → matugen
-      ├─ write ~/.local/state/othala/look.json
-      │    → services/Look.qml FileView (watchChanges)
+ └─ spawn `othala theme use <name>`   (or theme wallpaper / theme set / theme unset)
+      ├─ resolve: theme → scheme → overrides → matugen
+      ├─ write ~/.local/state/othala/theme.json
+      │    → services/Theme.qml FileView (watchChanges)
       │    → shell repaints, no restart, no reload
       ├─ emitters write their fragments
       │    → reload hooks fire: hyprctl reload, makoctl reload,
@@ -61,13 +61,13 @@ click
       └─ rebuild the catalogue if anything it derives from has moved
 ```
 
-The shell **never writes application fragments and never resolves a look**. That logic lives
-once, in the CLI, for two reasons: looks must work headlessly over SSH with no Wayland session,
+The shell **never writes application fragments and never resolves a theme**. That logic lives
+once, in the CLI, for two reasons: themes must work headlessly over SSH with no Wayland session,
 and they must survive swapping the shell backend for one that is not QML.
 
 One command runs at a time. A click landing mid-apply replaces whatever was queued rather than
 interrupting the run — an apply is half a dozen emitters and a reload hook each, and killing it
-halfway leaves the fragments disagreeing with `look.json`. A non-zero exit surfaces the CLI's
+halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit surfaces the CLI's
 last `error:` line in the switcher's footer.
 
 ### Where a click lands, application by application
@@ -91,29 +91,29 @@ last `error:` line in the switcher's footer.
 
 ## The catalogue
 
-The shell may not resolve a look, but must show what every look would look like before any of
+The shell may not resolve a theme, but must show what every theme would look like before any of
 them is applied. The reconciliation is a file.
 
-`othala look index` resolves every look and writes `~/.local/state/othala/looks.json`, which the
-shell watches with the same kind of `FileView` it uses for `look.json` — which is what makes a
+`othala theme index` resolves every theme and writes `~/.local/state/othala/themes.json`, which the
+shell watches with the same kind of `FileView` it uses for `theme.json` — which is what makes a
 hover preview a binding rather than a subprocess.
 
 ```jsonc
 {
   "generated_at": "2026-09-23T11:04:12Z",
-  "looks":      [ /* each look as look.json would hold it, minus applied_at, plus
+  "themes":      [ /* each theme as theme.json would hold it, minus applied_at, plus
                      wallpaper.thumb — so an entry can be previewed unchanged */ ],
   "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
-                    "looks": ["nocturne"], "attribution": "…" } ],
-  "broken":     [ { "look": "aurora", "error": "…is not on this machine" } ],
+                    "themes": ["nocturne"], "attribution": "…" } ],
+  "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for the Tweaks pane */ }
 }
 ```
 
-A look that does not resolve goes into `broken` rather than aborting the build: one unusable
-look must not cost the switcher the other three. The catalogue is derived data, so every apply
-rebuilds it when anything it derives from — `looks/`, `schemes/`, `assets/wallpapers.json`,
+A theme that does not resolve goes into `broken` rather than aborting the build: one unusable
+theme must not cost the switcher the other three. The catalogue is derived data, so every apply
+rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
 `local.toml` or the installed wallpapers — is newer. The switcher offers a manual rebuild, and
 a shell that finds no catalogue at all builds one, once.
 
@@ -125,7 +125,7 @@ gallery must not decode originals at open time. Thumbnails are built as the cata
 and only when the source is newer than the thumbnail. An image that cannot be decoded is not an
 error: the switcher falls back to the full-size image.
 
-Resolving a look that matches its wallpaper runs matugen, far too slow to repeat for every look
+Resolving a theme that matches its wallpaper runs matugen, far too slow to repeat for every theme
 on every catalogue build, so its output is cached under `~/.cache/othala/matugen/`, keyed by the
 image path, its mtime and size, and the variant.
 

@@ -1,11 +1,11 @@
-//! The switcher catalogue, `~/.local/state/othala/looks.json` (SPECS.md
-//! §4.6): every look resolved as though it had been applied, every scheme's
+//! The switcher catalogue, `~/.local/state/othala/themes.json` (SPECS.md
+//! §4.6): every theme resolved as though it had been applied, every scheme's
 //! colours, every wallpaper on this machine, and the overrides in force.
 //!
-//! It exists because the shell may not run the look engine. Resolving a look
+//! It exists because the shell may not run the theme engine. Resolving a theme
 //! means reading the repository and possibly running matugen, which is the
 //! CLI's job, so the CLI resolves all of them once into a file the shell
-//! watches the way it watches look.json. Hovering a card is then a binding,
+//! watches the way it watches theme.json. Hovering a card is then a binding,
 //! not a subprocess.
 
 use std::collections::BTreeMap;
@@ -43,13 +43,13 @@ impl Thumbs {
     }
 }
 
-/// Resolve everything. A look that does not resolve is listed as broken
-/// rather than failing the build: one unusable look must not cost the
+/// Resolve everything. A theme that does not resolve is listed as broken
+/// rather than failing the build: one unusable theme must not cost the
 /// switcher the others.
 pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut thumbs = Thumbs::default();
     let mut cache: Vec<WriteFile> = Vec::new();
-    let mut looks = Vec::new();
+    let mut themes = Vec::new();
     let mut broken = Vec::new();
 
     for name in names(sys)? {
@@ -68,12 +68,12 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
                         w.insert("thumb".into(), thumb.map_or(Value::Null, Value::String));
                     }
                 }
-                looks.push(v);
+                themes.push(v);
             }
             Err(e) => {
                 let err = e.to_string();
-                tracing::warn!("look {name} is not usable: {err}");
-                broken.push(json!({ "look": name, "error": err }));
+                tracing::warn!("theme {name} is not usable: {err}");
+                broken.push(json!({ "theme": name, "error": err }));
             }
         }
     }
@@ -103,14 +103,14 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
             "id": id,
             "path": sys.fs.abs(&loc).display().to_string(),
             "thumb": thumb,
-            "looks": meta.looks,
+            "themes": meta.themes,
             "attribution": meta.attribution,
         }));
     }
 
     let doc = json!({
         "generated_at": now_utc(),
-        "looks": looks,
+        "themes": themes,
         "schemes": schemes,
         "wallpapers": wallpapers,
         "broken": broken,
@@ -126,13 +126,13 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
 }
 
 /// The catalogue is derived data, rebuilt when anything it derives from is
-/// newer. A stale one offers looks that no longer exist, which the switcher
+/// newer. A stale one offers themes that no longer exist, which the switcher
 /// can only find out by failing to apply one.
 pub fn stale(sys: &Sys) -> Result<bool> {
     let Some(index) = sys.fs.stat(&index_loc())? else { return Ok(true) };
     let at = (index.mtime.secs, index.mtime.nanos);
     let sources = [
-        Loc::new(Root::Repo, "looks")?,
+        Loc::new(Root::Repo, "themes")?,
         Loc::new(Root::Repo, "schemes")?,
         manifest_loc(),
         local_toml::loc(),

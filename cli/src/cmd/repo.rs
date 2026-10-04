@@ -7,8 +7,8 @@ use anyhow::Result;
 
 use crate::cli::RepoCmd;
 use crate::context::Ctx;
-use crate::look::local_toml::LocalToml;
 use crate::repo::{self, Pull, short};
+use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::git::FastForward;
 
 pub fn run(ctx: &Ctx, cmd: RepoCmd) -> Result<ExitCode> {

@@ -8,8 +8,8 @@ use crate::assets;
 use crate::cli::AssetsCmd;
 use crate::context::Ctx;
 use crate::error::user;
-use crate::look;
 use crate::names::WallpaperId;
+use crate::theme;
 use crate::txn::ops::fs::Remove;
 use crate::txn::ops::net::Local;
 
@@ -28,7 +28,7 @@ fn names(ids: &[WallpaperId]) -> Vec<String> {
 
 fn fetch(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let manifest = look::read_manifest(sys)?;
+    let manifest = theme::read_manifest(sys)?;
     let ids = assets::ids(&manifest, &names(ids))?;
     let _lock = ctx.mutating()?;
     let (ops, present) = assets::plan_fetch(sys, &manifest, &ids)?;
@@ -47,7 +47,7 @@ fn fetch(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
 
 fn verify(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let manifest = look::read_manifest(sys)?;
+    let manifest = theme::read_manifest(sys)?;
     let (mut ok, mut missing, mut corrupt) = (0, 0, 0);
     for id in assets::ids(&manifest, &names(ids))? {
         match assets::state(sys, &id, &manifest[id.as_str()])? {
@@ -72,7 +72,7 @@ fn verify(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
 /// refuses rather than guessing when there is nobody to ask (SPECS.md §5.3).
 fn prune(ctx: &Ctx) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let manifest = look::read_manifest(sys)?;
+    let manifest = theme::read_manifest(sys)?;
     let doomed = assets::orphans(sys, &manifest)?;
     if doomed.is_empty() {
         tracing::info!("nothing to prune");

@@ -7,4 +7,4 @@
 # raise `schema` (with cli/src/compat.rs SCHEMA) when a data format changes in
 # a way an older binary would misread.
 cli = ">=0.3.0"
-schema = 1
+schema = 2

@@ -53,7 +53,7 @@ top level are never linked.
 
 Every managed application is in exactly one. The category follows what the application's own
 config format can do — not what would be tidy — and putting one in the wrong category either
-breaks look switching or clobbers a tracked file.
+breaks theme switching or clobbers a tracked file.
 
 | Category | Meaning | Applications |
 |---|---|---|
@@ -113,17 +113,17 @@ for that — `~/.config/zsh/conf.d/99-local.zsh`, `~/.config/hypr/local.lua`,
 othala link                  # every package, backing up what is in the way
 othala link foot tmux        # only these
 othala link --dry-run        # says what it would do, touches nothing
-othala diff                  # the same, for links and the look's generated files together
+othala diff                  # the same, for links and the theme's generated files together
 othala unlink foot           # names are required
 othala unlink --all          # every package
 ```
 
-`unlink` leaves generated files and state alone. It removes symlinks, not the look.
+`unlink` leaves generated files and state alone. It removes symlinks, not the theme.
 
 ## Adding a package
 
 1. Decide the category above. If the config format has no include directive, it is generated and
-   gets no package — write an emitter instead ([`10-looks.md`](10-looks.md)).
+   gets no package — write an emitter instead ([`10-themes.md`](10-themes.md)).
 2. Create `stow/<app>/` mirroring the target path from `$HOME` down.
 3. Put **no colour, radius or font** in it. If it needs them, add the include line pointing at
    `~/.local/state/othala/generated/<app>.<ext>` and write the emitter.

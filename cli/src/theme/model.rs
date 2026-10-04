@@ -1,10 +1,10 @@
-//! What a look is made of, and what resolving one produces (SPECS.md §3).
+//! What a theme is made of, and what resolving one produces (SPECS.md §3).
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::names::{LookName, SchemeName};
+use crate::names::{SchemeName, ThemeName};
 
 /// The role vocabulary (SPECS.md §3.2). Every scheme defines all of it and
 /// every emitter may rely on all of it; a scheme missing one fails here
@@ -86,12 +86,12 @@ pub struct Fonts {
     pub size: Number,
 }
 
-/// `looks/<name>/look.json`, merged with the overrides, before resolution.
+/// `themes/<name>/theme.json`, merged with the overrides, before resolution.
 /// The three tables stay loose until resolution checks they are all there,
-/// so a look missing one gets the message that says so.
+/// so a theme missing one gets the message that says so.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct LookSpec {
+pub struct ThemeSpec {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
@@ -138,7 +138,7 @@ pub struct WallpaperMeta {
     pub sha256: String,
     pub bytes: u64,
     #[serde(default)]
-    pub looks: Vec<String>,
+    pub themes: Vec<String>,
     #[serde(default)]
     pub attribution: String,
 }
@@ -149,17 +149,17 @@ pub type Manifest = IndexMap<String, WallpaperMeta>;
 pub struct Wallpaper {
     pub id: Option<String>,
     pub path: Option<String>,
-    /// Set by `othala look wallpaper <file>`, not by the look; `reapply`
+    /// Set by `othala theme wallpaper <file>`, not by the theme; `reapply`
     /// carries it over.
     #[serde(rename = "override")]
     pub forced: bool,
 }
 
-/// `$XDG_STATE_HOME/othala/look.json`: a look resolved. Read by the shell
-/// (`Look.qml`), Hyprland and the prompt, so its shape is a contract.
+/// `$XDG_STATE_HOME/othala/theme.json`: a theme resolved. Read by the shell
+/// (`Theme.qml`), Hyprland and the prompt, so its shape is a contract.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct State {
-    pub look: LookName,
+    pub theme: ThemeName,
     pub name: String,
     pub scheme: SchemeName,
     pub variant: String,
@@ -184,7 +184,7 @@ impl State {
         self.variant == "light"
     }
 
-    /// The look's opacity as two hex digits, for the formats that take a
+    /// The theme's opacity as two hex digits, for the formats that take a
     /// colour and its alpha as one word (mako, fuzzel).
     pub fn alpha_hex(&self) -> String {
         let o = self.shape.opacity.as_f64().unwrap_or(1.0);

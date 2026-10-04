@@ -15,10 +15,10 @@ use toml_edit::Item;
 
 use crate::error::user;
 use crate::hardware::Hardware;
-use crate::look::local_toml::LocalToml;
 use crate::names::SetName;
 use crate::paths;
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
+use crate::theme::local_toml::LocalToml;
 use crate::txn::op::Op;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::pkg::{PackageInstall, Tool};

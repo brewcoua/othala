@@ -1,6 +1,6 @@
--- Colour, supplied by the look engine.
+-- Colour, supplied by the theme engine.
 --
--- othala writes ~/.local/state/othala/generated/look.lua when a look is
+-- othala writes ~/.local/state/othala/generated/theme.lua when a theme is
 -- applied (SPECS.md §3.5). That file returns:
 --
 --   return {
@@ -12,7 +12,7 @@
 --   }
 --
 -- Until it exists, Neovim keeps its built-in colours: this file applies
--- nothing and reports nothing. `:OthalaLook` re-reads it, which is what the
+-- nothing and reports nothing. `:OthalaTheme` re-reads it, which is what the
 -- reload hook sends to each listening instance.
 
 local M = {}
@@ -22,7 +22,7 @@ local function fragment_path()
     if not state or state == "" then
         state = vim.env.HOME .. "/.local/state"
     end
-    return state .. "/othala/generated/look.lua"
+    return state .. "/othala/generated/theme.lua"
 end
 
 function M.read()
@@ -30,16 +30,16 @@ function M.read()
     if vim.fn.filereadable(path) ~= 1 then
         return nil
     end
-    local ok, look = pcall(dofile, path)
+    local ok, theme = pcall(dofile, path)
     if not ok then
-        vim.notify("othala: could not read " .. path .. ": " .. tostring(look), vim.log.levels.WARN)
+        vim.notify("othala: could not read " .. path .. ": " .. tostring(theme), vim.log.levels.WARN)
         return nil
     end
-    if type(look) ~= "table" or type(look.roles) ~= "table" then
-        vim.notify("othala: " .. path .. " did not return a look table", vim.log.levels.WARN)
+    if type(theme) ~= "table" or type(theme.roles) ~= "table" then
+        vim.notify("othala: " .. path .. " did not return a theme table", vim.log.levels.WARN)
         return nil
     end
-    return look
+    return theme
 end
 
 -- Role to highlight group. Anything not listed keeps the colours of the
@@ -101,14 +101,14 @@ local function highlights(r)
     }
 end
 
-function M.apply(look)
-    look = look or M.read()
-    if not look then
+function M.apply(theme)
+    theme = theme or M.read()
+    if not theme then
         return false
     end
 
-    local roles = look.roles
-    vim.o.background = look.variant == "light" and "light" or "dark"
+    local roles = theme.roles
+    vim.o.background = theme.variant == "light" and "light" or "dark"
 
     for group, spec in pairs(highlights(roles)) do
         -- A role the scheme does not define leaves that attribute unset
@@ -127,15 +127,15 @@ function M.apply(look)
 end
 
 function M.setup()
-    vim.api.nvim_create_user_command("OthalaLook", function()
+    vim.api.nvim_create_user_command("OthalaTheme", function()
         if not M.apply() then
-            vim.notify("othala: no generated look to apply", vim.log.levels.WARN)
+            vim.notify("othala: no generated theme to apply", vim.log.levels.WARN)
         end
-    end, { desc = "Re-read the active othala look" })
+    end, { desc = "Re-read the active othala theme" })
 
-    -- Plugins that set highlights late must not win over the look.
+    -- Plugins that set highlights late must not win over the theme.
     vim.api.nvim_create_autocmd("ColorScheme", {
-        group = vim.api.nvim_create_augroup("othala_look", { clear = true }),
+        group = vim.api.nvim_create_augroup("othala_theme", { clear = true }),
         callback = function()
             M.apply()
         end,

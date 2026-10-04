@@ -1,5 +1,5 @@
 //! The `[overrides]` sections of local.toml: the switcher's Tweaks pane
-//! (SPECS.md §9), edited by `othala look set` and `othala look unset`.
+//! (SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
 //!
 //! Keys are paths under `[overrides]`: `scheme`, `match_wallpaper`,
 //! `shape.radius`, `layout.bar`, `colors.primary`. A value that parses as
@@ -54,10 +54,10 @@ fn del_path(obj: &mut Map<String, Value>, path: &[&str]) {
     cur.shift_remove(*last);
 }
 
-/// `othala look set <key> <value> [<key> <value>…]` applied to `overrides`.
+/// `othala theme set <key> <value> [<key> <value>…]` applied to `overrides`.
 pub fn set(overrides: &mut Map<String, Value>, args: &[String]) -> Result<()> {
     if args.len() < 2 || !args.len().is_multiple_of(2) {
-        return Err(UsageError("usage: othala look set <key> <value> [<key> <value>…]".into()).into());
+        return Err(UsageError("usage: othala theme set <key> <value> [<key> <value>…]".into()).into());
     }
     for pair in args.chunks_exact(2) {
         check_key(&pair[0])?;
@@ -67,12 +67,12 @@ pub fn set(overrides: &mut Map<String, Value>, args: &[String]) -> Result<()> {
     check(overrides)
 }
 
-/// `othala look unset <key>…`, applied to `overrides`. Dropping the last key
+/// `othala theme unset <key>…`, applied to `overrides`. Dropping the last key
 /// of a table drops the table, which would otherwise be written back as a
 /// header with nothing under it.
 pub fn unset(overrides: &mut Map<String, Value>, keys: &[String]) -> Result<()> {
     if keys.is_empty() {
-        return Err(UsageError("usage: othala look unset <key>… | --all".into()).into());
+        return Err(UsageError("usage: othala theme unset <key>… | --all".into()).into());
     }
     for key in keys {
         let path: Vec<&str> = key.split('.').collect();
@@ -94,7 +94,7 @@ pub fn check(overrides: &Map<String, Value>) -> Result<()> {
     } else {
         Err(hinted(
             "overrides must be scalars, flat arrays or one level of tables (SPECS.md §9)",
-            "run othala look unset <key> for the one just set",
+            "run othala theme unset <key> for the one just set",
         ))
     }
 }

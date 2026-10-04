@@ -16,7 +16,7 @@ Rectangle {
     default property alias content: layout.data
 
     property bool highlight: false
-    property real hpad: Look.padding.normal
+    property real hpad: Theme.padding.normal
 
     signal clicked
     signal rightClicked
@@ -25,14 +25,14 @@ Rectangle {
 
     readonly property bool hovered: pointer.containsMouse
 
-    readonly property real thickness: Look.iconSize + 2 * Look.padding.small
+    readonly property real thickness: Theme.iconSize + 2 * Theme.padding.small
 
     // Never shorter than it is thick, so an icon alone sits in a circle.
-    implicitWidth: Look.vertical ? root.thickness : Math.max(root.thickness, layout.implicitWidth + 2 * root.hpad)
-    implicitHeight: Look.vertical ? Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad) : root.thickness
+    implicitWidth: Theme.vertical ? root.thickness : Math.max(root.thickness, layout.implicitWidth + 2 * root.hpad)
+    implicitHeight: Theme.vertical ? Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad) : root.thickness
 
-    radius: Math.min(root.height / 2, Look.rounding.normal)
-    color: root.highlight ? Look.c.primary : "transparent"
+    radius: Math.min(root.height / 2, Theme.rounding.normal)
+    color: root.highlight ? Theme.c.primary : "transparent"
 
     Behavior on color {
         CAnim {}
@@ -42,15 +42,15 @@ Rectangle {
         id: layout
 
         anchors.centerIn: parent
-        columns: Look.vertical ? 1 : -1
-        rowSpacing: Look.spacing.small
-        columnSpacing: Look.spacing.small
+        columns: Theme.vertical ? 1 : -1
+        rowSpacing: Theme.spacing.small
+        columnSpacing: Theme.spacing.small
     }
 
     StateLayer {
         id: pointer
 
-        colour: root.highlight ? Look.c.on_primary : Look.c.on_surface
+        colour: root.highlight ? Theme.c.on_primary : Theme.c.on_surface
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
         onClicked: event => {

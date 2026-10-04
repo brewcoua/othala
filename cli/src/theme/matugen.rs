@@ -11,7 +11,7 @@
 //!
 //! The result is cached under `~/.cache/othala/matugen`, keyed by the image,
 //! its size and mtime, and the mode: deriving a palette takes about a second,
-//! and the switcher catalogue resolves every look at once.
+//! and the switcher catalogue resolves every theme at once.
 
 use std::path::Path;
 use std::time::Duration;

@@ -1,5 +1,5 @@
 -- Window rules, ported from the Sway configuration this replaces.
--- Appearance rules (opacity, rounding) belong to the look, not here.
+-- Appearance rules (opacity, rounding) belong to the theme, not here.
 
 -- Applications that maximise themselves on start are a nuisance under a
 -- tiling compositor.

@@ -2,8 +2,8 @@
 # hyprland.lua loads it.
 
 [[output]]
-path = "{{ paths.generated }}/hypr-look.lua"
-template = "hypr-look.lua.j2"
+path = "{{ paths.generated }}/hypr-theme.lua"
+template = "hypr-theme.lua.j2"
 
 [[reload]]
 hook = "hyprctl-reload"

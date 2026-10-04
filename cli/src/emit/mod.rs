@@ -1,5 +1,5 @@
 //! Emitters (SPECS.md §3.5): one per application, each a spec and the
-//! templates it renders from the resolved look into that application's
+//! templates it renders from the resolved theme into that application's
 //! configuration.
 //!
 //! The global ones live in `emit/<app>/`; a shell backend ships its own in
@@ -10,7 +10,7 @@
 //! it.
 //!
 //! Emitters only plan: they return the files to write and the hooks to run,
-//! and the look command puts both in its transaction.
+//! and the theme command puts both in its transaction.
 
 pub mod render;
 pub mod spec;

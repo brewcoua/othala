@@ -1,10 +1,10 @@
-//! How a line looks.
+//! How a line themes.
 //!
 //! Colour follows the rules `lib/common.sh` had, in its order: `NO_COLOR`
 //! wins; then `OTHALA_COLOR` (or `--color`) `never`/`always`;
 //! `CLICOLOR_FORCE`/`FORCE_COLOR`; `TERM=dumb`; and otherwise whether stderr
 //! is a terminal. Glyphs need a UTF-8 locale; anything else gets ASCII.
-//! Colours are the terminal's own sixteen, so they follow the active look.
+//! Colours are the terminal's own sixteen, so they follow the active theme.
 
 use std::io::IsTerminal;
 
@@ -94,7 +94,7 @@ pub enum Mark {
 }
 
 impl Mark {
-    /// The prefix in plain output: what scripts and `Looks.qml` match on.
+    /// The prefix in plain output: what scripts and `Themes.qml` match on.
     pub fn plain(self) -> &'static str {
         match self {
             Self::Info | Self::Step | Self::Reverted => "info",

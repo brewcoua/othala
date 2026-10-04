@@ -1,4 +1,4 @@
-//! `othala look …` and `othala emit`.
+//! `othala theme …` and `othala emit`.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -7,32 +7,32 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use serde_json::{Map, Value, json};
 
-use crate::cli::LookCmd;
+use crate::cli::ThemeCmd;
 use crate::context::Ctx;
 use crate::emit;
 use crate::error::{hinted, user};
-use crate::look::apply::{self, Request, Wallpaper};
-use crate::look::local_toml::LocalToml;
-use crate::look::model::State;
-use crate::look::{self, check, index, overrides};
-use crate::names::{EmitterName, LookName};
+use crate::names::{EmitterName, ThemeName};
+use crate::theme::apply::{self, Request, Wallpaper};
+use crate::theme::local_toml::LocalToml;
+use crate::theme::model::State;
+use crate::theme::{self, check, index, overrides};
 use crate::txn::op::Op;
 use crate::txn::ops::reload::Reload;
 
-pub fn run(ctx: &Ctx, cmd: Option<LookCmd>) -> Result<ExitCode> {
-    let _span = tracing::info_span!("look").entered();
-    match cmd.unwrap_or(LookCmd::Show { json: false }) {
-        LookCmd::List { json } => list(ctx, json),
-        LookCmd::Show { json } => show(ctx, json),
-        LookCmd::Use { name } => apply(ctx, name, Wallpaper::Own, None),
-        LookCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None),
-        LookCmd::Wallpaper { path } => wallpaper(ctx, path),
-        LookCmd::Set { pairs } => {
+pub fn run(ctx: &Ctx, cmd: Option<ThemeCmd>) -> Result<ExitCode> {
+    let _span = tracing::info_span!("theme").entered();
+    match cmd.unwrap_or(ThemeCmd::Show { json: false }) {
+        ThemeCmd::List { json } => list(ctx, json),
+        ThemeCmd::Show { json } => show(ctx, json),
+        ThemeCmd::Use { name } => apply(ctx, name, Wallpaper::Own, None),
+        ThemeCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None),
+        ThemeCmd::Wallpaper { path } => wallpaper(ctx, path),
+        ThemeCmd::Set { pairs } => {
             let mut o = current_overrides(ctx)?;
             overrides::set(&mut o, &pairs)?;
             apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o))
         }
-        LookCmd::Unset { keys, all } => {
+        ThemeCmd::Unset { keys, all } => {
             let mut o = Map::new();
             if !all {
                 o = current_overrides(ctx)?;
@@ -40,13 +40,13 @@ pub fn run(ctx: &Ctx, cmd: Option<LookCmd>) -> Result<ExitCode> {
             }
             apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o))
         }
-        LookCmd::Index => write_index(ctx),
-        LookCmd::Check => check(ctx),
+        ThemeCmd::Index => write_index(ctx),
+        ThemeCmd::Check => check(ctx),
     }
 }
 
-fn default(ctx: &Ctx) -> Result<LookName> {
-    look::default_look(&ctx.sys, &LocalToml::read(&ctx.sys)?)
+fn default(ctx: &Ctx) -> Result<ThemeName> {
+    theme::default_theme(&ctx.sys, &LocalToml::read(&ctx.sys)?)
 }
 
 fn current_overrides(ctx: &Ctx) -> Result<Map<String, Value>> {
@@ -62,21 +62,21 @@ fn wallpaper(ctx: &Ctx, path: PathBuf) -> Result<ExitCode> {
     apply(ctx, default(ctx)?, Wallpaper::Force(path), None)
 }
 
-fn apply(ctx: &Ctx, name: LookName, wallpaper: Wallpaper, overrides: Option<Map<String, Value>>) -> Result<ExitCode> {
+fn apply(ctx: &Ctx, name: ThemeName, wallpaper: Wallpaper, overrides: Option<Map<String, Value>>) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
-    let req = Request { look: name, wallpaper, overrides };
+    let req = Request { theme: name, wallpaper, overrides };
     let plan = apply::plan(&ctx.sys, &req)?;
-    let name = req.look;
+    let name = req.theme;
     for w in &plan.warnings {
         tracing::warn!("{w}");
     }
-    let mut txn = ctx.txn("look");
+    let mut txn = ctx.txn("theme");
     txn.extend(plan.ops);
     txn.run()?;
     if ctx.dry_run {
-        tracing::info!("would apply look {name}");
+        tracing::info!("would apply theme {name}");
     } else {
-        tracing::info!("look {name} applied");
+        tracing::info!("theme {name} applied");
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -85,23 +85,23 @@ fn write_index(ctx: &Ctx) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
     let overrides = LocalToml::read(&ctx.sys)?.overrides();
     let idx = index::build(&ctx.sys, &overrides)
-        .with_context(|| format!("could not build {}", ctx.sys.show(&look::index_loc())))?;
-    let mut txn = ctx.txn("look");
+        .with_context(|| format!("could not build {}", ctx.sys.show(&theme::index_loc())))?;
+    let mut txn = ctx.txn("theme");
     txn.extend(idx.cache.into_iter().map(Op::from));
     txn.push(idx.file);
     txn.run()?;
     if !ctx.dry_run {
-        tracing::info!("wrote {}", ctx.sys.show(&look::index_loc()));
+        tracing::info!("wrote {}", ctx.sys.show(&theme::index_loc()));
     }
     Ok(ExitCode::SUCCESS)
 }
 
 fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let active = look::active(sys);
+    let active = theme::active(sys);
     let mut rows = Vec::new();
-    for name in look::names(sys)? {
-        let v = look::read_json(sys, &look::look_loc(&name))?.unwrap_or(Value::Null);
+    for name in theme::names(sys)? {
+        let v = theme::read_json(sys, &theme::theme_loc(&name))?.unwrap_or(Value::Null);
         rows.push((name, v));
     }
     let mut out = std::io::stdout().lock();
@@ -110,7 +110,7 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
             .iter()
             .map(|(name, v)| {
                 json!({
-                    "look": name,
+                    "theme": name,
                     "name": v.get("name"),
                     "scheme": v.get("scheme"),
                     "wallpaper": v.get("wallpaper"),
@@ -159,9 +159,9 @@ fn jq_interp(v: Option<&Value>) -> String {
 
 fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let loc = look::state_loc();
+    let loc = theme::state_loc();
     let Some(text) = sys.fs.read_string(&loc)? else {
-        return Err(user("no look is active; run othala look use <name>"));
+        return Err(user("no theme is active; run othala theme use <name>"));
     };
     let mut out = std::io::stdout().lock();
     if json {
@@ -169,13 +169,13 @@ fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let s: State =
-        serde_json::from_str(&text).with_context(|| format!("{} is not a look state", sys.fs.abs(&loc).display()))?;
+        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?;
     let matched = if s.match_wallpaper { " matched to wallpaper" } else { "" };
     let wallpaper = s.wallpaper.path.as_deref().or(s.wallpaper.id.as_deref()).unwrap_or("none");
     let sh = &s.shape;
     let colours: Vec<String> =
         s.colors.iter().filter(|(k, _)| !k.starts_with("ansi")).map(|(k, v)| format!("{k}={v}")).collect();
-    writeln!(out, "look:      {} ({})", s.name, s.look)?;
+    writeln!(out, "theme:      {} ({})", s.name, s.theme)?;
     writeln!(out, "scheme:    {} [{}]{matched}", s.scheme, s.variant)?;
     writeln!(out, "wallpaper: {wallpaper}")?;
     writeln!(
@@ -195,24 +195,24 @@ fn check(ctx: &Ctx) -> Result<ExitCode> {
         tracing::error!("{p}");
     }
     if !problems.is_empty() {
-        return Err(user(format!("{} problem(s) in looks, schemes or the wallpaper manifest", problems.len())));
+        return Err(user(format!("{} problem(s) in themes, schemes or the wallpaper manifest", problems.len())));
     }
-    tracing::info!("schemes, looks and the wallpaper manifest are consistent");
+    tracing::info!("schemes, themes and the wallpaper manifest are consistent");
     Ok(ExitCode::SUCCESS)
 }
 
-/// `othala emit <app>`: one emitter against the active look. With
+/// `othala emit <app>`: one emitter against the active theme. With
 /// `--stdout`, print what it would write instead.
 pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("emit").entered();
     let sys = &ctx.sys;
-    let loc = look::state_loc();
+    let loc = theme::state_loc();
     let text = sys
         .fs
         .read_string(&loc)?
-        .ok_or_else(|| hinted("no look is active, so there is nothing to render", "run othala look use <name>"))?;
+        .ok_or_else(|| hinted("no theme is active, so there is nothing to render", "run othala theme use <name>"))?;
     let state: State =
-        serde_json::from_str(&text).with_context(|| format!("{} is not a look state", sys.fs.abs(&loc).display()))?;
+        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?;
     let e = emit::find(sys, app)?;
     let rendered = emit::render(sys, &e, &state)?;
     if stdout {

@@ -19,17 +19,17 @@ FocusScope {
     property bool shown: false
     // Rows visible at once; more scroll.
     readonly property int rows: 7
-    readonly property int rowHeight: Look.iconSize * 2 + Look.padding.small
+    readonly property int rowHeight: Theme.iconSize * 2 + Theme.padding.small
 
     readonly property var results: Apps.search(query.text)
     property int selected: 0
 
-    implicitWidth: Math.round(Look.fontSize * 38)
-    implicitHeight: search.height + list.height + Look.spacing.small + 2 * Look.padding.large
+    implicitWidth: Math.round(Theme.fontSize * 38)
+    implicitHeight: search.height + list.height + Theme.spacing.small + 2 * Theme.padding.large
 
     Behavior on implicitHeight {
         Anim {
-            duration: Look.anim.durations.small
+            duration: Theme.anim.durations.small
         }
     }
 
@@ -63,19 +63,19 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: search.top
-        anchors.margins: Look.padding.large
-        anchors.bottomMargin: Look.spacing.small
+        anchors.margins: Theme.padding.large
+        anchors.bottomMargin: Theme.spacing.small
 
         height: Math.max(root.rowHeight, Math.min(root.results.length, root.rows) * root.rowHeight)
         clip: true
         verticalLayoutDirection: ListView.BottomToTop
         currentIndex: root.selected
-        highlightMoveDuration: Look.anim.durations.small
+        highlightMoveDuration: Theme.anim.durations.small
         model: root.results
 
         highlight: Rectangle {
-            radius: Look.rounding.normal
-            color: Look.layer(3)
+            radius: Theme.rounding.normal
+            color: Theme.layer(3)
         }
 
         delegate: Item {
@@ -88,7 +88,7 @@ FocusScope {
             height: root.rowHeight
 
             StateLayer {
-                radius: Look.rounding.normal
+                radius: Theme.rounding.normal
                 onEntered: root.selected = row.index
                 onClicked: {
                     root.selected = row.index;
@@ -98,12 +98,12 @@ FocusScope {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Look.padding.normal
-                anchors.rightMargin: Look.padding.normal
-                spacing: Look.spacing.normal
+                anchors.leftMargin: Theme.padding.normal
+                anchors.rightMargin: Theme.padding.normal
+                spacing: Theme.spacing.normal
 
                 IconImage {
-                    implicitSize: Math.round(Look.iconSize * 1.5)
+                    implicitSize: Math.round(Theme.iconSize * 1.5)
                     source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                 }
 
@@ -120,8 +120,8 @@ FocusScope {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: row.modelData.genericName || row.modelData.comment || ""
-                        color: Look.c.on_surface_dim
-                        font.pixelSize: Look.fontSizes.small
+                        color: Theme.c.on_surface_dim
+                        font.pixelSize: Theme.fontSizes.small
                     }
                 }
             }
@@ -131,7 +131,7 @@ FocusScope {
             anchors.centerIn: parent
             visible: root.results.length === 0
             text: "Nothing matches"
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
     }
 
@@ -141,36 +141,36 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Look.padding.large
+        anchors.margins: Theme.padding.large
 
-        height: Look.iconSize + 2 * Look.padding.normal
-        radius: Look.rounding.full
-        color: Look.layer(2)
+        height: Theme.iconSize + 2 * Theme.padding.normal
+        radius: Theme.rounding.full
+        color: Theme.layer(2)
 
         Glyph {
             id: magnifier
 
             anchors.left: parent.left
-            anchors.leftMargin: Look.padding.larger
+            anchors.leftMargin: Theme.padding.larger
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.search
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
 
         TextInput {
             id: query
 
             anchors.left: magnifier.right
-            anchors.leftMargin: Look.spacing.small
+            anchors.leftMargin: Theme.spacing.small
             anchors.right: parent.right
-            anchors.rightMargin: Look.padding.larger
+            anchors.rightMargin: Theme.padding.larger
             anchors.verticalCenter: parent.verticalCenter
 
-            color: Look.c.on_surface
-            selectionColor: Look.c.primary
-            selectedTextColor: Look.c.on_primary
-            font.family: Look.fontUi
-            font.pixelSize: Look.fontSizes.larger
+            color: Theme.c.on_surface
+            selectionColor: Theme.c.primary
+            selectedTextColor: Theme.c.on_primary
+            font.family: Theme.fontUi
+            font.pixelSize: Theme.fontSizes.larger
             focus: true
             selectByMouse: true
 
@@ -187,7 +187,7 @@ FocusScope {
                 anchors.fill: parent
                 visible: query.text.length === 0
                 text: "Search applications"
-                color: Look.c.on_surface_dim
+                color: Theme.c.on_surface_dim
                 font.pixelSize: query.font.pixelSize
             }
         }

@@ -14,7 +14,7 @@ fn arch() -> Sandbox {
 }
 
 fn opts(only: Option<Step>) -> Options {
-    Options { look: None, shell: None, from: None, only }
+    Options { theme: None, shell: None, from: None, only }
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn an_unfinished_run_resumes_and_a_finished_one_starts_over() {
     assert_eq!(selected(&[Step::Base, Step::Helper], None, None)[0], Step::Checkout);
     assert_eq!(selected(&ORDER, None, None), ORDER);
     assert_eq!(selected(&[], Some(Step::System), None), [Step::System, Step::Services, Step::LoginShell]);
-    assert_eq!(selected(&[], None, Some(Step::Look)), [Step::Look]);
+    assert_eq!(selected(&[], None, Some(Step::Theme)), [Step::Theme]);
 }
 
 #[test]
@@ -36,8 +36,8 @@ fn another_othala_wrote_the_progress_so_it_is_forgotten() {
     assert!(stale(&theirs, &opts(None)));
     assert!(stale(&older, &opts(None)));
     assert!(!stale(&Progress { version: "0.0.1".to_owned(), done: Vec::new() }, &opts(None)));
-    assert!(!stale(&theirs, &opts(Some(Step::Look))));
-    assert!(!stale(&theirs, &Options { look: None, shell: None, from: Some(Step::Look), only: None }));
+    assert!(!stale(&theirs, &opts(Some(Step::Theme))));
+    assert!(!stale(&theirs, &Options { theme: None, shell: None, from: Some(Step::Theme), only: None }));
 }
 
 #[test]

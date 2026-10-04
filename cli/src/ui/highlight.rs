@@ -49,8 +49,8 @@ mod tests {
 
     #[test]
     fn highlights_like_the_bash_did() {
-        let s = highlight("foot: wrote /home/u/.config/foot/foot.ini; run othala look use x", "/home/u");
-        insta::assert_snapshot!(s.replace('\x1b', "⎋"), @"⎋[1mfoot⎋[22m: wrote ⎋[4m~/.config/foot/foot.ini⎋[24m; run ⎋[36mothala look use x⎋[39m");
+        let s = highlight("foot: wrote /home/u/.config/foot/foot.ini; run othala theme use x", "/home/u");
+        insta::assert_snapshot!(s.replace('\x1b', "⎋"), @"⎋[1mfoot⎋[22m: wrote ⎋[4m~/.config/foot/foot.ini⎋[24m; run ⎋[36mothala theme use x⎋[39m");
     }
 
     #[test]

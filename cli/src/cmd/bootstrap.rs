@@ -12,12 +12,12 @@
 //!
 //! * the base packages and the checkout come first, because every later
 //!   step reads the checkout or calls a program;
-//! * assets before looks, because a look that matches its colours to its
+//! * assets before themes, because a theme that matches its colours to its
 //!   wallpaper cannot resolve without the image;
 //! * the hardware step after the packages, because it installs through the
 //!   databases that step refreshed, and before the first reboot, which is
 //!   what reads the initramfs and the boot menu it regenerates;
-//! * links before the look, because the fragments a look writes are only
+//! * links before the theme, because the fragments a theme writes are only
 //!   read through configs that are already linked;
 //! * the system files after the shell backend, because the greeter they
 //!   configure launches the session the backend has to be ready for;
@@ -30,18 +30,18 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
 use super::steps::{Steps, open_log};
-use crate::cli::{AssetsCmd, BootstrapStep as Step, LookCmd, ShellCmd, SyncTarget};
+use crate::cli::{AssetsCmd, BootstrapStep as Step, ShellCmd, SyncTarget, ThemeCmd};
 use crate::context::Ctx;
 use crate::error::hinted;
-use crate::look::local_toml::LocalToml;
-use crate::names::{BackendName, LookName};
+use crate::names::{BackendName, ThemeName};
 use crate::sys::fs::ambient_stat;
 use crate::sys::{Cmd, Loc, Root};
+use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{PackageInstall, Tool};
 use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
-use crate::{compat, look, paths, pkg, platform, repo, shell};
+use crate::{compat, paths, pkg, platform, repo, shell, theme};
 
 /// Every step, in order.
 pub const ORDER: [Step; 14] = [
@@ -54,7 +54,7 @@ pub const ORDER: [Step; 14] = [
     Step::Links,
     Step::Plugins,
     Step::Index,
-    Step::Look,
+    Step::Theme,
     Step::Shell,
     Step::System,
     Step::Services,
@@ -73,7 +73,7 @@ const PUSH_URL: &str = "git@gitlab.com:brewcoua/othala.git";
 
 /// What the options ask for.
 pub struct Options {
-    pub look: Option<LookName>,
+    pub theme: Option<ThemeName>,
     pub shell: Option<BackendName>,
     pub from: Option<Step>,
     pub only: Option<Step>,
@@ -191,10 +191,10 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
         Step::Links => ok(super::link::link(ctx, Vec::new())),
         Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
-        Step::Index => ok(super::look::run(ctx, Some(LookCmd::Index))),
-        Step::Look => {
-            let name = choose_look(ctx, opts.look.clone())?;
-            ok(super::look::run(ctx, Some(LookCmd::Use { name })))
+        Step::Index => ok(super::theme::run(ctx, Some(ThemeCmd::Index))),
+        Step::Theme => {
+            let name = choose_theme(ctx, opts.theme.clone())?;
+            ok(super::theme::run(ctx, Some(ThemeCmd::Use { name })))
         }
         Step::Shell => {
             let name = choose_backend(ctx, opts.shell.clone())?;
@@ -301,29 +301,29 @@ fn checkout(ctx: &Ctx) -> Result<()> {
     crate::compat::require(sys)
 }
 
-/// The look to apply, in order: what was asked for (or `OTHALA_LOOK`), what this machine
+/// The theme to apply, in order: what was asked for (or `OTHALA_THEME`), what this machine
 /// already had, a choice when someone is there to make it, then nocturne,
-/// then any look at all. A machine with no local.toml is the normal
+/// then any theme at all. A machine with no local.toml is the normal
 /// first-boot case and must not stop here.
-fn choose_look(ctx: &Ctx, asked: Option<LookName>) -> Result<LookName> {
+fn choose_theme(ctx: &Ctx, asked: Option<ThemeName>) -> Result<ThemeName> {
     let sys = &ctx.sys;
     if let Some(n) = asked {
         return Ok(n);
     }
-    if let Some(n) = LocalToml::read(sys)?.look() {
-        return Ok(LookName::try_from(n)?);
+    if let Some(n) = LocalToml::read(sys)?.theme() {
+        return Ok(ThemeName::try_from(n)?);
     }
-    let names = look::names(sys)?;
+    let names = theme::names(sys)?;
     let Some(first) = names.first() else {
-        bail!("no looks in {}", sys.paths.tilde(&sys.paths.root.join("looks")));
+        bail!("no themes in {}", sys.paths.tilde(&sys.paths.root.join("themes")));
     };
     let fallback = names.iter().position(|n| n.as_str() == "nocturne").unwrap_or(0);
     if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
         let options = names.iter().map(|n| n.as_str().to_owned()).collect();
-        return Ok(LookName::try_from(ctx.prompt.select("which look?", options, fallback)?)?);
+        return Ok(ThemeName::try_from(ctx.prompt.select("which theme?", options, fallback)?)?);
     }
     let name = names.get(fallback).unwrap_or(first).clone();
-    tracing::warn!("local.toml names no look; applying {} (othala look use <name> changes it)", name.as_str());
+    tracing::warn!("local.toml names no theme; applying {} (othala theme use <name> changes it)", name.as_str());
     Ok(name)
 }
 

@@ -43,7 +43,7 @@ Singleton {
     }
 
     function save(): void {
-        action.command = [Looks.bin, "display", "save"];
+        action.command = [Themes.bin, "display", "save"];
         action.running = true;
     }
 

@@ -8,9 +8,9 @@
 //! ```
 //!
 //! a glyph for the level or the status of an operation, the scope (the name
-//! of the innermost span: `link`, `look`, `system`…), then the message with
+//! of the innermost span: `link`, `theme`, `system`…), then the message with
 //! its paths and commands picked out. Anywhere else it is `level: message`,
-//! byte for byte what the bash printed: `Looks.qml` shows the last `error: `
+//! byte for byte what the bash printed: `Themes.qml` shows the last `error: `
 //! line, and the docs quote the prefixes.
 //!
 //! An event carries its [`Mark`] in a `status` field when it is more than a
@@ -71,7 +71,7 @@ impl Visit for Fields {
 }
 
 /// A span's `scope` field, when it has one: a transaction's span is named
-/// `txn` but shows as what it is about (`link`, `look`…).
+/// `txn` but shows as what it is about (`link`, `theme`…).
 struct Scope(String);
 
 #[derive(Default)]
@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn plain_lines_keep_the_old_prefixes() {
-        assert_eq!(plain_line(Mark::Error, None, "no such look: x"), "error: no such look: x");
+        assert_eq!(plain_line(Mark::Error, None, "no such theme: x"), "error: no such theme: x");
         assert_eq!(plain_line(Mark::Info, Some("2/10"), "assets"), "info: [2/10] assets");
         assert_eq!(plain_line(Mark::Failed, None, "x"), "error: x");
         assert_eq!(plain_line(Mark::Reverted, None, "x"), "info: x");

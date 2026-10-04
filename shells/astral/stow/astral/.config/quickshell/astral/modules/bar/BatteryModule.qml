@@ -16,12 +16,12 @@ BarPill {
 
     readonly property color tone: {
         if (Battery.charging)
-            return Look.c.success;
+            return Theme.c.success;
         if (Battery.critical)
-            return Look.c.error;
+            return Theme.c.error;
         if (Battery.low)
-            return Look.c.warning;
-        return Look.c.on_surface;
+            return Theme.c.warning;
+        return Theme.c.on_surface;
     }
 
     Glyph {
@@ -30,7 +30,7 @@ BarPill {
     }
 
     StyledText {
-        visible: !Look.vertical
+        visible: !Theme.vertical
         text: root.percent + "%"
         color: root.tone
     }
@@ -38,8 +38,8 @@ BarPill {
     StyledText {
         id: remaining
 
-        visible: !Look.vertical && remaining.text.length > 0
+        visible: !Theme.vertical && remaining.text.length > 0
         text: Battery.timeText()
-        color: Look.c.on_surface_dim
+        color: Theme.c.on_surface_dim
     }
 }

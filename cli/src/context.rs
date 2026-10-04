@@ -23,7 +23,7 @@ pub struct Ctx {
     pub dry_run: bool,
     pub prompt: Prompter,
     pub caps: Caps,
-    /// The invocation, for journals: `othala look use ember`.
+    /// The invocation, for journals: `othala theme use ember`.
     pub command: String,
     /// The lock while some command holds it, so that `update` and
     /// `bootstrap` can run other commands without waiting on themselves.

@@ -1,4 +1,4 @@
--- Interface. Replaces lightline; colours come from lua/look.lua, so nothing
+-- Interface. Replaces lightline; colours come from lua/theme.lua, so nothing
 -- here names one.
 
 return {

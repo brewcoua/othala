@@ -12,14 +12,14 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, LookName, PackageName, SetName, WallpaperId};
+use crate::names::{BackendName, EmitterName, PackageName, SetName, ThemeName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
 #[command(
     name = "othala",
     version,
-    about = "Dotfiles, configuration and looks for Arch + Hyprland.",
+    about = "Dotfiles, configuration and themes for Arch + Hyprland.",
     propagate_version = true,
     disable_help_subcommand = false,
     after_help = "Environment: OTHALA_ROOT (the checkout), OTHALA_COLOR, OTHALA_LOG (log filter), NO_COLOR."
@@ -102,9 +102,9 @@ pub enum Command {
     /// Take this machine from an installed othala to a working desktop.
     /// Run again, it resumes where the last run stopped.
     Bootstrap {
-        /// The look to apply (default: local.toml's, or a choice).
-        #[arg(long, env = "OTHALA_LOOK")]
-        look: Option<LookName>,
+        /// The theme to apply (default: local.toml's, or a choice).
+        #[arg(long, env = "OTHALA_THEME")]
+        theme: Option<ThemeName>,
         /// The shell backend (default: the active one, or astral).
         #[arg(long, env = "OTHALA_SHELL_BACKEND")]
         shell: Option<BackendName>,
@@ -116,7 +116,7 @@ pub enum Command {
         only: Option<BootstrapStep>,
     },
     /// The maintenance loop: othala itself, the checkout, packages, the
-    /// hardware, links, the look, system files, then doctor.
+    /// hardware, links, the theme, system files, then doctor.
     Update,
     /// Copy the root-owned files under system/ into /etc and enable the
     /// system units.
@@ -135,19 +135,19 @@ pub enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]
         cmd: Vec<OsString>,
     },
-    /// Looks: list, apply and tweak them (default: show).
-    Look {
+    /// Themes: list, apply and tweak them (default: show).
+    Theme {
         #[command(subcommand)]
-        cmd: Option<LookCmd>,
+        cmd: Option<ThemeCmd>,
     },
-    /// Render one emitter against the active look.
+    /// Render one emitter against the active theme.
     Emit {
         app: EmitterName,
         /// Print what it would write, and write nothing.
         #[arg(long)]
         stdout: bool,
     },
-    /// What othala would change, without changing it: links and the look's
+    /// What othala would change, without changing it: links and the theme's
     /// generated files.
     Diff {
         #[arg(long)]
@@ -176,25 +176,25 @@ pub enum Command {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum LookCmd {
-    /// Every look; the active one is starred.
+pub enum ThemeCmd {
+    /// Every theme; the active one is starred.
     List {
         #[arg(long)]
         json: bool,
     },
-    /// The active look, resolved.
+    /// The active theme, resolved.
     Show {
         /// The state file as written.
         #[arg(long)]
         json: bool,
     },
-    /// Apply a look.
-    Use { name: LookName },
-    /// Apply the active look again, keeping a wallpaper set with `look wallpaper`.
+    /// Apply a theme.
+    Use { name: ThemeName },
+    /// Apply the active theme again, keeping a wallpaper set with `theme wallpaper`.
     Reapply,
-    /// Apply the active look with another wallpaper.
+    /// Apply the active theme with another wallpaper.
     Wallpaper { path: PathBuf },
-    /// Set overrides in local.toml, then reapply: `look set shape.radius 4`.
+    /// Set overrides in local.toml, then reapply: `theme set shape.radius 4`.
     Set {
         #[arg(required = true, num_args = 1.., allow_hyphen_values = true, value_name = "KEY VALUE")]
         pairs: Vec<String>,
@@ -207,9 +207,9 @@ pub enum LookCmd {
         #[arg(long, conflicts_with = "keys")]
         all: bool,
     },
-    /// Rebuild the switcher catalogue, looks.json.
+    /// Rebuild the switcher catalogue, themes.json.
     Index,
-    /// Check that looks, schemes and the wallpaper manifest agree.
+    /// Check that themes, schemes and the wallpaper manifest agree.
     Check,
 }
 
@@ -290,9 +290,9 @@ pub enum BootstrapStep {
     Assets,
     Links,
     Plugins,
-    /// The look catalogue.
+    /// The theme catalogue.
     Index,
-    Look,
+    Theme,
     Shell,
     System,
     /// The user units the desktop needs.
@@ -312,7 +312,7 @@ impl BootstrapStep {
             Self::Links => "links",
             Self::Plugins => "plugins",
             Self::Index => "index",
-            Self::Look => "look",
+            Self::Theme => "theme",
             Self::Shell => "shell",
             Self::System => "system",
             Self::Services => "services",

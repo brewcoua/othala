@@ -1,5 +1,5 @@
-//! End-to-end look planning against this checkout's looks, schemes and
-//! templates, in a throwaway HOME with a fake runner: what `look use`
+//! End-to-end theme planning against this checkout's themes, schemes and
+//! templates, in a throwaway HOME with a fake runner: what `theme use`
 //! writes, in which order, and every emitter's output as a snapshot.
 #![allow(clippy::disallowed_methods)]
 
@@ -10,7 +10,7 @@ use std::sync::Arc;
 use super::apply::{self, Request, Wallpaper};
 use super::model::State;
 use crate::emit;
-use crate::names::LookName;
+use crate::names::ThemeName;
 use crate::paths::Paths;
 use crate::sys::Sys;
 use crate::sys::proc::FakeRunner;
@@ -38,16 +38,16 @@ fn fixture() -> Fixture {
     Fixture { t, sys }
 }
 
-fn look(name: &str) -> LookName {
-    LookName::try_from(name.to_owned()).unwrap()
+fn theme(name: &str) -> ThemeName {
+    ThemeName::try_from(name.to_owned()).unwrap()
 }
 
 fn plan(f: &Fixture, name: &str) -> apply::Plan {
-    apply::plan(&f.sys, &Request { look: look(name), wallpaper: Wallpaper::Own, overrides: None }).unwrap()
+    apply::plan(&f.sys, &Request { theme: theme(name), wallpaper: Wallpaper::Own, overrides: None }).unwrap()
 }
 
 fn run(f: &Fixture, ops: Vec<Op>) {
-    let mut t = Txn::new(&f.sys, "look", "test", false);
+    let mut t = Txn::new(&f.sys, "theme", "test", false);
     t.extend(ops);
     t.run().unwrap();
 }
@@ -67,11 +67,11 @@ fn reloads_come_last_and_a_second_run_changes_nothing() {
 }
 
 #[test]
-fn switching_looks_rewrites_and_reloads() {
+fn switching_themes_rewrites_and_reloads() {
     let f = fixture();
     run(&f, plan(&f, "ember").ops);
     let p = plan(&f, "nocturne");
-    assert!(p.pending.iter().any(|x| x.loc.rel_str() == "look.json" && !x.new));
+    assert!(p.pending.iter().any(|x| x.loc.rel_str() == "theme.json" && !x.new));
     assert!(p.ops.iter().any(|o| matches!(o, Op::Reload(_))));
 }
 

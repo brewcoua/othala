@@ -11,7 +11,7 @@
 //! version-control names, editor backups (`*~`, `#*#`, `.#*`) anywhere, and
 //! `README*`, `LICENSE*` and `COPYING` at a package's top level only.
 //!
-//! This module only looks; [`plan`] turns what it sees into ops.
+//! This module only themes; [`plan`] turns what it sees into ops.
 
 pub mod plan;
 

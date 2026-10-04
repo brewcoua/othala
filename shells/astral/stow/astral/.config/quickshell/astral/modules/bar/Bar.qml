@@ -1,7 +1,7 @@
 // The bar: one per monitor, drawn as the frame's widest side (Drawers.qml
 // places it and paints its background).
 //
-// Which modules appear and in what order comes from the look's `layout` block
+// Which modules appear and in what order comes from the theme's `layout` block
 // (SPECS.md §3.1). A "spacer" entry expands to fill, which is how one flat
 // list produces a left group, a centre group and a right group without a
 // second schema.
@@ -15,29 +15,29 @@ Item {
     id: bar
 
     Component.onCompleted: {
-        if (!Look.barSupported)
-            console.warn("astral: layout.bar \"" + Look.barEdge + "\" is not an edge; using the top one");
+        if (!Theme.barSupported)
+            console.warn("astral: layout.bar \"" + Theme.barEdge + "\" is not an edge; using the top one");
     }
 
-    // No look applied yet. Say so, rather than showing an empty grey
+    // No theme applied yet. Say so, rather than showing an empty grey
     // strip that reads as a bug in the bar.
     StyledText {
         anchors.centerIn: parent
-        visible: !Look.ready
-        text: "no look applied — run `othala look use <name>`"
-        color: Look.c.warning
+        visible: !Theme.ready
+        text: "no theme applied — run `othala theme use <name>`"
+        color: Theme.c.warning
     }
 
     GridLayout {
         anchors.fill: parent
-        anchors.margins: Look.pad
-        columns: Look.vertical ? 1 : -1
-        rowSpacing: Look.pad
-        columnSpacing: Look.pad
-        visible: Look.ready
+        anchors.margins: Theme.pad
+        columns: Theme.vertical ? 1 : -1
+        rowSpacing: Theme.pad
+        columnSpacing: Theme.pad
+        visible: Theme.ready
 
         Repeater {
-            model: Look.ready ? Look.barModules : []
+            model: Theme.ready ? Theme.barModules : []
 
             delegate: Loader {
                 id: slot
@@ -46,8 +46,8 @@ Item {
 
                 readonly property bool spacer: slot.modelData === "spacer"
 
-                Layout.fillWidth: slot.spacer && !Look.vertical
-                Layout.fillHeight: slot.spacer && Look.vertical
+                Layout.fillWidth: slot.spacer && !Theme.vertical
+                Layout.fillHeight: slot.spacer && Theme.vertical
                 Layout.alignment: Qt.AlignCenter
 
                 sourceComponent: {
@@ -66,8 +66,8 @@ Item {
                         return battery;
                     case "notifications":
                         return bell;
-                    case "look":
-                        return look;
+                    case "theme":
+                        return theme;
                     case "clock":
                         return clock;
                     case "power":
@@ -128,9 +128,9 @@ Item {
     }
 
     Component {
-        id: look
+        id: theme
 
-        LookModule {}
+        ThemeModule {}
     }
 
     Component {

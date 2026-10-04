@@ -1,9 +1,9 @@
 // One row of the Tweaks pane: a label, the values the key can be set to, and
 // the chip that drops the override again.
 //
-// Every chip goes through `othala look set` / `othala look unset`, so the
+// Every chip goes through `othala theme set` / `othala theme unset`, so the
 // engine resolves the result exactly as it would from a terminal and the
-// shell repaints from the look.json that comes back.
+// shell repaints from the theme.json that comes back.
 
 import QtQuick
 import qs.services
@@ -18,9 +18,9 @@ Item {
     // [{ text, value }], in the order they should appear.
     required property var options
 
-    property string fallback: "Look's own"
+    property string fallback: "Theme's own"
 
-    readonly property var current: Looks.tweak(root.key)
+    readonly property var current: Themes.tweak(root.key)
 
     implicitHeight: Math.max(name.implicitHeight, chips.implicitHeight)
 
@@ -29,21 +29,21 @@ Item {
 
         anchors.left: parent.left
         anchors.top: parent.top
-        width: Math.round(Look.fontSize * 9)
-        height: Math.round(Look.fontSize * 2.6)
+        width: Math.round(Theme.fontSize * 9)
+        height: Math.round(Theme.fontSize * 2.6)
         text: root.label
-        color: Look.c.on_surface_dim
+        color: Theme.c.on_surface_dim
     }
 
     Flow {
         id: chips
 
         anchors.left: name.right
-        anchors.leftMargin: Look.padding.normal
+        anchors.leftMargin: Theme.padding.normal
         anchors.right: parent.right
         anchors.top: parent.top
 
-        spacing: Look.padding.small
+        spacing: Theme.padding.small
 
         Repeater {
             model: root.options
@@ -56,7 +56,7 @@ Item {
                 text: option.modelData.text
                 selected: root.current !== undefined && String(root.current) === String(option.modelData.value)
 
-                onClicked: Looks.set(root.key, option.modelData.value)
+                onClicked: Themes.set(root.key, option.modelData.value)
             }
         }
 
@@ -64,7 +64,7 @@ Item {
             text: root.fallback
             selected: root.current === undefined
 
-            onClicked: Looks.unset(root.key)
+            onClicked: Themes.unset(root.key)
         }
     }
 }

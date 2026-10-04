@@ -16,8 +16,8 @@ import qs.components
 Item {
     id: root
 
-    implicitWidth: Math.round(Look.fontSize * 30)
-    implicitHeight: stack.implicitHeight + 2 * Look.padding.normal
+    implicitWidth: Math.round(Theme.fontSize * 30)
+    implicitHeight: stack.implicitHeight + 2 * Theme.padding.normal
 
     Behavior on implicitHeight {
         Anim {
@@ -31,8 +31,8 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.margins: Look.padding.normal
-        spacing: Look.spacing.small
+        anchors.margins: Theme.padding.normal
+        spacing: Theme.spacing.small
 
         Repeater {
             model: Notifs.popups

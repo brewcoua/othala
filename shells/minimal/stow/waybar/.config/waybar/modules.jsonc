@@ -1,6 +1,6 @@
 // What the bar shows, and what clicking it does. Hand-written and stowed:
 // this is shape, so nothing here names a colour, a radius or a font
-// (SPECS.md §2.2). Position, height, spacing and margins follow the look and
+// (SPECS.md §2.2). Position, height, spacing and margins follow the theme and
 // are written by shells/minimal/emit/waybar/ into config.jsonc, which pulls
 // this file in.
 {

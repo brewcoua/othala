@@ -21,18 +21,18 @@ BarPill {
 
     Glyph {
         text: Icons.volume(Audio.volume, Audio.muted)
-        color: Audio.muted ? Look.c.on_surface_dim : Look.c.on_surface
+        color: Audio.muted ? Theme.c.on_surface_dim : Theme.c.on_surface
     }
 
     StyledText {
-        visible: !Look.vertical
+        visible: !Theme.vertical
         text: Audio.muted ? "muted" : (root.percent + "%")
-        color: Audio.muted ? Look.c.on_surface_dim : Look.c.on_surface
+        color: Audio.muted ? Theme.c.on_surface_dim : Theme.c.on_surface
     }
 
     Glyph {
         visible: Audio.sourceMuted
         text: Icons.micOff
-        color: Look.c.on_surface_dim
+        color: Theme.c.on_surface_dim
     }
 }

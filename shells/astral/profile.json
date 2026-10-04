@@ -1,6 +1,6 @@
 {
   "name": "astral",
-  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, look switcher, lock screen and session menu.",
+  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, theme switcher, lock screen and session menu.",
 
   "components": [
     "bar",

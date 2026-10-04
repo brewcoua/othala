@@ -1,4 +1,4 @@
-//! A look, its scheme, its wallpaper and the overrides, resolved into the
+//! A theme, its scheme, its wallpaper and the overrides, resolved into the
 //! state every emitter renders from (SPECS.md §3.4).
 
 use std::path::Path;
@@ -6,17 +6,17 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
-use super::model::{Colors, Fonts, Layout, LookSpec, ROLES, Shape, State, Wallpaper, is_hex};
-use super::{look_loc, matugen, read_json, read_manifest, read_scheme, scheme, scheme_loc, wallpaper_file};
+use super::model::{Colors, Fonts, Layout, ROLES, Shape, State, ThemeSpec, Wallpaper, is_hex};
+use super::{matugen, read_json, read_manifest, read_scheme, scheme, scheme_loc, theme_loc, wallpaper_file};
 use crate::error::hinted;
-use crate::names::LookName;
+use crate::names::ThemeName;
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Sys};
 use crate::txn::ops::fs::WriteFile;
 
-/// A resolved look, the cache writes resolving it planned, and what it had
+/// A resolved theme, the cache writes resolving it planned, and what it had
 /// to say along the way. Warnings are returned rather than logged: the
-/// catalogue resolves every look and keeps quiet about all but failures.
+/// catalogue resolves every theme and keeps quiet about all but failures.
 pub struct Resolved {
     pub state: State,
     pub cache: Vec<WriteFile>,
@@ -46,32 +46,32 @@ pub fn now_utc() -> String {
     jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
-/// Resolve `name`. `forced` is a wallpaper file that replaces the look's own
-/// (`othala look wallpaper <file>`); `overrides` is local.toml's
+/// Resolve `name`. `forced` is a wallpaper file that replaces the theme's own
+/// (`othala theme wallpaper <file>`); `overrides` is local.toml's
 /// `[overrides]`.
-pub fn resolve(sys: &Sys, name: &LookName, forced: Option<&Path>, overrides: &Value) -> Result<Resolved> {
+pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &Value) -> Result<Resolved> {
     let mut warnings = Vec::new();
     let mut cache = Vec::new();
 
-    let mut merged = read_json(sys, &look_loc(name))?
-        .ok_or_else(|| hinted(format!("no look named {name}"), "try: othala look list"))?;
+    let mut merged = read_json(sys, &theme_loc(name))?
+        .ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
     if !merged.is_object() {
-        bail!("look {name} is not a JSON object (SPECS.md §3.1)");
+        bail!("theme {name} is not a JSON object (SPECS.md §3.1)");
     }
     let mut ov = overrides.clone();
     if let Value::Object(m) = &mut ov {
         m.shift_remove("colors");
     }
     deep_merge(&mut merged, &ov);
-    let spec: LookSpec =
-        serde_json::from_value(merged).with_context(|| format!("look {name} does not follow SPECS.md §3.1"))?;
+    let spec: ThemeSpec =
+        serde_json::from_value(merged).with_context(|| format!("theme {name} does not follow SPECS.md §3.1"))?;
 
     // The scheme.
-    let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("look {name} names no scheme"))?;
+    let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("theme {name} names no scheme"))?;
     let sloc = scheme_loc(&scheme_name);
     if !sys.fs.exists(&sloc)? {
         bail!(
-            "look {name} names scheme {scheme_name}, which is not in {}",
+            "theme {name} names scheme {scheme_name}, which is not in {}",
             sys.fs.root_path(sloc.root()).join("schemes").display()
         );
     }
@@ -94,7 +94,7 @@ pub fn resolve(sys: &Sys, name: &LookName, forced: Option<&Path>, overrides: &Va
         wp = Wallpaper { id: Some(stem), path: Some(canon.display().to_string()), forced: true };
     } else if let Some(id) = &wp.id {
         if !read_manifest(sys)?.contains_key(id) {
-            bail!("look {name} references wallpaper {id}, which is not in assets/wallpapers.json");
+            bail!("theme {name} references wallpaper {id}, which is not in assets/wallpapers.json");
         }
         match wallpaper_file(sys, id)? {
             Some(loc) => wp.path = Some(sys.fs.abs(&loc).display().to_string()),
@@ -109,7 +109,7 @@ pub fn resolve(sys: &Sys, name: &LookName, forced: Option<&Path>, overrides: &Va
     if match_wallpaper {
         let Some(path) = &wp.path else {
             bail!(
-                "look {name} matches colours to its wallpaper, but {} is not on this machine",
+                "theme {name} matches colours to its wallpaper, but {} is not on this machine",
                 wp.id.as_deref().unwrap_or("")
             );
         };
@@ -120,10 +120,10 @@ pub fn resolve(sys: &Sys, name: &LookName, forced: Option<&Path>, overrides: &Va
 
     // Colour overrides come last, over matugen too.
     if let Some(Value::Object(c)) = overrides.get("colors") {
-        merge_colors(&mut colors, c).with_context(|| format!("look {name} resolved to invalid colours"))?;
+        merge_colors(&mut colors, c).with_context(|| format!("theme {name} resolved to invalid colours"))?;
     }
 
-    let missing = || anyhow!("look {name} is missing shape, fonts or layout fields (SPECS.md §3.1)");
+    let missing = || anyhow!("theme {name} is missing shape, fonts or layout fields (SPECS.md §3.1)");
     let (Some(shape), Some(layout), Some(fonts)) = (spec.shape, spec.layout, spec.fonts) else {
         return Err(missing());
     };
@@ -132,7 +132,7 @@ pub fn resolve(sys: &Sys, name: &LookName, forced: Option<&Path>, overrides: &Va
     let fonts: Fonts = serde_json::from_value(fonts).map_err(|e| missing().context(e))?;
 
     let state = State {
-        look: name.clone(),
+        theme: name.clone(),
         name: spec.name.unwrap_or_else(|| name.to_string()),
         scheme: scheme_name,
         variant,
@@ -167,7 +167,7 @@ fn merge_colors(colors: &mut Colors, over: &Map<String, Value>) -> Result<()> {
 }
 
 /// Keep the previous timestamp when nothing else changed, so applying the
-/// same look twice leaves look.json as it was.
+/// same theme twice leaves theme.json as it was.
 pub fn keep_stamp(state: &mut State, prev: Option<&State>) {
     if let Some(p) = prev {
         let mut same = state.clone();

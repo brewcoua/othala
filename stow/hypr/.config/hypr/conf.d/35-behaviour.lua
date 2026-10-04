@@ -1,4 +1,4 @@
--- Layout and motion. Everything here is behaviour: the geometry that a look
+-- Layout and motion. Everything here is behaviour: the geometry that a theme
 -- owns (gaps, border width, rounding, opacity, blur) is set by the generated
 -- fragment instead, and must not appear in this file.
 

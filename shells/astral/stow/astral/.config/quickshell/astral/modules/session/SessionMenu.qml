@@ -16,7 +16,7 @@ FocusScope {
     property bool shown: false
     property int current: 0
 
-    readonly property real size: Math.round(Look.iconSize * 3)
+    readonly property real size: Math.round(Theme.iconSize * 3)
 
     readonly property var actions: [
         {
@@ -46,8 +46,8 @@ FocusScope {
         }
     ]
 
-    implicitWidth: root.size + 2 * Look.padding.large
-    implicitHeight: column.implicitHeight + 2 * Look.padding.large
+    implicitWidth: root.size + 2 * Theme.padding.large
+    implicitHeight: column.implicitHeight + 2 * Theme.padding.large
 
     onShownChanged: root.current = 0
 
@@ -67,7 +67,7 @@ FocusScope {
         id: column
 
         anchors.centerIn: parent
-        spacing: Look.spacing.normal
+        spacing: Theme.spacing.normal
 
         Repeater {
             model: root.actions
@@ -82,15 +82,15 @@ FocusScope {
 
                 width: root.size
                 height: root.size
-                radius: button.active ? Look.rounding.large : Look.rounding.normal
-                color: button.active ? Look.c.primary : Look.layer(2)
+                radius: button.active ? Theme.rounding.large : Theme.rounding.normal
+                color: button.active ? Theme.c.primary : Theme.layer(2)
 
                 Accessible.role: Accessible.Button
                 Accessible.name: button.modelData.label
 
                 Behavior on radius {
                     Anim {
-                        duration: Look.anim.durations.small
+                        duration: Theme.anim.durations.small
                     }
                 }
 
@@ -102,12 +102,12 @@ FocusScope {
                     anchors.centerIn: parent
                     text: button.modelData.icon
                     fill: button.active ? 1 : 0
-                    color: button.active ? Look.c.on_primary : Look.c.on_surface
+                    color: button.active ? Theme.c.on_primary : Theme.c.on_surface
                     font.pixelSize: Math.round(root.size * 0.4)
                 }
 
                 StateLayer {
-                    colour: button.active ? Look.c.on_primary : Look.c.on_surface
+                    colour: button.active ? Theme.c.on_primary : Theme.c.on_surface
                     onEntered: root.current = button.index
                     onClicked: root.run(button.index)
                 }

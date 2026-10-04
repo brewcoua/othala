@@ -1,4 +1,4 @@
-# The look's colours and shape as CSS variables in every LibreWolf profile's
+# The theme's colours and shape as CSS variables in every LibreWolf profile's
 # userChrome.css, which imports the hand-written ~/.librewolf/chrome.css.
 # userChrome.css is read when a window opens; nothing reloads it.
 

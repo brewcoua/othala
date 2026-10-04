@@ -8,7 +8,7 @@
 //! 3. rewrite `generated/hypr-shell.lua`, which is the only place Hyprland
 //!    learns which shell is running.
 //!
-//! Nothing in `stow/hypr`, `looks/`, `schemes/` or `emit/` is touched by any
+//! Nothing in `stow/hypr`, `themes/`, `schemes/` or `emit/` is touched by any
 //! of it. That is the test of whether the abstraction is real.
 
 use std::fmt::Write as _;
@@ -199,7 +199,7 @@ pub fn packages(sys: &Sys, name: &BackendName, p: &Profile) -> Result<Vec<Packag
     stow_dir(name)?.packages(sys)
 }
 
-/// The hook's steps as ops. Start and stop are best-effort: a look switch
+/// The hook's steps as ops. Start and stop are best-effort: a theme switch
 /// must not fail because nothing is running, and neither must a backend
 /// switch.
 pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook) -> Vec<Op> {
@@ -223,8 +223,8 @@ fn lua_str(s: &str) -> String {
 }
 
 /// `generated/hypr-shell.lua`. Written here rather than by an emitter: it
-/// changes when the backend changes, not when the look does, and emitters
-/// run on every look switch (SPECS.md §3.5). hyprland.lua pulls it in with
+/// changes when the backend changes, not when the theme does, and emitters
+/// run on every theme switch (SPECS.md §3.5). hyprland.lua pulls it in with
 /// `pcall(require, ...)` before conf.d, so the overrides are in place by the
 /// time `hl.bind` captures them.
 pub fn render(name: &BackendName, p: &Profile) -> String {

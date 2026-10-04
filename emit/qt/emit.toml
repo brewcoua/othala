@@ -1,4 +1,4 @@
-# qt5ct and qt6ct: Fusion with the look's palette and icons. Qt cannot take
+# qt5ct and qt6ct: Fusion with the theme's palette and icons. Qt cannot take
 # a palette into a running process; applications pick it up at next start.
 
 [[output]]

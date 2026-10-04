@@ -1,7 +1,7 @@
 -- othala's Hyprland configuration.
 --
 -- Shape and behaviour are hand-written here; every colour, radius, gap and
--- font arrives from the look engine (SPECS.md §2.2). Hyprland configures in
+-- font arrives from the theme engine (SPECS.md §2.2). Hyprland configures in
 -- Lua as of 0.56, and each require() runs in its own scope, so a mistake in
 -- one file does not take the rest of the session down with it. Paths carry
 -- the .lua suffix and wildcards do not, matching Hyprland's own require
@@ -63,5 +63,5 @@ pcall(require, "./monitors.lua")
 -- ~/.config/hypr/local.lua is yours and othala never writes it.
 pcall(require, "./local.lua")
 
--- Appearance: written by `othala look use`. Last, so it wins.
-pcall(require, generated .. "hypr-look.lua")
+-- Appearance: written by `othala theme use`. Last, so it wins.
+pcall(require, generated .. "hypr-theme.lua")

@@ -10,7 +10,7 @@
 //!   brought;
 //! * the upgrade comes before sync, so a newly declared package installs
 //!   against current databases rather than a stale `-Sy`;
-//! * link comes before the look, because a look's fragments are only read
+//! * link comes before the theme, because a theme's fragments are only read
 //!   through configs that are already linked;
 //! * hardware comes after sync, for the same reason sync comes after the
 //!   upgrade: a vendor's packages install against current databases. It also
@@ -26,7 +26,7 @@ use anyhow::Result;
 
 use super::selfupdate::Outcome;
 use super::steps::{Steps, open_log};
-use crate::cli::LookCmd;
+use crate::cli::ThemeCmd;
 use crate::context::Ctx;
 use crate::error::WithHint;
 use crate::paths;
@@ -78,8 +78,8 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
     steps.next("links");
     check(&steps, "run othala link, then othala update", super::link::link(ctx, Vec::new()))?;
 
-    steps.next("look");
-    check(&steps, "run othala look reapply", super::look::run(ctx, Some(LookCmd::Reapply)))?;
+    steps.next("theme");
+    check(&steps, "run othala theme reapply", super::theme::run(ctx, Some(ThemeCmd::Reapply)))?;
 
     steps.next("system files");
     check(&steps, "run othala system", super::system::system(ctx))?;

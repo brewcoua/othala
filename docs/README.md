@@ -1,6 +1,6 @@
 # othala documentation
 
-How to install a machine, how the look engine works, and what to do when something breaks. The
+How to install a machine, how the theme engine works, and what to do when something breaks. The
 architecture these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
 using it.
 
@@ -19,11 +19,11 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 [01-bootstrap.md](01-bootstrap.md), and its failure modes in
 [91-troubleshooting.md](91-troubleshooting.md).
 
-## Looks and the shell
+## Themes and the shell
 
 | Document | Covers |
 |---|---|
-| [10-looks.md](10-looks.md) | Look schema, role vocabulary, adding a look, scheme or emitter, wallpaper mode |
+| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a theme, scheme or emitter, wallpaper mode |
 | [11-switcher.md](11-switcher.md) | Using the switcher, and how one click reaches every application |
 | [12-shell-backends.md](12-shell-backends.md) | Backend anatomy, switching, writing a new one |
 

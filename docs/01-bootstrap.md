@@ -43,8 +43,8 @@ Two details in it are not obvious:
 ## What `othala bootstrap` does
 
 Composition only: every step is a command that exists on its own, so any of them can be re-run
-in isolation afterwards. On a terminal it asks for the look and the shell backend, shows the
-steps it will run, and asks before starting; `--look`, `--shell` and `--yes` answer for it.
+in isolation afterwards. On a terminal it asks for the theme and the shell backend, shows the
+steps it will run, and asks before starting; `--theme`, `--shell` and `--yes` answer for it.
 
 | Step | Command underneath | Notes |
 |---|---|---|
@@ -56,24 +56,24 @@ steps it will run, and asks before starting; `--look`, `--shell` and `--yes` ans
 | Assets | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone |
 | Links | `othala link` | Every stow package, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
 | Plugins | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
-| Catalogue | `othala look index` | Resolves every look; builds thumbnails |
-| Look | `othala look use <local.toml `look`>` | Renders fragments, fires reload hooks |
+| Catalogue | `othala theme index` | Resolves every theme; builds thumbnails |
+| Theme | `othala theme use <local.toml `theme`>` | Renders fragments, fires reload hooks |
 | Shell | `othala shell use astral` | Installs `packages/shell-astral.json`, stows the backend, writes `hypr-shell.lua`, starts it |
 | System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the four units they configure |
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
 The step names in the first column are what `--from` and `--only` take; the rest are
-`packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `look`, `shell`, `system`,
+`packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `theme`, `shell`, `system`,
 `services` and `login-shell`.
 
 The order matters in seven places. The base packages and the checkout come first, because every
 later step calls a program or reads the checkout. The hardware step comes straight after the
 packages: it installs against the databases that step refreshed, and it regenerates the initramfs
 and the boot menu, both of which are read at the next boot.
-Assets come before looks, because a look that matches its colours to a wallpaper cannot resolve
-without the image. Links come before the plugins and the look: lazy.nvim is only reachable
-through a symlinked `~/.config/nvim`, and the fragments a look writes are only read through
+Assets come before themes, because a theme that matches its colours to a wallpaper cannot resolve
+without the image. Links come before the plugins and the theme: lazy.nvim is only reachable
+through a symlinked `~/.config/nvim`, and the fragments a theme writes are only read through
 configs that are already symlinked. The system files come after the shell backend, because the
 greeter they configure launches the session that backend has to be ready for; the rest of what
 that step writes is read at the next boot rather than now, so it has no ordering constraint of its
@@ -81,7 +81,7 @@ own. `chsh` comes last, for the reason in the table.
 
 Two of the steps decide something for themselves, and say so in the log:
 
-- **the look.** `--look` or `OTHALA_LOOK` wins, then `local.toml`'s `look` key, then a choice
+- **the theme.** `--theme` or `OTHALA_THEME` wins, then `local.toml`'s `theme` key, then a choice
   on a terminal. A machine with no `local.toml` and no terminal — an unattended first boot — has
   none of those, so bootstrap warns and applies `nocturne` rather than stopping.
 - **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' package
@@ -129,8 +129,8 @@ Four consequences worth knowing before the first reboot:
   config. `/var/cache/tuigreet`, where `--remember` stores the last user, is created by the
   `greetd-tuigreet` package's own tmpfiles entry, so nothing here has to make it.
 
-The greeter is the one screen that cannot follow the look. It runs before any user session
-exists, so it has no access to the resolved state and no way to be reloaded when a look
+The greeter is the one screen that cannot follow the theme. It runs before any user session
+exists, so it has no access to the resolved state and no way to be reloaded when a theme
 changes — which is why its config is hand-written and contains no colour.
 
 ## The boot and snapshot stack
@@ -175,7 +175,7 @@ Two ordering facts, because both bite quietly:
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides `/etc/os-release` detection. For testing the non-Arch refusal |
 | `OTHALA_REPO` | What bootstrap clones. Defaults to the https URL, so no key is needed |
-| `OTHALA_LOOK` | The look bootstrap applies, over anything `local.toml` says. Same as `--look` |
+| `OTHALA_THEME` | The theme bootstrap applies, over anything `local.toml` says. Same as `--theme` |
 | `OTHALA_SHELL_BACKEND` | The backend bootstrap installs. Defaults to the active one, then `astral`. Same as `--shell` |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
@@ -221,8 +221,8 @@ followed by a `hint:` line naming the command to run next.
 | `paru` exits with a libalpm error after an upgrade | Nothing: the binary outlived the pacman it was built against | `othala bootstrap --only helper` rebuilds it |
 | No microcode, or a software-rendered desktop | The `hardware` step skipped | `othala hardware` |
 | Packages installed, nothing linked | Before `othala link` | `othala link` |
-| Links present, everything unstyled | Before `othala look use` | `othala look use nocturne` |
-| A look fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
+| Links present, everything unstyled | Before `othala theme use` | `othala theme use nocturne` |
+| A theme fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
 | Hyprland starts with no bar | Shell step skipped | `othala shell use astral` |
 | Boot lands on a TTY, no login prompt | System files step skipped | `othala system`, then reboot |
 | A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
@@ -234,7 +234,7 @@ followed by a `hint:` line naming the command to run next.
 
 A checksum mismatch during `assets fetch` is a hard stop, not something to retry past: the file
 at the other end is not the file the manifest describes, and which of the two is wrong is a
-decision for a person ([`10-looks.md`](10-looks.md)).
+decision for a person ([`10-themes.md`](10-themes.md)).
 
 ## By hand
 
@@ -250,8 +250,8 @@ othala hardware                    # this machine's CPU and GPU
 othala assets fetch                # wallpapers, verified against assets/wallpapers.json
 othala link                        # symlink every package in stow/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
-othala look index                  # the switcher's catalogue and its thumbnails
-othala look use nocturne           # render every fragment, fire every reload hook
+othala theme index                  # the switcher's catalogue and its thumbnails
+othala theme use nocturne           # render every fragment, fire every reload hook
 othala shell use astral            # install and start the desktop shell
 othala system                      # /etc/ files, and enable the four system units
 othala doctor                      # confirm the result

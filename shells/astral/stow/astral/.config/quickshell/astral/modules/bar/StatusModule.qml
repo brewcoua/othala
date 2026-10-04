@@ -10,7 +10,7 @@ BarPill {
 
     highlight: Ui.utilities
 
-    readonly property color tint: Ui.utilities ? Look.c.on_primary : Look.c.on_surface
+    readonly property color tint: Ui.utilities ? Theme.c.on_primary : Theme.c.on_surface
 
     onClicked: Ui.toggle("utilities")
     onScrolled: delta => Audio.addVolume(delta * 0.05)

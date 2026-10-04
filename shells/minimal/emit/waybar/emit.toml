@@ -1,5 +1,5 @@
 # waybar's placement and style, for the minimal backend. The bar floats in
-# the same gap Hyprland puts between windows, and is as tall as the look is
+# the same gap Hyprland puts between windows, and is as tall as the theme is
 # dense. waybar rereads both files on SIGUSR2.
 
 [[output]]

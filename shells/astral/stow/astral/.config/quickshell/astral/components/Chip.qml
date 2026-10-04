@@ -18,17 +18,17 @@ Rectangle {
     signal clicked
 
     readonly property bool hovered: pointer.containsMouse
-    readonly property color foreground: root.selected ? Look.c.on_primary : Look.c.on_surface
+    readonly property color foreground: root.selected ? Theme.c.on_primary : Theme.c.on_surface
 
-    implicitWidth: layout.implicitWidth + 2 * (root.text === "" ? Look.padding.small : Look.padding.larger)
-    implicitHeight: Look.iconSize + 2 * Look.padding.small
+    implicitWidth: layout.implicitWidth + 2 * (root.text === "" ? Theme.padding.small : Theme.padding.larger)
+    implicitHeight: Theme.iconSize + 2 * Theme.padding.small
 
-    radius: Math.min(root.height / 2, Look.rounding.normal)
+    radius: Math.min(root.height / 2, Theme.rounding.normal)
     opacity: root.enabled ? 1 : 0.4
-    color: root.selected ? Look.c.primary : Look.layer(2)
+    color: root.selected ? Theme.c.primary : Theme.layer(2)
 
-    border.width: root.selected ? 0 : Look.border
-    border.color: root.hovered ? Look.c.border_active : Look.c.border
+    border.width: root.selected ? 0 : Theme.border
+    border.color: root.hovered ? Theme.c.border_active : Theme.c.border
 
     Behavior on color {
         CAnim {}
@@ -42,7 +42,7 @@ Rectangle {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter

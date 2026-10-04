@@ -3,7 +3,7 @@
     "source_url": "https://w.wallhaven.cc/full/1q/wallhaven-1qkod1.png",
     "sha256": "4a2aaf35cc7bb0ab8da3efd10d44202bb955a77a0c469a3bbb6bae187f08de07",
     "bytes": 14698112,
-    "looks": [
+    "themes": [
       "daybreak"
     ],
     "attribution": "wallhaven.cc/w/1qkod1"
@@ -12,112 +12,112 @@
     "source_url": "https://w.wallhaven.cc/full/21/wallhaven-2183z6.jpg",
     "sha256": "9abe1c756834f5708b473e9f89fe53336bc2414523b72b81a33f884fdde4f4f0",
     "bytes": 1264393,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/2183z6"
   },
   "wallhaven-218wwx": {
     "source_url": "https://w.wallhaven.cc/full/21/wallhaven-218wwx.jpg",
     "sha256": "2e65355495b08728dc79abfd7473fadd3204998f1831d0392004b69ef9572cab",
     "bytes": 723596,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/218wwx"
   },
   "wallhaven-2ymxgm": {
     "source_url": "https://w.wallhaven.cc/full/2y/wallhaven-2ymxgm.jpg",
     "sha256": "165a788d39fdf83c75fc4e3aa62c1cc2797366e666d696b5a10a72686ca8fe2f",
     "bytes": 3807637,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/2ymxgm"
   },
   "wallhaven-3lpymv": {
     "source_url": "https://w.wallhaven.cc/full/3l/wallhaven-3lpymv.png",
     "sha256": "fdfe5e660bfd981afba334a04186e6fbda9fb38103fe19feb934dba5f35ed3b8",
     "bytes": 6721694,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/3lpymv"
   },
   "wallhaven-438w60": {
     "source_url": "https://w.wallhaven.cc/full/43/wallhaven-438w60.jpg",
     "sha256": "bee116e76ebeb865fec6643f8540f89a803c7d4a671e1e61433f04341c5e5eae",
     "bytes": 192261,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/438w60"
   },
   "wallhaven-43vgyn": {
     "source_url": "https://w.wallhaven.cc/full/43/wallhaven-43vgyn.jpg",
     "sha256": "57f4f5a677190fe8d557220b27494af33d3ccee4e28595d0d3f9398474df4fd0",
     "bytes": 568335,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/43vgyn"
   },
   "wallhaven-5gwvz5": {
     "source_url": "https://w.wallhaven.cc/full/5g/wallhaven-5gwvz5.jpg",
     "sha256": "efa1239e660b7caa665712a77cc73f312883cbb745334c65211abe5f7640c61e",
     "bytes": 5512038,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/5gwvz5"
   },
   "wallhaven-6d8wgq": {
     "source_url": "https://w.wallhaven.cc/full/6d/wallhaven-6d8wgq.png",
     "sha256": "7c37012cac964996700dae7583d9fbad9e673b47c1037baa77319bb9838c0fe7",
     "bytes": 15061196,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/6d8wgq"
   },
   "wallhaven-7pzkqv": {
     "source_url": "https://w.wallhaven.cc/full/7p/wallhaven-7pzkqv.jpg",
     "sha256": "ff26de6b65d0f7e1de5f56a2d97a07049cc65afaf76c814a87cecc3987657310",
     "bytes": 1227855,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/7pzkqv"
   },
   "wallhaven-85z1o1": {
     "source_url": "https://w.wallhaven.cc/full/85/wallhaven-85z1o1.jpg",
     "sha256": "fbbb4575114e80271a8a14266f2a5c0d416382cd7c2a82878f12686e51272d1b",
     "bytes": 3784082,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/85z1o1"
   },
   "wallhaven-d61yjo": {
     "source_url": "https://w.wallhaven.cc/full/d6/wallhaven-d61yjo.jpg",
     "sha256": "685c25a4663e20663c9906256665d2ef707a70e2394836fcaaeb12d3e48229b9",
     "bytes": 719504,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/d61yjo"
   },
   "wallhaven-dgzj9o": {
     "source_url": "https://w.wallhaven.cc/full/dg/wallhaven-dgzj9o.jpg",
     "sha256": "1df30aaa5f766b042fd6f1bfd41124433368c53fc185ed5a037a8aeefb2bf47d",
     "bytes": 3036851,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/dgzj9o"
   },
   "wallhaven-e7kpl8": {
     "source_url": "https://w.wallhaven.cc/full/e7/wallhaven-e7kpl8.png",
     "sha256": "22dcb01f26449ac78dc08a937438a1322181584d72694beb1f8695013da2cebf",
     "bytes": 11019029,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/e7kpl8"
   },
   "wallhaven-je3qeq": {
     "source_url": "https://w.wallhaven.cc/full/je/wallhaven-je3qeq.jpg",
     "sha256": "949292b140e651dcfb67c3c465000da7df352ac4320134fa392abb96ff0484cd",
     "bytes": 1348462,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/je3qeq"
   },
   "wallhaven-ly32zp": {
     "source_url": "https://w.wallhaven.cc/full/ly/wallhaven-ly32zp.jpg",
     "sha256": "17c5e3d83d2a3b0f8be93ba5f1de0fb35e992a838c5bcb594b237d7b011998e8",
     "bytes": 4735453,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/ly32zp"
   },
   "wallhaven-ml96zk": {
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml96zk.png",
     "sha256": "8029b77eed6887b9eb1d83dcae2871be2dcf151afff82e2e828affd353955c53",
     "bytes": 15032507,
-    "looks": [
+    "themes": [
       "ember"
     ],
     "attribution": "wallhaven.cc/w/ml96zk"
@@ -126,14 +126,14 @@
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml9g38.png",
     "sha256": "314fe11c4ed82ab9ce701a7257d6de282e5c51fcbfed109cea0ebf99573afa41",
     "bytes": 17729585,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/ml9g38"
   },
   "wallhaven-og3p6m": {
     "source_url": "https://w.wallhaven.cc/full/og/wallhaven-og3p6m.jpg",
     "sha256": "ba1593e2b859fe09470058cf513f5bd3d42dd370306a16be315537aa70135aca",
     "bytes": 108575,
-    "looks": [
+    "themes": [
       "nocturne"
     ],
     "attribution": "wallhaven.cc/w/og3p6m"
@@ -142,14 +142,14 @@
     "source_url": "https://w.wallhaven.cc/full/rq/wallhaven-rqdop1.jpg",
     "sha256": "f675bdbe2b080189d41905af351e8925ed5b9062012cdcaa12f2d20ecbc30f06",
     "bytes": 1654965,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/rqdop1"
   },
   "wallhaven-rrl8rw": {
     "source_url": "https://w.wallhaven.cc/full/rr/wallhaven-rrl8rw.png",
     "sha256": "20922ba7868423f0aa667039ccd8db32d94afd7dae1f812d8ba725ea9d7a43f9",
     "bytes": 8025073,
-    "looks": [
+    "themes": [
       "aurora"
     ],
     "attribution": "wallhaven.cc/w/rrl8rw"
@@ -158,14 +158,14 @@
     "source_url": "https://w.wallhaven.cc/full/vq/wallhaven-vq7v78.png",
     "sha256": "cc35fb608152162991ad4325d4ec4506b0a27fb8500cf4cc97f0a79e31dab939",
     "bytes": 52488,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/vq7v78"
   },
   "wallhaven-zywgxy": {
     "source_url": "https://w.wallhaven.cc/full/zy/wallhaven-zywgxy.jpg",
     "sha256": "63ba57bef4fd9f9ae70b2ecf21611ff0920f4d4f1704f2aa891e37692c84d015",
     "bytes": 1353698,
-    "looks": [],
+    "themes": [],
     "attribution": "wallhaven.cc/w/zywgxy"
   }
 }

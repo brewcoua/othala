@@ -11,12 +11,12 @@ use super::Section;
 use crate::compat;
 use crate::link::plan::Change;
 use crate::link::{self, StowDir};
-use crate::look::apply::{self, Request, Wallpaper};
-use crate::look::local_toml::{self, LocalToml};
 use crate::sys::fs::{Ambient, ambient_list, ambient_stat};
 use crate::sys::{Cmd, Fs, Kind, Loc, Root, Sys};
+use crate::theme::apply::{self, Request, Wallpaper};
+use crate::theme::local_toml::{self, LocalToml};
 use crate::txn::Journal;
-use crate::{assets, look, platform, repo, shell, system};
+use crate::{assets, platform, repo, shell, system, theme};
 
 /// A backup stamp for plans doctor makes and never runs.
 const STAMP: &str = "doctor";
@@ -264,27 +264,29 @@ pub fn installer(sys: &Sys, s: &mut Section) -> Result<()> {
     Ok(())
 }
 
-/// Is a look applied, and is every file it generates on disk and current?
-pub fn look(sys: &Sys, s: &mut Section) -> Result<()> {
-    let Some(recorded) = look::read_state_value(sys) else {
-        s.warn("no look applied yet; run othala look use <name>");
+/// Is a theme applied, and is every file it generates on disk and current?
+pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
+    let Some(recorded) = theme::read_state_value(sys) else {
+        s.warn("no theme applied yet; run othala theme use <name>");
         return Ok(());
     };
-    let active = recorded.get("look").and_then(|v| v.as_str()).unwrap_or("?").to_owned();
+    let active = recorded.get("theme").and_then(|v| v.as_str()).unwrap_or("?").to_owned();
     let applied = recorded.get("applied_at").and_then(|v| v.as_str()).unwrap_or("?");
-    let exists = crate::names::LookName::try_from(active.as_str())
+    let exists = crate::names::ThemeName::try_from(active.as_str())
         .ok()
-        .map(|n| sys.fs.exists(&look::look_loc(&n)))
+        .map(|n| sys.fs.exists(&theme::theme_loc(&n)))
         .transpose()?
         .unwrap_or(false);
     if !exists {
-        s.problem(format!("look {active} is active but looks/{active} no longer exists; run othala look use <name>"));
+        s.problem(format!(
+            "theme {active} is active but themes/{active} no longer exists; run othala theme use <name>"
+        ));
         return Ok(());
     }
-    s.ok(format!("look {active} applied {applied}"));
+    s.ok(format!("theme {active} applied {applied}"));
 
     let request = Request {
-        look: look::default_look(sys, &LocalToml::read(sys)?)?,
+        theme: theme::default_theme(sys, &LocalToml::read(sys)?)?,
         wallpaper: Wallpaper::Carry,
         overrides: None,
     };
@@ -292,11 +294,11 @@ pub fn look(sys: &Sys, s: &mut Section) -> Result<()> {
         Ok(plan) => {
             let (missing, stale): (Vec<_>, Vec<_>) = plan.pending.iter().partition(|p| p.new);
             for p in &missing {
-                s.problem(format!("{} is missing; run othala look reapply", sys.show(&p.loc)));
+                s.problem(format!("{} is missing; run othala theme reapply", sys.show(&p.loc)));
             }
             if !stale.is_empty() {
                 s.warn(format!(
-                    "{} generated file(s) differ from what the look renders now; run othala look reapply",
+                    "{} generated file(s) differ from what the theme renders now; run othala theme reapply",
                     stale.len()
                 ))
                 .details = stale.iter().map(|p| sys.show(&p.loc)).collect();
@@ -306,19 +308,19 @@ pub fn look(sys: &Sys, s: &mut Section) -> Result<()> {
             }
         }
         Err(e) => {
-            s.problem(format!("the look does not render: {e:#}"));
+            s.problem(format!("the theme does not render: {e:#}"));
         }
     }
 
-    if !sys.run.has("matugen") && any_look_matches_wallpaper(sys)? {
-        s.warn("matugen is not installed; looks that match colours to their wallpaper cannot be applied");
+    if !sys.run.has("matugen") && any_theme_matches_wallpaper(sys)? {
+        s.warn("matugen is not installed; themes that match colours to their wallpaper cannot be applied");
     }
     Ok(())
 }
 
-fn any_look_matches_wallpaper(sys: &Sys) -> Result<bool> {
-    for name in look::names(sys)? {
-        let Some(v) = look::read_json(sys, &look::look_loc(&name))? else { continue };
+fn any_theme_matches_wallpaper(sys: &Sys) -> Result<bool> {
+    for name in theme::names(sys)? {
+        let Some(v) = theme::read_json(sys, &theme::theme_loc(&name))? else { continue };
         if v.get("match_wallpaper").and_then(serde_json::Value::as_bool) == Some(true) {
             return Ok(true);
         }
@@ -330,10 +332,10 @@ fn any_look_matches_wallpaper(sys: &Sys) -> Result<bool> {
 /// and hashing the whole collection takes a while. `othala assets verify`
 /// is the thorough one, and this points at it.
 pub fn assets(sys: &Sys, s: &mut Section) -> Result<()> {
-    let manifest = look::read_manifest(sys)?;
+    let manifest = theme::read_manifest(sys)?;
     let (mut missing, mut wrong) = (0, 0);
     for (id, meta) in &manifest {
-        match look::wallpaper_file(sys, id)? {
+        match theme::wallpaper_file(sys, id)? {
             None => missing += 1,
             Some(loc) => {
                 if sys.fs.stat(&loc)?.is_none_or(|m| m.len != meta.bytes) {
@@ -352,9 +354,9 @@ pub fn assets(sys: &Sys, s: &mut Section) -> Result<()> {
 
     match assets::missing_fonts(sys)? {
         None => {
-            s.warn("fontconfig is not installed; cannot tell whether the looks' fonts are available");
+            s.warn("fontconfig is not installed; cannot tell whether the themes' fonts are available");
         }
-        Some(fonts) if fonts.is_empty() => s.ok("every font the looks name is installed"),
+        Some(fonts) if fonts.is_empty() => s.ok("every font the themes name is installed"),
         Some(fonts) => {
             for (family, f) in fonts {
                 s.warn(format!("font {family} is missing; install {}", f.package));

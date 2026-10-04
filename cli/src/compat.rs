@@ -13,7 +13,7 @@ use crate::sys::{Loc, Root, Sys};
 
 /// The data layout this binary reads. Raise it with a change to the
 /// checkout's formats that an older binary would misread.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

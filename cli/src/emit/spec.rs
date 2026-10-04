@@ -63,7 +63,7 @@ pub enum Each {
 }
 
 /// A reload hook as a spec names it; [`crate::txn::ops::reload::Hook`] is
-/// the same with the values it needs filled in from the look.
+/// the same with the values it needs filled in from the theme.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "hook", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum HookSpec {

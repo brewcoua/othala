@@ -1,4 +1,4 @@
-// A palette, as a row of dots. Enough of a look to tell two of them apart at
+// A palette, as a row of dots. Enough of a theme to tell two of them apart at
 // a glance without rendering either.
 
 import QtQuick
@@ -9,9 +9,9 @@ Row {
 
     required property var colors
     property var roles: ["primary", "secondary", "tertiary", "accent", "surface", "on_surface"]
-    property int dot: Math.round(Look.fontSize * 0.9)
+    property int dot: Math.round(Theme.fontSize * 0.9)
 
-    spacing: Look.padding.small
+    spacing: Theme.padding.small
 
     Repeater {
         model: root.colors ? root.roles : []
@@ -24,7 +24,7 @@ Row {
             radius: Math.round(root.dot / 2)
             color: root.colors[modelData] || "transparent"
             border.width: 1
-            border.color: Look.fade(Look.c.base, 0.4)
+            border.color: Theme.fade(Theme.c.base, 0.4)
         }
     }
 }

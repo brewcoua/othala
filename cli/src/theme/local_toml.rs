@@ -10,7 +10,7 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table};
 
 use crate::sys::{Loc, Root, Sys};
 
-pub const HEADER: &str = "# othala machine configuration (SPECS.md §9).\n# The [overrides] sections below are written by \"othala look set\".\n";
+pub const HEADER: &str = "# othala machine configuration (SPECS.md §9).\n# The [overrides] sections below are written by \"othala theme set\".\n";
 
 pub fn loc() -> Loc {
     // A constant, valid relative path.
@@ -22,27 +22,30 @@ pub struct LocalToml {
     pub doc: DocumentMut,
     /// Whether the file exists: a new one starts with [`HEADER`].
     pub exists: bool,
+    /// Whether reading renamed the old `look` key, so the file needs writing.
+    pub migrated: bool,
 }
 
 impl LocalToml {
     pub fn read(sys: &Sys) -> Result<Self> {
         let loc = loc();
         let Some(text) = sys.fs.read_string(&loc)? else {
-            return Ok(Self { doc: DocumentMut::new(), exists: false });
+            return Ok(Self { doc: DocumentMut::new(), exists: false, migrated: false });
         };
-        let doc = text.parse::<DocumentMut>().with_context(|| {
+        let mut doc = text.parse::<DocumentMut>().with_context(|| {
             format!("could not read {}; see SPECS.md §9 for the supported syntax", sys.fs.abs(&loc).display())
         })?;
-        Ok(Self { doc, exists: true })
+        let migrated = super::migrate::rename_key(&mut doc);
+        Ok(Self { doc, exists: true, migrated })
     }
 
     pub fn parse(text: &str) -> Result<Self> {
-        Ok(Self { doc: text.parse()?, exists: true })
+        Ok(Self { doc: text.parse()?, exists: true, migrated: false })
     }
 
-    /// The machine's default look, `look = "…"`.
-    pub fn look(&self) -> Option<String> {
-        self.doc.get("look").and_then(Item::as_str).map(str::to_owned)
+    /// The machine's default theme, `theme = "…"`.
+    pub fn theme(&self) -> Option<String> {
+        self.doc.get("theme").and_then(Item::as_str).map(str::to_owned)
     }
 
     /// `[update] require_signed = true`: pulls must land on a commit
@@ -273,18 +276,18 @@ mod tests {
     }
 
     #[test]
-    fn reads_overrides_and_the_default_look() {
+    fn reads_overrides_and_the_default_theme() {
         let t = LocalToml::parse(
-            "look = \"ember\"\n\n[overrides]\nscheme = \"x\"\n\n[overrides.shape]\nradius = 4\nopacity = 0.85\n",
+            "theme = \"ember\"\n\n[overrides]\nscheme = \"x\"\n\n[overrides.shape]\nradius = 4\nopacity = 0.85\n",
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(t.look().as_deref(), Some("ember"));
+        assert_eq!(t.theme().as_deref(), Some("ember"));
         assert_eq!(t.overrides(), json!({ "scheme": "x", "shape": { "radius": 4, "opacity": 0.85 } }));
     }
 
     #[test]
     fn a_new_file_is_written_as_the_bash_wrote_it() {
-        let t = LocalToml { doc: DocumentMut::new(), exists: false };
+        let t = LocalToml { doc: DocumentMut::new(), exists: false, migrated: false };
         let s = t
             .render_with(&obj(
                 json!({ "shape": { "radius": 4 }, "match_wallpaper": false, "colors": { "primary": "#ff0066" } }),

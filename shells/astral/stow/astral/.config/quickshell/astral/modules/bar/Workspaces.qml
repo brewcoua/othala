@@ -39,8 +39,8 @@ Item {
         y: root.current?.y ?? 0
         width: root.current?.width ?? 0
         height: root.current?.height ?? 0
-        radius: Math.min(height / 2, Look.rounding.normal)
-        color: Look.c.primary
+        radius: Math.min(height / 2, Theme.rounding.normal)
+        color: Theme.c.primary
 
         Behavior on x {
             Anim {
@@ -58,8 +58,8 @@ Item {
     Grid {
         id: grid
 
-        columns: Look.vertical ? 1 : Math.max(1, root.list.length)
-        spacing: Math.round(Look.pad / 2)
+        columns: Theme.vertical ? 1 : Math.max(1, root.list.length)
+        spacing: Math.round(Theme.pad / 2)
 
         Repeater {
             id: pills
@@ -74,7 +74,7 @@ Item {
                 readonly property bool focused: this.modelData.focused
                 readonly property bool urgent: this.modelData.urgent
 
-                hpad: Look.padding.small
+                hpad: Theme.padding.small
 
                 onClicked: pill.modelData.activate()
 
@@ -82,10 +82,10 @@ Item {
                     text: pill.modelData.name
                     color: {
                         if (pill.focused)
-                            return Look.c.on_primary;
+                            return Theme.c.on_primary;
                         if (pill.urgent)
-                            return Look.c.error;
-                        return pill.modelData.active ? Look.c.on_surface : Look.c.on_surface_dim;
+                            return Theme.c.error;
+                        return pill.modelData.active ? Theme.c.on_surface : Theme.c.on_surface_dim;
                     }
                     font.bold: pill.focused || pill.urgent
                 }

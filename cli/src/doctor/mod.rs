@@ -1,4 +1,4 @@
-//! `othala doctor`: look, change nothing, and say what is wrong.
+//! `othala doctor`: theme, change nothing, and say what is wrong.
 //!
 //! Every check fills a [`Section`] with findings. A problem is something
 //! broken now, and makes doctor fail; a warning is something that is not
@@ -157,7 +157,7 @@ pub fn run(sys: &Sys) -> Report {
         ("hardware", checks::hardware),
         ("links", checks::links),
         ("installer", checks::installer),
-        ("look", checks::look),
+        ("theme", checks::theme),
         ("assets", checks::assets),
         ("shell", checks::shell),
         ("system", checks::system),

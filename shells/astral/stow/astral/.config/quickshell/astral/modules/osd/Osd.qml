@@ -34,13 +34,13 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     anchors.right: true
-    margins.right: Look.edge("right")
+    margins.right: Theme.edge("right")
 
     // Shown, not touched: clicks go through to whatever is underneath.
     mask: Region {}
 
-    implicitWidth: Look.iconSize + 2 * Look.padding.normal + Look.spacing.normal
-    implicitHeight: Math.round(Look.fontSize * 16)
+    implicitWidth: Theme.iconSize + 2 * Theme.padding.normal + Theme.spacing.normal
+    implicitHeight: Math.round(Theme.fontSize * 16)
 
     function show(which: string): void {
         root.mode = which;
@@ -60,7 +60,7 @@ PanelWindow {
     Timer {
         id: leaving
 
-        interval: Look.anim.durations.normal
+        interval: Theme.anim.durations.normal
     }
 
     Connections {
@@ -82,11 +82,11 @@ PanelWindow {
     Rectangle {
         id: pill
 
-        width: root.width - Look.spacing.normal
+        width: root.width - Theme.spacing.normal
         height: root.height
-        x: root.mode !== "" ? Look.spacing.normal : root.width
-        radius: Look.rounding.full
-        color: Look.fade(Look.c.surface, Look.alpha)
+        x: root.mode !== "" ? Theme.spacing.normal : root.width
+        radius: Theme.rounding.full
+        color: Theme.fade(Theme.c.surface, Theme.alpha)
 
         Behavior on x {
             Anim {
@@ -98,9 +98,9 @@ PanelWindow {
             id: track
 
             anchors.fill: parent
-            anchors.margins: Look.padding.small
-            radius: Look.rounding.full
-            color: Look.layer(3)
+            anchors.margins: Theme.padding.small
+            radius: Theme.rounding.full
+            color: Theme.layer(3)
 
             Rectangle {
                 anchors.left: parent.left
@@ -108,11 +108,11 @@ PanelWindow {
                 anchors.bottom: parent.bottom
                 height: Math.max(track.width, track.height * root.level)
                 radius: track.radius
-                color: Look.c.primary
+                color: Theme.c.primary
 
                 Behavior on height {
                     Anim {
-                        duration: Look.anim.durations.small
+                        duration: Theme.anim.durations.small
                     }
                 }
             }
@@ -123,7 +123,7 @@ PanelWindow {
                 anchors.bottomMargin: (track.width - height) / 2
                 text: root.mode === "brightness" ? Icons.brightness : Icons.volume(Audio.volume, Audio.muted)
                 fill: 1
-                color: Look.c.on_primary
+                color: Theme.c.on_primary
             }
         }
     }

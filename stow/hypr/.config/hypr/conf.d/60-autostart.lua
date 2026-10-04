@@ -6,8 +6,8 @@ hl.on("hyprland.start", function()
     -- display in their environment. Redundant under uwsm, harmless with it.
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 
-    -- Wallpaper. Its configuration is written by the look engine, so this
-    -- starts with whatever look was applied last.
+    -- Wallpaper. Its configuration is written by the theme engine, so this
+    -- starts with whatever theme was applied last.
     hl.exec_cmd("hyprpaper")
 
     -- Idle and lock

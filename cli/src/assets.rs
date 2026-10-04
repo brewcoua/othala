@@ -1,6 +1,6 @@
 //! Wallpapers and fonts (SPECS.md §5).
 //!
-//! Every look a machine can switch to has to be installed before the
+//! Every theme a machine can switch to has to be installed before the
 //! switcher opens, because switching provisions nothing: no download, no
 //! spinner, no install step (SPECS.md §1, §4.5). That makes this the one
 //! place allowed to reach the network, and it does so only from
@@ -11,9 +11,9 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 
 use crate::error::user;
-use crate::look::model::{Manifest, WallpaperMeta};
-use crate::look::{self, read_json, thumbs};
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
+use crate::theme::model::{Manifest, WallpaperMeta};
+use crate::theme::{self, read_json, thumbs};
 use crate::txn::ops::net::{Fetch, Local, local};
 
 pub fn wallpaper_dir() -> Loc {
@@ -42,7 +42,7 @@ pub fn ids(manifest: &Manifest, named: &[String]) -> Result<Vec<String>> {
 /// Where a wallpaper is, and whether it matches its entry. A file that is
 /// present but does not match is never silently replaced.
 pub fn state(sys: &Sys, id: &str, meta: &WallpaperMeta) -> Result<Local> {
-    match look::wallpaper_file(sys, id)? {
+    match theme::wallpaper_file(sys, id)? {
         None => Ok(Local::Missing),
         Some(loc) => local(sys, &loc, &meta.sha256),
     }
@@ -102,7 +102,7 @@ pub fn orphans(sys: &Sys, manifest: &Manifest) -> Result<Vec<Loc>> {
         if sys.fs.lstat(&loc)?.is_none_or(|m| m.kind != Kind::File) {
             continue;
         }
-        if look::wallpaper_file(sys, id)?.is_none() {
+        if theme::wallpaper_file(sys, id)?.is_none() {
             out.push(loc);
         }
     }
@@ -130,8 +130,8 @@ pub fn read_fonts(sys: &Sys) -> Result<IndexMap<String, FontMeta>> {
 /// `None` when there is no fontconfig to ask.
 ///
 /// Fonts are installed as packages, not fetched. What this checks is the
-/// thing that actually breaks a look: whether fontconfig can see the family
-/// a look names, rather than whether a package is recorded as present.
+/// thing that actually breaks a theme: whether fontconfig can see the family
+/// a theme names, rather than whether a package is recorded as present.
 pub fn missing_fonts(sys: &Sys) -> Result<Option<Vec<(String, FontMeta)>>> {
     if !sys.run.has("fc-list") {
         return Ok(None);
@@ -149,14 +149,14 @@ pub fn missing_fonts(sys: &Sys) -> Result<Option<Vec<(String, FontMeta)>>> {
 /// [`missing_fonts`], logged; `false` when a family is missing.
 pub fn check_fonts(sys: &Sys) -> Result<bool> {
     let Some(missing) = missing_fonts(sys)? else {
-        tracing::warn!("fontconfig is not installed; cannot tell whether the looks' fonts are available");
+        tracing::warn!("fontconfig is not installed; cannot tell whether the themes' fonts are available");
         return Ok(true);
     };
     for (family, f) in &missing {
         tracing::warn!("font {family} is missing; install {} ({})", f.package, f.source);
     }
     if missing.is_empty() {
-        tracing::info!("fonts: every family the looks name is installed");
+        tracing::info!("fonts: every family the themes name is installed");
     }
     Ok(missing.is_empty())
 }
@@ -177,7 +177,7 @@ mod tests {
                     "w-b": {{"source_url": "https://x/w-b.jpg", "sha256": "{sum}", "bytes": 3}}}}"#
             ),
         );
-        look::read_manifest(&s.sys).unwrap()
+        theme::read_manifest(&s.sys).unwrap()
     }
 
     fn wp(s: &Sandbox, name: &str, content: &str) {

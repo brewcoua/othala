@@ -1,4 +1,4 @@
-//! The look engine end to end, against this checkout's looks, schemes and
+//! The theme engine end to end, against this checkout's themes, schemes and
 //! templates, in a throwaway HOME. Every program a reload would reach is a
 //! stub earlier on PATH, so the running session is never touched.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types, clippy::unwrap_used)]
@@ -54,55 +54,55 @@ impl Env {
     }
 }
 
-/// `othala diff --json`, the look rows only: the sandbox has no links.
-fn look_drift(e: &Env) -> Vec<serde_json::Value> {
+/// `othala diff --json`, the theme rows only: the sandbox has no links.
+fn theme_drift(e: &Env) -> Vec<serde_json::Value> {
     let d = e.othala().args(["diff", "--json"]).assert().success().get_output().stdout.clone();
     let rows: Vec<serde_json::Value> = serde_json::from_slice(&d).unwrap();
-    rows.into_iter().filter(|r| r["area"] == "look").collect()
+    rows.into_iter().filter(|r| r["area"] == "theme").collect()
 }
 
 #[test]
-fn nothing_to_show_before_a_look_is_applied() {
+fn nothing_to_show_before_a_theme_is_applied() {
     let e = Env::new();
     e.othala()
-        .args(["look", "show"])
+        .args(["theme", "show"])
         .assert()
         .code(1)
-        .stderr(predicate::str::ends_with("error: no look is active; run othala look use <name>\n"));
+        .stderr(predicate::str::ends_with("error: no theme is active; run othala theme use <name>\n"));
     e.othala()
         .args(["emit", "foot", "--stdout"])
         .assert()
         .code(1)
-        .stderr(predicate::str::contains("hint: run othala look use"));
+        .stderr(predicate::str::contains("hint: run othala theme use"));
     assert!(!e.home().join(".config/othala").exists(), "reading must not create directories");
 }
 
 #[test]
 fn use_show_diff_and_overrides() {
     let e = Env::new();
-    e.othala().args(["look", "use", "ember", "--dry-run"]).assert().success();
-    assert!(!e.state("look.json").exists(), "a dry run writes nothing");
+    e.othala().args(["theme", "use", "ember", "--dry-run"]).assert().success();
+    assert!(!e.state("theme.json").exists(), "a dry run writes nothing");
 
     e.othala()
-        .args(["look", "use", "ember"])
+        .args(["theme", "use", "ember"])
         .assert()
         .success()
-        .stderr(predicate::str::contains("info: look ember applied"));
-    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("look.json")).unwrap()).unwrap();
-    assert_eq!(state["look"], "ember");
+        .stderr(predicate::str::contains("info: theme ember applied"));
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
+    assert_eq!(state["theme"], "ember");
     assert!(e.state("generated/foot.ini").is_file());
-    assert!(e.state("looks.json").is_file());
+    assert!(e.state("themes.json").is_file());
 
-    e.othala().args(["look", "show"]).assert().success().stdout(predicate::str::starts_with("look:      "));
-    let list = e.othala().args(["look", "list", "--json"]).assert().success().get_output().stdout.clone();
+    e.othala().args(["theme", "show"]).assert().success().stdout(predicate::str::starts_with("theme:      "));
+    let list = e.othala().args(["theme", "list", "--json"]).assert().success().get_output().stdout.clone();
     let rows: serde_json::Value = serde_json::from_slice(&list).unwrap();
-    assert!(rows.as_array().unwrap().iter().any(|r| r["look"] == "ember" && r["active"] == true));
+    assert!(rows.as_array().unwrap().iter().any(|r| r["theme"] == "ember" && r["active"] == true));
 
     // Applying it again changes nothing, and nothing has drifted.
-    let before = std::fs::read(e.state("look.json")).unwrap();
-    e.othala().args(["look", "reapply"]).assert().success();
-    assert_eq!(std::fs::read(e.state("look.json")).unwrap(), before, "a reapply keeps the stamp");
-    assert!(look_drift(&e).is_empty());
+    let before = std::fs::read(e.state("theme.json")).unwrap();
+    e.othala().args(["theme", "reapply"]).assert().success();
+    assert_eq!(std::fs::read(e.state("theme.json")).unwrap(), before, "a reapply keeps the stamp");
+    assert!(theme_drift(&e).is_empty());
 
     // A generated file edited by hand is drift, and a reapply puts it back.
     let foot = e.state("generated/foot.ini");
@@ -112,39 +112,39 @@ fn use_show_diff_and_overrides() {
         .arg("diff")
         .assert()
         .success()
-        .stdout(predicate::str::contains("~ look ~/.local/state/othala/generated/foot.ini"));
-    let rows = look_drift(&e);
+        .stdout(predicate::str::contains("~ theme ~/.local/state/othala/generated/foot.ini"));
+    let rows = theme_drift(&e);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["change"], "update");
     e.othala().args(["emit", "foot"]).assert().success().stderr(predicate::str::contains("info: emitted foot"));
     assert_eq!(std::fs::read(&foot).unwrap(), rendered);
 
-    // Overrides land in local.toml and in the resolved look.
-    e.othala().args(["look", "set", "shape.radius", "3"]).assert().success();
+    // Overrides land in local.toml and in the resolved theme.
+    e.othala().args(["theme", "set", "shape.radius", "3"]).assert().success();
     let local = std::fs::read_to_string(e.home().join(".config/othala/local.toml")).unwrap();
     assert!(local.ends_with("[overrides.shape]\nradius = 3\n"), "{local}");
-    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("look.json")).unwrap()).unwrap();
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
     assert_eq!(state["shape"]["radius"], 3);
-    e.othala().args(["look", "set", "nope", "1"]).assert().code(1).stderr(predicate::str::contains("error: "));
-    e.othala().args(["look", "unset", "--all"]).assert().success();
-    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("look.json")).unwrap()).unwrap();
+    e.othala().args(["theme", "set", "nope", "1"]).assert().code(1).stderr(predicate::str::contains("error: "));
+    e.othala().args(["theme", "unset", "--all"]).assert().success();
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
     assert_ne!(state["shape"]["radius"], 3);
 }
 
 #[test]
-fn unknown_looks_are_refused_before_anything_is_written() {
+fn unknown_themes_are_refused_before_anything_is_written() {
     let e = Env::new();
-    e.othala().args(["look", "use", "../etc"]).assert().code(2);
-    e.othala().args(["look", "use", "nosuchlook"]).assert().code(1).stderr(predicate::str::contains("error: "));
-    assert!(!e.state("look.json").exists());
+    e.othala().args(["theme", "use", "../etc"]).assert().code(2);
+    e.othala().args(["theme", "use", "nosuchlook"]).assert().code(1).stderr(predicate::str::contains("error: "));
+    assert!(!e.state("theme.json").exists());
 }
 
 #[test]
 fn the_checkout_is_consistent() {
     Env::new()
         .othala()
-        .args(["look", "check"])
+        .args(["theme", "check"])
         .assert()
         .success()
-        .stderr("info: schemes, looks and the wallpaper manifest are consistent\n");
+        .stderr("info: schemes, themes and the wallpaper manifest are consistent\n");
 }

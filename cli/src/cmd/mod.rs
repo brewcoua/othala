@@ -9,7 +9,6 @@ pub mod display;
 pub mod doctor;
 pub mod hardware;
 pub mod link;
-pub mod look;
 pub mod meta;
 pub mod repo;
 pub mod selfupdate;
@@ -17,6 +16,7 @@ pub mod shell;
 pub mod steps;
 pub mod sync;
 pub mod system;
+pub mod theme;
 pub mod txn;
 pub mod update;
 
@@ -34,8 +34,8 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
     match cli.command {
         Command::Root => meta::root(ctx),
         Command::Update => update::update(ctx),
-        Command::Bootstrap { look, shell, from, only } => {
-            bootstrap::bootstrap(ctx, &bootstrap::Options { look, shell, from, only })
+        Command::Bootstrap { theme, shell, from, only } => {
+            bootstrap::bootstrap(ctx, &bootstrap::Options { theme, shell, from, only })
         }
         Command::Cd => meta::cd(),
         Command::Completions { shell } => meta::completions(shell),
@@ -48,8 +48,8 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Hardware => hardware::hardware(ctx),
         Command::Display { cmd } => display::run(ctx, cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
-        Command::Look { cmd } => look::run(ctx, cmd),
-        Command::Emit { app, stdout } => look::emit(ctx, &app, stdout),
+        Command::Theme { cmd } => theme::run(ctx, cmd),
+        Command::Emit { app, stdout } => theme::emit(ctx, &app, stdout),
         Command::Diff { json } => diff::diff(ctx, json),
         Command::Doctor { json } => doctor::doctor(ctx, json),
         Command::Repo(c) => repo::run(ctx, c),

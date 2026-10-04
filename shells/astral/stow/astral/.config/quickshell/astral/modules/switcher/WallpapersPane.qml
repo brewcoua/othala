@@ -2,8 +2,8 @@
 //
 // Only installed ones are listed, because the switcher provisions nothing
 // (SPECS.md §4.5) — a card here always applies instantly. Picking one swaps
-// the active look's wallpaper without changing which look is active, which is
-// what `othala look wallpaper` means; the look's own wallpaper is one chip
+// the active theme's wallpaper without changing which theme is active, which is
+// what `othala theme wallpaper` means; the theme's own wallpaper is one chip
 // away again.
 
 import QtQuick
@@ -14,7 +14,7 @@ import qs.components
 Item {
     id: root
 
-    readonly property var current: Look.data !== null ? Look.data.wallpaper : null
+    readonly property var current: Theme.data !== null ? Theme.data.wallpaper : null
 
     Row {
         id: header
@@ -22,20 +22,20 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        spacing: Look.padding.normal
+        spacing: Theme.padding.normal
 
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
-            text: Looks.wallpapers.length + " installed"
-            color: Look.c.on_surface_dim
+            text: Themes.wallpapers.length + " installed"
+            color: Theme.c.on_surface_dim
         }
 
         Chip {
             anchors.verticalCenter: parent.verticalCenter
             visible: root.current !== null && root.current.override
-            text: "Back to the look's own"
+            text: "Back to the theme's own"
             glyph: Icons.undo
-            onClicked: Looks.use(Look.data.look)
+            onClicked: Themes.use(Theme.data.theme)
         }
     }
 
@@ -43,19 +43,19 @@ Item {
         id: grid
 
         anchors.top: header.bottom
-        anchors.topMargin: Look.padding.normal
+        anchors.topMargin: Theme.padding.normal
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
 
         clip: true
-        model: Looks.wallpapers
+        model: Themes.wallpapers
         cacheBuffer: grid.cellHeight * 2
 
-        readonly property int columns: Math.max(1, Math.floor(grid.width / Math.round(Look.fontSize * 16)))
+        readonly property int columns: Math.max(1, Math.floor(grid.width / Math.round(Theme.fontSize * 16)))
 
         cellWidth: Math.floor(grid.width / grid.columns)
-        cellHeight: Math.round(grid.cellWidth * 9 / 16) + Look.gap
+        cellHeight: Math.round(grid.cellWidth * 9 / 16) + Theme.gap
 
         delegate: ClippingRectangle {
             id: tile
@@ -65,14 +65,14 @@ Item {
             readonly property bool active: root.current !== null && root.current.id === tile.modelData.id
             readonly property string image: tile.modelData.thumb || tile.modelData.path
 
-            width: grid.cellWidth - Look.gap
-            height: grid.cellHeight - Look.gap
+            width: grid.cellWidth - Theme.gap
+            height: grid.cellHeight - Theme.gap
 
-            radius: Look.rounding.normal
-            color: Look.layer(2)
+            radius: Theme.rounding.normal
+            color: Theme.layer(2)
 
-            border.width: tile.active ? Math.max(2, Look.border) : 0
-            border.color: Look.c.primary
+            border.width: tile.active ? Math.max(2, Theme.border) : 0
+            border.color: Theme.c.primary
 
             Image {
                 anchors.fill: parent
@@ -90,19 +90,19 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: label.implicitHeight + Look.padding.normal
+                height: label.implicitHeight + Theme.padding.normal
                 visible: pointer.containsMouse || tile.active
-                color: Look.fade(Look.c.base, 0.75)
+                color: Theme.fade(Theme.c.base, 0.75)
 
                 StyledText {
                     id: label
 
                     anchors.fill: parent
-                    anchors.leftMargin: Look.padding.normal
-                    anchors.rightMargin: Look.padding.normal
+                    anchors.leftMargin: Theme.padding.normal
+                    anchors.rightMargin: Theme.padding.normal
                     text: tile.modelData.id
-                    color: Look.c.on_surface
-                    font.pixelSize: Math.round(Look.fontSize * 0.85)
+                    color: Theme.c.on_surface
+                    font.pixelSize: Math.round(Theme.fontSize * 0.85)
                 }
             }
 
@@ -113,18 +113,18 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
 
-                onClicked: Looks.setWallpaper(tile.modelData.path)
+                onClicked: Themes.setWallpaper(tile.modelData.path)
             }
         }
     }
 
     StyledText {
         anchors.centerIn: grid
-        width: grid.width - 2 * Look.padding.normal
-        visible: Looks.wallpapers.length === 0
+        width: grid.width - 2 * Theme.padding.normal
+        visible: Themes.wallpapers.length === 0
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
-        color: Look.c.on_surface_dim
+        color: Theme.c.on_surface_dim
         text: "Nothing in ~/.local/share/othala/wallpapers is listed in assets/wallpapers.json."
     }
 }

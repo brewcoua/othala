@@ -19,7 +19,7 @@ ShapePath {
     readonly property string edge: root.drawer.edge
     readonly property real length: root.drawer.vertical ? root.drawer.height : root.drawer.width
     readonly property real depth: root.drawer.vertical ? root.drawer.width : root.drawer.height
-    readonly property real r: Math.max(0, Math.min(Look.rounding.large, root.depth / 2, root.length / 2))
+    readonly property real r: Math.max(0, Math.min(Theme.rounding.large, root.depth / 2, root.length / 2))
     readonly property bool mirrored: root.edge === "bottom" || root.edge === "left"
 
     function pt(u: real, v: real): point {
@@ -40,7 +40,7 @@ ShapePath {
         return (clockwise !== root.mirrored) ? PathArc.Clockwise : PathArc.Counterclockwise;
     }
 
-    fillColor: Look.c.surface
+    fillColor: Theme.c.surface
     strokeWidth: -1
 
     startX: root.pt(-root.r, 0).x
