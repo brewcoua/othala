@@ -211,10 +211,9 @@ pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<E
         serde_json::from_str(&std::io::read_to_string(std::io::stdin())?).context("stdin is not a theme state")?
     } else {
         let loc = theme::state_loc();
-        let text = sys
-            .fs
-            .read_string(&loc)?
-            .ok_or_else(|| hinted("no theme is active, so there is nothing to render", "run othala theme use <name>"))?;
+        let text = sys.fs.read_string(&loc)?.ok_or_else(|| {
+            hinted("no theme is active, so there is nothing to render", "run othala theme use <name>")
+        })?;
         serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?
     };
     let e = emit::find(sys, app)?;
