@@ -1,0 +1,83 @@
+pragma Singleton
+
+// Lyrics for what is playing, from lrclib.net: free, keyless, and told the
+// artist, title, album and length of each track looked up.
+//
+// Synced lyrics come as LRC, a timestamp per line; `current` is the line at
+// the player's position. A track with only plain lyrics gets them as lines
+// without times, and `current` stays -1. Looked up only while something sets
+// `active`, once per track.
+
+import QtQuick
+import Quickshell
+
+Singleton {
+    id: root
+
+    property bool active: false
+    // { time (seconds, or -1), text }
+    property var lines: []
+    property bool synced: false
+    property bool loading: false
+
+    readonly property string track: Players.has ? Players.artist + "\u0000" + Players.title : ""
+    property string fetched: ""
+
+    readonly property int current: {
+        if (!root.synced)
+            return -1;
+        const at = Players.position;
+        let found = -1;
+        for (let i = 0; i < root.lines.length && root.lines[i].time <= at; i++)
+            found = i;
+        return found;
+    }
+
+    onTrackChanged: root.fetch()
+    onActiveChanged: root.fetch()
+
+    function fetch(): void {
+        if (!root.active || root.track === root.fetched)
+            return;
+        root.fetched = root.track;
+        root.lines = [];
+        root.synced = false;
+        if (Players.title === "")
+            return;
+        const p = Players.active;
+        const query = "artist_name=" + encodeURIComponent(Players.artist) + "&track_name=" + encodeURIComponent(Players.title) + (p.trackAlbum ? "&album_name=" + encodeURIComponent(p.trackAlbum) : "") + (Players.length > 0 ? "&duration=" + Math.round(Players.length) : "");
+        const asked = root.track;
+        root.loading = true;
+        const request = new XMLHttpRequest();
+        request.onreadystatechange = () => {
+            if (request.readyState !== XMLHttpRequest.DONE || asked !== root.track)
+                return;
+            root.loading = false;
+            if (request.status === 200)
+                root.read(JSON.parse(request.responseText));
+        };
+        request.open("GET", "https://lrclib.net/api/get?" + query);
+        request.send();
+    }
+
+    function read(entry: var): void {
+        if (entry.syncedLyrics) {
+            const out = [];
+            for (const line of entry.syncedLyrics.split("\n")) {
+                const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s?(.*)$/);
+                if (m)
+                    out.push({
+                        "time": Number(m[1]) * 60 + Number(m[2]),
+                        "text": m[3]
+                    });
+            }
+            root.lines = out;
+            root.synced = true;
+        } else if (entry.plainLyrics) {
+            root.lines = entry.plainLyrics.split("\n").map(text => ({
+                        "time": -1,
+                        "text": text
+                    }));
+        }
+    }
+}

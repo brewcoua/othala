@@ -30,6 +30,8 @@ Singleton {
     property real diskTotal: 0
     // Degrees Celsius; 0 where there is no sensor.
     property real cpuTemp: 0
+    property string cpuName: ""
+    property string gpuName: ""
     property bool hasGpu: false
     property real gpu: 0
     property real gpuTemp: 0
@@ -181,7 +183,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const pass = this.text.split(/^top - /m).pop();
-                root.processes = pass.split("\n").map(l => l.trim().split(/\s+/)).filter(f => f.length >= 12 && /^\d+$/.test(f[0]) && f[11] !== "top").slice(0, 3).map(f => ({
+                root.processes = pass.split("\n").map(l => l.trim().split(/\s+/)).filter(f => f.length >= 12 && /^\d+$/.test(f[0]) && f[11] !== "top").slice(0, 5).map(f => ({
                             "name": f.slice(11).join(" "),
                             "cpu": Number(f[8])
                         }));
@@ -189,22 +191,29 @@ Singleton {
         }
     }
 
-    // Prints `cpu <file>`, `amd <vram> <hwmon dir>` per card and `nvidia`.
+    // Prints `model <cpu name>`, `cpu <file>`, `amd <vram> <hwmon dir> <name>`
+    // per card and `nvidia <name>`.
     Process {
         id: sensors
 
-        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do case $(cat $h/name) in k10temp|coretemp|zenpower) echo cpu $h/temp1_input ;; amdgpu) echo amd $(cat $h/device/mem_info_vram_total 2>/dev/null || echo 0) $h ;; esac; done; command -v nvidia-smi >/dev/null && echo nvidia"]
+        command: ["sh", "-c", "grep -m1 'model name' /proc/cpuinfo | sed 's/.*: /model /'; for h in /sys/class/hwmon/hwmon*; do case $(cat $h/name) in k10temp|coretemp|zenpower) echo cpu $h/temp1_input ;; amdgpu) d=$(readlink -f $h/device); echo amd $(cat $h/device/mem_info_vram_total 2>/dev/null || echo 0) $h $(lspci -mm -s ${d##*/} 2>/dev/null | awk -F'\"' '{print $6}' | sed -E 's/.*\\[(.*)\\].*/\\1/') ;; esac; done; command -v nvidia-smi >/dev/null && echo nvidia $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = this.text.trim().split("\n").map(l => l.split(" "));
+                root.cpuName = (lines.find(l => l[0] === "model") ?? []).slice(1).join(" ").replace(/ \d+-Core Processor$/, "");
                 const cpu = lines.find(l => l[0] === "cpu");
                 if (cpu)
                     root.cpuTempPath = cpu[1];
                 const amd = lines.filter(l => l[0] === "amd").sort((a, b) => Number(b[1]) - Number(a[1]))[0];
-                if (amd)
+                if (amd) {
                     root.gpuPath = amd[2];
-                root.nvidia = !amd && lines.some(l => l[0] === "nvidia");
+                    root.gpuName = amd.slice(3).join(" ");
+                }
+                const nvidia = lines.find(l => l[0] === "nvidia");
+                root.nvidia = !amd && !!nvidia;
+                if (root.nvidia)
+                    root.gpuName = nvidia.slice(1).join(" ");
                 root.hasGpu = !!amd || root.nvidia;
             }
         }

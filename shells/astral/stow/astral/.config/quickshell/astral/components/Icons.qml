@@ -88,6 +88,30 @@ QtObject {
     readonly property string window: "web_asset"
     readonly property string special: "star"
 
+    // The dashboard's tabs and what they show.
+    readonly property string dashboard: "dashboard"
+    readonly property string media: "queue_music"
+    readonly property string monitoring: "monitoring"
+    readonly property string workspaces: "grid_view"
+    readonly property string forecast: "partly_cloudy_day"
+    readonly property string person: "person"
+    readonly property string cpu: "memory"
+    readonly property string gpu: "developer_board"
+    readonly property string ram: "memory_alt"
+    readonly property string storage: "hard_drive"
+    readonly property string temperature: "thermostat"
+    readonly property string humidity: "humidity_percentage"
+    readonly property string wind: "air"
+    readonly property string rain: "water_drop"
+    readonly property string sunrise: "wb_twilight"
+    readonly property string sunset: "nights_stay"
+    readonly property string location: "location_on"
+    readonly property string shuffle: "shuffle"
+    readonly property string repeat: "repeat"
+    readonly property string repeatOne: "repeat_one"
+    readonly property string lyrics: "lyrics"
+    readonly property string speaker: "speaker"
+
     // A desktop entry's categories as one symbol, first match wins, so the
     // specific categories come before the broad ones they usually sit with.
     readonly property var categoryIcons: [["WebBrowser", "language"], ["TerminalEmulator", "terminal"], ["IDE", "code"], ["TextEditor", "edit_note"], ["Development", "code"], ["InstantMessaging", "forum"], ["Chat", "forum"], ["Email", "mail"], ["Game", "sports_esports"], ["Music", "music_note"], ["Video", "movie"], ["AudioVideo", "play_circle"], ["Graphics", "photo_library"], ["FileManager", "folder"], ["Office", "description"], ["Settings", "settings"], ["System", "settings_applications"]]
@@ -125,6 +149,23 @@ QtObject {
         if (strength >= 25)
             return "network_wifi_2_bar";
         return "network_wifi_1_bar";
+    }
+
+    // A WMO weather code (services/Weather.qml) as a symbol.
+    function weather(code: int, day: bool): string {
+        if (code <= 1)
+            return day ? "clear_day" : "clear_night";
+        if (code === 2)
+            return day ? "partly_cloudy_day" : "partly_cloudy_night";
+        if (code === 3)
+            return "cloud";
+        if (code <= 48)
+            return "foggy";
+        if (code <= 67 || (code >= 80 && code <= 82))
+            return "rainy";
+        if (code <= 86)
+            return "weather_snowy";
+        return "thunderstorm";
     }
 
     function volume(level: real, mute: bool): string {

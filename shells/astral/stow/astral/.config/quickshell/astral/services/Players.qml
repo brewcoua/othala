@@ -9,6 +9,8 @@ pragma Singleton
 // It is a plain binding rather than a signal handler: QML records every
 // property read while evaluating one, so reading isPlaying on each player
 // subscribes to all of them, and a player starting re-runs this.
+//
+// Choosing a player (`choose`) pins it as `active` for as long as it exists.
 
 import QtQuick
 import Quickshell
@@ -18,8 +20,11 @@ Singleton {
     id: root
 
     readonly property var players: Mpris.players
+    property var chosen: null
 
     readonly property var active: {
+        if (root.chosen !== null && root.players.values.includes(root.chosen))
+            return root.chosen;
         let fallback = null;
         for (const player of root.players.values) {
             if (player.isPlaying)
@@ -35,6 +40,7 @@ Singleton {
     readonly property string title: root.has ? root.active.trackTitle : ""
     readonly property string artist: root.has ? root.active.trackArtists : ""
     readonly property string art: root.has ? root.active.trackArtUrl : ""
+    readonly property string album: root.has ? root.active.trackAlbum : ""
     readonly property real length: root.has && root.active.lengthSupported ? root.active.length : 0
     readonly property real position: root.has && root.active.positionSupported ? root.active.position : 0
 
@@ -43,6 +49,15 @@ Singleton {
     function tick(): void {
         if (root.playing)
             root.active.positionChanged();
+    }
+
+    function choose(player: var): void {
+        root.chosen = player;
+    }
+
+    function seek(seconds: real): void {
+        if (root.has && root.active.canSeek)
+            root.active.position = seconds;
     }
 
     function playPause(): void {
