@@ -82,7 +82,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
   icons, the active window or a tray item opens beside the bar), `dashboard/` (tabs: an overview of user, weather,
-  time, month, load and what is playing; media with a player picker, a spectrum ring and synced
+  time, month, load and what is playing, with caelestia's `assets/bongocat.gif` drumming at the
+  tempo `Cava` hears; media with a player picker, a spectrum ring and synced
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
   there; and the week's weather. Opened from the clock or by hovering the top edge),

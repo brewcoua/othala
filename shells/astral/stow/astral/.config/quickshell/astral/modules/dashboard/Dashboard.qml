@@ -70,7 +70,8 @@ Item {
     Binding {
         target: Cava
         property: "active"
-        value: root.shown && root.tab === 1 && Players.playing
+        // The overview's cat keeps time with the music too.
+        value: root.shown && root.tab <= 1 && Players.playing
     }
 
     Binding {
