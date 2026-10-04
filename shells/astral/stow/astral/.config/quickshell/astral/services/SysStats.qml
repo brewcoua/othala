@@ -1,13 +1,16 @@
 pragma Singleton
 
-// CPU, memory, GPU and disk usage, and CPU and GPU temperatures, for the
-// dashboard. Polled only while something sets `active`, so a closed
+// CPU, memory, GPU and disk usage, CPU and GPU temperatures, network
+// throughput, uptime, load and the busiest processes, for the dashboard. Polled only while something sets `active`, so a closed
 // dashboard costs nothing.
 //
 // Temperatures and AMD GPU load come from hwmon, whose numbering changes
 // between boots, so `sensors` looks the files up once by driver name. With
 // two amdgpu cards (a desktop's iGPU beside its dGPU) the one with the most
 // VRAM is the one worth watching. NVIDIA keeps both behind nvidia-smi.
+//
+// The busiest processes come from top's second pass: ps's %CPU and top's
+// first pass both average over each process's whole life.
 
 import QtQuick
 import Quickshell
@@ -30,12 +33,31 @@ Singleton {
     property bool hasGpu: false
     property real gpu: 0
     property real gpuTemp: 0
+    // Bytes per second, over every interface but loopback.
+    property real netDown: 0
+    property real netUp: 0
+    property real uptime: 0
+    property var load: [0, 0, 0]
+    // The three busiest, as {name, cpu} with cpu in percent of one core.
+    property var processes: []
+
+    // The last minute of samples, oldest first.
+    readonly property int historyLength: 30
+    property var cpuHistory: []
+    property var gpuHistory: []
+    property var downHistory: []
+    property var upHistory: []
 
     property string cpuTempPath: ""
     property string gpuPath: ""
     property bool nvidia: false
 
     property var lastCpu: null
+    property var lastNet: null
+
+    function pushed(history: var, value: real): var {
+        return history.concat([value]).slice(-root.historyLength);
+    }
 
     Timer {
         interval: 2000
@@ -46,6 +68,10 @@ Singleton {
             stat.reload();
             meminfo.reload();
             df.running = true;
+            netdev.reload();
+            uptimeFile.reload();
+            loadavg.reload();
+            top.running = true;
             if (root.cpuTempPath !== "")
                 cpuTempFile.reload();
             if (root.gpuPath !== "") {
@@ -65,8 +91,10 @@ Singleton {
             const t = this.text().split("\n")[0].trim().split(/\s+/).slice(1).map(Number);
             const idle = t[3] + t[4];
             const total = t.reduce((a, b) => a + b, 0);
-            if (root.lastCpu !== null && total > root.lastCpu.total)
+            if (root.lastCpu !== null && total > root.lastCpu.total) {
                 root.cpu = 1 - (idle - root.lastCpu.idle) / (total - root.lastCpu.total);
+                root.cpuHistory = root.pushed(root.cpuHistory, root.cpu);
+            }
             root.lastCpu = {
                 "idle": idle,
                 "total": total
@@ -96,6 +124,67 @@ Singleton {
                 root.diskTotal = size;
                 root.diskUsed = used;
                 root.disk = size > 0 ? used / size : 0;
+            }
+        }
+    }
+
+    FileView {
+        id: netdev
+
+        path: "/proc/net/dev"
+        onLoaded: {
+            let rx = 0, tx = 0;
+            for (const line of this.text().split("\n").slice(2)) {
+                const [name, rest] = line.split(":");
+                if (rest === undefined || name.trim() === "lo")
+                    continue;
+                const f = rest.trim().split(/\s+/).map(Number);
+                rx += f[0];
+                tx += f[8];
+            }
+            const now = Date.now();
+            if (root.lastNet !== null && now > root.lastNet.time) {
+                const seconds = (now - root.lastNet.time) / 1000;
+                root.netDown = Math.max(0, rx - root.lastNet.rx) / seconds;
+                root.netUp = Math.max(0, tx - root.lastNet.tx) / seconds;
+                root.downHistory = root.pushed(root.downHistory, root.netDown);
+                root.upHistory = root.pushed(root.upHistory, root.netUp);
+            }
+            root.lastNet = {
+                "rx": rx,
+                "tx": tx,
+                "time": now
+            };
+        }
+    }
+
+    FileView {
+        id: uptimeFile
+
+        path: "/proc/uptime"
+        onLoaded: root.uptime = Number(this.text().split(" ")[0])
+    }
+
+    FileView {
+        id: loadavg
+
+        path: "/proc/loadavg"
+        onLoaded: root.load = this.text().split(" ").slice(0, 3).map(Number)
+    }
+
+    // A process line is PID USER PR NI VIRT RES SHR S %CPU %MEM TIME+ COMMAND,
+    // and the command may hold spaces.
+    Process {
+        id: top
+
+        command: ["top", "-b", "-n", "2", "-d", "0.5", "-o", "%CPU", "-w", "512"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const pass = this.text.split(/^top - /m).pop();
+                root.processes = pass.split("\n").map(l => l.trim().split(/\s+/)).filter(f => f.length >= 12 && /^\d+$/.test(f[0]) && f[11] !== "top").slice(0, 3).map(f => ({
+                            "name": f.slice(11).join(" "),
+                            "cpu": Number(f[8])
+                        }));
             }
         }
     }
@@ -132,7 +221,10 @@ Singleton {
         id: gpuBusyFile
 
         path: root.gpuPath === "" ? "" : root.gpuPath + "/device/gpu_busy_percent"
-        onLoaded: root.gpu = Number(this.text()) / 100
+        onLoaded: {
+            root.gpu = Number(this.text()) / 100;
+            root.gpuHistory = root.pushed(root.gpuHistory, root.gpu);
+        }
     }
 
     // temp1 is the edge sensor, which every amdgpu card has.
@@ -151,6 +243,7 @@ Singleton {
             onStreamFinished: {
                 const [use, temp] = this.text.trim().split("\n")[0].split(",").map(Number);
                 root.gpu = use / 100;
+                root.gpuHistory = root.pushed(root.gpuHistory, root.gpu);
                 root.gpuTemp = temp;
             }
         }
