@@ -100,7 +100,7 @@ Variants {
             // The bar's popout, on the monitor of the bar item it hangs from.
             // It closes a moment after the pointer has left both.
             readonly property bool popoutOpen: Ui.popout !== "" && Ui.popoutItem?.QsWindow.window === win
-            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered || Ui.popoutPinned
+            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered
 
             onPopoutInsideChanged: {
                 if (win.popoutInside)
@@ -230,11 +230,8 @@ Variants {
             // A click anywhere outside this window closes what it has open.
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.anyOpen || (win.popoutOpen && Ui.popoutPinned)
-                onCleared: {
-                    Ui.closeAll();
-                    Ui.closePopout();
-                }
+                active: win.anyOpen
+                onCleared: Ui.closeAll()
             }
 
             Item {
@@ -549,14 +546,6 @@ Variants {
 
                 Behavior on contentHeight {
                     Anim {}
-                }
-
-                // Passive: sees the press without taking it from the controls.
-                PointHandler {
-                    onActiveChanged: {
-                        if (active)
-                            Ui.popoutPinned = true;
-                    }
                 }
 
                 Popouts {

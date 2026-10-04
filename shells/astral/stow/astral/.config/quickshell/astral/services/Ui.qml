@@ -51,14 +51,8 @@ Singleton {
     property var popoutData: null
     // Whether the pointer is on the bar item.
     property bool popoutHeld: false
-    // Whether it has been used: pressed inside. A used popout stays open
-    // until a click outside or another bar item's popout, so typing a
-    // password or dragging a slider past its edge does not close it.
-    property bool popoutPinned: false
 
     function hoverPopout(name: string, item: Item, data: var): void {
-        if (root.popoutItem !== item)
-            root.popoutPinned = false;
         root.popout = name;
         root.popoutItem = item;
         root.popoutData = data;
@@ -75,6 +69,5 @@ Singleton {
         root.popoutItem = null;
         root.popoutData = null;
         root.popoutHeld = false;
-        root.popoutPinned = false;
     }
 }
