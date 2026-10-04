@@ -1,7 +1,13 @@
 pragma Singleton
 
-// CPU, memory and disk usage, for the dashboard. Polled only while something
-// sets `active`, so a closed dashboard costs nothing.
+// CPU, memory, GPU and disk usage, and CPU and GPU temperatures, for the
+// dashboard. Polled only while something sets `active`, so a closed
+// dashboard costs nothing.
+//
+// Temperatures and AMD GPU load come from hwmon, whose numbering changes
+// between boots, so `sensors` looks the files up once by driver name. With
+// two amdgpu cards (a desktop's iGPU beside its dGPU) the one with the most
+// VRAM is the one worth watching. NVIDIA keeps both behind nvidia-smi.
 
 import QtQuick
 import Quickshell
@@ -19,6 +25,15 @@ Singleton {
     property real disk: 0
     property real diskUsed: 0
     property real diskTotal: 0
+    // Degrees Celsius; 0 where there is no sensor.
+    property real cpuTemp: 0
+    property bool hasGpu: false
+    property real gpu: 0
+    property real gpuTemp: 0
+
+    property string cpuTempPath: ""
+    property string gpuPath: ""
+    property bool nvidia: false
 
     property var lastCpu: null
 
@@ -31,6 +46,14 @@ Singleton {
             stat.reload();
             meminfo.reload();
             df.running = true;
+            if (root.cpuTempPath !== "")
+                cpuTempFile.reload();
+            if (root.gpuPath !== "") {
+                gpuBusyFile.reload();
+                gpuTempFile.reload();
+            }
+            if (root.nvidia)
+                nvidiaSmi.running = true;
         }
     }
 
@@ -73,6 +96,62 @@ Singleton {
                 root.diskTotal = size;
                 root.diskUsed = used;
                 root.disk = size > 0 ? used / size : 0;
+            }
+        }
+    }
+
+    // Prints `cpu <file>`, `amd <vram> <hwmon dir>` per card and `nvidia`.
+    Process {
+        id: sensors
+
+        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do case $(cat $h/name) in k10temp|coretemp|zenpower) echo cpu $h/temp1_input ;; amdgpu) echo amd $(cat $h/device/mem_info_vram_total 2>/dev/null || echo 0) $h ;; esac; done; command -v nvidia-smi >/dev/null && echo nvidia"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n").map(l => l.split(" "));
+                const cpu = lines.find(l => l[0] === "cpu");
+                if (cpu)
+                    root.cpuTempPath = cpu[1];
+                const amd = lines.filter(l => l[0] === "amd").sort((a, b) => Number(b[1]) - Number(a[1]))[0];
+                if (amd)
+                    root.gpuPath = amd[2];
+                root.nvidia = !amd && lines.some(l => l[0] === "nvidia");
+                root.hasGpu = !!amd || root.nvidia;
+            }
+        }
+    }
+
+    FileView {
+        id: cpuTempFile
+
+        path: root.cpuTempPath
+        onLoaded: root.cpuTemp = Number(this.text()) / 1000
+    }
+
+    FileView {
+        id: gpuBusyFile
+
+        path: root.gpuPath === "" ? "" : root.gpuPath + "/device/gpu_busy_percent"
+        onLoaded: root.gpu = Number(this.text()) / 100
+    }
+
+    // temp1 is the edge sensor, which every amdgpu card has.
+    FileView {
+        id: gpuTempFile
+
+        path: root.gpuPath === "" ? "" : root.gpuPath + "/temp1_input"
+        onLoaded: root.gpuTemp = Number(this.text()) / 1000
+    }
+
+    Process {
+        id: nvidiaSmi
+
+        command: ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const [use, temp] = this.text.trim().split("\n")[0].split(",").map(Number);
+                root.gpu = use / 100;
+                root.gpuTemp = temp;
             }
         }
     }

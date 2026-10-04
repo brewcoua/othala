@@ -75,8 +75,8 @@ Flickable {
                 // What will be applied: starts as what is running.
                 readonly property var modes: [...new Set(card.modelData.availableModes.map(m => m.replace(/Hz$/, "")))]
                 property string mode: Monitors.mode(card.modelData)
-                property real scale: card.modelData.scale
-                property int transform: card.modelData.transform
+                property real factor: card.modelData.scale
+                property int quarters: card.modelData.transform
                 property bool disabled: card.modelData.disabled
 
                 Layout.fillWidth: true
@@ -139,16 +139,16 @@ Flickable {
                         Layout.fillWidth: true
                         visible: !card.disabled
                         label: "Scale"
-                        value: card.scale.toFixed(2)
-                        onStep: delta => card.scale = Math.max(0.5, Math.min(3, card.scale + delta * 0.25))
+                        value: card.factor.toFixed(2)
+                        onStep: delta => card.factor = Math.max(0.5, Math.min(3, card.factor + delta * 0.25))
                     }
 
                     Stepper {
                         Layout.fillWidth: true
                         visible: !card.disabled
                         label: "Rotation"
-                        value: (card.transform % 4) * 90 + "°"
-                        onStep: delta => card.transform = (card.transform + delta + 4) % 4
+                        value: (card.quarters % 4) * 90 + "°"
+                        onStep: delta => card.quarters = (card.quarters + delta + 4) % 4
                     }
 
                     StyledText {
@@ -167,8 +167,8 @@ Flickable {
                             "mode": card.mode,
                             "x": card.modelData.x,
                             "y": card.modelData.y,
-                            "scale": card.scale,
-                            "transform": card.transform,
+                            "scale": card.factor,
+                            "transform": card.quarters,
                             "disabled": card.disabled
                         })
                     }

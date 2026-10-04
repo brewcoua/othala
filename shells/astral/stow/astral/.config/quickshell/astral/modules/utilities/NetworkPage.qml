@@ -1,6 +1,9 @@
-// Wi-Fi: the radio, and every network in range. Clicking the connected one
-// disconnects it; clicking a secured one asks for its password first, which
-// nmcli ignores for a network it already has a profile for.
+// Network: wired devices, VPN profiles and Wi-Fi.
+//
+// A wired device or a VPN goes up or down on click. A Wi-Fi network
+// connects on click; the connected one disconnects; a secured one asks for
+// its password first, which nmcli ignores for a network it already has a
+// profile for. The row being acted on spins until nmcli returns.
 
 import QtQuick
 import QtQuick.Layouts
@@ -26,12 +29,82 @@ Flickable {
         width: root.width
         spacing: Look.spacing.small
 
-        ListItem {
+        StyledText {
             Layout.fillWidth: true
-            icon: Network.wifiEnabled ? Icons.wifi : Icons.wifiOff
-            title: "Wi-Fi"
-            subtitle: Network.wired ? "Wired connection active" : ""
-            onClicked: Network.setWifi(!Network.wifiEnabled)
+            visible: Network.error !== ""
+            text: Network.error
+            color: Look.c.error
+            wrapMode: Text.Wrap
+        }
+
+        SectionHeader {
+            visible: Network.ethernet.length > 0
+            text: "Wired"
+        }
+
+        Repeater {
+            model: Network.ethernet
+
+            ListItem {
+                required property var modelData
+
+                readonly property bool up: modelData.state === "connected"
+
+                Layout.fillWidth: true
+                icon: Icons.wired
+                title: modelData.connection || modelData.device
+                subtitle: modelData.device + " · " + modelData.state
+                active: up
+                onClicked: Network.setDevice(modelData.device, !up)
+
+                Spinner {
+                    visible: Network.busy === modelData.device
+                }
+            }
+        }
+
+        SectionHeader {
+            visible: Network.vpns.length > 0
+            text: "VPN"
+        }
+
+        Repeater {
+            model: Network.vpns
+
+            ListItem {
+                required property var modelData
+
+                Layout.fillWidth: true
+                icon: Icons.vpn
+                title: modelData.name
+                subtitle: modelData.active ? "Connected" : ""
+                active: modelData.active
+                onClicked: Network.setVpn(modelData, !modelData.active)
+
+                Spinner {
+                    visible: Network.busy === modelData.name
+                }
+
+                Switch {
+                    visible: Network.busy !== modelData.name
+                    checked: modelData.active
+                    onToggled: on => Network.setVpn(modelData, on)
+                }
+            }
+        }
+
+        SectionHeader {
+            text: "Wi-Fi"
+
+            Spinner {
+                visible: Network.scanning
+            }
+
+            IconButton {
+                visible: Network.wifiEnabled && !Network.scanning
+                icon: Icons.refresh
+                onClicked: Network.rescan()
+            }
 
             Switch {
                 checked: Network.wifiEnabled
@@ -41,10 +114,10 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            visible: Network.error !== ""
-            text: Network.error
-            color: Look.c.error
-            wrapMode: Text.Wrap
+            Layout.leftMargin: Look.padding.normal
+            visible: !Network.wifiEnabled || Network.networks.length === 0
+            text: Network.wifiEnabled ? "Searching…" : "Wi-Fi is off"
+            color: Look.c.on_surface_dim
         }
 
         Repeater {
@@ -62,7 +135,7 @@ Flickable {
                     Layout.fillWidth: true
                     icon: Icons.signal(entry.modelData.signal)
                     title: entry.modelData.ssid
-                    subtitle: entry.modelData.active ? "Connected" : ""
+                    subtitle: Network.busy === entry.modelData.ssid ? (entry.modelData.active ? "Disconnecting…" : "Connecting…") : (entry.modelData.active ? "Connected" : "")
                     active: entry.modelData.active
 
                     onClicked: {
@@ -74,8 +147,12 @@ Flickable {
                             Network.connect(entry.modelData.ssid, "");
                     }
 
+                    Spinner {
+                        visible: Network.busy === entry.modelData.ssid
+                    }
+
                     Glyph {
-                        visible: entry.modelData.secure
+                        visible: entry.modelData.secure && Network.busy !== entry.modelData.ssid
                         text: Icons.secure
                         color: Look.c.on_surface_dim
                         font.pixelSize: Look.fontSizes.normal
