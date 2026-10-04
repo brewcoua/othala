@@ -209,6 +209,36 @@ RowLayout {
         }
     }
 
+    // Where the song starts, above the lyrics, and where it ends, below:
+    // an icon in the middle, with a faint line from the edge it faces.
+    component Marker: Item {
+        id: marker
+
+        property string icon: ""
+        property bool end: false
+
+        implicitHeight: mark.implicitHeight + 2 * Theme.spacing.small
+
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: marker.end ? mark.x + mark.width + Theme.spacing.small : 0
+            width: marker.end ? marker.width - x : mark.x - Theme.spacing.small
+            height: Math.max(1, Theme.border)
+            radius: height / 2
+            color: Theme.fade(Theme.c.on_surface_dim, 0.4)
+        }
+
+        Glyph {
+            id: mark
+
+            anchors.centerIn: parent
+            text: marker.icon
+            fill: 1
+            font.pixelSize: Math.round(Theme.iconSize * 0.8)
+            color: Theme.c.on_surface_dim
+        }
+    }
+
     Card {
         Layout.fillHeight: true
         implicitWidth: Math.round(Theme.fontSize * 26)
@@ -496,6 +526,18 @@ RowLayout {
                         if (lyrics.currentIndex < 0 && !lyrics.moving)
                             lyrics.positionViewAtBeginning();
                     }
+                    header: Marker {
+                        width: lyrics.width
+                        visible: lyrics.count > 0
+                        icon: Icons.play
+                    }
+                    footer: Marker {
+                        width: lyrics.width
+                        visible: lyrics.count > 0
+                        icon: Icons.stop
+                        end: true
+                    }
+
                     onMovementStarted: settle.stop()
                     onMovementEnded: {
                         if (!Lyrics.synced || lyrics.middle < 0)

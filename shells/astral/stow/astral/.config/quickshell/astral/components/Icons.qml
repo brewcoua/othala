@@ -42,6 +42,7 @@ QtObject {
 
     readonly property string play: "play_arrow"
     readonly property string pause: "pause"
+    readonly property string stop: "stop"
     readonly property string next: "skip_next"
     readonly property string previous: "skip_previous"
 
