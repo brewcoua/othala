@@ -54,20 +54,21 @@ commits — the switcher's Tweaks pane writes the same keys.
   "wallpaper": "wallhaven-og3p6m",  // id in assets/wallpapers.json
   "shape":  { "radius": 14, "gap": 8, "border": 2, "blur": true, "opacity": 0.94 },
   "layout": {
-    "bar": "top",                   // top | bottom | left | right
+    "bar": "top",                   // top | bottom | left | right; astral is always left
     "density": "comfortable",       // compact | comfortable
     "dock": false,
-    "bar_modules": ["workspaces", "window", "spacer",
+    "bar_modules": ["workspaces", "spacer",
                     "tray", "notifications", "status", "clock", "power"]
   },
-  "fonts":  { "ui": "Rubik", "mono": "MesloLGS Nerd Font Mono", "size": 13 }
+  "fonts":  { "ui": "Rubik", "mono": "JetBrainsMono Nerd Font Mono", "size": 13 }
 }
 ```
 
 `bar_modules` is a flat list read left to right, or top to bottom when `bar` is `left` or
-`right`, where labels give way to icons. `spacer` expands to fill what is left over,
+`right`. astral ignores `bar` and always draws its bar on the left, where labels give way to
+icons; `bar` is for the other backends. `spacer` expands to fill what is left over,
 which is how one list produces a left, centre and right group without a second schema; a bar
-with no spacer is simply left-aligned. The module names are `workspaces`, `window`, `mpris`,
+with no spacer is simply left-aligned. The module names are `workspaces`, `mpris`,
 `tray`, `audio`, `battery`, `theme` (the active theme, and the way into the switcher),
 `notifications`, `clock`, `status` (network, Bluetooth, volume and battery icons, opening
 the control centre) and `power` (the session menu). A backend warns about a name it does not implement and carries on.

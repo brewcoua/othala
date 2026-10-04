@@ -21,7 +21,7 @@ is an *override*: it writes `scheme` into `[overrides]` and pins every theme to 
 dropped again. The pane says so, because a setting that silently outlives the theme it was
 chosen for is the kind of thing one spends an evening hunting.
 
-**Tweaks.** Radius, gap, border width, blur, opacity, bar edge, density, font size, and the
+**Tweaks.** Radius, gap, border width, blur, opacity, density, font size, and the
 "match colours to wallpaper" toggle. Each writes an `[overrides…]` key into
 `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset — from the
 terminal, `othala theme unset --all`.
