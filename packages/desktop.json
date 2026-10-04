@@ -5,6 +5,7 @@
     "bluez-utils",
     "brightnessctl",
     "cliphist",
+    "ddcutil",
     "foot",
     "fuzzel",
     "greetd",

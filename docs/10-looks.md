@@ -57,7 +57,7 @@ commits — the switcher's Tweaks pane writes the same keys.
     "bar": "top",                   // top | bottom | left | right
     "density": "comfortable",       // compact | comfortable
     "dock": false,
-    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
+    "bar_modules": ["workspaces", "window", "spacer",
                     "tray", "notifications", "status", "clock", "power"]
   },
   "fonts":  { "ui": "Rubik", "mono": "MesloLGS Nerd Font Mono", "size": 13 }

@@ -14,7 +14,7 @@
     "bar": "top",
     "density": "comfortable",
     "dock": false,
-    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer", "tray", "notifications", "status", "clock", "power"]
+    "bar_modules": ["workspaces", "window", "spacer", "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
     "ui": "Rubik",
