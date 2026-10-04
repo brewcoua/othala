@@ -19,6 +19,7 @@ import qs.modules.bar
 import qs.modules.dashboard
 import qs.modules.launcher
 import qs.modules.notifications
+import qs.modules.osd
 import qs.modules.session
 import qs.modules.utilities
 
@@ -97,6 +98,17 @@ Variants {
             readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen || win.launcherOpen || win.sessionOpen
             // Toasts make way for any panel on the right edge.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities && !Ui.session
+            // The sliders are not one of Ui's panels: they show while hovered
+            // and for a moment after a volume or brightness change, beside
+            // whatever else is open, and never take the keyboard. The session
+            // menu hangs in the same place, so it wins.
+            readonly property bool osdHovered: osdZone.containsMouse || osd.hovered
+            readonly property bool osdOpen: (win.osdHovered || osdGrace.running || (osdPulse.running && win.focused)) && !win.sessionOpen
+
+            onOsdHoveredChanged: {
+                if (!win.osdHovered)
+                    osdGrace.restart();
+            }
 
             readonly property rect inner: Qt.rect(Theme.edge("left"), Theme.edge("top"), win.width - Theme.edge("left") - Theme.edge("right"), win.height - Theme.edge("top") - Theme.edge("bottom"))
 
@@ -151,6 +163,11 @@ Variants {
 
                 Region {
                     item: toasts
+                    intersection: Intersection.Subtract
+                }
+
+                Region {
+                    item: osd
                     intersection: Intersection.Subtract
                 }
             }
@@ -242,15 +259,19 @@ Variants {
                     DrawerShape {
                         drawer: toasts
                     }
+
+                    DrawerShape {
+                        drawer: osd
+                    }
                 }
             }
 
             // Pushing the pointer to an edge opens the panel that hangs there:
-            // the middle of the top edge (or of a bar along it) the
-            // dashboard, the right edge the session menu and, lower down,
-            // the control centre, the bottom edge the launcher. Declared
-            // before the bar, so the bar's modules, drawn above, keep their
-            // clicks and only its empty stretches open anything.
+            // the middle of the top edge the dashboard, the middle of the
+            // right edge the sliders and, lower down, the control centre, the
+            // bottom edge the launcher. The session menu opens only from the
+            // power button or its key. Declared before the bar, so the bar's
+            // modules, drawn above, keep their clicks.
             HoverZone {
                 x: win.inner.x + win.inner.width / 3
                 y: 0
@@ -260,13 +281,44 @@ Variants {
                 drawer: dashboard
             }
 
-            HoverZone {
+            MouseArea {
+                id: osdZone
+
                 x: win.inner.x + win.inner.width
                 y: win.inner.y + win.inner.height / 3
                 width: win.width - x
                 height: win.inner.height / 3
-                panel: "session"
-                drawer: session
+                hoverEnabled: true
+            }
+
+            // The grace covers the gap between zone and panel while the
+            // panel is still sliding out under the pointer.
+            Timer {
+                id: osdGrace
+
+                interval: 200
+            }
+
+            Timer {
+                id: osdPulse
+
+                interval: 2000
+            }
+
+            Connections {
+                target: Audio
+
+                function onChanged(): void {
+                    osdPulse.restart();
+                }
+            }
+
+            Connections {
+                target: Brightness
+
+                function onChanged(): void {
+                    osdPulse.restart();
+                }
             }
 
             HoverZone {
@@ -394,6 +446,24 @@ Variants {
 
                     anchors.fill: parent
                     shown: win.sessionOpen
+                }
+            }
+
+            Drawer {
+                id: osd
+
+                edge: "right"
+                open: win.osdOpen
+                contentWidth: osdPanel.implicitWidth
+                contentHeight: osdPanel.implicitHeight
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.edge("right")
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: (Theme.edge("top") - Theme.edge("bottom")) / 2
+
+                Sliders {
+                    id: osdPanel
                 }
             }
 

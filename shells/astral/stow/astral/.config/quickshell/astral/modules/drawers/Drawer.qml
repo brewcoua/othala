@@ -27,9 +27,7 @@ Item {
     property real progress: root.open ? 1 : 0
 
     Behavior on progress {
-        Anim {
-            curve: "emphasized"
-        }
+        Anim {}
     }
 
     width: root.vertical ? root.contentWidth * root.progress : root.contentWidth
