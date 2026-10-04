@@ -25,7 +25,9 @@ Item {
     default property alias content: body.data
 
     readonly property bool vertical: root.edge === "left" || root.edge === "right"
-    readonly property alias hovered: hover.hovered
+    // The pointer is on it, or still held down after pressing on it: a drag
+    // that strays outside, over a slider or the lyrics, keeps it open.
+    readonly property bool hovered: hover.hovered || press.active
 
     property real progress: root.open ? 1 : 0
 
@@ -40,6 +42,11 @@ Item {
 
     HoverHandler {
         id: hover
+    }
+
+    // Passive: sees the press without taking it from the controls.
+    PointHandler {
+        id: press
     }
 
     Item {
