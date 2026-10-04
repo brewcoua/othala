@@ -17,14 +17,14 @@ Rectangle {
     // Icons in a group sit closer than separate pills would, and the
     // group's ends keep the same margin as its sides.
     component Icon: BarPill {
-        implicitHeight: Theme.iconSize + Theme.padding.small
+        implicitHeight: Theme.iconSize + Theme.padding.smaller
     }
 
     Column {
         id: icons
 
-        topPadding: Theme.padding.small / 2
-        bottomPadding: Theme.padding.small / 2
+        topPadding: Theme.padding.small - Theme.padding.smaller / 2
+        bottomPadding: Theme.padding.small - Theme.padding.smaller / 2
 
         Icon {
             popout: "network"
