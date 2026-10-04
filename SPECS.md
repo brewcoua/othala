@@ -865,7 +865,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`), `Session`, `Ui`
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Session`, `Ui`
   (what is currently open) and `Looks` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
@@ -873,7 +873,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, and CPU, memory,
-  GPU and disk load with temperatures; opened from the clock or by hovering the top edge),
+  GPU and disk load with temperatures, a minute of CPU and GPU load, network throughput, the
+  busiest processes, uptime and load average; opened from the clock or by hovering the top edge),
   `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
   Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and

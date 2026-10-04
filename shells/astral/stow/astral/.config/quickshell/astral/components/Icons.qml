@@ -43,10 +43,8 @@ QtObject {
     readonly property string next: "skip_next"
     readonly property string previous: "skip_previous"
 
-    readonly property string cpu: "memory"
-    readonly property string ram: "memory_alt"
-    readonly property string disk: "hard_drive"
-    readonly property string gpu: "developer_board"
+    readonly property string download: "arrow_downward"
+    readonly property string upload: "arrow_upward"
     readonly property string music: "music_note"
 
     // The control centre.
