@@ -1,12 +1,12 @@
 pragma Singleton
 
-// NetworkManager, through nmcli.
+// NetworkManager, through nmcli: wired devices, VPN profiles and Wi-Fi.
 //
 // `nmcli monitor` prints a line whenever anything changes, and every line
-// triggers one re-read of the device and wifi lists; that is cheaper and
-// simpler than tracking NetworkManager's D-Bus objects. Connecting to a
-// secured network nmcli has no profile for needs its password, which the
-// caller passes in.
+// triggers one re-read of the lists; that is cheaper and simpler than
+// tracking NetworkManager's D-Bus objects, and unlike Quickshell.Networking
+// it sees VPNs. Connecting to a secured network nmcli has no profile for
+// needs its password, which the caller passes in.
 
 import QtQuick
 import Quickshell
@@ -16,31 +16,49 @@ Singleton {
     id: root
 
     property bool wifiEnabled: false
-    property bool wired: false
+    // [{ device, state, connection }], ethernet only.
+    property var ethernet: []
+    readonly property bool wired: root.ethernet.some(e => e.state === "connected")
+    // [{ name, uuid, active }]: NetworkManager VPN and WireGuard profiles.
+    property var vpns: []
+    readonly property bool vpnActive: root.vpns.some(v => v.active)
     // [{ ssid, signal, secure, active }], strongest first, one per SSID.
     property var networks: []
     readonly property var active: root.networks.find(n => n.active) ?? null
+    readonly property bool scanning: scan.running
+    // The SSID, device or profile an action is bringing up or down, so its
+    // row can say so until nmcli returns.
+    property string busy: ""
     property string error: ""
 
     function setWifi(on: bool): void {
-        root.run(["nmcli", "radio", "wifi", on ? "on" : "off"]);
+        root.run(["nmcli", "radio", "wifi", on ? "on" : "off"], "");
     }
 
     function rescan(): void {
-        root.run(["nmcli", "device", "wifi", "rescan"]);
+        scan.running = true;
     }
 
     function connect(ssid: string, password: string): void {
         const args = ["nmcli", "device", "wifi", "connect", ssid];
-        root.run(password === "" ? args : args.concat(["password", password]));
+        root.run(password === "" ? args : args.concat(["password", password]), ssid);
     }
 
     function disconnect(): void {
         if (root.active !== null)
-            root.run(["nmcli", "connection", "down", "id", root.active.ssid]);
+            root.run(["nmcli", "connection", "down", "id", root.active.ssid], root.active.ssid);
     }
 
-    function run(command: var): void {
+    function setDevice(device: string, on: bool): void {
+        root.run(["nmcli", "device", on ? "connect" : "disconnect", device], device);
+    }
+
+    function setVpn(vpn: var, on: bool): void {
+        root.run(["nmcli", "connection", on ? "up" : "down", "uuid", vpn.uuid], vpn.name);
+    }
+
+    function run(command: var, busy: string): void {
+        root.busy = busy;
         action.command = command;
         action.running = true;
     }
@@ -53,6 +71,7 @@ Singleton {
     function refresh(): void {
         radio.running = true;
         devices.running = true;
+        profiles.running = true;
         wifi.running = true;
     }
 
@@ -88,10 +107,34 @@ Singleton {
     Process {
         id: devices
 
-        command: ["nmcli", "-t", "-f", "TYPE,STATE", "device"]
+        command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]
         stdout: StdioCollector {
-            onStreamFinished: root.wired = this.text.split("\n").some(l => l === "ethernet:connected")
+            onStreamFinished: root.ethernet = this.text.split("\n").map(root.fields).filter(f => f[1] === "ethernet").map(([device, type, state, connection]) => ({
+                        "device": device,
+                        "state": state,
+                        "connection": connection
+                    }))
         }
+    }
+
+    Process {
+        id: profiles
+
+        command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,ACTIVE", "connection", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: root.vpns = this.text.split("\n").map(root.fields).filter(f => f[2] === "vpn" || f[2] === "wireguard").map(([name, uuid, type, active]) => ({
+                        "name": name,
+                        "uuid": uuid,
+                        "active": active === "yes"
+                    }))
+        }
+    }
+
+    Process {
+        id: scan
+
+        command: ["nmcli", "device", "wifi", "rescan"]
+        onExited: root.refresh()
     }
 
     Process {
@@ -128,6 +171,7 @@ Singleton {
         }
         onExited: code => {
             root.error = code === 0 ? "" : actionErrors.text.trim().replace(/^Error: /, "");
+            root.busy = "";
             root.refresh();
         }
     }

@@ -34,6 +34,56 @@ Variants {
             screen: scope.modelData
         }
 
+        // Opens `panel` when the pointer arrives, if nothing else is open,
+        // and closes it once the pointer has left both this and the panel.
+        // A panel opened by a click or a key is left alone.
+        component HoverZone: MouseArea {
+            id: zone
+
+            property string panel: ""
+            property Drawer drawer
+            property bool opened: false
+
+            readonly property bool inside: zone.containsMouse || zone.drawer.hovered
+
+            hoverEnabled: true
+
+            onEntered: {
+                if (!Ui.anyOpen) {
+                    Ui.show(zone.panel);
+                    zone.opened = true;
+                }
+            }
+
+            // The grace covers the gap between zone and panel while the
+            // panel is still sliding out under the pointer.
+            onInsideChanged: {
+                if (zone.inside)
+                    leave.stop();
+                else if (zone.opened)
+                    leave.restart();
+            }
+
+            Connections {
+                target: zone.drawer
+
+                function onOpenChanged(): void {
+                    if (!zone.drawer.open)
+                        zone.opened = false;
+                }
+            }
+
+            Timer {
+                id: leave
+
+                interval: 200
+                onTriggered: {
+                    if (zone.opened && !zone.inside)
+                        Ui.closeAll();
+                }
+            }
+        }
+
         PanelWindow {
             id: win
 
@@ -195,6 +245,48 @@ Variants {
                 }
             }
 
+            // Pushing the pointer to an edge opens the panel that hangs there:
+            // the middle of the top edge (or of a bar along it) the
+            // dashboard, the right edge the session menu and, lower down,
+            // the control centre, the bottom edge the launcher. Declared
+            // before the bar, so the bar's modules, drawn above, keep their
+            // clicks and only its empty stretches open anything.
+            HoverZone {
+                x: win.inner.x + win.inner.width / 3
+                y: 0
+                width: win.inner.width / 3
+                height: win.inner.y
+                panel: "dashboard"
+                drawer: dashboard
+            }
+
+            HoverZone {
+                x: win.inner.x + win.inner.width
+                y: win.inner.y + win.inner.height / 3
+                width: win.width - x
+                height: win.inner.height / 3
+                panel: "session"
+                drawer: session
+            }
+
+            HoverZone {
+                x: win.inner.x + win.inner.width
+                y: win.inner.y + win.inner.height * 2 / 3
+                width: win.width - x
+                height: win.inner.height / 3
+                panel: "utilities"
+                drawer: utilities
+            }
+
+            HoverZone {
+                x: win.inner.x + win.inner.width / 3
+                y: win.inner.y + win.inner.height
+                width: win.inner.width / 3
+                height: win.height - y
+                panel: "launcher"
+                drawer: launcher
+            }
+
             Bar {
                 x: Look.barAnchor === "right" ? win.inner.x + win.inner.width : 0
                 y: Look.barAnchor === "bottom" ? win.inner.y + win.inner.height : 0
@@ -202,25 +294,8 @@ Variants {
                 height: Look.vertical ? win.height : Look.barSize
             }
 
-            // With the bar elsewhere, the top edge itself opens the
-            // dashboard on hover, and leaving the dashboard closes it again.
-            MouseArea {
-                x: win.inner.x + win.inner.width / 3
-                y: 0
-                width: win.inner.width / 3
-                height: win.inner.y
-                enabled: Look.barAnchor !== "top" && !Ui.anyOpen
-                hoverEnabled: true
-                onEntered: {
-                    Ui.show("dashboard");
-                    dashboard.byHover = true;
-                }
-            }
-
             Drawer {
                 id: dashboard
-
-                property bool byHover: false
 
                 edge: "top"
                 open: win.dashboardOpen
@@ -231,18 +306,6 @@ Variants {
                 anchors.horizontalCenterOffset: (Look.edge("left") - Look.edge("right")) / 2
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
-
-                onOpenChanged: {
-                    if (!open)
-                        byHover = false;
-                }
-
-                HoverHandler {
-                    onHoveredChanged: {
-                        if (!hovered && dashboard.byHover && win.dashboardOpen)
-                            Ui.closeAll();
-                    }
-                }
 
                 Dashboard {
                     id: dashboardPanel

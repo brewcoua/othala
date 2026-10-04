@@ -397,7 +397,7 @@ Switching one is meant to read as a different rice, not a recolour.
     "density": "comfortable",       // compact | comfortable
     "dock": false,
     // "spacer" expands to fill; everything after one is pushed to the far end
-    "bar_modules": ["workspaces", "window", "spacer", "mpris", "spacer",
+    "bar_modules": ["workspaces", "window", "spacer",
                     "tray", "notifications", "status", "clock", "power"]
   },
   "fonts": {
@@ -862,19 +862,20 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
 - `services/` — singletons, and the only things that talk to the outside world: `Look` (the
   resolved state), `Hypr`, `Audio` (PipeWire), `Battery` (UPower), `Brightness`
-  (`brightnessctl`), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
-  disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`), `Session`, `Ui`
+  (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
+  disturb), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
+  `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`), `Session`, `Ui`
   (what is currently open) and `Looks` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
   ligatures), `Surface`, `BarPill`, `Chip`, `StateLayer`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, system load,
-  quick toggles and shortcuts into the switcher, utilities pages and session; opened from the
-  clock), `utilities/` (the control centre: sliders, quick toggles,
-  and pages for networks, Bluetooth, audio devices and displays),
+  it), `bar/` (contents from `layout.bar_modules`), `dashboard/` (clock, calendar, media, and CPU, memory,
+  GPU and disk load with temperatures; opened from the clock or by hovering the top edge),
+  `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
+  Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
   `launcher/`, `notifications/` (toasts and the centre), `osd/`, `switcher/` (§4), `lock/` and
   `session/`.
 

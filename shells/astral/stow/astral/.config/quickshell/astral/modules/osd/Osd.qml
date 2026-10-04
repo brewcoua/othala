@@ -23,7 +23,9 @@ PanelWindow {
 
     readonly property real level: Math.max(0, Math.min(1, root.mode === "brightness" ? Brightness.percent / 100 : Audio.volume))
 
-    visible: root.mode !== "" || pill.x < root.width
+    // Kept up while the pill slides out. Not `pill.x < root.width`: the
+    // window's width depends on its visibility, which made a binding loop.
+    visible: root.mode !== "" || leaving.running
 
     WlrLayershell.namespace: "astral-osd"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -49,7 +51,16 @@ PanelWindow {
         id: life
 
         interval: 1500
-        onTriggered: root.mode = ""
+        onTriggered: {
+            root.mode = "";
+            leaving.restart();
+        }
+    }
+
+    Timer {
+        id: leaving
+
+        interval: Look.anim.durations.normal
     }
 
     Connections {

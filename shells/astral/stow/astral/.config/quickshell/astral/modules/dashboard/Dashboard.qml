@@ -1,14 +1,13 @@
-// The dashboard: the time and a calendar, what is playing, and a controls
-// card — machine load, quick toggles, shortcuts into the switcher, the
-// utilities pages and the session. Hangs from the frame's top edge
-// (Drawers.qml); the clock opens it.
+// The dashboard: the time and a calendar, what is playing, and how hard the
+// machine is working. Toggles and settings live in the control centre
+// (modules/utilities), not here. Hangs from the frame's top edge
+// (Drawers.qml); the clock, or hovering that edge, opens it.
 
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
-import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
@@ -46,101 +45,83 @@ Item {
         radius: Look.rounding.normal
     }
 
-    // One reading: icon, a thin bar, the number.
-    component Stat: RowLayout {
-        id: stat
+    // One resource as a vertical pill, filled from the bottom by its load,
+    // with its load and, where there is a sensor, its temperature under it.
+    // The fill turns amber, then red, with the worse of load and heat.
+    component Resource: ColumnLayout {
+        id: resource
 
         property real value: 0
+        // Degrees Celsius; 0 for none.
+        property real temp: 0
         property string icon: ""
-        property string label: ""
+        property string name: ""
 
-        Layout.fillWidth: true
-        spacing: Look.spacing.small
+        // Heat counts from 50 °C, and 90 °C is as bad as full load.
+        readonly property real strain: Math.max(resource.value, resource.temp > 0 ? (resource.temp - 50) / 40 : 0)
+        readonly property color tint: resource.strain < 0.6 ? Look.c.primary : (resource.strain < 0.85 ? Look.c.warning : Look.c.error)
 
-        Glyph {
-            text: stat.icon
-            color: Look.c.on_surface_dim
-        }
+        Layout.fillHeight: true
+        spacing: Look.spacing.small / 2
 
         Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 6
-            radius: 3
+            id: track
+
+            Layout.alignment: Qt.AlignHCenter
+            Layout.fillHeight: true
+            Layout.bottomMargin: Look.spacing.small / 2
+            implicitWidth: Look.iconSize + 2 * Look.padding.normal
+            implicitHeight: Math.round(Look.fontSize * 8)
+            radius: width / 2
             color: Look.layer(3)
 
             Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, stat.value))
-                height: parent.height
-                radius: parent.radius
-                color: Look.c.primary
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Math.max(track.width, track.height * Math.max(0, Math.min(1, resource.value)))
+                radius: track.radius
+                color: resource.tint
 
-                Behavior on width {
+                Behavior on height {
                     Anim {}
                 }
+
+                Behavior on color {
+                    CAnim {}
+                }
+            }
+
+            Glyph {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: (track.width - height) / 2
+                text: resource.icon
+                fill: 1
+                color: Look.c.on_primary
             }
         }
 
         StyledText {
-            Layout.preferredWidth: Math.round(Look.fontSize * 4.5)
-            text: stat.label
-            horizontalAlignment: Text.AlignRight
+            Layout.alignment: Qt.AlignHCenter
+            text: resource.name
             font.pixelSize: Look.fontSizes.small
             color: Look.c.on_surface_dim
         }
-    }
 
-    // A square button: an icon over a short label, filled while `on`.
-    component Tile: Rectangle {
-        id: tile
-
-        property string icon: ""
-        property string label: ""
-        property bool on: false
-
-        signal clicked
-
-        readonly property color foreground: tile.on ? Look.c.on_primary : Look.c.on_surface
-
-        Layout.fillWidth: true
-        // Equal and small, so the grid splits its width evenly.
-        implicitWidth: Look.iconSize
-        implicitHeight: tileBody.implicitHeight + 2 * Look.padding.normal
-        radius: Look.rounding.normal
-        color: tile.on ? Look.c.primary : Look.layer(2)
-
-        Behavior on color {
-            CAnim {}
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Math.round(resource.value * 100) + "%"
+            font.bold: true
         }
 
-        ColumnLayout {
-            id: tileBody
-
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.margins: Look.padding.small
-            spacing: Look.spacing.small / 2
-
-            Glyph {
-                Layout.alignment: Qt.AlignHCenter
-                text: tile.icon
-                fill: tile.on ? 1 : 0
-                color: tile.foreground
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                text: tile.label
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                font.pixelSize: Look.fontSizes.small
-                color: tile.foreground
-            }
-        }
-
-        StateLayer {
-            colour: tile.foreground
-            onClicked: tile.clicked()
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            // Holds its line when there is no sensor, so the pills line up.
+            opacity: resource.temp > 0 ? 1 : 0
+            text: Math.round(resource.temp) + "°"
+            font.pixelSize: Look.fontSizes.small
+            color: resource.strain >= 0.6 ? resource.tint : Look.c.on_surface_dim
         }
     }
 
@@ -303,128 +284,44 @@ Item {
             }
         }
 
-        // How hard the machine is working, kept to three thin bars, then
-        // quick toggles and the ways into the rest of the shell.
+        // How hard the machine is working.
         Card {
             Layout.fillHeight: true
-            implicitWidth: Math.round(Look.fontSize * 24)
-            implicitHeight: controls.implicitHeight + 2 * Look.padding.large
+            implicitWidth: resources.implicitWidth + 2 * Look.padding.large
+            implicitHeight: resources.implicitHeight + 2 * Look.padding.large
 
-            ColumnLayout {
-                id: controls
+            RowLayout {
+                id: resources
 
                 anchors.fill: parent
                 anchors.margins: Look.padding.large
                 spacing: Look.spacing.normal
 
-                Stat {
+                Resource {
                     value: SysStats.cpu
+                    temp: SysStats.cpuTemp
                     icon: Icons.cpu
-                    label: Math.round(SysStats.cpu * 100) + "%"
+                    name: "CPU"
                 }
 
-                Stat {
+                Resource {
                     value: SysStats.memory
                     icon: Icons.ram
-                    label: (SysStats.memoryUsed / 1073741824).toFixed(1) + " GiB"
+                    name: "RAM"
                 }
 
-                Stat {
+                Resource {
+                    visible: SysStats.hasGpu
+                    value: SysStats.gpu
+                    temp: SysStats.gpuTemp
+                    icon: Icons.gpu
+                    name: "GPU"
+                }
+
+                Resource {
                     value: SysStats.disk
                     icon: Icons.disk
-                    label: Math.round(SysStats.disk * 100) + "%"
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 3
-                    rowSpacing: Look.spacing.small
-                    columnSpacing: Look.spacing.small
-
-                    Tile {
-                        icon: Network.wifiEnabled ? Icons.wifi : Icons.wifiOff
-                        label: "Wi-Fi"
-                        on: Network.wifiEnabled
-                        onClicked: Network.setWifi(!Network.wifiEnabled)
-                    }
-
-                    Tile {
-                        visible: Bluetooth.available
-                        icon: Bluetooth.enabled ? Icons.bluetooth : Icons.bluetoothOff
-                        label: "Bluetooth"
-                        on: Bluetooth.enabled
-                        onClicked: Bluetooth.setEnabled(!Bluetooth.enabled)
-                    }
-
-                    Tile {
-                        icon: Icons.dnd
-                        label: "Do not disturb"
-                        on: Notifs.dnd
-                        onClicked: Notifs.dnd = !Notifs.dnd
-                    }
-
-                    Tile {
-                        icon: Icons.nightLight
-                        label: "Night light"
-                        on: NightLight.enabled
-                        onClicked: NightLight.enabled = !NightLight.enabled
-                    }
-
-                    Tile {
-                        icon: Icons.caffeine
-                        label: "Keep awake"
-                        on: Power.inhibitIdle
-                        onClicked: Power.inhibitIdle = !Power.inhibitIdle
-                    }
-
-                    // Cycles saver, balanced and, where there is one, performance.
-                    Tile {
-                        readonly property var order: Power.hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
-
-                        icon: Power.profile === PowerProfile.PowerSaver ? Icons.powerSaver : (Power.profile === PowerProfile.Performance ? Icons.performance : Icons.balanced)
-                        label: PowerProfile.toString(Power.profile)
-                        on: Power.profile !== PowerProfile.Balanced
-                        onClicked: Power.setProfile(order[(order.indexOf(Power.profile) + 1) % order.length])
-                    }
-
-                    Tile {
-                        icon: Icons.palette
-                        label: "Looks"
-                        onClicked: Ui.showPage("switcher", "looks")
-                    }
-
-                    Tile {
-                        icon: Icons.wallpaper
-                        label: "Wallpapers"
-                        onClicked: Ui.showPage("switcher", "wallpapers")
-                    }
-
-                    Tile {
-                        icon: Icons.display
-                        label: "Displays"
-                        onClicked: {
-                            Monitors.refresh();
-                            Ui.showPage("utilities", "displays");
-                        }
-                    }
-
-                    Tile {
-                        icon: Icons.headphones
-                        label: "Audio"
-                        onClicked: Ui.showPage("utilities", "audio")
-                    }
-
-                    Tile {
-                        icon: Icons.lock
-                        label: "Lock"
-                        onClicked: Session.lock()
-                    }
-
-                    Tile {
-                        icon: Icons.power
-                        label: "Power"
-                        onClicked: Ui.show("session")
-                    }
+                    name: "Disk"
                 }
             }
         }

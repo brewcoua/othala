@@ -21,13 +21,13 @@ Rectangle {
     }
 
     Rectangle {
-        readonly property real size: root.checked ? root.height - 8 : root.height - 14
+        property real knob: root.checked ? root.height - 8 : root.height - 14
 
-        width: size
-        height: size
-        radius: size / 2
+        width: knob
+        height: knob
+        radius: knob / 2
         anchors.verticalCenter: parent.verticalCenter
-        x: root.checked ? root.width - size - 4 : 7
+        x: root.checked ? root.width - knob - 4 : 7
         color: root.checked ? Look.c.on_primary : Look.c.on_surface_dim
 
         Behavior on x {
@@ -37,7 +37,7 @@ Rectangle {
             }
         }
 
-        Behavior on size {
+        Behavior on knob {
             Anim {
                 duration: Look.anim.durations.small
             }

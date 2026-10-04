@@ -33,8 +33,8 @@ othala = {
     volume_down = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
     mute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     mic_mute = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
-    brightness_up = "brightnessctl -e4 -n2 set 5%+",
-    brightness_down = "brightnessctl -e4 -n2 set 5%-",
+    brightness_up = "brightnessctl -c backlight -e4 -n2 set 5%+",
+    brightness_down = "brightnessctl -c backlight -e4 -n2 set 5%-",
 }
 
 local generated = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state"))

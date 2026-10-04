@@ -22,6 +22,7 @@ Item {
     default property alias content: body.data
 
     readonly property bool vertical: root.edge === "left" || root.edge === "right"
+    readonly property alias hovered: hover.hovered
 
     property real progress: root.open ? 1 : 0
 
@@ -35,6 +36,10 @@ Item {
     height: root.vertical ? root.contentHeight : root.contentHeight * root.progress
     visible: root.progress > 0
     clip: true
+
+    HoverHandler {
+        id: hover
+    }
 
     Item {
         id: body

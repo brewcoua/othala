@@ -17,7 +17,7 @@ Item {
     property string page: ""
 
     readonly property var titles: ({
-            "network": "Wi-Fi",
+            "network": "Network",
             "bluetooth": "Bluetooth",
             "audio": "Audio devices",
             "displays": "Displays"
@@ -26,7 +26,10 @@ Item {
     implicitWidth: Math.round(Look.fontSize * 30)
     implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Look.padding.large)
 
-    onShownChanged: root.page = root.shown ? Ui.page : ""
+    onShownChanged: {
+        if (!root.shown)
+            root.page = "";
+    }
 
     Keys.onEscapePressed: {
         if (root.page !== "")
@@ -162,12 +165,13 @@ Item {
                 columnSpacing: Look.spacing.small
 
                 Tile {
-                    icon: Network.wifiEnabled ? Icons.wifi : Icons.wifiOff
-                    label: "Wi-Fi"
-                    detail: Network.active?.ssid ?? (Network.wired ? "Wired" : "")
-                    on: Network.wifiEnabled
+                    icon: Network.wired ? Icons.wired : (Network.wifiEnabled ? Icons.wifi : Icons.wifiOff)
+                    label: "Network"
+                    detail: [Network.wired ? "Wired" : (Network.active?.ssid ?? ""), Network.vpnActive ? "VPN" : ""].filter(s => s !== "").join(" · ")
+                    // Wired or Wi-Fi, so the page decides what a click toggles.
+                    on: Network.wired || Network.active !== null
                     opens: "network"
-                    onToggled: Network.setWifi(!Network.wifiEnabled)
+                    onToggled: root.page = "network"
                 }
 
                 Tile {

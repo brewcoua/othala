@@ -46,12 +46,15 @@ QtObject {
     readonly property string cpu: "memory"
     readonly property string ram: "memory_alt"
     readonly property string disk: "hard_drive"
+    readonly property string gpu: "developer_board"
     readonly property string music: "music_note"
 
     // The control centre.
     readonly property string wifi: "wifi"
     readonly property string wifiOff: "wifi_off"
     readonly property string wired: "lan"
+    readonly property string vpn: "vpn_key"
+    readonly property string forget: "delete"
     readonly property string bluetooth: "bluetooth"
     readonly property string bluetoothConnected: "bluetooth_connected"
     readonly property string bluetoothOff: "bluetooth_disabled"
