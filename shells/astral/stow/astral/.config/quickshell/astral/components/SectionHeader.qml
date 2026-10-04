@@ -13,23 +13,23 @@ RowLayout {
     default property alias trailing: end.data
 
     Layout.fillWidth: true
-    Layout.topMargin: Look.spacing.small
-    spacing: Look.spacing.small
+    Layout.topMargin: Theme.spacing.small
+    spacing: Theme.spacing.small
 
     StyledText {
         Layout.fillWidth: true
-        Layout.leftMargin: Look.padding.normal
+        Layout.leftMargin: Theme.padding.normal
         text: root.text
-        font.pixelSize: Look.fontSizes.small
+        font.pixelSize: Theme.fontSizes.small
         font.capitalization: Font.AllUppercase
         font.letterSpacing: 1
         font.weight: Font.Medium
-        color: Look.c.on_surface_dim
+        color: Theme.c.on_surface_dim
     }
 
     Row {
         id: end
 
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
     }
 }

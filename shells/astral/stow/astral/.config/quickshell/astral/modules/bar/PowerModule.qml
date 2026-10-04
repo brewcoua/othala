@@ -11,6 +11,6 @@ BarPill {
 
     Glyph {
         text: Icons.power
-        color: Ui.session ? Look.c.on_primary : Look.c.error
+        color: Ui.session ? Theme.c.on_primary : Theme.c.error
     }
 }

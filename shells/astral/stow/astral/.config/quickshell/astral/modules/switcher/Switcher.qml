@@ -1,14 +1,14 @@
-// The look switcher: the feature the rest of othala exists to serve.
+// The theme switcher: the feature the rest of othala exists to serve.
 //
-// Four tabs over one catalogue — looks, wallpapers, schemes and the machine's
+// Four tabs over one catalogue — themes, wallpapers, schemes and the machine's
 // own tweaks. Hovering previews by assigning a resolved entry to
-// Look.preview, which repaints every surface in this process and writes
-// nothing; clicking spawns the CLI, which writes look.json, renders the
+// Theme.preview, which repaints every surface in this process and writes
+// nothing; clicking spawns the CLI, which writes theme.json, renders the
 // fragments and fires the reload hooks, so Hyprland, foot, tmux and Neovim
 // follow within the same breath. Esc drops the preview and closes.
 //
-// The shell resolves nothing itself (SPECS.md §4.3): services/Looks.qml reads
-// what `othala look index` already worked out. The layershell namespace
+// The shell resolves nothing itself (SPECS.md §4.3): services/Themes.qml reads
+// what `othala theme index` already worked out. The layershell namespace
 // `astral-switcher` is what the blur rule in generated/hypr-shell.lua matches.
 
 import QtQuick
@@ -23,7 +23,7 @@ PanelWindow {
 
     readonly property var tabs: [
         {
-            "label": "Looks",
+            "label": "Themes",
             "icon": Icons.palette
         },
         {
@@ -61,7 +61,7 @@ PanelWindow {
         if (root.visible)
             keys.forceActiveFocus();
         else
-            Look.preview = null;
+            Theme.preview = null;
     }
 
     function move(delta: int): void {
@@ -75,7 +75,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Look.fade(Look.c.base, 0.35)
+        color: Theme.fade(Theme.c.base, 0.35)
     }
 
     Item {
@@ -109,8 +109,8 @@ PanelWindow {
         width: Math.min(Math.round(parent.width * 0.82), 1180)
         height: Math.min(Math.round(parent.height * 0.82), 820)
 
-        color: Look.fade(Look.c.surface, Look.alpha)
-        radius: Look.rounding.large
+        color: Theme.fade(Theme.c.surface, Theme.alpha)
+        radius: Theme.rounding.large
 
         // Swallow clicks so the dismissing MouseArea below does not see them.
         MouseArea {
@@ -123,30 +123,30 @@ PanelWindow {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.margins: Look.padding.large
-            spacing: Look.spacing.normal
+            anchors.margins: Theme.padding.large
+            spacing: Theme.spacing.normal
 
             StyledText {
-                text: Look.lookName
-                font.pixelSize: Look.fontSizes.large
+                text: Theme.themeName
+                font.pixelSize: Theme.fontSizes.large
                 font.weight: Font.Medium
             }
 
             // Says out loud that what is on screen is not what is applied.
             Rectangle {
-                visible: Look.preview !== null
-                implicitWidth: previewLabel.implicitWidth + 2 * Look.padding.normal
-                implicitHeight: previewLabel.implicitHeight + Look.padding.small
-                radius: Look.rounding.full
-                color: Look.fade(Look.c.accent, 0.2)
+                visible: Theme.preview !== null
+                implicitWidth: previewLabel.implicitWidth + 2 * Theme.padding.normal
+                implicitHeight: previewLabel.implicitHeight + Theme.padding.small
+                radius: Theme.rounding.full
+                color: Theme.fade(Theme.c.accent, 0.2)
 
                 StyledText {
                     id: previewLabel
 
                     anchors.centerIn: parent
                     text: "preview"
-                    color: Look.c.accent
-                    font.pixelSize: Look.fontSizes.small
+                    color: Theme.c.accent
+                    font.pixelSize: Theme.fontSizes.small
                 }
             }
 
@@ -156,8 +156,8 @@ PanelWindow {
 
             IconButton {
                 icon: Icons.refresh
-                enabled: !Looks.busy
-                onClicked: Looks.refresh()
+                enabled: !Themes.busy
+                onClicked: Themes.refresh()
             }
 
             IconButton {
@@ -170,18 +170,18 @@ PanelWindow {
             id: tabs
 
             anchors.top: header.bottom
-            anchors.topMargin: Look.spacing.small
+            anchors.topMargin: Theme.spacing.small
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: Look.padding.large
-            anchors.rightMargin: Look.padding.large
-            height: Look.iconSize + 2 * Look.padding.normal + indicator.height
+            anchors.leftMargin: Theme.padding.large
+            anchors.rightMargin: Theme.padding.large
+            height: Theme.iconSize + 2 * Theme.padding.normal + indicator.height
 
             Row {
                 id: tabRow
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Look.spacing.small
+                spacing: Theme.spacing.small
 
                 Repeater {
                     id: tabItems
@@ -195,16 +195,16 @@ PanelWindow {
                         required property var modelData
 
                         readonly property bool current: root.tab === tab.index
-                        readonly property color tint: tab.current ? Look.c.primary : Look.c.on_surface_dim
+                        readonly property color tint: tab.current ? Theme.c.primary : Theme.c.on_surface_dim
 
-                        width: tabContent.implicitWidth + 2 * Look.padding.larger
-                        height: Look.iconSize + 2 * Look.padding.normal
+                        width: tabContent.implicitWidth + 2 * Theme.padding.larger
+                        height: Theme.iconSize + 2 * Theme.padding.normal
 
                         Row {
                             id: tabContent
 
                             anchors.centerIn: parent
-                            spacing: Look.spacing.small
+                            spacing: Theme.spacing.small
 
                             Glyph {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -221,7 +221,7 @@ PanelWindow {
                         }
 
                         StateLayer {
-                            radius: Look.rounding.normal
+                            radius: Theme.rounding.normal
                             onClicked: root.tab = tab.index
                         }
                     }
@@ -234,11 +234,11 @@ PanelWindow {
                 readonly property Item current: tabItems.itemAt(root.tab)
 
                 y: tabRow.height
-                x: tabRow.x + (indicator.current ? indicator.current.x + Look.padding.larger : 0)
-                width: indicator.current ? indicator.current.width - 2 * Look.padding.larger : 0
-                height: Math.max(2, Math.round(Look.padding.small * 0.6))
-                radius: Look.rounding.full
-                color: Look.c.primary
+                x: tabRow.x + (indicator.current ? indicator.current.x + Theme.padding.larger : 0)
+                width: indicator.current ? indicator.current.width - 2 * Theme.padding.larger : 0
+                height: Math.max(2, Math.round(Theme.padding.small * 0.6))
+                radius: Theme.rounding.full
+                color: Theme.c.primary
 
                 Behavior on x {
                     Anim {
@@ -258,7 +258,7 @@ PanelWindow {
                 anchors.right: parent.right
                 anchors.top: indicator.bottom
                 height: 1
-                color: Look.layer(3)
+                color: Theme.layer(3)
             }
         }
 
@@ -266,18 +266,18 @@ PanelWindow {
             id: content
 
             anchors.top: tabs.bottom
-            anchors.topMargin: Look.spacing.normal
+            anchors.topMargin: Theme.spacing.normal
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: footer.top
-            anchors.leftMargin: Look.padding.large
-            anchors.rightMargin: Look.padding.large
-            anchors.bottomMargin: Look.spacing.small
+            anchors.leftMargin: Theme.padding.large
+            anchors.rightMargin: Theme.padding.large
+            anchors.bottomMargin: Theme.spacing.small
 
             // All four are instantiated: they cost a scroll position apiece
             // and buy an instant tab change over a catalogue that is already
             // in memory.
-            LooksPane {
+            ThemesPane {
                 anchors.fill: parent
                 visible: root.tab === 0
             }
@@ -304,29 +304,29 @@ PanelWindow {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Look.padding.large
-            spacing: Look.spacing.small
+            anchors.margins: Theme.padding.large
+            spacing: Theme.spacing.small
 
             Glyph {
-                visible: Looks.error !== "" || Looks.busy
-                text: Looks.error !== "" ? Icons.warning : Icons.refresh
-                color: Looks.error !== "" ? Look.c.error : Look.c.on_surface_dim
-                font.pixelSize: Look.fontSizes.larger
+                visible: Themes.error !== "" || Themes.busy
+                text: Themes.error !== "" ? Icons.warning : Icons.refresh
+                color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+                font.pixelSize: Theme.fontSizes.larger
             }
 
             StyledText {
                 Layout.fillWidth: true
 
                 text: {
-                    if (Looks.error !== "")
-                        return Looks.error;
-                    if (Looks.busy)
+                    if (Themes.error !== "")
+                        return Themes.error;
+                    if (Themes.busy)
                         return "applying…";
-                    return Look.ready ? Look.variant + " · " + Look.d.scheme : "no look applied";
+                    return Theme.ready ? Theme.variant + " · " + Theme.d.scheme : "no theme applied";
                 }
 
-                color: Looks.error !== "" ? Look.c.error : Look.c.on_surface_dim
-                font.pixelSize: Look.fontSizes.small
+                color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+                font.pixelSize: Theme.fontSizes.small
             }
         }
     }

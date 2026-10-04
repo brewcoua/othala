@@ -17,7 +17,7 @@ Item {
     property real maxHeight: 0
 
     implicitWidth: 440
-    implicitHeight: Math.min(root.maxHeight, header.height + list.contentHeight + 3 * Look.pad)
+    implicitHeight: Math.min(root.maxHeight, header.height + list.contentHeight + 3 * Theme.pad)
 
     Keys.onEscapePressed: Ui.closeAll()
 
@@ -32,8 +32,8 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.margins: Look.pad
-            height: Math.round(Look.fontSize * 2.2)
+            anchors.margins: Theme.pad
+            height: Math.round(Theme.fontSize * 2.2)
 
             StyledText {
                 anchors.left: parent.left
@@ -49,13 +49,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: Notifs.count > 0
                 text: "Clear all"
-                color: clearArea.containsMouse ? Look.c.error : Look.c.on_surface_dim
+                color: clearArea.containsMouse ? Theme.c.error : Theme.c.on_surface_dim
 
                 MouseArea {
                     id: clearArea
 
                     anchors.fill: parent
-                    anchors.margins: -Look.pad / 2
+                    anchors.margins: -Theme.pad / 2
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: Notifs.clear()
@@ -67,14 +67,14 @@ Item {
             id: list
 
             anchors.top: header.bottom
-            anchors.topMargin: Look.pad
+            anchors.topMargin: Theme.pad
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Look.pad
+            anchors.margins: Theme.pad
 
             clip: true
-            spacing: Look.gap
+            spacing: Theme.gap
             verticalLayoutDirection: ListView.BottomToTop
             model: Notifs.history
 

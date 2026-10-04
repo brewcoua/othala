@@ -93,14 +93,14 @@ Scope {
         WlSessionLockSurface {
             id: surface
 
-            color: Look.c.base
+            color: Theme.c.base
 
-            // The look's wallpaper, dimmed. Locking should not look like a
+            // The theme's wallpaper, dimmed. Locking should not look like a
             // different machine.
             Image {
                 anchors.fill: parent
-                visible: Look.wallpaper !== ""
-                source: Look.wallpaper === "" ? "" : ("file://" + Look.wallpaper)
+                visible: Theme.wallpaper !== ""
+                source: Theme.wallpaper === "" ? "" : ("file://" + Theme.wallpaper)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -108,72 +108,72 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                color: Look.fade(Look.c.base, 0.65)
+                color: Theme.fade(Theme.c.base, 0.65)
             }
 
             Column {
                 id: column
 
                 anchors.centerIn: parent
-                width: Math.min(Math.round(parent.width / 3), Math.round(Look.fontSize * 28))
-                spacing: Look.spacing.normal
+                width: Math.min(Math.round(parent.width / 3), Math.round(Theme.fontSize * 28))
+                spacing: Theme.spacing.normal
 
                 StyledText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatDateTime(clock.date, "HH:mm")
-                    font.pixelSize: Math.round(Look.fontSize * 7)
+                    font.pixelSize: Math.round(Theme.fontSize * 7)
                     font.weight: Font.Light
                 }
 
                 StyledText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatDateTime(clock.date, "dddd d MMMM")
-                    color: Look.c.on_surface_dim
-                    font.pixelSize: Look.fontSizes.large
+                    color: Theme.c.on_surface_dim
+                    font.pixelSize: Theme.fontSizes.large
                 }
 
                 Item {
                     width: 1
-                    height: Look.spacing.large
+                    height: Theme.spacing.large
                 }
 
                 Rectangle {
                     id: pill
 
                     width: parent.width
-                    height: Look.iconSize + 2 * Look.padding.larger
-                    radius: Look.rounding.full
-                    color: Look.fade(Look.c.surface, Look.alpha)
-                    border.width: scope.failed ? Math.max(2, Look.border) : 0
-                    border.color: Look.c.error
+                    height: Theme.iconSize + 2 * Theme.padding.larger
+                    radius: Theme.rounding.full
+                    color: Theme.fade(Theme.c.surface, Theme.alpha)
+                    border.width: scope.failed ? Math.max(2, Theme.border) : 0
+                    border.color: Theme.c.error
 
                     Glyph {
                         id: padlock
 
                         anchors.left: parent.left
-                        anchors.leftMargin: Look.padding.larger
+                        anchors.leftMargin: Theme.padding.larger
                         anchors.verticalCenter: parent.verticalCenter
                         text: Icons.lock
                         fill: scope.busy ? 1 : 0
-                        color: scope.failed ? Look.c.error : Look.c.primary
+                        color: scope.failed ? Theme.c.error : Theme.c.primary
                     }
 
                     TextInput {
                         id: field
 
                         anchors.left: padlock.right
-                        anchors.leftMargin: Look.spacing.small
+                        anchors.leftMargin: Theme.spacing.small
                         anchors.right: parent.right
-                        anchors.rightMargin: Look.padding.larger
+                        anchors.rightMargin: Theme.padding.larger
                         anchors.verticalCenter: parent.verticalCenter
 
                         echoMode: TextInput.Password
                         passwordCharacter: "•"
-                        color: Look.c.on_surface
-                        selectionColor: Look.c.primary
-                        selectedTextColor: Look.c.on_primary
-                        font.family: Look.fontUi
-                        font.pixelSize: Look.fontSizes.larger
+                        color: Theme.c.on_surface
+                        selectionColor: Theme.c.primary
+                        selectedTextColor: Theme.c.on_primary
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fontSizes.larger
                         enabled: !scope.busy
                         focus: true
 
@@ -190,7 +190,7 @@ Scope {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: field.text.length === 0 && !scope.busy
                             text: "Password"
-                            color: Look.c.on_surface_dim
+                            color: Theme.c.on_surface_dim
                             font.pixelSize: field.font.pixelSize
                         }
                     }
@@ -202,7 +202,7 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: message.text.length > 0
                     text: scope.status
-                    color: scope.failed ? Look.c.error : Look.c.on_surface_dim
+                    color: scope.failed ? Theme.c.error : Theme.c.on_surface_dim
                 }
             }
 

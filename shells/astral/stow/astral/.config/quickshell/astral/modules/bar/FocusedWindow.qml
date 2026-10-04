@@ -8,9 +8,9 @@ import qs.components
 StyledText {
     id: root
 
-    visible: !Look.vertical && root.text.length > 0
+    visible: !Theme.vertical && root.text.length > 0
     text: Hypr.activeTitle
-    color: Look.c.on_surface_dim
+    color: Theme.c.on_surface_dim
 
     width: Math.min(root.implicitWidth, Math.round(root.Screen.width / 4))
 }

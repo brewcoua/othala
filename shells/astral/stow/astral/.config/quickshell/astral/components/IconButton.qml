@@ -9,16 +9,16 @@ Rectangle {
 
     property string icon: ""
     property bool filled: false
-    property real size: Look.iconSize + 2 * Look.padding.small
+    property real size: Theme.iconSize + 2 * Theme.padding.small
 
     signal clicked
 
-    readonly property color foreground: root.filled ? Look.c.on_primary : Look.c.on_surface
+    readonly property color foreground: root.filled ? Theme.c.on_primary : Theme.c.on_surface
 
     implicitWidth: root.size
     implicitHeight: root.size
-    radius: Math.min(root.height / 2, Look.rounding.normal)
-    color: root.filled ? Look.c.primary : "transparent"
+    radius: Math.min(root.height / 2, Theme.rounding.normal)
+    color: root.filled ? Theme.c.primary : "transparent"
     opacity: root.enabled ? 1 : 0.4
 
     Behavior on color {

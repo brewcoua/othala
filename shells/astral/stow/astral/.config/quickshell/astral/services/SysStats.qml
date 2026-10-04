@@ -5,7 +5,7 @@ pragma Singleton
 // dashboard costs nothing.
 //
 // Temperatures and AMD GPU load come from hwmon, whose numbering changes
-// between boots, so `sensors` looks the files up once by driver name. With
+// between boots, so `sensors` themes the files up once by driver name. With
 // two amdgpu cards (a desktop's iGPU beside its dGPU) the one with the most
 // VRAM is the one worth watching. NVIDIA keeps both behind nvidia-smi.
 //

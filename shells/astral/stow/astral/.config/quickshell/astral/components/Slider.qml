@@ -16,22 +16,22 @@ Rectangle {
 
     readonly property real shown: drag.pressed ? drag.at : Math.max(0, Math.min(1, root.value))
 
-    implicitWidth: Math.round(Look.fontSize * 16)
-    implicitHeight: Look.iconSize + 2 * Look.padding.normal
-    radius: Math.min(root.height / 2, Look.rounding.normal)
-    color: Look.layer(3)
+    implicitWidth: Math.round(Theme.fontSize * 16)
+    implicitHeight: Theme.iconSize + 2 * Theme.padding.normal
+    radius: Math.min(root.height / 2, Theme.rounding.normal)
+    color: Theme.layer(3)
 
     Rectangle {
         width: Math.max(root.height, root.width * root.shown)
         height: root.height
         radius: root.radius
-        color: Look.c.primary
+        color: Theme.c.primary
 
         Behavior on width {
             enabled: !drag.pressed
 
             Anim {
-                duration: Look.anim.durations.small
+                duration: Theme.anim.durations.small
             }
         }
     }
@@ -64,11 +64,11 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         fill: 1
-        color: Look.c.on_primary
+        color: Theme.c.on_primary
 
         MouseArea {
             anchors.fill: parent
-            anchors.margins: -Look.padding.small
+            anchors.margins: -Theme.padding.small
             cursorShape: Qt.PointingHandCursor
             onClicked: root.iconClicked()
         }

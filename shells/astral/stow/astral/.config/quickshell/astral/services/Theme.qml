@@ -1,18 +1,18 @@
 pragma Singleton
 
-// The resolved look, as the shell sees it.
+// The resolved theme, as the shell sees it.
 //
-// ~/.local/state/othala/look.json is written by `othala look use` and is the
+// ~/.local/state/othala/theme.json is written by `othala theme use` and is the
 // only thing this shell reads for appearance (SPECS.md §4.3). A FileView
-// watches it, so applying a look repaints astral with no restart and no
+// watches it, so applying a theme repaints astral with no restart and no
 // reload: every colour, radius, font and gap below is a binding.
 //
 // `c` is the colour map, keyed by the role vocabulary in SPECS.md §3.2.
 //
-// Until a look is applied there is nothing to fall back to, so the shell
+// Until a theme is applied there is nothing to fall back to, so the shell
 // draws itself in greys built from Qt.rgba and the bar says so. That is
-// deliberately ugly: the fix is `othala look use <name>`, and a shell that
-// quietly looked fine would hide the fact that the look engine never ran.
+// deliberately ugly: the fix is `othala theme use <name>`, and a shell that
+// quietly looked fine would hide the fact that the theme engine never ran.
 
 import QtQuick
 import Quickshell
@@ -23,24 +23,24 @@ Singleton {
 
     readonly property string statePath: {
         const state = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-        return state + "/othala/look.json";
+        return state + "/othala/theme.json";
     }
 
-    // The committed state, as written by `othala look use`.
+    // The committed state, as written by `othala theme use`.
     property var data: null
 
     // What the switcher is hovering over, if anything. Assigning a catalogue
-    // entry here repaints the entire shell in that look without applying it,
+    // entry here repaints the entire shell in that theme without applying it,
     // and clearing it snaps back to the committed state — which is all `Esc`
     // in the switcher does (SPECS.md §4.2). Nothing else writes this, and it
-    // is never persisted: a preview that outlived the shell would be a look
+    // is never persisted: a preview that outlived the shell would be a theme
     // nobody could find in a file.
     property var preview: null
 
     readonly property var d: root.preview !== null ? root.preview : root.data
     readonly property bool ready: root.d !== null
 
-    readonly property string lookName: ready ? root.d.name : "no look"
+    readonly property string themeName: ready ? root.d.name : "no theme"
     readonly property string variant: ready ? root.d.variant : "dark"
     readonly property bool dark: variant !== "light"
     readonly property string wallpaper: (ready && root.d.wallpaper) ? (root.d.wallpaper.path || "") : ""
@@ -90,7 +90,7 @@ Singleton {
     }
 
     // Scales for the redesigned surfaces. The steps keep caelestia's
-    // proportions but are measured from the look: `radius` is the largest
+    // proportions but are measured from the theme: `radius` is the largest
     // rounding, density scales spacing and padding, and `fonts.size` is the
     // body size the others step away from.
     readonly property real unit: root.compact ? 0.75 : 1
@@ -147,7 +147,7 @@ Singleton {
             }
         })
 
-    // The icon font belongs to the shell, not to the look: icons are named by
+    // The icon font belongs to the shell, not to the theme: icons are named by
     // Material Symbols ligature (components/Icons.qml), so no other family
     // could draw them. Packaged with the shell in packages/shell-astral.json.
     readonly property string iconFont: "Material Symbols Rounded"
@@ -158,7 +158,7 @@ Singleton {
     }
 
     // Emergency palette: readable, obviously wrong, and free of any colour
-    // literal. Only used before the first `othala look use`.
+    // literal. Only used before the first `othala theme use`.
     function greys(): var {
         const g = v => Qt.rgba(v, v, v, 1);
         const o = {
@@ -218,7 +218,7 @@ Singleton {
         }
 
         onLoadFailed: {
-            console.warn("astral: no look applied yet (" + root.statePath + " unreadable); run `othala look use <name>`");
+            console.warn("astral: no theme applied yet (" + root.statePath + " unreadable); run `othala theme use <name>`");
             root.data = null;
         }
     }

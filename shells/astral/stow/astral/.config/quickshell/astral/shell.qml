@@ -7,8 +7,8 @@
 //
 // Everything visible is assembled here and nothing is configured here:
 // colours, radii, fonts, opacity, bar edge and bar contents all arrive from
-// ~/.local/state/othala/look.json through services/Look.qml, live, without a
-// restart. That is the whole point of the look engine (SPECS.md §4.3).
+// ~/.local/state/othala/theme.json through services/Theme.qml, live, without a
+// restart. That is the whole point of the theme engine (SPECS.md §4.3).
 //
 // The IpcHandlers at the bottom are how Hyprland reaches the shell. A keybind
 // runs `qs ipc -c astral call launcher toggle` — note that -c belongs to

@@ -15,9 +15,9 @@ Singleton {
 
     // The shell's own switcher, findable like an application. Shaped like a
     // DesktopEntry as far as score() and the launcher read one.
-    readonly property var looks: ({
-            "name": "Looks",
-            "genericName": "Switch the desktop look",
+    readonly property var themes: ({
+            "name": "Themes",
+            "genericName": "Switch the desktop theme",
             "comment": "",
             "keywords": ["theme", "colours", "colors", "wallpaper"],
             "icon": "preferences-desktop-theme",
@@ -25,7 +25,7 @@ Singleton {
         })
 
     readonly property var all: {
-        const list = [root.looks];
+        const list = [root.themes];
         for (const entry of DesktopEntries.applications.values) {
             if (!entry.noDisplay)
                 list.push(entry);

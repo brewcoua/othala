@@ -9,7 +9,7 @@ Glyph {
     property bool running: true
 
     text: Icons.refresh
-    color: Look.c.primary
+    color: Theme.c.primary
 
     RotationAnimation on rotation {
         running: root.running && root.visible

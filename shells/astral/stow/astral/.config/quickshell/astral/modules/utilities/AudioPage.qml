@@ -15,17 +15,17 @@ Flickable {
 
     component Heading: StyledText {
         Layout.fillWidth: true
-        Layout.topMargin: Look.spacing.small
-        font.pixelSize: Look.fontSizes.small
+        Layout.topMargin: Theme.spacing.small
+        font.pixelSize: Theme.fontSizes.small
         font.bold: true
-        color: Look.c.primary
+        color: Theme.c.primary
     }
 
     ColumnLayout {
         id: content
 
         width: root.width
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
 
         Heading {
             text: "Output"

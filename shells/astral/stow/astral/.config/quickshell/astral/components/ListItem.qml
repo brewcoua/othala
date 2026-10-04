@@ -17,10 +17,10 @@ Rectangle {
 
     signal clicked
 
-    implicitWidth: row.implicitWidth + 2 * Look.padding.normal
-    implicitHeight: Math.max(Look.iconSize * 2, row.implicitHeight + 2 * Look.padding.small)
-    radius: Look.rounding.small
-    color: root.active ? Look.fade(Look.c.primary, 0.16) : "transparent"
+    implicitWidth: row.implicitWidth + 2 * Theme.padding.normal
+    implicitHeight: Math.max(Theme.iconSize * 2, row.implicitHeight + 2 * Theme.padding.small)
+    radius: Theme.rounding.small
+    color: root.active ? Theme.fade(Theme.c.primary, 0.16) : "transparent"
 
     // Under the row rather than over it, so controls in `trailing` still
     // get their own clicks.
@@ -32,15 +32,15 @@ Rectangle {
         id: row
 
         anchors.fill: parent
-        anchors.leftMargin: Look.padding.normal
-        anchors.rightMargin: Look.padding.normal
-        spacing: Look.spacing.normal
+        anchors.leftMargin: Theme.padding.normal
+        anchors.rightMargin: Theme.padding.normal
+        spacing: Theme.spacing.normal
 
         Glyph {
             visible: root.icon !== ""
             text: root.icon
             fill: root.active ? 1 : 0
-            color: root.active ? Look.c.primary : Look.c.on_surface
+            color: root.active ? Theme.c.primary : Theme.c.on_surface
         }
 
         ColumnLayout {
@@ -57,15 +57,15 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: root.subtitle !== ""
                 text: root.subtitle
-                font.pixelSize: Look.fontSizes.small
-                color: Look.c.on_surface_dim
+                font.pixelSize: Theme.fontSizes.small
+                color: Theme.c.on_surface_dim
             }
         }
 
         Row {
             id: end
 
-            spacing: Look.spacing.small
+            spacing: Theme.spacing.small
         }
     }
 }

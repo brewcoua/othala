@@ -1,18 +1,18 @@
 pragma Singleton
 
-// The look catalogue, and the only place the shell runs the CLI.
+// The theme catalogue, and the only place the shell runs the CLI.
 //
-// SPECS.md §4.3 keeps look resolution out of the shell: matugen, scheme
+// SPECS.md §4.3 keeps theme resolution out of the shell: matugen, scheme
 // merging and override precedence live in the othala binary and nowhere
-// else. The switcher still has to show what every look would look like before
-// it is applied, so the CLI writes the answer down — ~/.local/state/othala/looks.json,
-// one fully resolved entry per look, rebuilt by `othala look index` and by
+// else. The switcher still has to show what every theme would look like before
+// it is applied, so the CLI writes the answer down — ~/.local/state/othala/themes.json,
+// one fully resolved entry per theme, rebuilt by `othala theme index` and by
 // every apply. Reading it here makes a hover preview a binding rather than a
-// subprocess, over a file watched exactly the way Look.qml watches look.json.
+// subprocess, over a file watched exactly the way Theme.qml watches theme.json.
 //
-// Applying is the other half. `othala look use` writes look.json, renders the
+// Applying is the other half. `othala theme use` writes theme.json, renders the
 // fragments and fires the reload hooks, and the shell repaints through
-// Look.qml for free. The shell never writes a fragment itself.
+// Theme.qml for free. The shell never writes a fragment itself.
 
 import QtQuick
 import Quickshell
@@ -23,7 +23,7 @@ Singleton {
 
     readonly property string catalogPath: {
         const state = Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state");
-        return state + "/othala/looks.json";
+        return state + "/othala/themes.json";
     }
 
     // By path, not by name: a session started by greetd and uwsm never reads
@@ -34,14 +34,14 @@ Singleton {
     property var data: null
     readonly property bool ready: root.data !== null
 
-    // Entries are resolved looks, in the same shape as look.json minus
-    // applied_at, so any one of them can be handed straight to Look.preview.
-    readonly property var looks: root.ready ? (root.data.looks || []) : []
+    // Entries are resolved themes, in the same shape as theme.json minus
+    // applied_at, so any one of them can be handed straight to Theme.preview.
+    readonly property var themes: root.ready ? (root.data.themes || []) : []
     readonly property var schemes: root.ready ? (root.data.schemes || []) : []
     readonly property var wallpapers: root.ready ? (root.data.wallpapers || []) : []
 
-    // Looks the CLI could not resolve, each with the reason. Shown rather
-    // than hidden: a look that quietly vanished from the switcher tells
+    // Themes the CLI could not resolve, each with the reason. Shown rather
+    // than hidden: a theme that quietly vanished from the switcher tells
     // nobody that its wallpaper is missing.
     readonly property var broken: root.ready ? (root.data.broken || []) : []
 
@@ -53,7 +53,7 @@ Singleton {
     // One command at a time. A click that lands mid-apply replaces whatever
     // was queued instead of interrupting the run: an apply is half a dozen
     // emitters and a reload hook each, and killing it halfway leaves the
-    // fragments disagreeing with look.json.
+    // fragments disagreeing with theme.json.
     property var queued: null
     readonly property bool busy: proc.running || root.queued !== null
 
@@ -62,10 +62,10 @@ Singleton {
 
     property bool rebuilt: false
 
-    function lookFor(id: string): var {
-        for (let i = 0; i < root.looks.length; i++) {
-            if (root.looks[i].look === id)
-                return root.looks[i];
+    function themeFor(id: string): var {
+        for (let i = 0; i < root.themes.length; i++) {
+            if (root.themes[i].theme === id)
+                return root.themes[i];
         }
         return null;
     }
@@ -78,7 +78,7 @@ Singleton {
         return null;
     }
 
-    // An override by dotted key, as `othala look set` names them, or
+    // An override by dotted key, as `othala theme set` names them, or
     // undefined when that key is not overridden.
     function tweak(key: string): var {
         const parts = key.split(".");
@@ -92,27 +92,27 @@ Singleton {
     }
 
     function use(id: string): void {
-        root.request(["look", "use", id]);
+        root.request(["theme", "use", id]);
     }
 
     function setWallpaper(path: string): void {
-        root.request(["look", "wallpaper", path]);
+        root.request(["theme", "wallpaper", path]);
     }
 
     function set(key: string, value: var): void {
-        root.request(["look", "set", key, String(value)]);
+        root.request(["theme", "set", key, String(value)]);
     }
 
     function unset(key: string): void {
-        root.request(["look", "unset", key]);
+        root.request(["theme", "unset", key]);
     }
 
     function resetTweaks(): void {
-        root.request(["look", "unset", "--all"]);
+        root.request(["theme", "unset", "--all"]);
     }
 
     function refresh(): void {
-        root.request(["look", "index"]);
+        root.request(["theme", "index"]);
     }
 
     function request(args: var): void {
@@ -184,7 +184,7 @@ Singleton {
             // the switcher empty beats spawning it on every reload.
             if (!root.rebuilt) {
                 root.rebuilt = true;
-                root.request(["look", "index"]);
+                root.request(["theme", "index"]);
             }
         }
     }

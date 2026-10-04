@@ -18,8 +18,8 @@ Item {
 
     property bool shown: false
 
-    implicitWidth: row.implicitWidth + 2 * Look.padding.large
-    implicitHeight: row.implicitHeight + 2 * Look.padding.large
+    implicitWidth: row.implicitWidth + 2 * Theme.padding.large
+    implicitHeight: row.implicitHeight + 2 * Theme.padding.large
 
     Keys.onEscapePressed: Ui.closeAll()
 
@@ -59,8 +59,8 @@ Item {
     }
 
     component Card: Rectangle {
-        color: Look.layer(1)
-        radius: Look.rounding.normal
+        color: Theme.layer(1)
+        radius: Theme.rounding.normal
     }
 
     // One resource as a vertical pill, filled from the bottom in proportion
@@ -77,9 +77,9 @@ Item {
 
         // Heat counts from 50 °C, and 90 °C is as bad as full load.
         readonly property real strain: Math.max(resource.value, resource.temp > 0 ? (resource.temp - 50) / 40 : 0)
-        readonly property color tint: resource.strain < 0.6 ? Look.c.primary : (resource.strain < 0.85 ? Look.c.warning : Look.c.error)
+        readonly property color tint: resource.strain < 0.6 ? Theme.c.primary : (resource.strain < 0.85 ? Theme.c.warning : Theme.c.error)
 
-        spacing: Look.spacing.small / 2
+        spacing: Theme.spacing.small / 2
 
         // Clips the fill, so a low load is a thin sliver rather than a
         // fill held to the track's rounded end.
@@ -87,11 +87,11 @@ Item {
             id: track
 
             Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: Look.spacing.small / 2
-            implicitWidth: Look.iconSize + 2 * Look.padding.normal
-            implicitHeight: Math.round(Look.fontSize * 4)
-            radius: Look.rounding.small
-            color: Look.layer(3)
+            Layout.bottomMargin: Theme.spacing.small / 2
+            implicitWidth: Theme.iconSize + 2 * Theme.padding.normal
+            implicitHeight: Math.round(Theme.fontSize * 4)
+            radius: Theme.rounding.small
+            color: Theme.layer(3)
 
             Rectangle {
                 anchors.left: parent.left
@@ -113,8 +113,8 @@ Item {
         StyledText {
             Layout.alignment: Qt.AlignHCenter
             text: resource.name
-            font.pixelSize: Look.fontSizes.small
-            color: Look.c.on_surface_dim
+            font.pixelSize: Theme.fontSizes.small
+            color: Theme.c.on_surface_dim
         }
 
         StyledText {
@@ -128,8 +128,8 @@ Item {
             // Holds its line when there is no sensor, so the pills line up.
             opacity: resource.temp > 0 ? 1 : 0
             text: Math.round(resource.temp) + "°"
-            font.pixelSize: Look.fontSizes.small
-            color: resource.strain >= 0.6 ? resource.tint : Look.c.on_surface_dim
+            font.pixelSize: Theme.fontSizes.small
+            color: resource.strain >= 0.6 ? resource.tint : Theme.c.on_surface_dim
         }
     }
 
@@ -140,7 +140,7 @@ Item {
 
         property var values: []
         property real max: 1
-        property color color: Look.c.primary
+        property color color: Theme.c.primary
 
         preferredRendererType: Shape.CurveRenderer
 
@@ -161,30 +161,30 @@ Item {
         id: row
 
         anchors.centerIn: parent
-        spacing: Look.spacing.normal
+        spacing: Theme.spacing.normal
 
         // Time, date and the month.
         Card {
             Layout.fillHeight: true
-            implicitWidth: when.implicitWidth + 2 * Look.padding.large
-            implicitHeight: when.implicitHeight + 2 * Look.padding.large
+            implicitWidth: when.implicitWidth + 2 * Theme.padding.large
+            implicitHeight: when.implicitHeight + 2 * Theme.padding.large
 
             ColumnLayout {
                 id: when
 
                 anchors.centerIn: parent
-                spacing: Look.spacing.small
+                spacing: Theme.spacing.small
 
                 StyledText {
                     text: Qt.formatDateTime(clock.date, "HH:mm")
-                    font.pixelSize: Look.fontSizes.extraLarge
+                    font.pixelSize: Theme.fontSizes.extraLarge
                     font.bold: true
-                    color: Look.c.primary
+                    color: Theme.c.primary
                 }
 
                 StyledText {
                     text: Qt.formatDateTime(clock.date, "dddd d MMMM")
-                    color: Look.c.on_surface_dim
+                    color: Theme.c.on_surface_dim
                 }
 
                 DayOfWeekRow {
@@ -194,8 +194,8 @@ Item {
 
                         text: shortName.slice(0, 2)
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: Look.fontSizes.small
-                        color: Look.c.on_surface_dim
+                        font.pixelSize: Theme.fontSizes.small
+                        color: Theme.c.on_surface_dim
                     }
                 }
 
@@ -211,16 +211,16 @@ Item {
 
                         readonly property bool today: model.today
 
-                        implicitWidth: Look.iconSize + Look.padding.small * 2
+                        implicitWidth: Theme.iconSize + Theme.padding.small * 2
                         implicitHeight: implicitWidth
                         radius: height / 2
-                        color: today ? Look.c.primary : "transparent"
+                        color: today ? Theme.c.primary : "transparent"
 
                         StyledText {
                             anchors.centerIn: parent
                             text: parent.model.day
-                            font.pixelSize: Look.fontSizes.small
-                            color: parent.today ? Look.c.on_primary : (parent.model.month === grid.month ? Look.c.on_surface : Look.c.on_surface_dim)
+                            font.pixelSize: Theme.fontSizes.small
+                            color: parent.today ? Theme.c.on_primary : (parent.model.month === grid.month ? Theme.c.on_surface : Theme.c.on_surface_dim)
                             opacity: parent.model.month === grid.month ? 1 : 0.5
                         }
                     }
@@ -231,18 +231,18 @@ Item {
         // What is playing.
         Card {
             Layout.fillHeight: true
-            implicitWidth: Math.round(Look.fontSize * 18)
+            implicitWidth: Math.round(Theme.fontSize * 18)
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: Look.padding.large
-                spacing: Look.spacing.small
+                anchors.margins: Theme.padding.large
+                spacing: Theme.spacing.small
 
                 ClippingRectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: Look.rounding.small
-                    color: Look.layer(2)
+                    radius: Theme.rounding.small
+                    color: Theme.layer(2)
 
                     Image {
                         anchors.fill: parent
@@ -256,8 +256,8 @@ Item {
                         anchors.centerIn: parent
                         visible: Players.art === ""
                         text: Icons.music
-                        font.pixelSize: Look.iconSize * 2
-                        color: Look.c.on_surface_dim
+                        font.pixelSize: Theme.iconSize * 2
+                        color: Theme.c.on_surface_dim
                     }
                 }
 
@@ -272,7 +272,7 @@ Item {
                     Layout.fillWidth: true
                     visible: Players.artist !== ""
                     text: Players.artist
-                    color: Look.c.on_surface_dim
+                    color: Theme.c.on_surface_dim
                     horizontalAlignment: Text.AlignHCenter
                 }
 
@@ -281,19 +281,19 @@ Item {
                     visible: Players.length > 0
                     implicitHeight: 4
                     radius: 2
-                    color: Look.layer(3)
+                    color: Theme.layer(3)
 
                     Rectangle {
                         width: parent.width * Math.min(1, Players.position / Math.max(1, Players.length))
                         height: parent.height
                         radius: parent.radius
-                        color: Look.c.primary
+                        color: Theme.c.primary
                     }
                 }
 
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: Look.spacing.small
+                    spacing: Theme.spacing.small
                     enabled: Players.has
 
                     IconButton {
@@ -304,7 +304,7 @@ Item {
                     IconButton {
                         icon: Players.playing ? Icons.pause : Icons.play
                         filled: true
-                        size: Look.iconSize + 2 * Look.padding.normal
+                        size: Theme.iconSize + 2 * Theme.padding.normal
                         onClicked: Players.playPause()
                     }
 
@@ -321,21 +321,21 @@ Item {
             Layout.fillHeight: true
             // As wide as the pills: the text below elides rather than
             // widening the card to the longest process name.
-            implicitWidth: pills.implicitWidth + 2 * Look.padding.large
-            implicitHeight: resources.implicitHeight + 2 * Look.padding.large
+            implicitWidth: pills.implicitWidth + 2 * Theme.padding.large
+            implicitHeight: resources.implicitHeight + 2 * Theme.padding.large
 
             ColumnLayout {
                 id: resources
 
                 anchors.fill: parent
-                anchors.margins: Look.padding.large
-                spacing: Look.spacing.normal
+                anchors.margins: Theme.padding.large
+                spacing: Theme.spacing.normal
 
                 RowLayout {
                     id: pills
 
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: Look.spacing.normal
+                    spacing: Theme.spacing.normal
 
                     Resource {
                         value: SysStats.cpu
@@ -364,68 +364,68 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: Math.round(Look.fontSize * 3)
-                    radius: Look.rounding.small
-                    color: Look.layer(2)
+                    Layout.minimumHeight: Math.round(Theme.fontSize * 3)
+                    radius: Theme.rounding.small
+                    color: Theme.layer(2)
 
                     Graph {
                         anchors.fill: parent
-                        anchors.margins: Look.padding.normal
+                        anchors.margins: Theme.padding.normal
                         values: SysStats.cpuHistory
                     }
 
                     Graph {
                         anchors.fill: parent
-                        anchors.margins: Look.padding.normal
+                        anchors.margins: Theme.padding.normal
                         values: SysStats.gpuHistory
-                        color: Look.c.accent
+                        color: Theme.c.accent
                     }
 
                     RowLayout {
                         anchors.top: parent.top
                         anchors.right: parent.right
-                        anchors.margins: Look.padding.small
-                        spacing: Look.spacing.small
+                        anchors.margins: Theme.padding.small
+                        spacing: Theme.spacing.small
 
                         StyledText {
                             text: "CPU"
-                            font.pixelSize: Look.fontSizes.small
-                            color: Look.c.primary
+                            font.pixelSize: Theme.fontSizes.small
+                            color: Theme.c.primary
                         }
 
                         StyledText {
                             visible: SysStats.hasGpu
                             text: "GPU"
-                            font.pixelSize: Look.fontSizes.small
-                            color: Look.c.accent
+                            font.pixelSize: Theme.fontSizes.small
+                            color: Theme.c.accent
                         }
                     }
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Look.spacing.small
+                    spacing: Theme.spacing.small
 
                     Glyph {
                         text: Icons.download
-                        color: Look.c.primary
+                        color: Theme.c.primary
                     }
 
                     StyledText {
                         Layout.fillWidth: true
                         text: root.rate(SysStats.netDown)
-                        font.pixelSize: Look.fontSizes.small
+                        font.pixelSize: Theme.fontSizes.small
                     }
 
                     Glyph {
                         text: Icons.upload
-                        color: Look.c.accent
+                        color: Theme.c.accent
                     }
 
                     StyledText {
                         Layout.fillWidth: true
                         text: root.rate(SysStats.netUp)
-                        font.pixelSize: Look.fontSizes.small
+                        font.pixelSize: Theme.fontSizes.small
                     }
                 }
 
@@ -435,7 +435,7 @@ Item {
                     readonly property real max: Math.max(...SysStats.downHistory, ...SysStats.upHistory)
 
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Look.iconSize
+                    Layout.preferredHeight: Theme.iconSize
 
                     Graph {
                         anchors.fill: parent
@@ -447,7 +447,7 @@ Item {
                         anchors.fill: parent
                         values: SysStats.upHistory
                         max: traffic.max
-                        color: Look.c.accent
+                        color: Theme.c.accent
                     }
                 }
 
@@ -458,19 +458,19 @@ Item {
                         required property var modelData
 
                         Layout.fillWidth: true
-                        spacing: Look.spacing.small
+                        spacing: Theme.spacing.small
 
                         StyledText {
                             Layout.fillWidth: true
                             text: modelData.name
                             elide: Text.ElideRight
-                            font.pixelSize: Look.fontSizes.small
+                            font.pixelSize: Theme.fontSizes.small
                         }
 
                         StyledText {
                             text: Math.round(modelData.cpu) + "%"
-                            font.pixelSize: Look.fontSizes.small
-                            color: Look.c.on_surface_dim
+                            font.pixelSize: Theme.fontSizes.small
+                            color: Theme.c.on_surface_dim
                         }
                     }
                 }
@@ -478,8 +478,8 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     text: "up " + root.since(SysStats.uptime) + " · load " + SysStats.load.map(l => l.toFixed(2)).join(" ")
-                    font.pixelSize: Look.fontSizes.small
-                    color: Look.c.on_surface_dim
+                    font.pixelSize: Theme.fontSizes.small
+                    color: Theme.c.on_surface_dim
                     elide: Text.ElideRight
                 }
             }

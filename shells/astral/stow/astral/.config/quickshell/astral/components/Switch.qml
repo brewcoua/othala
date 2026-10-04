@@ -11,10 +11,10 @@ Rectangle {
 
     signal toggled(bool on)
 
-    implicitWidth: Math.round(Look.iconSize * 2.4)
-    implicitHeight: Math.round(Look.iconSize * 1.4)
+    implicitWidth: Math.round(Theme.iconSize * 2.4)
+    implicitHeight: Math.round(Theme.iconSize * 1.4)
     radius: height / 2
-    color: root.checked ? Look.c.primary : Look.layer(3)
+    color: root.checked ? Theme.c.primary : Theme.layer(3)
 
     Behavior on color {
         CAnim {}
@@ -28,18 +28,18 @@ Rectangle {
         radius: knob / 2
         anchors.verticalCenter: parent.verticalCenter
         x: root.checked ? root.width - knob - 4 : 7
-        color: root.checked ? Look.c.on_primary : Look.c.on_surface_dim
+        color: root.checked ? Theme.c.on_primary : Theme.c.on_surface_dim
 
         Behavior on x {
             Anim {
                 curve: "expressiveFastSpatial"
-                duration: Look.anim.durations.expressiveFast
+                duration: Theme.anim.durations.expressiveFast
             }
         }
 
         Behavior on knob {
             Anim {
-                duration: Look.anim.durations.small
+                duration: Theme.anim.durations.small
             }
         }
     }

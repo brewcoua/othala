@@ -25,12 +25,12 @@ Flickable {
 
         signal step(int delta)
 
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
 
         StyledText {
             Layout.fillWidth: true
             text: stepper.label
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
 
         IconButton {
@@ -39,7 +39,7 @@ Flickable {
         }
 
         StyledText {
-            Layout.minimumWidth: Math.round(Look.fontSize * 8)
+            Layout.minimumWidth: Math.round(Theme.fontSize * 8)
             horizontalAlignment: Text.AlignHCenter
             text: stepper.value
         }
@@ -54,13 +54,13 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Look.spacing.normal
+        spacing: Theme.spacing.normal
 
         StyledText {
             Layout.fillWidth: true
             visible: Monitors.error !== ""
             text: Monitors.error
-            color: Look.c.error
+            color: Theme.c.error
             wrapMode: Text.Wrap
         }
 
@@ -80,24 +80,24 @@ Flickable {
                 property bool disabled: card.modelData.disabled
 
                 Layout.fillWidth: true
-                implicitHeight: fields.implicitHeight + 2 * Look.padding.large
-                radius: Look.rounding.normal
-                color: Look.layer(1)
+                implicitHeight: fields.implicitHeight + 2 * Theme.padding.large
+                radius: Theme.rounding.normal
+                color: Theme.layer(1)
 
                 ColumnLayout {
                     id: fields
 
                     anchors.fill: parent
-                    anchors.margins: Look.padding.large
-                    spacing: Look.spacing.small
+                    anchors.margins: Theme.padding.large
+                    spacing: Theme.spacing.small
 
                     RowLayout {
-                        spacing: Look.spacing.normal
+                        spacing: Theme.spacing.normal
 
                         Glyph {
                             text: Icons.display
                             fill: card.disabled ? 0 : 1
-                            color: card.disabled ? Look.c.on_surface_dim : Look.c.primary
+                            color: card.disabled ? Theme.c.on_surface_dim : Theme.c.primary
                         }
 
                         ColumnLayout {
@@ -113,8 +113,8 @@ Flickable {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: card.modelData.description
-                                font.pixelSize: Look.fontSizes.small
-                                color: Look.c.on_surface_dim
+                                font.pixelSize: Theme.fontSizes.small
+                                color: Theme.c.on_surface_dim
                             }
                         }
 
@@ -155,8 +155,8 @@ Flickable {
                         Layout.fillWidth: true
                         visible: !card.disabled
                         text: "Position " + card.modelData.x + ", " + card.modelData.y
-                        font.pixelSize: Look.fontSizes.small
-                        color: Look.c.on_surface_dim
+                        font.pixelSize: Theme.fontSizes.small
+                        color: Theme.c.on_surface_dim
                     }
 
                     Chip {
@@ -178,7 +178,7 @@ Flickable {
 
         RowLayout {
             Layout.alignment: Qt.AlignRight
-            spacing: Look.spacing.small
+            spacing: Theme.spacing.small
 
             Chip {
                 glyph: Icons.external

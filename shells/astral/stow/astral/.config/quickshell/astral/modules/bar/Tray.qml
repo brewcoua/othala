@@ -14,8 +14,8 @@ import qs.components
 Grid {
     id: root
 
-    columns: Look.vertical ? 1 : Math.max(1, root.items.length)
-    spacing: Math.round(Look.pad / 2)
+    columns: Theme.vertical ? 1 : Math.max(1, root.items.length)
+    spacing: Math.round(Theme.pad / 2)
 
     readonly property var items: {
         const out = [];
@@ -34,7 +34,7 @@ Grid {
 
             required property var modelData
 
-            hpad: Look.padding.small
+            hpad: Theme.padding.small
 
             onClicked: {
                 if (pill.modelData.onlyMenu)
@@ -55,7 +55,7 @@ Grid {
 
             IconImage {
                 source: pill.modelData.icon
-                implicitSize: Look.iconSize
+                implicitSize: Theme.iconSize
             }
         }
     }

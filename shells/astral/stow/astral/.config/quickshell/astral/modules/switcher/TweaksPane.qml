@@ -1,11 +1,11 @@
 // The Tweaks tab: the [overrides] sections of ~/.config/othala/local.toml,
 // as controls.
 //
-// An override sits on top of whichever look is active and survives switching
+// An override sits on top of whichever theme is active and survives switching
 // to another one — that is what makes it a machine setting rather than part
-// of a look. Reset drops the lot and hands every decision back to the looks.
+// of a theme. Reset drops the lot and hands every decision back to the themes.
 //
-// Nothing here is written by the shell: each chip runs `othala look set`,
+// Nothing here is written by the shell: each chip runs `othala theme set`,
 // which rewrites only the override sections and leaves the rest of local.toml
 // — comments, ordering and all — exactly as it found it (SPECS.md §9).
 
@@ -25,7 +25,7 @@ Flickable {
         id: rows
 
         width: root.width
-        spacing: Look.padding.normal
+        spacing: Theme.padding.normal
 
         TweakRow {
             width: rows.width
@@ -223,7 +223,7 @@ Flickable {
             width: rows.width
             label: "Colours"
             key: "match_wallpaper"
-            fallback: "Look's own"
+            fallback: "Theme's own"
             options: [
                 {
                     text: "Match the wallpaper",
@@ -238,24 +238,24 @@ Flickable {
 
         Item {
             width: rows.width
-            height: Look.padding.normal
+            height: Theme.padding.normal
         }
 
         Row {
-            spacing: Look.padding.normal
+            spacing: Theme.padding.normal
 
             Chip {
                 text: "Reset every tweak"
                 glyph: Icons.undo
-                enabled: Looks.tweaked
-                onClicked: Looks.resetTweaks()
+                enabled: Themes.tweaked
+                onClicked: Themes.resetTweaks()
             }
 
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: !Looks.tweaked
+                visible: !Themes.tweaked
                 text: "Nothing is overridden."
-                color: Look.c.on_surface_dim
+                color: Theme.c.on_surface_dim
             }
         }
     }

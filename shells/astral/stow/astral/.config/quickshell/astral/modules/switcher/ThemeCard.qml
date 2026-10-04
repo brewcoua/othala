@@ -1,8 +1,8 @@
-// One look, as the switcher shows it: its wallpaper, its palette, its name.
+// One theme, as the switcher shows it: its wallpaper, its palette, its name.
 //
-// Hovering assigns the catalogue entry to Look.preview, which repaints the
-// entire shell in that look and touches nothing on disk. Clicking runs
-// `othala look use`, which is what makes it true for Hyprland, the terminal,
+// Hovering assigns the catalogue entry to Theme.preview, which repaints the
+// entire shell in that theme and touches nothing on disk. Clicking runs
+// `othala theme use`, which is what makes it true for Hyprland, the terminal,
 // Neovim and everything else outside this process.
 
 import QtQuick
@@ -17,15 +17,15 @@ ClippingRectangle {
 
     required property var entry
 
-    readonly property bool active: Look.data !== null && Look.data.look === root.entry.look
+    readonly property bool active: Theme.data !== null && Theme.data.theme === root.entry.theme
     readonly property bool hovered: pointer.containsMouse
     readonly property string image: root.entry.wallpaper ? (root.entry.wallpaper.thumb || root.entry.wallpaper.path || "") : ""
 
-    radius: Look.rounding.normal
-    color: root.hovered ? Look.layer(3) : Look.layer(2)
+    radius: Theme.rounding.normal
+    color: root.hovered ? Theme.layer(3) : Theme.layer(2)
 
-    border.width: root.active ? Math.max(2, Look.border) : 0
-    border.color: Look.c.primary
+    border.width: root.active ? Math.max(2, Theme.border) : 0
+    border.color: Theme.c.primary
 
     Behavior on border.color {
         ColorAnimation {
@@ -33,7 +33,7 @@ ClippingRectangle {
         }
     }
 
-    // The look's own surface, showing through wherever the wallpaper is not
+    // The theme's own surface, showing through wherever the wallpaper is not
     // on this machine or has not decoded yet.
     Rectangle {
         anchors.fill: shot
@@ -47,7 +47,7 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: footer.top
-        anchors.bottomMargin: Look.padding.normal
+        anchors.bottomMargin: Theme.padding.normal
 
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -62,18 +62,18 @@ ClippingRectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Look.padding.normal
-        spacing: Look.padding.small
+        anchors.margins: Theme.padding.normal
+        spacing: Theme.padding.small
 
         Row {
             width: parent.width
-            spacing: Look.padding.normal
+            spacing: Theme.padding.normal
 
             StyledText {
-                width: parent.width - marker.width - Look.padding.normal
+                width: parent.width - marker.width - Theme.padding.normal
                 text: root.entry.name
-                color: Look.c.on_surface
-                font.pixelSize: Math.round(Look.fontSize * 1.1)
+                color: Theme.c.on_surface
+                font.pixelSize: Math.round(Theme.fontSize * 1.1)
             }
 
             Glyph {
@@ -82,15 +82,15 @@ ClippingRectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.active
                 text: Icons.check
-                color: Look.c.primary
+                color: Theme.c.primary
             }
         }
 
         StyledText {
             width: parent.width
             text: root.entry.match_wallpaper ? root.entry.scheme + " · matches wallpaper" : root.entry.scheme
-            color: Look.c.on_surface_dim
-            font.pixelSize: Math.round(Look.fontSize * 0.85)
+            color: Theme.c.on_surface_dim
+            font.pixelSize: Math.round(Theme.fontSize * 0.85)
         }
 
         Swatches {
@@ -105,16 +105,16 @@ ClippingRectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
 
-        onEntered: Look.preview = root.entry
+        onEntered: Theme.preview = root.entry
         onExited: {
-            if (Look.preview === root.entry)
-                Look.preview = null;
+            if (Theme.preview === root.entry)
+                Theme.preview = null;
         }
 
         // The preview deliberately survives the click: the apply takes a
-        // moment, and dropping back to the old look for the length of it is
+        // moment, and dropping back to the old theme for the length of it is
         // a flicker the switcher exists to avoid. Moving the pointer away
-        // clears it, by which time look.json has caught up.
-        onClicked: Looks.use(root.entry.look)
+        // clears it, by which time theme.json has caught up.
+        onClicked: Themes.use(root.entry.theme)
     }
 }

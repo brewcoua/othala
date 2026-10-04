@@ -52,15 +52,15 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Look.spacing.small
+        spacing: Theme.spacing.small
 
         // The agent's question.
         Rectangle {
             Layout.fillWidth: true
             visible: Bluetooth.request !== null
-            implicitHeight: ask.implicitHeight + 2 * Look.padding.large
-            radius: Look.rounding.normal
-            color: Look.fade(Look.c.primary, 0.16)
+            implicitHeight: ask.implicitHeight + 2 * Theme.padding.large
+            radius: Theme.rounding.normal
+            color: Theme.fade(Theme.c.primary, 0.16)
 
             ColumnLayout {
                 id: ask
@@ -69,8 +69,8 @@ Flickable {
                 readonly property string value: Bluetooth.request?.value ?? ""
 
                 anchors.fill: parent
-                anchors.margins: Look.padding.large
-                spacing: Look.spacing.normal
+                anchors.margins: Theme.padding.large
+                spacing: Theme.spacing.normal
 
                 StyledText {
                     Layout.fillWidth: true
@@ -95,29 +95,29 @@ Flickable {
                     Layout.alignment: Qt.AlignHCenter
                     visible: ask.kind === "confirm" || ask.kind === "display"
                     text: ask.value
-                    font.pixelSize: Look.fontSizes.extraLarge
+                    font.pixelSize: Theme.fontSizes.extraLarge
                     font.bold: true
                     font.letterSpacing: 4
-                    color: Look.c.primary
+                    color: Theme.c.primary
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
                     visible: ask.kind === "pin" || ask.kind === "passkey"
-                    implicitHeight: Look.iconSize + 2 * Look.padding.small
-                    radius: Math.min(height / 2, Look.rounding.normal)
-                    color: Look.layer(2)
+                    implicitHeight: Theme.iconSize + 2 * Theme.padding.small
+                    radius: Math.min(height / 2, Theme.rounding.normal)
+                    color: Theme.layer(2)
 
                     TextInput {
                         id: code
 
                         anchors.fill: parent
-                        anchors.leftMargin: Look.padding.larger
-                        anchors.rightMargin: Look.padding.larger
+                        anchors.leftMargin: Theme.padding.larger
+                        anchors.rightMargin: Theme.padding.larger
                         verticalAlignment: TextInput.AlignVCenter
-                        color: Look.c.on_surface
-                        font.family: Look.fontUi
-                        font.pixelSize: Look.fontSize
+                        color: Theme.c.on_surface
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fontSize
                         focus: parent.visible
                         onAccepted: {
                             Bluetooth.answer(code.text);
@@ -129,7 +129,7 @@ Flickable {
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
                     visible: ask.kind !== "display"
-                    spacing: Look.spacing.small
+                    spacing: Theme.spacing.small
 
                     Chip {
                         text: "Cancel"
@@ -163,10 +163,10 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Look.padding.normal
+            Layout.leftMargin: Theme.padding.normal
             visible: !Bluetooth.enabled
             text: "Bluetooth is off"
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
 
         SectionHeader {
@@ -216,10 +216,10 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Look.padding.normal
+            Layout.leftMargin: Theme.padding.normal
             visible: Bluetooth.enabled && Bluetooth.found.length === 0
             text: Bluetooth.scanning ? "Searching…" : "Nothing found"
-            color: Look.c.on_surface_dim
+            color: Theme.c.on_surface_dim
         }
 
         Repeater {
