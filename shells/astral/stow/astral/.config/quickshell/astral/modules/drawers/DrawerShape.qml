@@ -6,6 +6,10 @@
 // (u, v): u along the edge, v away from it. pt() maps that onto the drawer's
 // real edge. Mapping onto the bottom or left edge mirrors the plane, which
 // turns every arc the other way round, hence `turn`.
+//
+// A drawer with `flushStart` sits in a corner of the frame: its start lies
+// along the perpendicular edge, so that end flares into that edge instead,
+// and the first arc collapses to nothing.
 
 import QtQuick
 import QtQuick.Shapes
@@ -21,6 +25,7 @@ ShapePath {
     readonly property real depth: root.drawer.vertical ? root.drawer.width : root.drawer.height
     readonly property real r: Math.max(0, Math.min(Theme.rounding.large, root.depth / 2, root.length / 2))
     readonly property bool mirrored: root.edge === "bottom" || root.edge === "left"
+    readonly property bool flush: root.drawer.flushStart
 
     function pt(u: real, v: real): point {
         const d = root.drawer;
@@ -43,26 +48,26 @@ ShapePath {
     fillColor: Theme.c.surface
     strokeWidth: -1
 
-    startX: root.pt(-root.r, 0).x
-    startY: root.pt(-root.r, 0).y
+    startX: root.pt(root.flush ? 0 : -root.r, 0).x
+    startY: root.pt(root.flush ? 0 : -root.r, 0).y
 
     PathArc {
-        x: root.pt(0, root.r).x
-        y: root.pt(0, root.r).y
+        x: root.pt(0, root.flush ? 0 : root.r).x
+        y: root.pt(0, root.flush ? 0 : root.r).y
         radiusX: root.r
         radiusY: root.r
         direction: root.turn(true)
     }
     PathLine {
-        x: root.pt(0, root.depth - root.r).x
-        y: root.pt(0, root.depth - root.r).y
+        x: root.pt(0, root.depth + (root.flush ? root.r : -root.r)).x
+        y: root.pt(0, root.depth + (root.flush ? root.r : -root.r)).y
     }
     PathArc {
         x: root.pt(root.r, root.depth).x
         y: root.pt(root.r, root.depth).y
         radiusX: root.r
         radiusY: root.r
-        direction: root.turn(false)
+        direction: root.turn(root.flush)
     }
     PathLine {
         x: root.pt(root.length - root.r, root.depth).x

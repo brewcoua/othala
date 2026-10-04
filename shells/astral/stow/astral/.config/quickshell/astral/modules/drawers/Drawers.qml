@@ -443,6 +443,7 @@ Variants {
                 id: centre
 
                 edge: "right"
+                flushStart: true
                 open: win.centreOpen
                 contentWidth: Math.min(centrePanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: centrePanel.implicitHeight
@@ -450,7 +451,7 @@ Variants {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.edge("right")
                 anchors.top: parent.top
-                anchors.topMargin: win.inner.y + Theme.rounding.large
+                anchors.topMargin: win.inner.y
 
                 Centre {
                     id: centrePanel
@@ -464,6 +465,7 @@ Variants {
                 id: toasts
 
                 edge: "right"
+                flushStart: true
                 open: win.toastsOpen
                 contentWidth: Math.min(toastsPanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: toastsPanel.implicitHeight
@@ -471,7 +473,7 @@ Variants {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.edge("right")
                 anchors.top: parent.top
-                anchors.topMargin: win.inner.y + Theme.rounding.large
+                anchors.topMargin: win.inner.y
 
                 Toasts {
                     id: toastsPanel
