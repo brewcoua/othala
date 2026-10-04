@@ -19,6 +19,7 @@ pub mod matugen;
 pub mod migrate;
 pub mod model;
 pub mod overrides;
+pub mod palette;
 pub mod resolve;
 pub mod scheme;
 pub mod thumbs;

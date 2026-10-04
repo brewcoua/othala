@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::resolve::{now_utc, resolve};
 use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
-use super::{thumbs, wallpaper_file};
+use super::{palette, thumbs, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::ops::fs::WriteFile;
 
@@ -40,6 +40,17 @@ impl Thumbs {
         });
         self.0.insert(id.to_owned(), t.clone());
         t
+    }
+
+    /// The colours of a thumbnail `get` has made or found: from the write
+    /// still to happen, or else from the file.
+    fn palette(&self, sys: &Sys, id: &str) -> Option<palette::Palette> {
+        let loc = thumbs::loc(id).ok()?;
+        let bytes = match self.1.iter().find(|w| w.loc == loc) {
+            Some(w) => w.content.clone(),
+            None => sys.fs.read_capped(&loc, 16 << 20).ok()??,
+        };
+        palette::of(&bytes).inspect_err(|e| tracing::debug!("no palette for {id}: {e:#}")).ok()
     }
 }
 
@@ -99,12 +110,16 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
         let Some(loc) = wallpaper_file(sys, id)? else { continue };
         let meta = &manifest[id];
         let thumb = thumbs.get(sys, id, &loc);
+        let palette = thumb.as_ref().and_then(|_| thumbs.palette(sys, id)).unwrap_or_default();
         wallpapers.push(json!({
             "id": id,
             "path": sys.fs.abs(&loc).display().to_string(),
             "thumb": thumb,
             "themes": meta.themes,
             "attribution": meta.attribution,
+            "tags": meta.tags,
+            "colors": palette.colors,
+            "color_names": palette.names,
         }));
     }
 

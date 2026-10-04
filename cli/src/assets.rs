@@ -4,13 +4,17 @@
 //! switcher opens, because switching provisions nothing: no download, no
 //! spinner, no install step (SPECS.md §1, §4.5). That makes this the one
 //! place allowed to reach the network, and it does so only from
-//! `assets fetch`.
+//! `assets fetch` and `wallpaper add` and `tag`.
 
 use anyhow::{Context, Result};
 use indexmap::IndexMap;
 use serde::Deserialize;
 
-use crate::error::user;
+use std::time::Duration;
+
+use crate::error::{hinted, user};
+use crate::names::is_valid;
+use crate::sys::net;
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
 use crate::theme::model::{Manifest, WallpaperMeta};
 use crate::theme::{self, read_json, thumbs};
@@ -107,6 +111,116 @@ pub fn orphans(sys: &Sys, manifest: &Manifest) -> Result<Vec<Loc>> {
         }
     }
     Ok(out)
+}
+
+// --- adding ----------------------------------------------------------------
+
+/// A wallpaper about to be added: what `wallpaper add` records.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Source {
+    pub id: String,
+    /// The image itself, which is what the manifest's `source_url` names.
+    pub url: String,
+    pub attribution: String,
+    pub tags: Vec<String>,
+}
+
+const API_TIMEOUT: Duration = Duration::from_secs(30);
+/// Far above anything in the collection, and below what a thumbnail is made from.
+pub const MAX_IMAGE: u64 = 128 << 20;
+const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+/// The wallhaven id in a page link (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`)
+/// or a full-size image link (`w.wallhaven.cc/full/xx/wallhaven-<id>.png`).
+pub fn wallhaven_id(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")).unwrap_or(url);
+    let rest = rest.strip_prefix("www.").unwrap_or(rest);
+    let (host, path) = rest.split_once('/')?;
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let id = match host {
+        "wallhaven.cc" => path.strip_prefix("w/")?.split('/').next()?,
+        "whvn.cc" => path.split('/').next()?,
+        "w.wallhaven.cc" => path.rsplit('/').next()?.strip_prefix("wallhaven-")?.split('.').next()?,
+        _ => return None,
+    };
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).then(|| id.to_owned())
+}
+
+/// What wallhaven's API says about a wallpaper: where the image is, and
+/// its tags.
+fn parse_wallhaven(id: &str, body: &[u8]) -> Result<Source> {
+    #[derive(Deserialize)]
+    struct Tag {
+        name: String,
+    }
+    #[derive(Deserialize)]
+    struct Data {
+        path: String,
+        #[serde(default)]
+        tags: Vec<Tag>,
+    }
+    #[derive(Deserialize)]
+    struct Answer {
+        data: Data,
+    }
+    let a: Answer = serde_json::from_slice(body)
+        .with_context(|| format!("wallhaven's answer for {id} is not the expected JSON"))?;
+    Ok(Source {
+        id: format!("wallhaven-{id}"),
+        url: a.data.path,
+        attribution: format!("wallhaven.cc/w/{id}"),
+        tags: a.data.tags.into_iter().map(|t| t.name.to_lowercase()).collect(),
+    })
+}
+
+/// Ask wallhaven about one of its wallpapers.
+pub fn wallhaven(id: &str) -> Result<Source> {
+    let url = format!("https://wallhaven.cc/api/v1/w/{id}");
+    let body = net::get(&url, 1 << 20, API_TIMEOUT).with_context(|| format!("could not ask wallhaven about {id}"))?;
+    parse_wallhaven(id, &body)
+}
+
+/// Any other image: its id is the file name, made into a valid one.
+fn direct(url: &str) -> Result<Source> {
+    let name = url.rsplit('/').next().unwrap_or_default();
+    let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));
+    if url.contains(['?', '#']) || !IMAGE_EXTS.contains(&ext.to_ascii_lowercase().as_str()) {
+        return Err(hinted(
+            format!("{url} is not a direct link to an image"),
+            "give a URL ending in .png, .jpg or .webp, or a wallhaven page",
+        ));
+    }
+    let id: String = stem
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '-' })
+        .collect::<String>()
+        .trim_matches('-')
+        .chars()
+        .take(64)
+        .collect();
+    if !is_valid(&id) {
+        return Err(hinted(format!("no usable id in {url}"), "name it with --id"));
+    }
+    let attribution = url.strip_prefix("https://").unwrap_or(url).to_owned();
+    Ok(Source { id, url: url.to_owned(), attribution, tags: Vec::new() })
+}
+
+/// Where the image behind `url` is, and what to record it as.
+pub fn source(url: &str) -> Result<Source> {
+    match wallhaven_id(url) {
+        Some(id) => wallhaven(&id),
+        None => direct(url),
+    }
+}
+
+/// The manifest as it is kept: sorted by id, two-space indented.
+pub fn manifest_text(manifest: &Manifest) -> Result<String> {
+    let mut m = manifest.clone();
+    m.sort_keys();
+    let mut text = serde_json::to_string_pretty(&m)?;
+    text.push('\n');
+    Ok(text)
 }
 
 // --- fonts -----------------------------------------------------------------
@@ -222,6 +336,53 @@ mod tests {
         s.put(&s.home().join(".cache/othala/thumbs/w-b.png"), "t");
         let got: Vec<String> = orphans(&s.sys, &m).unwrap().iter().map(|l| l.rel_str().to_owned()).collect();
         assert_eq!(got, ["wallpapers/stray.jpg", "thumbs/w-b.png"]);
+    }
+
+    #[test]
+    fn wallhaven_links_of_every_kind() {
+        for url in [
+            "https://wallhaven.cc/w/1qkod1",
+            "wallhaven.cc/w/1qkod1?q=x",
+            "https://whvn.cc/1qkod1",
+            "https://w.wallhaven.cc/full/1q/wallhaven-1qkod1.png",
+        ] {
+            assert_eq!(wallhaven_id(url).as_deref(), Some("1qkod1"), "{url}");
+        }
+        assert_eq!(wallhaven_id("https://example.com/w/1qkod1.png"), None);
+        assert_eq!(wallhaven_id("https://wallhaven.cc/search?q=x"), None);
+    }
+
+    #[test]
+    fn wallhaven_answers_give_the_image_and_tags() {
+        let body = br##"{"data": {"id": "1qkod1", "path": "https://w.wallhaven.cc/full/1q/wallhaven-1qkod1.png",
+            "colors": ["#000000"], "tags": [{"id": 1, "name": "Digital Art"}, {"id": 2, "name": "sunset"}]}}"##;
+        assert_eq!(
+            parse_wallhaven("1qkod1", body).unwrap(),
+            Source {
+                id: "wallhaven-1qkod1".into(),
+                url: "https://w.wallhaven.cc/full/1q/wallhaven-1qkod1.png".into(),
+                attribution: "wallhaven.cc/w/1qkod1".into(),
+                tags: vec!["digital art".into(), "sunset".into()],
+            }
+        );
+        assert!(parse_wallhaven("x", b"{\"error\": \"Nothing here\"}").is_err());
+    }
+
+    #[test]
+    fn direct_links_are_named_after_the_file() {
+        let s = direct("https://example.com/art/Night Sky (2).JPG").unwrap();
+        assert_eq!(s.id, "night-sky--2");
+        assert_eq!(s.attribution, "example.com/art/Night Sky (2).JPG");
+        assert!(direct("https://example.com/image?id=3").is_err());
+        assert!(direct("https://example.com/page.html").is_err());
+    }
+
+    #[test]
+    fn the_manifest_round_trips_byte_for_byte() {
+        let s = Sandbox::new();
+        let text = "{\n  \"a\": {\n    \"source_url\": \"https://x/a.png\",\n    \"sha256\": \"00\",\n    \"bytes\": 1,\n    \"themes\": [],\n    \"attribution\": \"x\"\n  }\n}\n";
+        s.put(&s.repo().join("assets/wallpapers.json"), text);
+        assert_eq!(manifest_text(&theme::read_manifest(&s.sys).unwrap()).unwrap(), text);
     }
 
     #[test]

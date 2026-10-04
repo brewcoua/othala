@@ -81,7 +81,7 @@ fn apply(ctx: &Ctx, name: ThemeName, wallpaper: Wallpaper, overrides: Option<Map
     Ok(ExitCode::SUCCESS)
 }
 
-fn write_index(ctx: &Ctx) -> Result<ExitCode> {
+pub fn write_index(ctx: &Ctx) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
     let overrides = LocalToml::read(&ctx.sys)?.overrides();
     let idx = index::build(&ctx.sys, &overrides)

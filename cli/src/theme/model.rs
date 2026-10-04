@@ -141,6 +141,9 @@ pub struct WallpaperMeta {
     pub themes: Vec<String>,
     #[serde(default)]
     pub attribution: String,
+    /// The source's own tags (wallhaven's), for searching the switcher.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 pub type Manifest = IndexMap<String, WallpaperMeta>;

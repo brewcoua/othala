@@ -45,6 +45,7 @@ othala theme list            # themes on this machine, marking the active one
 othala theme use aurora
 othala theme set shape.radius 4  # machine override, kept across theme switches
 othala assets fetch         # download the wallpapers this machine is missing, checksummed
+othala wallpaper add https://wallhaven.cc/w/d8vg3g  # grow the collection, tags included
 othala shell use astral     # install the desktop shell and tell Hyprland about it
 othala display save         # keep the monitor layout Hyprland is running now
 othala snapshot make install  # wrap a command in a snapper pre/post pair
@@ -76,7 +77,9 @@ its wallpaper with matugen) and `ember` (charcoal and firelight) — chosen to c
 variants, both colour sources, three bar edges and both densities, so nothing in the engine goes
 untested. `assets/wallpapers.json` describes all 23 wallpapers by checksum;
 `othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
-does not match, and it is the only command here that touches the network.
+does not match. `othala wallpaper add <url>` grows the collection from a wallhaven page or any
+image link, bringing wallhaven's tags; with the colours othala works out, those are what
+`>wallpaper` searches. These are the only commands here that touch the network.
 
 **astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. A frame around the
 screen whose widest side is the bar, with everything else sliding out of it: a dashboard

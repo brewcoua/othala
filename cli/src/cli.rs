@@ -135,6 +135,11 @@ pub enum Command {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "COMMAND")]
         cmd: Vec<OsString>,
     },
+    /// Wallpapers: add one from a URL, remove one, search them (default: list).
+    Wallpaper {
+        #[command(subcommand)]
+        cmd: Option<WallpaperCmd>,
+    },
     /// Themes: list, apply and tweak them (default: show).
     Theme {
         #[command(subcommand)]
@@ -226,6 +231,33 @@ pub enum SyncTarget {
     Plugins,
     /// Both.
     All,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum WallpaperCmd {
+    /// Every wallpaper on this machine, with its colours and tags; words
+    /// keep only those that match all of them: `wallpaper list orange dark`.
+    List {
+        words: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Download an image, record it in assets/wallpapers.json and install it.
+    /// A wallhaven page (wallhaven.cc/w/<id>) brings its tags along.
+    Add {
+        url: String,
+        /// The id to record it under (default: from the URL).
+        #[arg(long)]
+        id: Option<WallpaperId>,
+    },
+    /// Remove wallpapers from assets/wallpapers.json and from this machine.
+    #[command(alias = "remove")]
+    Rm {
+        #[arg(required = true)]
+        ids: Vec<WallpaperId>,
+    },
+    /// Fetch wallhaven's tags for wallpapers (default: every wallhaven one).
+    Tag { ids: Vec<WallpaperId> },
 }
 
 #[derive(Debug, Subcommand)]
