@@ -18,6 +18,7 @@ Singleton {
     readonly property var focusedWorkspace: Hyprland.focusedWorkspace
     readonly property var activeToplevel: Hyprland.activeToplevel
     readonly property var focusedMonitor: Hyprland.focusedMonitor
+    readonly property var toplevels: Hyprland.toplevels
 
     function monitorFor(screen: var): var {
         return screen ? Hyprland.monitorFor(screen) : null;

@@ -121,6 +121,12 @@ RowLayout {
             const entry = DesktopEntries.heuristicLookup(row.modelData.desktopEntry || row.modelData.identity);
             return entry ? Quickshell.iconPath(entry.icon, true) : "";
         }
+        // The player's window. Players advertise Raise but may ignore it
+        // (Spotify does on Wayland), so Hyprland focuses the window instead.
+        readonly property var window: {
+            const id = (row.modelData.desktopEntry || row.modelData.identity).toLowerCase();
+            return Hypr.toplevels.values.find(t => Hypr.appId(t).toLowerCase() === id) ?? null;
+        }
         readonly property string status: row.modelData.isPlaying ? "Playing" : (row.modelData.playbackState === MprisPlaybackState.Paused ? "Paused" : "Stopped")
 
         Layout.fillWidth: true
@@ -185,9 +191,12 @@ RowLayout {
 
             IconButton {
                 icon: Icons.raise
-                enabled: row.modelData.canRaise
+                enabled: row.window !== null || row.modelData.canRaise
                 onClicked: {
-                    row.modelData.raise();
+                    if (row.window)
+                        Hypr.focusWindow(row.window.address);
+                    else
+                        row.modelData.raise();
                     Ui.closeAll();
                 }
             }
