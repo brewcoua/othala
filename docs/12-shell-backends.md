@@ -81,17 +81,18 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
-  icons, the active window or a tray item opens beside the bar), `dashboard/` (tabs: an overview of user, weather,
+  icons, the active window, the clock, the power button or a tray item opens beside the bar; a
+  popout near the top or bottom of the bar sits in that corner of the frame), `dashboard/` (tabs: an overview of user, weather,
   time, month, load and what is playing, with caelestia's `assets/bongocat.gif` drumming at the
   tempo `Cava` hears; media with a player picker, a spectrum ring and synced
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
   there; and the week's weather. Opened from the clock or by hovering the top edge),
-  `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
-  Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
+  `utilities/` (the control centre, out of the frame's bottom-right corner: sliders, quick
+  toggles, and pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices
+  and displays; opened by hovering the foot of the right edge),
   `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
-  brightness sliders on hover of the right edge and after a change, and a meter over the lock
-  screen), `lock/`, `session/` (from the power button or its key).
+  brightness sliders for a moment after a change, and a meter over the lock screen), `lock/`.
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime,
@@ -120,7 +121,7 @@ Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `session`, `l
 way out of the lock screen is the PAM stack.
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
-out of it: panels, launcher, toasts, session menu, sliders), `astral-border` (the frame's exclusive
+out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive
 zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
 `astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what `layer_rules` matches on. Layer blur is still gated by
 `decoration:blur:enabled`, so the theme's `shape.blur` governs it.

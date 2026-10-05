@@ -417,8 +417,10 @@ group and a right group without a second schema; a bar with no spacer is simply 
 `activeWindow` fills the space left over too, with its title centred in it. The other names
 are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
 `activeWindow`, `mpris` (a note that opens a small player on hover), `tray`, `audio`, `battery`, `theme` (the active theme, and the way
-into the switcher), `notifications`, `clock`, `status` (network, Bluetooth, volume and battery
-icons, each opening its own popout beside the bar on hover) and `power` (the session menu). A backend warns on a
+into the switcher), `notifications`, `clock` (the time to the second, the date, the week and the month in a
+popout on hover; a click opens the dashboard), `status` (network, Bluetooth, volume and battery
+icons, each opening its own popout beside the bar on hover) and `power` (the session actions in a
+popout on hover; a click or the session key pins it and gives it the keyboard). A backend warns on a
 name it does not implement and carries on, so a theme is never unusable because a bar module is
 missing.
 
@@ -659,12 +661,12 @@ filters what a command offers:
   opens them as a grid, five across; Down past its last row goes back to the strip. The six
   whose colourful swatches sit closest in hue to the applied scheme's primary and secondary
   colours, and whose lightness is nearest its ground, carry a palette badge and, while nothing
-  is typed, come first. For a theme that matches its wallpaper the scheme is
+  is typed, lead; every other wallpaper follows by the same measure, filtered or not, and the
+  ones the CLI found no colours in come last. For a theme that matches its wallpaper the scheme is
   redone on apply, so there the badge means close to the colours now on screen.
   Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts
-  its own wallpaper back. Three rows before the wallpapers choose the mode (§5.1): same on every
-  screen, one per screen, across the screens. Under one per screen a pick changes the screen the
-  launcher is on (`--screen`), and the check marks that screen's picture.
+  its own wallpaper back. The mode (§5.1) is `>tweak`'s. Under one per screen a pick changes the
+  screen the launcher is on (`--screen`), and the check marks that screen's picture.
 - **`>scheme`**: a swatch list. A theme names its own scheme in the repository, so choosing one
   here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until
   it is dropped again. A first row says so and drops it, because a setting that silently
@@ -979,17 +981,19 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
-  icons, the active window or a tray item opens beside the bar), `dashboard/` (tabs: an overview of user, weather,
+  icons, the active window, the clock, the power button or a tray item opens beside the bar; a
+  popout near the top or bottom of the bar sits in that corner of the frame), `dashboard/` (tabs: an overview of user, weather,
   time, month, load and what is playing, with caelestia's `assets/bongocat.gif` drumming at the
   tempo `Cava` hears; media with a player picker, a spectrum ring and synced
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
   there; and the week's weather. Opened from the clock or by hovering the top edge),
-  `utilities/` (the control centre: sliders, quick toggles, and pages for wired, VPN and
-  Wi-Fi networks, Bluetooth with pairing, audio devices and displays),
+  `utilities/` (the control centre, out of the frame's bottom-right corner: sliders, quick
+  toggles, and pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices
+  and displays; opened by hovering the foot of the right edge),
   `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
-  brightness sliders on hover of the right edge and after a change, and a meter over the lock
-  screen), `lock/` and `session/` (from the power button or its key).
+  brightness sliders for a moment after a change, and a meter over the lock screen) and
+  `lock/`.
 
 
 Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime
@@ -1010,7 +1014,7 @@ rather than straight to `wpctl` so that the OSD sees the change; locking is expo
 unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
-out of it: panels, launcher, toasts, session menu, sliders), `astral-border` (the frame's exclusive
+out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive
 zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
 `astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what the `layer_rules` in `profile.json` match on. Layer blur is
 still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
