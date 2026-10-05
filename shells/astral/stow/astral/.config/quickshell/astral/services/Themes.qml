@@ -94,8 +94,9 @@ Singleton {
         root.request(["theme", "use", id]);
     }
 
-    function setWallpaper(path: string): void {
-        root.request(["theme", "wallpaper", path]);
+    // `screen`, a monitor name, sets it on that monitor alone under split.
+    function setWallpaper(path: string, screen: string): void {
+        root.request(["theme", "wallpaper", path].concat(screen ? ["--screen", screen] : []));
     }
 
     function set(key: string, value: var): void {

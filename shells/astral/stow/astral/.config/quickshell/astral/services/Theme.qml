@@ -46,6 +46,15 @@ Singleton {
     readonly property bool dark: variant !== "light"
     readonly property string wallpaper: (ready && root.d.wallpaper) ? (root.d.wallpaper.path || "") : ""
 
+    // What a state shows on one monitor: its own picture under split, its
+    // piece under stretch, else the wallpaper (SPECS.md §5.1).
+    function wallpaperOn(state: var, screen: string): string {
+        const w = state?.wallpaper;
+        if (!w)
+            return "";
+        return (w.screens ?? {})[screen] ?? w.path ?? "";
+    }
+
     // Colours, by role.
     readonly property var c: ready ? root.d.colors : root.greys()
 

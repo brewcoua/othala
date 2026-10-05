@@ -95,12 +95,14 @@ Scope {
 
             color: Theme.c.base
 
-            // The theme's wallpaper, dimmed. Locking should not look like a
+            // What this screen shows, dimmed. Locking should not look like a
             // different machine.
+            readonly property string wallpaper: Theme.wallpaperOn(Theme.d, surface.screen?.name ?? "")
+
             Image {
                 anchors.fill: parent
-                visible: Theme.wallpaper !== ""
-                source: Theme.wallpaper === "" ? "" : ("file://" + Theme.wallpaper)
+                visible: surface.wallpaper !== ""
+                source: surface.wallpaper === "" ? "" : ("file://" + surface.wallpaper)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
