@@ -17,7 +17,8 @@ Type `>` in the launcher to list them. The rest of the line filters what a comma
 | `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
 | `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), "The theme's own" while one is overridden, closest to the applied scheme first, filtered or not (the six closest in hue to its primary and secondary colours carry a palette badge); under one per screen a pick changes the launcher's screen only; Up opens it as a five-across grid, Down past the last row closes it. How the wallpaper covers several monitors is in `>tweak` | `othala theme wallpaper <path> [--screen <monitor>]`: the active theme stays active, only the image changes |
 | `>scheme` | every scheme as swatches, "Follow the theme" while one is pinned, and "Colours follow the wallpaper" under a theme that matches its wallpaper, whose Enter turns that off so the schemes preview | `othala theme set scheme <name>`, `othala theme unset scheme`, or `othala theme set match_wallpaper false` |
-| `>tweak` (or `>tweaks`) | a panel, not a list: one row per setting with its value (radius, gap, border width, blur, opacity, density, font size, colours from the wallpaper or the scheme, the wallpaper mode, and under across the screens the stretch options: fit, anchor, bezel, panel size), plus "Reset every tweak"; see [Tweaks](#tweaks) | the whole draft: `othala theme unset <key>…` for the resets, then `othala theme set <key> <value>…`; `othala theme unset --all` on "Reset every tweak" |
+| `>tweak` (or `>tweaks`) | a panel, not a list: one row per setting with its value (radius, gap, border width, blur, opacity, density, font size, colours from the wallpaper or the scheme, the wallpaper mode, and under across the screens the stretch options: fit, anchor, bezel, panel size), plus "Reset these tweaks"; see [Tweaks](#tweaks) | the whole draft: `othala theme unset <key>…` for the resets, then `othala theme set <key> <value>…`; on "Reset these tweaks", `othala theme unset` with every key the panel shows that is overridden |
+| `>preset` | every preset, previewed like a theme: wallpaper thumbnail, name, theme, swatches; with a name typed (`>preset evening`), a first row that saves the look as it is now under it, or replaces that preset | `othala preset use <name>`, or `othala preset save <name>` on the first row; Delete runs `othala preset rm <name>` |
 | `>index` | | `othala theme index` |
 | `>calc` | the result of the rest of the line, from `qalc` | copies the result with `wl-copy` |
 | `>lock`, `>sleep`, `>logout`, `>reboot`, `>shutdown` | | ends the session that way |
@@ -72,7 +73,7 @@ together before anything is written.
 | Up, Down, Tab | choose a setting |
 | Left, Right | step its value: the next choice, the next number, or the other side of the switch |
 | Delete | mark it to go back to the theme's own |
-| Enter | apply the draft; on "Reset every tweak", drop every override instead |
+| Enter | apply the draft; on "Reset these tweaks", drop the overrides of every setting the panel shows instead. A scheme pinned with `>scheme` stays |
 | Esc | close and drop the draft |
 
 The pointer works too: the chips, the switch, the `-` and `+` buttons, and the undo button that

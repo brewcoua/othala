@@ -42,6 +42,22 @@ as JSON where it parses and as a string otherwise, so `4` is a number, `true` is
 `#ff0066` is a string. They are written into `~/.config/othala/local.toml`, which othala never
 commits — the switcher's Tweaks pane writes the same keys.
 
+To keep a look, save it as a preset. A preset holds the theme, every override, the wallpaper set
+with `othala theme wallpaper`, and under one per screen each monitor's pick:
+
+```sh
+othala preset save evening   # the look as it is now
+othala preset list
+othala preset use evening    # all of it back, in one transaction
+othala preset rm evening
+```
+
+Presets are files on this machine, `~/.config/othala/presets/<name>.toml`, outside the
+repository; the format is in SPECS.md §9. `othala theme unset --all` and switching themes leave
+them alone, so `othala preset use` undoes both. A picture that is no longer on the machine is
+dropped with a warning, and the theme's own wallpaper stands in. In the launcher, `>preset`
+does the same.
+
 ## The schema
 
 `themes/<name>/theme.json`:

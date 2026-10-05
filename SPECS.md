@@ -680,7 +680,12 @@ filters what a command offers:
   and the wallpaper mode with the stretch options (§5.1), which show only while the mode, as
   applied or as drafted, is across the screens. A row overridden now carries an undo button.
   Each setting is an `[overrides…]` key in `~/.config/othala/local.toml`, so a tweak survives a
-  theme switch until it is reset.
+  theme switch until it is reset. "Reset these tweaks" drops the panel's own keys only; an
+  override set elsewhere, such as a scheme pinned with `>scheme`, stays.
+- **`>preset`**: the presets (§9), previewed like themes, each row with its wallpaper thumbnail,
+  name, theme and swatches. Enter is `othala preset use`, Delete is `othala preset rm`. A valid
+  name typed after the command adds a first row that saves the look as it is now under that
+  name (`othala preset save`), or replaces the preset of that name.
 - **`>index`** rebuilds the catalogue (§4.6). The launcher also carries `>calc` (qalc, Enter
   copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and
   `>shutdown`.
@@ -789,7 +794,9 @@ a subprocess.
                     "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
                     "colors": ["#2a4f8c", "#e9eef5"],       // the main colours of the thumbnail
                     "color_names": ["blue", "white", "light"] } ],
-  "broken":     [ { "theme": "aurora", "error": "…is not on this machine" } ],
+  "presets":    [ /* each preset resolved like a theme entry, plus "preset": its name */ ],
+  "broken":     [ { "theme": "aurora", "error": "…is not on this machine" },
+                  { "preset": "evening", "error": "…" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
 ```
@@ -797,7 +804,7 @@ a subprocess.
 A theme that does not resolve is listed in `broken` rather than aborting the build: one unusable
 theme must not cost the switcher the other three. The catalogue is derived data, so every apply
 rebuilds it when anything it derives from — `themes/`, `schemes/`, `assets/wallpapers.json`,
-`local.toml`, or the installed wallpapers — is newer, and `>index` rebuilds it by hand.
+`local.toml`, `~/.config/othala/presets/`, or the installed wallpapers — is newer, and `>index` rebuilds it by hand.
 A shell that finds no catalogue at all builds one, once.
 
 `colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel
@@ -1077,6 +1084,10 @@ never lives in it (§2).
 | `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the switcher's catalogue (§4.6). |
+| `othala preset list [--json]` | Every preset (§9) with its theme and wallpaper. |
+| `othala preset save <name>` | Save the active theme, the `[overrides]` and the wallpapers as they are now, replacing a preset of that name. |
+| `othala preset use <name>` | Apply a preset in one transaction. A picture no longer on this machine is dropped with a warning, and the theme's own wallpaper stands in. |
+| `othala preset rm <name>` | Delete a preset. |
 | `othala theme check` | Themes, schemes and the wallpaper manifest agree (§12.2). |
 | `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the active theme (§3.5), or with `--stdin` against a theme state read from stdin, which is how the shell previews Hyprland (§4.2). |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. §5.3. |
@@ -1332,6 +1343,25 @@ extra = []
 `othala theme set` and `othala theme unset` own the `[overrides]` and `[overrides.<table>]`
 sections and nothing else in the file. The file is edited in place with `toml_edit`, so comments
 and ordering survive everywhere, inside those sections included.
+
+Presets live beside it, one file each in `~/.config/othala/presets/<name>.toml`, written by
+`othala preset save` and outside the repository, because they name pictures on this machine.
+A preset holds the look in full: the theme, the `[overrides]` sections as they were, the
+wallpaper set with `othala theme wallpaper`, and under `split` each monitor's pick.
+
+```toml
+theme = "aurora"
+wallpaper = "/home/me/.local/share/othala/wallpapers/wallhaven-ml3prm.jpg"  # when overridden
+
+[screens]                    # under split
+DP-2 = "/home/me/.local/share/othala/wallpapers/wallhaven-3qkggv.jpg"
+
+[overrides]
+wallpaper_mode = "split"
+
+[overrides.shape]
+radius = 16
+```
 
 This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. Monitor
 layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
