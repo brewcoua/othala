@@ -23,7 +23,8 @@
   ],
   "stop": [
     { "run": ["pkill", "-x", "waybar"], "may_fail": true },
-    { "run": ["pkill", "-x", "mako"], "may_fail": true }
+    { "run": ["pkill", "-x", "mako"], "may_fail": true },
+    ["sh", "-c", "for _ in $(seq 50); do pgrep -x 'waybar|mako' >/dev/null || exit 0; sleep 0.1; done; exit 1"]
   ],
   "reload": [
     { "run": ["pkill", "-x", "-USR2", "waybar"], "may_fail": true },
