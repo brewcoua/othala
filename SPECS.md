@@ -672,10 +672,13 @@ filters what a command offers:
   Under a theme that matches its wallpaper, matugen redoes every colour but the terminal's on
   apply, so the schemes get no preview; a row says so, and Enter on it sets `match_wallpaper`
   to false, after which they preview and apply in full.
-- **`>tweak`**: radius, gap, border width, blur, opacity, density, font size, the
-  "match colours to wallpaper" toggle, the wallpaper mode and the stretch options (§5.1), a row
-  per value. Each writes an `[overrides…]` key in
-  `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
+- **`>tweak`** (or `>tweaks`): a panel rather than a list, one row per setting with its value
+  as a stepper, a switch or a row of chips, grouped: shape (radius, gap, border width, blur,
+  opacity), type and layout (density, font size), colours (from the wallpaper or the scheme),
+  and the wallpaper mode with the stretch options (§5.1), which show only while the mode, as
+  applied or as drafted, is across the screens. A row overridden now carries an undo button.
+  Each setting is an `[overrides…]` key in `~/.config/othala/local.toml`, so a tweak survives a
+  theme switch until it is reset.
 - **`>index`** rebuilds the catalogue (§4.6). The launcher also carries `>calc` (qalc, Enter
   copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and
   `>shutdown`.
@@ -707,11 +710,18 @@ wallpaper, the new ones are matugen's to work out on apply. Under one per screen
 launcher's screen previews the pick. Under across the screens the picture is drawn over the
 screens' bounding box, without the bezels or panel sizes the applied pieces account for.
 
+`>tweak` edits a draft instead of moving a selection. Up and Down choose a setting; Left and
+Right step its value (a number off the panel's grid, such as a radius of 25, steps onto it);
+Delete marks it to go back to the theme's own. The draft previews as it grows, as a patch of the
+applied `theme.json`. Colours, the stretch options and a reset wait for Enter, since their
+result is the engine's to work out; their rows say so. Enter applies the whole draft at once:
+`othala theme unset` for the resets, then one `othala theme set` with every other pair.
+
 Enter or a click commits, and the launcher stays open for the next try. The preview outlives
 the apply: an apply takes a moment, and falling back to the old theme for the length of it is
 the flicker the switcher exists to avoid. It follows the selection again once the CLI exits,
 by which time `theme.json` has caught up. `Esc` closes and clears the preview, which is the
-same thing as reverting.
+same thing as reverting; it drops a `>tweak` draft too.
 
 ### 4.3 Apply path
 

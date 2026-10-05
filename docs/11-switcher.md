@@ -10,14 +10,14 @@ from a terminal is how a theme changes there.
 ## The commands
 
 Type `>` in the launcher to list them. The rest of the line filters what a command offers, so
-`>theme ember` leaves one row and `>tweak rad` leaves the corner radii.
+`>theme ember` leaves one row and `>tweak rad` leaves the corner radius.
 
 | Command | Lists | Enter |
 |---|---|---|
 | `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
 | `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), "The theme's own" while one is overridden, and three rows for how the wallpaper covers several monitors (same on every screen, one per screen, across the screens); under one per screen a pick changes the launcher's screen only; Up opens it as a five-across grid, Down past the last row closes it; the six closest in hue to the applied scheme's primary and secondary colours carry a palette badge and lead while nothing is typed | `othala theme wallpaper <path> [--screen <monitor>]`: the active theme stays active, only the image changes; the mode rows run `othala theme set wallpaper_mode <mode>` |
 | `>scheme` | every scheme as swatches, "Follow the theme" while one is pinned, and "Colours follow the wallpaper" under a theme that matches its wallpaper, whose Enter turns that off so the schemes preview | `othala theme set scheme <name>`, `othala theme unset scheme`, or `othala theme set match_wallpaper false` |
-| `>tweak` | radius, gap, border width, blur, opacity, density, font size, "match colours to wallpaper", the wallpaper mode and the stretch options (fit, anchor, bezel, panel size), a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
+| `>tweak` (or `>tweaks`) | a panel, not a list: one row per setting with its value (radius, gap, border width, blur, opacity, density, font size, colours from the wallpaper or the scheme, the wallpaper mode, and under across the screens the stretch options: fit, anchor, bezel, panel size), plus "Reset every tweak"; see [Tweaks](#tweaks) | the whole draft: `othala theme unset <key>…` for the resets, then `othala theme set <key> <value>…`; `othala theme unset --all` on "Reset every tweak" |
 | `>index` | | `othala theme index` |
 | `>calc` | the result of the rest of the line, from `qalc` | copies the result with `wl-copy` |
 | `>lock`, `>sleep`, `>logout`, `>reboot`, `>shutdown` | | ends the session that way |
@@ -61,6 +61,38 @@ exactly the flicker the switcher exists to avoid. It follows the selection again
 exits, by which time the state file has caught up.
 
 `Esc` closes and clears the preview, which is the same thing as reverting.
+
+## Tweaks
+
+`>tweak` edits a draft rather than applying one row at a time, so several settings can be tried
+together before anything is written.
+
+| Key | Does |
+|---|---|
+| Up, Down, Tab | choose a setting |
+| Left, Right | step its value: the next choice, the next number, or the other side of the switch |
+| Delete | mark it to go back to the theme's own |
+| Enter | apply the draft; on "Reset every tweak", drop every override instead |
+| Esc | close and drop the draft |
+
+The pointer works too: the chips, the switch, the `-` and `+` buttons, and the undo button that
+a row overridden now carries, which marks it like Delete.
+
+Numbers step on a grid: radius 0 to 32 by 2, gap 0 to 24 by 2, border 0 to 4, opacity 0.6 to
+1 by 0.05, font size 9 to 18, bezel 0 to 60 by 5. A theme's value off that grid, such as a
+radius of 25, steps onto it, to 24 or 26. The bezel reads in millimetres while "Stretch by
+panel size" is on, in pixels otherwise.
+
+The draft previews as it grows, as a patch of the applied `theme.json`, so the shell and
+Hyprland follow radius, gaps, borders, blur, opacity, density, font size and the wallpaper
+mode. Three kinds of change wait for Enter instead, and their rows say so:
+
+- colours from the wallpaper: matugen works them out on apply;
+- the stretch options: the pieces are cut by the CLI;
+- a reset: the theme's own value is the engine's, not the shell's.
+
+The footer counts the changes. Stepping a value back to what is applied drops it from the
+draft.
 
 ## What one apply actually does
 

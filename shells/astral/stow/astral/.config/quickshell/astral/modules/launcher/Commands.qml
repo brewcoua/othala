@@ -13,6 +13,8 @@
 //   colours, as `#rrggbb`), fits (a wallpaper among the closest to the
 //   scheme, badged).
 //
+// `>tweak` has no rows: the launcher shows TweakPanel.qml instead.
+//
 // As in the switcher before it, the shell resolves nothing (SPECS.md §4.3):
 // rows come from the catalogue in services/Themes.qml and every apply is a
 // run of the CLI.
@@ -99,76 +101,6 @@ Item {
         }
     ]
 
-    // The [overrides] keys `>tweak` offers, and the values each can take.
-    // Every key also gets a row that drops the override again.
-    readonly property var tweaks: [
-        {
-            "label": "Corner radius",
-            "key": "shape.radius",
-            "options": [["Square", 0], ["4", 4], ["8", 8], ["12", 12], ["16", 16], ["24", 24]]
-        },
-        {
-            "label": "Gap",
-            "key": "shape.gap",
-            "options": [["None", 0], ["4", 4], ["8", 8], ["12", 12], ["16", 16]]
-        },
-        {
-            "label": "Border",
-            "key": "shape.border",
-            "options": [["None", 0], ["1", 1], ["2", 2], ["3", 3]]
-        },
-        {
-            "label": "Blur",
-            "key": "shape.blur",
-            "options": [["On", true], ["Off", false]]
-        },
-        {
-            "label": "Opacity",
-            "key": "shape.opacity",
-            "options": [["Solid", 1], ["0.95", 0.95], ["0.9", 0.9], ["0.8", 0.8]]
-        },
-        {
-            "label": "Density",
-            "key": "layout.density",
-            "options": [["Comfortable", "comfortable"], ["Compact", "compact"]]
-        },
-        {
-            "label": "Font size",
-            "key": "fonts.size",
-            "options": [["11", 11], ["12", 12], ["13", 13], ["14", 14], ["15", 15]]
-        },
-        {
-            "label": "Colours",
-            "key": "match_wallpaper",
-            "options": [["Match the wallpaper", true], ["Use the scheme", false]]
-        },
-        {
-            "label": "Wallpaper",
-            "key": "wallpaper_mode",
-            "options": root.modes.map(m => [m.title, m.mode])
-        },
-        {
-            "label": "Stretch fit",
-            "key": "stretch.fit",
-            "options": [["Cover", "cover"], ["Contain", "contain"]]
-        },
-        {
-            "label": "Stretch anchor",
-            "key": "stretch.anchor",
-            "options": [["Top", "top"], ["Centre", "center"], ["Bottom", "bottom"]]
-        },
-        {
-            "label": "Stretch bezel",
-            "key": "stretch.bezel",
-            "options": [["None", 0], ["5", 5], ["10", 10], ["20", 20], ["40", 40]]
-        },
-        {
-            "label": "Stretch by panel size",
-            "key": "stretch.physical",
-            "options": [["On", true], ["Off", false]]
-        }
-    ]
-
     // How the wallpaper covers the monitors, as `>wallpaper` lists them.
     readonly property var modes: [
         {
@@ -190,8 +122,9 @@ Item {
 
     readonly property string body: root.text.slice(1)
     readonly property int space: root.body.indexOf(" ")
-    // The command typed so far, and what follows it.
-    readonly property string name: (root.space < 0 ? root.body : root.body.slice(0, root.space)).toLowerCase()
+    // The command typed so far, and what follows it. `>tweaks` is `>tweak`.
+    readonly property string typed: (root.space < 0 ? root.body : root.body.slice(0, root.space)).toLowerCase()
+    readonly property string name: root.typed === "tweaks" ? "tweak" : root.typed
     readonly property string needle: root.space < 0 ? "" : root.body.slice(root.space + 1).trim().toLowerCase()
     readonly property bool listing: root.space < 0 || !["theme", "wallpaper", "scheme", "tweak", "calc"].includes(root.name)
 
@@ -206,7 +139,7 @@ Item {
         case "scheme":
             return root.schemeRows();
         case "tweak":
-            return root.tweakRows();
+            return [];
         default:
             return root.calcRows();
         }
@@ -432,42 +365,6 @@ Item {
                     "run": () => Themes.set("scheme", s.scheme)
                 });
         }
-        return rows;
-    }
-
-    function tweakRows(): var {
-        const rows = [];
-        for (const t of root.tweaks) {
-            const current = Themes.tweak(t.key);
-            for (const [text, value] of t.options) {
-                if (root.matches(t.label + " " + text + " " + t.key))
-                    rows.push({
-                        "icon": Icons.tune,
-                        "title": t.label + ": " + text,
-                        "subtitle": t.key,
-                        "current": current !== undefined && String(current) === String(value),
-                        "keep": true,
-                        "run": () => Themes.set(t.key, value)
-                    });
-            }
-            if (root.matches(t.label + " theme's own " + t.key))
-                rows.push({
-                    "icon": Icons.undo,
-                    "title": t.label + ": theme's own",
-                    "subtitle": t.key,
-                    "current": current === undefined,
-                    "keep": true,
-                    "run": () => Themes.unset(t.key)
-                });
-        }
-        if (Themes.tweaked && root.matches("reset every tweak"))
-            rows.push({
-                "icon": Icons.undo,
-                "title": "Reset every tweak",
-                "subtitle": "Hand every decision back to the themes",
-                "keep": true,
-                "run": () => Themes.resetTweaks()
-            });
         return rows;
     }
 

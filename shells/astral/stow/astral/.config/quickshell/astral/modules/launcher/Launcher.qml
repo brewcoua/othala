@@ -8,7 +8,8 @@
 //
 // Applications and commands share one row shape (Commands.qml says which
 // fields), so the list, the keys and Enter treat them alike. The selected
-// row's theme, if it has one, is what Theme.preview shows.
+// row's theme, if it has one, is what Theme.preview shows. `>tweak` is the
+// exception: a panel of settings rather than rows to pick (TweakPanel.qml).
 
 import QtQuick
 import QtQuick.Layouts
@@ -28,6 +29,7 @@ FocusScope {
     // command list.
     readonly property string mode: root.command && !commands.listing ? commands.name : ""
     readonly property bool carousel: root.mode === "wallpaper"
+    readonly property bool tweaking: root.mode === "tweak"
     // `>wallpaper` as a grid rather than a strip; each opening starts as a
     // strip.
     property bool grid: false
@@ -44,12 +46,14 @@ FocusScope {
     property int selected: 0
 
     readonly property var previewed: {
+        if (root.tweaking)
+            return root.shown ? panel.preview : null;
         const row = root.results[root.selected];
         return root.shown && row !== undefined && row.preview ? row.preview : null;
     }
 
-    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.mode === "theme" ? 56 : 44))
-    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
+    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.mode === "theme" || root.tweaking ? 56 : 44))
+    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : root.tweaking ? panel.height : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
 
     Behavior on implicitWidth {
         Anim {
@@ -64,7 +68,9 @@ FocusScope {
     }
 
     // Ui.prompt opens on a command, which is how Mod+O lands on `>theme `.
+    // Closing drops a tweak draft, as Esc promises.
     onShownChanged: {
+        panel.clear();
         if (root.shown) {
             root.grid = false;
             query.text = Ui.launcherText;
@@ -144,7 +150,7 @@ FocusScope {
         anchors.margins: Theme.padding.large
         anchors.bottomMargin: Theme.spacing.small
 
-        visible: !root.carousel
+        visible: !root.carousel && !root.tweaking
         height: Math.max(root.rowHeight, Math.min(root.results.length, root.rows) * root.rowHeight)
         clip: true
         verticalLayoutDirection: ListView.BottomToTop
@@ -459,6 +465,20 @@ FocusScope {
         }
     }
 
+    TweakPanel {
+        id: panel
+
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: status.visible ? status.top : search.top
+        anchors.margins: Theme.padding.large
+        anchors.bottomMargin: Theme.spacing.small
+
+        visible: root.tweaking
+        height: panel.implicitHeight
+        needle: commands.needle
+    }
+
     // What the CLI is doing with the last command, or why it failed.
     RowLayout {
         id: status
@@ -530,11 +550,15 @@ FocusScope {
 
             // The list grows upwards, so up is the next result; the
             // wallpaper strip runs left to right, and Up opens it as a grid.
+            // The tweak panel reads downwards, and Left and Right change
+            // its values.
             Keys.onEscapePressed: Ui.closeAll()
-            Keys.onReturnPressed: root.launch()
-            Keys.onEnterPressed: root.launch()
+            Keys.onReturnPressed: root.tweaking ? panel.commit() : root.launch()
+            Keys.onEnterPressed: root.tweaking ? panel.commit() : root.launch()
             Keys.onUpPressed: {
-                if (root.carousel && root.grid)
+                if (root.tweaking)
+                    panel.move(-1);
+                else if (root.carousel && root.grid)
                     root.step(-1);
                 else if (root.carousel)
                     root.grid = true;
@@ -542,21 +566,33 @@ FocusScope {
                     root.move(1);
             }
             Keys.onDownPressed: {
-                if (root.carousel && root.grid)
+                if (root.tweaking)
+                    panel.move(1);
+                else if (root.carousel && root.grid)
                     root.step(1);
                 else
                     root.move(-1);
             }
-            Keys.onTabPressed: root.move(1)
-            Keys.onBacktabPressed: root.move(-1)
+            Keys.onTabPressed: root.tweaking ? panel.move(1) : root.move(1)
+            Keys.onBacktabPressed: root.tweaking ? panel.move(-1) : root.move(-1)
+            Keys.onDeletePressed: event => {
+                if (root.tweaking)
+                    panel.reset();
+                else
+                    event.accepted = false;
+            }
             Keys.onLeftPressed: event => {
-                if (root.carousel)
+                if (root.tweaking)
+                    panel.adjust(-1);
+                else if (root.carousel)
                     root.move(-1);
                 else
                     event.accepted = false;
             }
             Keys.onRightPressed: event => {
-                if (root.carousel)
+                if (root.tweaking)
+                    panel.adjust(1);
+                else if (root.carousel)
                     root.move(1);
                 else
                     event.accepted = false;
