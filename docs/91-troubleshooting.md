@@ -543,7 +543,9 @@ qs -c astral
 ```
 
 `profile.json` starts it with `-d -n` (daemonised, no new instance), so errors normally go to
-Quickshell's own log rather than anywhere you are looking.
+Quickshell's own log rather than anywhere you are looking. Because of `-n`, the stop and reload
+hooks wait up to five seconds for the old instance to exit after `qs kill`, which returns
+before it has: a start while it is still listed would see it and not start at all.
 
 QML is read at start, so an edit to a component needs a restart — a repaint driven by `theme.json`
 will not pick it up.
