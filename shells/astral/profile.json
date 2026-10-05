@@ -23,9 +23,13 @@
   ],
 
   "start": [["qs", "-c", "astral", "-d", "-n"]],
-  "stop": [["qs", "kill", "-c", "astral"]],
+  "stop": [
+    ["qs", "kill", "-c", "astral"],
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"]
+  ],
   "reload": [
     { "run": ["qs", "kill", "-c", "astral"], "may_fail": true },
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"],
     ["qs", "-c", "astral", "-d", "-n"]
   ],
 
