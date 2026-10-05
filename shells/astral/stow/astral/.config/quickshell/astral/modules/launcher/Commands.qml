@@ -141,6 +141,50 @@ Item {
             "label": "Colours",
             "key": "match_wallpaper",
             "options": [["Match the wallpaper", true], ["Use the scheme", false]]
+        },
+        {
+            "label": "Wallpaper",
+            "key": "wallpaper_mode",
+            "options": root.modes.map(m => [m.title, m.mode])
+        },
+        {
+            "label": "Stretch fit",
+            "key": "stretch.fit",
+            "options": [["Cover", "cover"], ["Contain", "contain"]]
+        },
+        {
+            "label": "Stretch anchor",
+            "key": "stretch.anchor",
+            "options": [["Top", "top"], ["Centre", "center"], ["Bottom", "bottom"]]
+        },
+        {
+            "label": "Stretch bezel",
+            "key": "stretch.bezel",
+            "options": [["None", 0], ["5", 5], ["10", 10], ["20", 20], ["40", 40]]
+        },
+        {
+            "label": "Stretch by panel size",
+            "key": "stretch.physical",
+            "options": [["On", true], ["Off", false]]
+        }
+    ]
+
+    // How the wallpaper covers the monitors, as `>wallpaper` lists them.
+    readonly property var modes: [
+        {
+            "mode": "duplicate",
+            "title": "Same on every screen",
+            "subtitle": "One picture, repeated"
+        },
+        {
+            "mode": "split",
+            "title": "One per screen",
+            "subtitle": "A pick changes the screen the launcher is on"
+        },
+        {
+            "mode": "stretch",
+            "title": "Across the screens",
+            "subtitle": "One picture spanning them all; >tweak stretch to adjust"
         }
     ]
 
@@ -220,16 +264,37 @@ Item {
 
     // The applied theme under another wallpaper. Its colours stay as they
     // are: for a theme that matches its wallpaper, the new ones are
-    // matugen's to work out, on apply.
+    // matugen's to work out, on apply. Under split only the launcher's
+    // screen changes, and the wallpaper itself only if that is the primary.
     function wallpaperPreview(w: var): var {
         if (Theme.data === null)
             return null;
+        const now = Theme.data.wallpaper;
+        const here = root.screen;
+        const split = now.mode === "split" && here !== "";
+        const primary = Hypr.focusedMonitor?.x === 0 && Hypr.focusedMonitor?.y === 0;
+        const screens = split ? Object.assign({}, now.screens, {
+            [here]: w.path
+        }) : {};
         return Object.assign({}, Theme.data, {
-            "wallpaper": Object.assign({}, Theme.data.wallpaper, {
+            "wallpaper": Object.assign({}, now, split && !primary ? {
+                "screens": screens
+            } : {
                 "id": w.id,
-                "path": w.path
+                "path": w.path,
+                "screens": screens
             })
         });
+    }
+
+    // The monitor the launcher is on, which a pick changes under split.
+    readonly property string screen: Hypr.focusedMonitor?.name ?? ""
+
+    // A file's name without its extension: a wallpaper's id.
+    function stem(path: string): string {
+        const name = path.slice(path.lastIndexOf("/") + 1);
+        const dot = name.lastIndexOf(".");
+        return dot > 0 ? name.slice(0, dot) : name;
     }
 
     // Wallpapers badged as close to the scheme.
@@ -266,6 +331,10 @@ Item {
 
     function wallpaperRows(): var {
         const current = Theme.data !== null ? Theme.data.wallpaper : null;
+        const mode = current?.mode ?? "duplicate";
+        const split = mode === "split" && root.screen !== "";
+        // Under split, the launcher's screen's pick is the one marked.
+        const shown = split ? root.stem((current.screens ?? {})[root.screen] ?? "") : current?.id;
         // The closest `fitting`, by id; nothing to rank against without a
         // theme applied.
         const fits = Theme.data === null ? [] : Themes.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => ({
@@ -273,6 +342,16 @@ Item {
                     "score": root.fit(w.colors)
                 })).sort((a, b) => a.score - b.score).slice(0, root.fitting).map(f => f.id);
         const rows = [];
+        if (current !== null && root.needle === "")
+            for (const m of root.modes)
+                rows.push({
+                    "icon": Icons.wallpaper,
+                    "title": m.title,
+                    "subtitle": m.subtitle,
+                    "current": mode === m.mode,
+                    "keep": true,
+                    "run": () => m.mode === "duplicate" ? Themes.unset("wallpaper_mode") : Themes.set("wallpaper_mode", m.mode)
+                });
         if (current !== null && current.override && root.needle === "")
             rows.push({
                 "icon": Icons.undo,
@@ -295,10 +374,10 @@ Item {
                     "title": w.id,
                     "palette": w.colors ?? [],
                     "fits": fits.includes(w.id),
-                    "current": current !== null && current.id === w.id,
+                    "current": current !== null && shown === w.id,
                     "keep": true,
                     "preview": root.wallpaperPreview(w),
-                    "run": () => Themes.setWallpaper(w.path)
+                    "run": () => Themes.setWallpaper(w.path, split ? root.screen : "")
                 });
         }
         return rows;

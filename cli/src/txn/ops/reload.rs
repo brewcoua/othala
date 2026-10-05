@@ -6,6 +6,7 @@
 //! hook with nothing to talk to (no Hyprland session, no tmux server) is
 //! already done, which keeps it out of dry runs and logs.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -26,8 +27,13 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 pub enum Hook {
     /// `hyprctl reload`, in a Hyprland session.
     HyprctlReload,
-    /// Point hyprpaper at the wallpaper, in a Hyprland session.
-    Hyprpaper { wallpaper: String },
+    /// Point hyprpaper at the wallpaper, in a Hyprland session: `screens`
+    /// by monitor name, `wallpaper` on the rest.
+    Hyprpaper {
+        wallpaper: String,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        screens: BTreeMap<String, String>,
+    },
     /// `source-file` the configuration in every tmux server of this user.
     Tmux { conf: PathBuf },
     /// Run `:OthalaTheme` in every Neovim listening on a socket.
@@ -133,7 +139,7 @@ impl Action for Reload {
         let hyprland = sys.paths.session.hyprland;
         let needed = match &self.hook {
             Hook::HyprctlReload => hyprland,
-            Hook::Hyprpaper { wallpaper } => hyprland && !wallpaper.is_empty(),
+            Hook::Hyprpaper { wallpaper, .. } => hyprland && !wallpaper.is_empty(),
             Hook::Tmux { .. } => sys.run.has("tmux") && !tmux_sockets(sys).is_empty(),
             Hook::Nvim => sys.run.has("nvim") && !nvim_sockets(sys).is_empty(),
             Hook::Gsettings { .. } => sys.run.has("gsettings"),
@@ -151,11 +157,29 @@ impl Action for Reload {
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
         match &self.hook {
             Hook::HyprctlReload => check(sys, &cmd("hyprctl").arg("reload"), "hyprctl reload failed")?,
-            Hook::Hyprpaper { wallpaper } => check(
-                sys,
-                &cmd("hyprctl").args(["hyprpaper", "wallpaper", &format!(",{wallpaper},cover")]),
-                "hyprpaper is not running; the wallpaper applies at next start",
-            )?,
+            Hook::Hyprpaper { wallpaper, screens } => {
+                // hyprpaper prefers a monitor's own wallpaper to the one for
+                // all, for good, so every monitor gets its own: one left from
+                // split would otherwise outlast a return to duplicate.
+                let names: Vec<String> = match crate::theme::screens::all(sys) {
+                    Ok(ms) => ms.into_iter().filter(|m| !m.disabled).map(|m| m.name).collect(),
+                    Err(e) => {
+                        tracing::debug!("{e:#}");
+                        screens.keys().cloned().collect()
+                    }
+                };
+                let set = |monitor: &str, path: &str| {
+                    check(
+                        sys,
+                        &cmd("hyprctl").args(["hyprpaper", "wallpaper", &format!("{monitor},{path},cover")]),
+                        "hyprpaper is not running; the wallpaper applies at next start",
+                    )
+                };
+                set("", wallpaper)?;
+                for n in &names {
+                    set(n, screens.get(n).unwrap_or(wallpaper))?;
+                }
+            }
             Hook::Tmux { conf } => {
                 let cmds = tmux_sockets(sys)
                     .into_iter()
@@ -237,7 +261,7 @@ mod tests {
         let (sys, _, _d) = sys(false);
         for hook in [
             Hook::HyprctlReload,
-            Hook::Hyprpaper { wallpaper: "/w.jpg".into() },
+            Hook::Hyprpaper { wallpaper: "/w.jpg".into(), screens: BTreeMap::new() },
             Hook::Tmux { conf: "/t.conf".into() },
             Hook::Nvim,
         ] {
@@ -246,12 +270,31 @@ mod tests {
     }
 
     #[test]
-    fn hyprpaper_gets_the_monitorless_argument() {
+    fn hyprpaper_sets_every_monitor() {
         let (sys, fake, _d) = sys(true);
-        let r = Reload::new(Hook::Hyprpaper { wallpaper: "/w.jpg".into() });
+        fake.on(
+            "hyprctl monitors all -j",
+            FakeRunner::stdout(
+                0,
+                r#"[{"name": "A", "width": 1, "height": 1, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0},
+                    {"name": "B", "width": 1, "height": 1, "refreshRate": 60, "x": 1, "y": 0, "scale": 1, "transform": 0},
+                    {"name": "C", "width": 1, "height": 1, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0,
+                     "disabled": true}]"#,
+            ),
+        );
+        let screens = BTreeMap::from([("B".to_owned(), "/b.png".to_owned()), ("gone".to_owned(), "/g.png".to_owned())]);
+        let r = Reload::new(Hook::Hyprpaper { wallpaper: "/w.jpg".into(), screens });
         assert_eq!(r.precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::Ready);
         r.apply(&sys, &Undo::Nothing).unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(fake.commands(), ["hyprctl hyprpaper wallpaper ,/w.jpg,cover"]);
+        assert_eq!(
+            fake.commands(),
+            [
+                "hyprctl monitors all -j",
+                "hyprctl hyprpaper wallpaper ,/w.jpg,cover",
+                "hyprctl hyprpaper wallpaper A,/w.jpg,cover",
+                "hyprctl hyprpaper wallpaper B,/b.png,cover",
+            ]
+        );
     }
 
     #[test]

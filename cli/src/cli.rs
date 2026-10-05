@@ -202,7 +202,12 @@ pub enum ThemeCmd {
     /// Apply the active theme again, keeping a wallpaper set with `theme wallpaper`.
     Reapply,
     /// Apply the active theme with another wallpaper.
-    Wallpaper { path: PathBuf },
+    Wallpaper {
+        path: PathBuf,
+        /// Only on this monitor, when the wallpaper mode is split.
+        #[arg(long, value_name = "MONITOR")]
+        screen: Option<String>,
+    },
     /// Set overrides in local.toml, then reapply: `theme set shape.radius 4`.
     Set {
         #[arg(required = true, num_args = 1.., allow_hyphen_values = true, value_name = "KEY VALUE")]

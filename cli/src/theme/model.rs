@@ -1,5 +1,7 @@
 //! What a theme is made of, and what resolving one produces (SPECS.md §3).
 
+use std::collections::BTreeMap;
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
@@ -100,6 +102,11 @@ pub struct ThemeSpec {
     pub match_wallpaper: Option<bool>,
     #[serde(default)]
     pub wallpaper: Option<String>,
+    /// A machine's choice, set as an override rather than by a theme.
+    #[serde(default)]
+    pub wallpaper_mode: Option<Mode>,
+    #[serde(default)]
+    pub stretch: Option<Value>,
     #[serde(default)]
     pub shape: Option<Value>,
     #[serde(default)]
@@ -148,14 +155,35 @@ pub struct WallpaperMeta {
 
 pub type Manifest = IndexMap<String, WallpaperMeta>;
 
+/// How the wallpaper covers several monitors (SPECS.md §5.1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// The same picture on every monitor.
+    #[default]
+    Duplicate,
+    /// A picture per monitor.
+    Split,
+    /// One picture across them all.
+    Stretch,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wallpaper {
     pub id: Option<String>,
+    /// The picture: the primary monitor's under `split`, the one cut up
+    /// under `stretch`. Colours matched to the wallpaper come from it.
     pub path: Option<String>,
     /// Set by `othala theme wallpaper <file>`, not by the theme; `reapply`
     /// carries it over.
     #[serde(rename = "override")]
     pub forced: bool,
+    #[serde(default)]
+    pub mode: Mode,
+    /// Monitor name to the file hyprpaper shows there: the picks under
+    /// `split`, the cut pieces under `stretch`, nothing under `duplicate`.
+    #[serde(default)]
+    pub screens: BTreeMap<String, String>,
 }
 
 /// `$XDG_STATE_HOME/othala/theme.json`: a theme resolved. Read by the shell

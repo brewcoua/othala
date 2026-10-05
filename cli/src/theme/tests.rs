@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::apply::{self, Request, Wallpaper};
-use super::model::State;
+use super::model::{Mode, State};
 use crate::emit;
 use crate::names::ThemeName;
 use crate::paths::Paths;
@@ -19,6 +19,7 @@ use crate::txn::{Op, Txn};
 struct Fixture {
     t: tempfile::TempDir,
     sys: Sys,
+    fake: Arc<FakeRunner>,
 }
 
 fn fixture() -> Fixture {
@@ -34,8 +35,9 @@ fn fixture() -> Fixture {
         "[Profile0]\nName=default\nIsRelative=1\nPath=othala.default\nDefault=1\n",
     )
     .unwrap();
-    let sys = Sys::new(Paths::under(&home, repo), Arc::new(FakeRunner::new()));
-    Fixture { t, sys }
+    let fake = Arc::new(FakeRunner::new());
+    let sys = Sys::new(Paths::under(&home, repo), fake.clone());
+    Fixture { t, sys, fake }
 }
 
 fn theme(name: &str) -> ThemeName {
@@ -104,4 +106,121 @@ fn emitters_daybreak() {
 #[test]
 fn emitters_nocturne() {
     insta::assert_snapshot!(rendered(&fixture(), "nocturne"));
+}
+
+/// Two 1000×500 monitors side by side, A the primary.
+const MONITORS: &str = r#"[
+    {"name": "A", "width": 1000, "height": 500, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0},
+    {"name": "B", "width": 1000, "height": 500, "refreshRate": 60, "x": 1000, "y": 0, "scale": 1, "transform": 0}
+]"#;
+
+/// A plain picture in the sandbox, by its path.
+fn picture(f: &Fixture, name: &str, rgb: [u8; 3]) -> String {
+    let p = f.t.path().join(name);
+    // Square, so contain leaves bands on a wide canvas.
+    image::RgbImage::from_pixel(200, 200, image::Rgb(rgb)).save(&p).unwrap();
+    std::fs::canonicalize(&p).unwrap().display().to_string()
+}
+
+fn set(f: &Fixture, path: &str, screen: Option<&str>, overrides: Option<serde_json::Value>) -> State {
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Force { path: path.into(), screen: screen.map(str::to_owned) },
+        overrides: overrides.map(|v| v.as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    run(f, p.ops);
+    p.state
+}
+
+fn carry(f: &Fixture, overrides: &serde_json::Value) -> State {
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Carry,
+        overrides: Some(overrides.as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    run(f, p.ops);
+    p.state
+}
+
+fn screens(s: &State) -> Vec<(&str, &str)> {
+    s.wallpaper.screens.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect()
+}
+
+#[test]
+fn split_starts_from_the_wallpaper_and_a_pick_changes_one_monitor() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let (one, two, three) =
+        (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]), picture(&f, "3.png", [0, 0, 255]));
+
+    let s = set(&f, &one, None, Some(serde_json::json!({ "wallpaper_mode": "split" })));
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", one.as_str())]);
+
+    let s = set(&f, &two, Some("B"), None);
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", two.as_str())]);
+    assert_eq!(s.wallpaper.path.as_deref(), Some(one.as_str()), "the primary's is the wallpaper");
+
+    let s = set(&f, &three, Some("A"), None);
+    assert_eq!(screens(&s), [("A", three.as_str()), ("B", two.as_str())]);
+    assert_eq!(s.wallpaper.path.as_deref(), Some(three.as_str()));
+
+    let conf = std::fs::read_to_string(f.t.path().join("home/.config/hypr/hyprpaper.conf")).unwrap();
+    assert!(conf.contains(&format!("monitor = B\n    path = {two}")), "{conf}");
+
+    let s = carry(&f, &serde_json::json!({}));
+    assert_eq!(s.wallpaper.mode, Mode::Duplicate);
+    assert!(s.wallpaper.screens.is_empty());
+    assert_eq!(s.wallpaper.path.as_deref(), Some(three.as_str()));
+}
+
+#[test]
+fn stretch_cuts_a_piece_per_monitor_and_duplicate_clears_them() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let red = picture(&f, "red.png", [255, 0, 0]);
+
+    let s = set(&f, &red, None, Some(serde_json::json!({ "wallpaper_mode": "stretch" })));
+    assert_eq!(s.wallpaper.path.as_deref(), Some(red.as_str()));
+    assert_eq!(s.wallpaper.screens.len(), 2);
+    for piece in s.wallpaper.screens.values() {
+        let img = image::open(piece).unwrap();
+        assert_eq!((img.width(), img.height()), (1000, 500));
+    }
+
+    let s = carry(&f, &serde_json::json!({ "wallpaper_mode": "stretch", "stretch": { "fit": "contain" } }));
+    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 2, "old pieces go");
+    let a = image::open(&s.wallpaper.screens["A"]).unwrap().to_rgb8();
+    assert_ne!(a.get_pixel(5, 250).0, [255, 0, 0], "contain leaves the outer edge to the base colour");
+    assert_eq!(a.get_pixel(995, 250).0, [255, 0, 0]);
+
+    carry(&f, &serde_json::json!({}));
+    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 0);
+}
+
+#[test]
+fn without_hyprland_split_warns_and_keeps_the_picks() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::fail(1, "HYPRLAND_INSTANCE_SIGNATURE not set"));
+    let one = picture(&f, "1.png", [255, 0, 0]);
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Force { path: one.clone().into(), screen: None },
+        overrides: Some(serde_json::json!({ "wallpaper_mode": "split" }).as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    assert!(p.warnings.iter().any(|w| w.contains("no monitors")), "{:?}", p.warnings);
+    assert_eq!(p.state.wallpaper.path.as_deref(), Some(one.as_str()));
+}
+
+#[test]
+fn a_state_file_from_before_the_modes_still_reads() {
+    let f = fixture();
+    let mut v = serde_json::to_value(plan(&f, "ember").state).unwrap();
+    let w = v["wallpaper"].as_object_mut().unwrap();
+    w.remove("mode");
+    w.remove("screens");
+    let s: State = serde_json::from_value(v).unwrap();
+    assert_eq!(s.wallpaper.mode, Mode::Duplicate);
 }

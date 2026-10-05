@@ -173,7 +173,10 @@ fn output_loc(sys: &Sys, emitter: &str, path: &str) -> Result<Loc> {
 fn hook(sys: &Sys, spec: &HookSpec, state: &State, first: Option<&Loc>) -> Result<Hook> {
     Ok(match spec {
         HookSpec::HyprctlReload => Hook::HyprctlReload,
-        HookSpec::Hyprpaper => Hook::Hyprpaper { wallpaper: state.wallpaper.path.clone().unwrap_or_default() },
+        HookSpec::Hyprpaper => Hook::Hyprpaper {
+            wallpaper: state.wallpaper.path.clone().unwrap_or_default(),
+            screens: state.wallpaper.screens.clone(),
+        },
         HookSpec::Tmux => Hook::Tmux {
             conf: sys.fs.abs(first.ok_or_else(|| anyhow!("the tmux hook sources an output, and there is none"))?),
         },

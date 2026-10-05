@@ -16,7 +16,7 @@ use crate::txn::ops::fs::WriteFile;
 pub const WIDTH: u32 = 480;
 pub const HEIGHT: u32 = 270;
 /// Larger sources are not thumbnailed: nothing in the manifest comes close.
-const MAX_SOURCE: u64 = 256 << 20;
+pub const MAX_SOURCE: u64 = 256 << 20;
 
 pub fn loc(id: &str) -> Result<Loc> {
     Ok(Loc::new(Root::Cache, &format!("thumbs/{id}.png"))?)
@@ -49,13 +49,18 @@ fn build(sys: &Sys, id: &str, src: &Loc) -> Result<(String, Option<WriteFile>)> 
     Ok((shown, Some(WriteFile::new(dest, png, 0o644))))
 }
 
-/// Decode, turn upright, take the first frame, cover 480×270 from the
-/// centre, and encode as PNG.
-pub fn render(bytes: &[u8]) -> Result<Vec<u8>> {
+/// Decode, turned upright, the first frame.
+pub fn decode(bytes: &[u8]) -> Result<DynamicImage> {
     let mut decoder = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_decoder()?;
     let orientation = decoder.orientation()?;
     let mut img = DynamicImage::from_decoder(decoder)?;
     img.apply_orientation(orientation);
+    Ok(img)
+}
+
+/// Decode, cover 480×270 from the centre, and encode as PNG.
+pub fn render(bytes: &[u8]) -> Result<Vec<u8>> {
+    let img = decode(bytes)?;
 
     // Crop to the target's aspect ratio around the centre, then scale down.
     let (w, h) = (u64::from(img.width()), u64::from(img.height()));

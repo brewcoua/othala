@@ -15,9 +15,9 @@ Type `>` in the launcher to list them. The rest of the line filters what a comma
 | Command | Lists | Enter |
 |---|---|---|
 | `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
-| `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), and "The theme's own" while one is overridden; Up opens it as a five-across grid, Down past the last row closes it; the six closest in hue to the applied scheme's primary and secondary colours carry a palette badge and lead while nothing is typed | `othala theme wallpaper <path>`: the active theme stays active, only the image changes |
+| `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), "The theme's own" while one is overridden, and three rows for how the wallpaper covers several monitors (same on every screen, one per screen, across the screens); under one per screen a pick changes the launcher's screen only; Up opens it as a five-across grid, Down past the last row closes it; the six closest in hue to the applied scheme's primary and secondary colours carry a palette badge and lead while nothing is typed | `othala theme wallpaper <path> [--screen <monitor>]`: the active theme stays active, only the image changes; the mode rows run `othala theme set wallpaper_mode <mode>` |
 | `>scheme` | every scheme as swatches, "Follow the theme" while one is pinned, and "Colours follow the wallpaper" under a theme that matches its wallpaper, whose Enter turns that off so the schemes preview | `othala theme set scheme <name>`, `othala theme unset scheme`, or `othala theme set match_wallpaper false` |
-| `>tweak` | radius, gap, border width, blur, opacity, density, font size and "match colours to wallpaper", a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
+| `>tweak` | radius, gap, border width, blur, opacity, density, font size, "match colours to wallpaper", the wallpaper mode and the stretch options (fit, anchor, bezel, panel size), a row per value, plus "theme's own" for each and "Reset every tweak" | `othala theme set <key> <value>`, `othala theme unset <key>`, `othala theme unset --all` |
 | `>index` | | `othala theme index` |
 | `>calc` | the result of the rest of the line, from `qalc` | copies the result with `wl-copy` |
 | `>lock`, `>sleep`, `>logout`, `>reboot`, `>shutdown` | | ends the session that way |
@@ -47,7 +47,9 @@ asked: setting a wallpaper there takes the keyboard from the launcher, and decod
 per keypress. The shell draws the previewed picture on the bottom layer instead, above
 hyprpaper's and under every window, and fades it out once the preview is dropped or the apply
 has caught up. A `>wallpaper` preview keeps the applied colours; for a theme that matches its
-wallpaper, the new ones are matugen's to work out on apply.
+wallpaper, the new ones are matugen's to work out on apply. Under one per screen only the
+launcher's screen previews the pick. Under across the screens the picture is drawn over the
+screens' bounding box, without the bezels or panel sizes the applied pieces account for.
 
 A selected scheme previews the colour swap alone. A theme that derives its colours from its
 wallpaper gets no scheme preview rather than a wrong one: what a scheme means for such a theme

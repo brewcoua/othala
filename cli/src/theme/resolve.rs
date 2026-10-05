@@ -1,12 +1,14 @@
 //! A theme, its scheme, its wallpaper and the overrides, resolved into the
 //! state every emitter renders from (SPECS.md §3.4).
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
 use super::model::{Colors, Fonts, Layout, ROLES, Shape, State, ThemeSpec, Wallpaper, is_hex};
+use super::stretch::Stretch;
 use super::{matugen, read_json, read_manifest, read_scheme, scheme, scheme_loc, theme_loc, wallpaper_file};
 use crate::error::hinted;
 use crate::names::ThemeName;
@@ -19,6 +21,8 @@ use crate::txn::ops::fs::WriteFile;
 /// catalogue resolves every theme and keeps quiet about all but failures.
 pub struct Resolved {
     pub state: State,
+    /// `[overrides.stretch]`, checked, for the apply that cuts the pieces.
+    pub stretch: Stretch,
     pub cache: Vec<WriteFile>,
     pub warnings: Vec<String>,
 }
@@ -81,7 +85,16 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     let mut colors = scheme::colors(&sch).with_context(invalid)?;
 
     // The wallpaper.
-    let mut wp = Wallpaper { id: spec.wallpaper.clone().filter(|w| !w.is_empty()), path: None, forced: false };
+    let mode = spec.wallpaper_mode.unwrap_or_default();
+    let stretch =
+        Stretch::parse(spec.stretch.as_ref()).with_context(|| format!("theme {name}: bad stretch override"))?;
+    let mut wp = Wallpaper {
+        id: spec.wallpaper.clone().filter(|w| !w.is_empty()),
+        path: None,
+        forced: false,
+        mode,
+        screens: BTreeMap::new(),
+    };
     if let Some(f) = forced {
         let (canon, _) = ambient_file(f)?
             .filter(|(_, m)| m.kind == Kind::File)
@@ -91,7 +104,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
             Some(i) => stem[..i].to_owned(),
             None => stem,
         };
-        wp = Wallpaper { id: Some(stem), path: Some(canon.display().to_string()), forced: true };
+        wp = Wallpaper { id: Some(stem), path: Some(canon.display().to_string()), forced: true, ..wp };
     } else if let Some(id) = &wp.id {
         if !read_manifest(sys)?.contains_key(id) {
             bail!("theme {name} references wallpaper {id}, which is not in assets/wallpapers.json");
@@ -144,7 +157,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
         fonts,
         applied_at: now_utc(),
     };
-    Ok(Resolved { state, cache, warnings })
+    Ok(Resolved { state, stretch, cache, warnings })
 }
 
 fn merge_colors(colors: &mut Colors, over: &Map<String, Value>) -> Result<()> {

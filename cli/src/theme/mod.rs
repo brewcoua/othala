@@ -22,6 +22,8 @@ pub mod overrides;
 pub mod palette;
 pub mod resolve;
 pub mod scheme;
+pub mod screens;
+pub mod stretch;
 pub mod thumbs;
 
 use std::path::PathBuf;

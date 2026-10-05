@@ -26,7 +26,7 @@ pub fn run(ctx: &Ctx, cmd: Option<ThemeCmd>) -> Result<ExitCode> {
         ThemeCmd::Show { json } => show(ctx, json),
         ThemeCmd::Use { name } => apply(ctx, name, Wallpaper::Own, None),
         ThemeCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None),
-        ThemeCmd::Wallpaper { path } => wallpaper(ctx, path),
+        ThemeCmd::Wallpaper { path, screen } => wallpaper(ctx, path, screen),
         ThemeCmd::Set { pairs } => {
             let mut o = current_overrides(ctx)?;
             overrides::set(&mut o, &pairs)?;
@@ -56,10 +56,10 @@ fn current_overrides(ctx: &Ctx) -> Result<Map<String, Value>> {
     }
 }
 
-fn wallpaper(ctx: &Ctx, path: PathBuf) -> Result<ExitCode> {
+fn wallpaper(ctx: &Ctx, path: PathBuf, screen: Option<String>) -> Result<ExitCode> {
     // Relative to where the command was run, as the bash took it.
     let path = if path.is_absolute() { path } else { std::path::absolute(&path)? };
-    apply(ctx, default(ctx)?, Wallpaper::Force(path), None)
+    apply(ctx, default(ctx)?, Wallpaper::Force { path, screen }, None)
 }
 
 fn apply(ctx: &Ctx, name: ThemeName, wallpaper: Wallpaper, overrides: Option<Map<String, Value>>) -> Result<ExitCode> {

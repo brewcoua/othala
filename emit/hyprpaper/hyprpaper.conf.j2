@@ -13,4 +13,12 @@ wallpaper {
     path = {{ wallpaper.path }}
     fit_mode = cover
 }
+{% for name, path in wallpaper.screens|items %}
+
+wallpaper {
+    monitor = {{ name }}
+    path = {{ path }}
+    fit_mode = cover
+}
+{% endfor %}
 {% endif %}

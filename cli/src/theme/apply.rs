@@ -7,19 +7,20 @@
 //! come after them; they run only for emitters whose files changed, which
 //! keeps a reapply of the same theme quiet.
 
-use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde_json::{Map, Value};
 
 use super::local_toml::{self, LocalToml};
-use super::model::State;
+use super::model::{Mode, State};
 use super::resolve::{keep_stamp, resolve};
-use super::{index, read_state_value, state_loc, wallpaper_override};
+use super::{index, read_state_value, screens, state_loc, stretch, wallpaper_override};
 use crate::emit;
 use crate::names::ThemeName;
-use crate::sys::{Loc, Sys};
+use crate::sys::fs::ambient_file;
+use crate::sys::{Kind, Loc, Sys};
 use crate::txn::op::{Action, Op, Precheck};
 use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::reload::{Hook, Reload};
@@ -35,8 +36,9 @@ pub enum Wallpaper {
     /// The one set with `theme wallpaper`, when there is one (`reapply`,
     /// `set`, `unset`).
     Carry,
-    /// This file (`theme wallpaper <path>`).
-    Force(PathBuf),
+    /// This file (`theme wallpaper <path>`), on one monitor under `split`
+    /// (`--screen`).
+    Force { path: PathBuf, screen: Option<String> },
 }
 
 pub struct Request {
@@ -97,14 +99,33 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     }
     ops.extend(super::migrate::stale(sys)?);
 
-    let forced = match &req.wallpaper {
-        Wallpaper::Own => None,
-        Wallpaper::Carry => wallpaper_override(sys),
-        Wallpaper::Force(p) => Some(p.clone()),
-    };
-    let mut r = resolve(sys, &req.theme, forced.as_deref(), &overrides)?;
     let prev: Option<State> = read_state_value(sys).and_then(|v| serde_json::from_value(v).ok());
-    keep_stamp(&mut r.state, prev.as_ref());
+    // Resolving checks the value; a bad one fails there.
+    let mode: Mode =
+        overrides.get("wallpaper_mode").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+    let mut warnings = Vec::new();
+    let monitors = if mode == Mode::Duplicate {
+        Vec::new()
+    } else {
+        screens::all(sys).map_or_else(
+            |e| {
+                warnings.push(format!("no monitors to lay the wallpaper out on ({e:#}); it shows on all of them"));
+                Vec::new()
+            },
+            screens::enabled,
+        )
+    };
+    let primary = monitors.first().map(|m| m.name.as_str());
+    let (picks, forced) = picks(sys, &req.wallpaper, mode, primary, prev.as_ref())?;
+    let mut r = resolve(sys, &req.theme, forced.as_deref(), &overrides)?;
+    if mode == Mode::Split
+        && let Some(own) = primary.and_then(|p| picks.get(p))
+        && r.state.wallpaper.path.as_ref() != Some(own)
+    {
+        // The primary moved to a monitor showing another pick.
+        r = resolve(sys, &req.theme, Some(Path::new(own)), &overrides)?;
+    }
+    r.warnings.extend(warnings);
 
     let mut seen = BTreeSet::new();
     for w in r.cache {
@@ -112,6 +133,8 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
             ops.push(w.into());
         }
     }
+    ops.extend(lay_out(sys, &mut r.state, &r.stretch, &monitors, picks, &mut r.warnings)?);
+    keep_stamp(&mut r.state, prev.as_ref());
     let mut drift = Vec::new();
     let state = WriteFile::new(state_loc(), r.state.to_bytes()?, MODE);
     drift.extend(pending(sys, &state)?);
@@ -151,4 +174,76 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
 
     ops.extend(hooks.into_iter().map(|h| Reload::new(h).into()));
     Ok(Plan { state: r.state, ops, warnings: r.warnings, pending: drift })
+}
+
+fn canonical(path: &Path) -> Result<PathBuf> {
+    let (canon, m) = ambient_file(path)?.ok_or_else(|| anyhow::anyhow!("no such wallpaper: {}", path.display()))?;
+    if m.kind != Kind::File {
+        anyhow::bail!("no such wallpaper: {}", path.display());
+    }
+    Ok(canon)
+}
+
+/// Under split, each monitor's pick, carried over from the last apply; and
+/// the wallpaper to resolve with, which is the primary's pick.
+fn picks(
+    sys: &Sys,
+    wallpaper: &Wallpaper,
+    mode: Mode,
+    primary: Option<&str>,
+    prev: Option<&State>,
+) -> Result<(BTreeMap<String, String>, Option<PathBuf>)> {
+    let carried =
+        || prev.filter(|p| p.wallpaper.mode == Mode::Split).map(|p| p.wallpaper.screens.clone()).unwrap_or_default();
+    Ok(match wallpaper {
+        Wallpaper::Own => (BTreeMap::new(), None),
+        Wallpaper::Carry => (carried(), wallpaper_override(sys)),
+        Wallpaper::Force { path, screen: Some(s) } if mode == Mode::Split => {
+            let canon = canonical(path)?;
+            let mut picks = carried();
+            picks.insert(s.clone(), canon.display().to_string());
+            let forced = if primary.is_none_or(|p| p == s) { Some(canon) } else { wallpaper_override(sys) };
+            (picks, forced)
+        }
+        Wallpaper::Force { path, .. } => (BTreeMap::new(), Some(path.clone())),
+    })
+}
+
+/// What each monitor shows, into the state, and the stretched pieces to
+/// cut or drop.
+fn lay_out(
+    sys: &Sys,
+    state: &mut State,
+    how: &stretch::Stretch,
+    monitors: &[screens::Monitor],
+    mut picks: BTreeMap<String, String>,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<Op>> {
+    let mut ops = Vec::new();
+    let wp = &mut state.wallpaper;
+    match (wp.mode, &wp.path) {
+        (Mode::Split, Some(path)) => {
+            // Entering split, every monitor starts on the wallpaper. A
+            // monitor unplugged keeps its pick for when it is back.
+            for m in monitors {
+                picks.entry(m.name.clone()).or_insert_with(|| path.clone());
+            }
+            wp.screens = picks;
+        }
+        (Mode::Stretch, Some(path)) if !monitors.is_empty() => {
+            let base = state.colors.get("base").map_or("#000000", String::as_str);
+            match stretch::plan(sys, Path::new(path), monitors, how, base) {
+                Ok((pieces, cut)) => {
+                    wp.screens = pieces;
+                    ops.extend(cut);
+                }
+                Err(e) => warnings.push(format!("could not stretch the wallpaper ({e:#}); it shows on every monitor")),
+            }
+        }
+        _ => {}
+    }
+    if wp.mode != Mode::Stretch {
+        ops.extend(stretch::clear(sys)?);
+    }
+    Ok(ops)
 }
