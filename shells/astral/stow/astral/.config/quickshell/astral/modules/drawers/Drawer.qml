@@ -21,6 +21,8 @@ Item {
     // Whether its start (top, or left) sits in the frame's corner rather
     // than along the edge, so it flares into the other edge too.
     property bool flushStart: false
+    // Likewise its end (bottom, or right).
+    property bool flushEnd: false
 
     default property alias content: body.data
 

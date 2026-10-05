@@ -101,25 +101,6 @@ Item {
         }
     ]
 
-    // How the wallpaper covers the monitors, as `>wallpaper` lists them.
-    readonly property var modes: [
-        {
-            "mode": "duplicate",
-            "title": "Same on every screen",
-            "subtitle": "One picture, repeated"
-        },
-        {
-            "mode": "split",
-            "title": "One per screen",
-            "subtitle": "A pick changes the screen the launcher is on"
-        },
-        {
-            "mode": "stretch",
-            "title": "Across the screens",
-            "subtitle": "One picture spanning them all; >tweak stretch to adjust"
-        }
-    ]
-
     readonly property string body: root.text.slice(1)
     readonly property int space: root.body.indexOf(" ")
     // The command typed so far, and what follows it. `>tweaks` is `>tweak`.
@@ -262,29 +243,24 @@ Item {
         return 0.75 * hue + 0.25 * light;
     }
 
+    // Every wallpaper, the closest to the applied scheme first and those
+    // without colours last; nothing to rank against without a theme applied.
+    readonly property var ranked: {
+        if (Theme.data === null)
+            return Themes.wallpapers;
+        const score = new Map(Themes.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => [w.id, root.fit(w.colors)]));
+        return Themes.wallpapers.slice().sort((a, b) => (score.get(a.id) ?? 2) - (score.get(b.id) ?? 2));
+    }
+
+    // How the wallpaper covers several monitors is `>tweak`'s.
     function wallpaperRows(): var {
         const current = Theme.data !== null ? Theme.data.wallpaper : null;
-        const mode = current?.mode ?? "duplicate";
-        const split = mode === "split" && root.screen !== "";
+        const split = current?.mode === "split" && root.screen !== "";
         // Under split, the launcher's screen's pick is the one marked.
         const shown = split ? root.stem((current.screens ?? {})[root.screen] ?? "") : current?.id;
-        // The closest `fitting`, by id; nothing to rank against without a
-        // theme applied.
-        const fits = Theme.data === null ? [] : Themes.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => ({
-                    "id": w.id,
-                    "score": root.fit(w.colors)
-                })).sort((a, b) => a.score - b.score).slice(0, root.fitting).map(f => f.id);
+        // The closest `fitting` are badged.
+        const fits = Theme.data === null ? [] : root.ranked.filter(w => (w.colors ?? []).length > 0).slice(0, root.fitting).map(w => w.id);
         const rows = [];
-        if (current !== null && root.needle === "")
-            for (const m of root.modes)
-                rows.push({
-                    "icon": Icons.wallpaper,
-                    "title": m.title,
-                    "subtitle": m.subtitle,
-                    "current": mode === m.mode,
-                    "keep": true,
-                    "run": () => m.mode === "duplicate" ? Themes.unset("wallpaper_mode") : Themes.set("wallpaper_mode", m.mode)
-                });
         if (current !== null && current.override && root.needle === "")
             rows.push({
                 "icon": Icons.undo,
@@ -294,13 +270,8 @@ Item {
                 "run": () => Themes.use(Theme.data.theme)
             });
         // Searched by id, by the source's tags and by the colour names the
-        // CLI worked out: `>wallpaper orange sunset`. Unfiltered, the
-        // closest fits lead, the closest first.
-        const order = root.needle === "" ? Themes.wallpapers.slice().sort((a, b) => {
-            const fa = fits.indexOf(a.id), fb = fits.indexOf(b.id);
-            return (fa < 0 ? fits.length : fa) - (fb < 0 ? fits.length : fb);
-        }) : Themes.wallpapers;
-        for (const w of order) {
+        // CLI worked out: `>wallpaper orange sunset`, still closest first.
+        for (const w of root.ranked) {
             if (root.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" ")))
                 rows.push({
                     "image": w.thumb || w.path,

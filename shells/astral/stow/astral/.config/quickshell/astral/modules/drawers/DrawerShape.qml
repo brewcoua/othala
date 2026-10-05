@@ -9,7 +9,8 @@
 //
 // A drawer with `flushStart` sits in a corner of the frame: its start lies
 // along the perpendicular edge, so that end flares into that edge instead,
-// and the first arc collapses to nothing.
+// and the first arc collapses to nothing. `flushEnd` does the same at the
+// other end, with the last arc.
 
 import QtQuick
 import QtQuick.Shapes
@@ -26,6 +27,7 @@ ShapePath {
     readonly property real r: Math.max(0, Math.min(Theme.rounding.large, root.depth / 2, root.length / 2))
     readonly property bool mirrored: root.edge === "bottom" || root.edge === "left"
     readonly property bool flush: root.drawer.flushStart
+    readonly property bool flushEnd: root.drawer.flushEnd
 
     function pt(u: real, v: real): point {
         const d = root.drawer;
@@ -74,19 +76,19 @@ ShapePath {
         y: root.pt(root.length - root.r, root.depth).y
     }
     PathArc {
-        x: root.pt(root.length, root.depth - root.r).x
-        y: root.pt(root.length, root.depth - root.r).y
+        x: root.pt(root.length, root.depth + (root.flushEnd ? root.r : -root.r)).x
+        y: root.pt(root.length, root.depth + (root.flushEnd ? root.r : -root.r)).y
         radiusX: root.r
         radiusY: root.r
-        direction: root.turn(false)
+        direction: root.turn(root.flushEnd)
     }
     PathLine {
-        x: root.pt(root.length, root.r).x
-        y: root.pt(root.length, root.r).y
+        x: root.pt(root.length, root.flushEnd ? 0 : root.r).x
+        y: root.pt(root.length, root.flushEnd ? 0 : root.r).y
     }
     PathArc {
-        x: root.pt(root.length + root.r, 0).x
-        y: root.pt(root.length + root.r, 0).y
+        x: root.pt(root.length + (root.flushEnd ? 0 : root.r), 0).x
+        y: root.pt(root.length + (root.flushEnd ? 0 : root.r), 0).y
         radiusX: root.r
         radiusY: root.r
         direction: root.turn(true)
