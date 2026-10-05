@@ -361,7 +361,7 @@ mod tests {
         s.from_checkout("packages/hardware.json");
         let sets = read_hardware(&s.sys).unwrap();
         let hw = Hardware { cpu: Some(crate::hardware::Vendor::Amd), gpus: vec![crate::hardware::Vendor::Amd] };
-        assert_eq!(hardware_packages(&sets, &hw), ["amd-ucode", "mesa", "vulkan-radeon"]);
+        assert_eq!(hardware_packages(&sets, &hw), ["amd-ucode", "mesa", "rocm-smi-lib", "vulkan-radeon"]);
         assert!(hardware_packages(&sets, &Hardware::default()).is_empty());
     }
 
