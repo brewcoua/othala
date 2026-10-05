@@ -37,7 +37,7 @@ othala theme unset shape.radius
 othala theme unset --all
 ```
 
-Keys are dotted: `scheme`, `match_wallpaper`, `shape.*`, `layout.*`, `colors.*`. A value is read
+Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.*`, `shape.*`, `layout.*`, `colors.*`. A value is read
 as JSON where it parses and as a string otherwise, so `4` is a number, `true` is a boolean and
 `#ff0066` is a string. They are written into `~/.config/othala/local.toml`, which othala never
 commits — the switcher's Tweaks pane writes the same keys.
@@ -120,7 +120,7 @@ it. The names follow Material 3 so matugen output maps in without translation.
 A scheme missing a role fails the checks rather than falling back silently: a silent fallback
 produces an unreadable widget somewhere nobody looks.
 
-## Wallpaper mode
+## Colours from the wallpaper
 
 `"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the theme's
 wallpaper and overlays the result onto the scheme the theme already names. It is an overlay, not
@@ -327,6 +327,24 @@ othala wallpaper rm wallhaven-d8vg3g                  # from the manifest and th
 othala wallpaper tag                                  # wallhaven's tags for every wallhaven entry
 othala wallpaper list orange dark                     # search by id, tag and colour name
 ```
+
+### Several monitors
+
+`wallpaper_mode` decides what each monitor shows:
+
+```sh
+othala theme set wallpaper_mode split                  # a picture per monitor, each starting on the current one
+othala theme wallpaper ~/pic.png --screen DP-2         # change one monitor; names from hyprctl monitors
+othala theme set wallpaper_mode stretch                # one picture across them all
+othala theme set stretch.fit contain stretch.bezel 10  # whole picture; skip 10 px behind the frames
+othala theme set stretch.physical true                 # size monitors by their panels; bezel is now mm
+othala theme unset wallpaper_mode                      # back to the same picture everywhere
+```
+
+Check the result with `hyprctl hyprpaper listactive`, which lists each monitor's file. Under
+`split`, colours matched to the wallpaper come from the primary monitor, the one at `0,0`. After
+moving monitors, run `othala display save`: it records the layout and cuts the stretched pieces
+again. SPECS.md §5.1 has the details.
 
 `add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
 wallpaper a theme names, and the one on screen. `themes` is the reverse index — the themes naming

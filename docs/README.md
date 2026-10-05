@@ -23,7 +23,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 
 | Document | Covers |
 |---|---|
-| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a theme, scheme or emitter, wallpaper mode |
+| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a theme, scheme or emitter, colours from the wallpaper, several monitors |
 | [11-switcher.md](11-switcher.md) | Using the switcher, and how one click reaches every application |
 | [12-shell-backends.md](12-shell-backends.md) | Backend anatomy, switching, writing a new one |
 

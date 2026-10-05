@@ -499,7 +499,8 @@ rather than the theme's input.
 {
   "theme": "nocturne", "name": "Nocturne",
   "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
-  "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
+  "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false,
+                 "mode": "duplicate", "screens": {} },
   "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },   // every role, resolved to hex
   "shape": { … }, "layout": { … }, "fonts": { … },
   "applied_at": "2026-09-23T13:11:35Z"
@@ -507,7 +508,9 @@ rather than the theme's input.
 ```
 
 `wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
-from the theme, so `othala theme reapply` keeps it instead of snapping back.
+from the theme, so `othala theme reapply` keeps it instead of snapping back. `wallpaper.mode` and
+`wallpaper.screens` say what each monitor shows (§5.1); `path` stays the one picture colours are
+matched to.
 
 Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
 exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
@@ -659,7 +662,9 @@ filters what a command offers:
   is typed, come first. For a theme that matches its wallpaper the scheme is
   redone on apply, so there the badge means close to the colours now on screen.
   Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts
-  its own wallpaper back.
+  its own wallpaper back. Three rows before the wallpapers choose the mode (§5.1): same on every
+  screen, one per screen, across the screens. Under one per screen a pick changes the screen the
+  launcher is on (`--screen`), and the check marks that screen's picture.
 - **`>scheme`**: a swatch list. A theme names its own scheme in the repository, so choosing one
   here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until
   it is dropped again. A first row says so and drops it, because a setting that silently
@@ -667,8 +672,9 @@ filters what a command offers:
   Under a theme that matches its wallpaper, matugen redoes every colour but the terminal's on
   apply, so the schemes get no preview; a row says so, and Enter on it sets `match_wallpaper`
   to false, after which they preview and apply in full.
-- **`>tweak`**: radius, gap, border width, blur, opacity, density, font size, and the
-  "match colours to wallpaper" toggle, a row per value. Each writes an `[overrides…]` key in
+- **`>tweak`**: radius, gap, border width, blur, opacity, density, font size, the
+  "match colours to wallpaper" toggle, the wallpaper mode and the stretch options (§5.1), a row
+  per value. Each writes an `[overrides…]` key in
   `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset.
 - **`>index`** rebuilds the catalogue (§4.6). The launcher also carries `>calc` (qalc, Enter
   copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and
@@ -697,7 +703,9 @@ asked: setting a wallpaper there takes the keyboard from the launcher, and decod
 per keypress. The shell draws the previewed picture on the bottom layer instead, above
 hyprpaper's and under every window, and fades it out once the preview is dropped or the apply
 has caught up. A `>wallpaper` preview keeps the applied colours; for a theme that matches its
-wallpaper, the new ones are matugen's to work out on apply.
+wallpaper, the new ones are matugen's to work out on apply. Under one per screen only the
+launcher's screen previews the pick. Under across the screens the picture is drawn over the
+screens' bounding box, without the bezels or panel sizes the applied pieces account for.
 
 Enter or a click commits, and the launcher stays open for the next try. The preview outlives
 the apply: an apply takes a moment, and falling back to the old theme for the length of it is
@@ -822,6 +830,41 @@ A wallpaper the manifest describes but the machine does not have is a warning, n
 The theme still resolves and its colours still apply; only the image is missing. What the
 switcher offers, though, is narrower: it lists the wallpapers actually on this machine, because
 it must never show something it cannot apply instantly (§4.5).
+
+**Several monitors.** `wallpaper_mode` in `[overrides]` says how the wallpaper covers them:
+
+| Mode | What each monitor shows | `wallpaper.screens` |
+|---|---|---|
+| `duplicate` (default) | the wallpaper | empty |
+| `split` | its own pick; every monitor without one starts on the wallpaper | monitor name → picture |
+| `stretch` | its piece of the wallpaper, cut to its resolution | monitor name → piece |
+
+Monitors are read from `hyprctl monitors all -j`. The primary is the one at `0,0`, else the first
+listed. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
+and without `--screen` every monitor gets the picture. The primary's pick is `wallpaper.path`,
+so a theme that matches its wallpaper takes its colours from the primary. A monitor unplugged
+keeps its pick for when it returns. `othala theme use` starts every monitor on the theme's own
+wallpaper again.
+
+Under `stretch` the CLI places the monitors by the edges they share in Hyprland's layout, fits
+the wallpaper over their bounding box, and writes one PNG per monitor to
+`~/.cache/othala/stretch/`, keyed by the picture, the layout and the options. Pieces already
+cut are reused, and pieces no longer used are removed. hyprpaper shows them with `fit_mode =
+cover`, which at the monitor's own resolution changes nothing. `[overrides.stretch]` adjusts it:
+
+| Key | Values | Effect |
+|---|---|---|
+| `fit` | `cover` (default), `contain` | Fill every monitor and crop, or show the whole picture with the scheme's `base` colour around it. |
+| `anchor` | `top`, `center` (default), `bottom` | Which part of a picture taller than the monitors stays in view, or where a contained one sits. |
+| `bezel` | a number, default `0` | What the frames between two adjacent monitors hide, so a line crossing them stays straight: millimetres under `physical`, layout pixels otherwise. |
+| `physical` | `true`, `false` (default) | Size each monitor by its panel (`physicalWidth`, `physicalHeight`) instead of its layout pixels, for monitors of different density. A monitor that reports no size gets the others' average. |
+
+The pieces follow the layout `othala display save` records: under `split` or `stretch` it
+reapplies the theme. A layout changed without a save keeps the old pieces until the next apply.
+
+The reload hook sets every enabled monitor by name, not only the `,<path>` wildcard: hyprpaper
+prefers a monitor's own setting to the wildcard for as long as it runs, so a monitor left over
+from `split` would otherwise outlast a return to `duplicate`.
 
 ### 5.2 Fonts
 
@@ -1015,9 +1058,9 @@ never lives in it (§2).
 | `othala theme list [--json]` | Themes available locally, marking the active one. |
 | `othala theme use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
 | `othala theme show [--json]` | Print the resolved state. |
-| `othala theme wallpaper <path>` | Set wallpaper without changing theme; re-derives colours when the theme matches them to its wallpaper. Survives `reapply`. |
+| `othala theme wallpaper <path> [--screen <monitor>]` | Set wallpaper without changing theme; re-derives colours when the theme matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split` (§5.1). |
 | `othala theme reapply` | Re-run emitters against the current state. Use after editing a scheme. |
-| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
+| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the switcher's catalogue (§4.6). |
 | `othala theme check` | Themes, schemes and the wallpaper manifest agree (§12.2). |
@@ -1027,7 +1070,7 @@ never lives in it (§2).
 | `othala shell list\|use <name>\|show\|restart\|stop` | §6. |
 | `othala system` | Copy `system/` into `/` with sudo, backing up anything that differs, and enable the system units of §2.4: `greetd.service`, `grub-btrfsd.service`, `snapper-timeline.timer`, `snapper-cleanup.timer`, `NetworkManager.service`, `bluetooth.service`, `power-profiles-daemon.service`, `systemd-timesyncd.service`. Copied, never linked. §2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. §2.4, §9. |
-| `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. §8, §9. |
+| `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `save` reapplies the theme under a `split` or `stretch` wallpaper (§5.1). §8, §9. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Everything after `snapshot` is the command, passed through untouched, so othala's own options must come first. Aliased to `snp`. §2.5. |
 | `othala update` | `self update` → `repo pull` → system upgrade → `sync pkg` → `hardware` → `link` → `theme reapply` → `system` → `doctor`. The maintenance loop of `docs/90-maintenance.md` as one command. §2.5. |
@@ -1351,7 +1394,7 @@ link and says so.
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
 | `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
 | `docs/02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package. |
-| `docs/10-themes.md` | Theme schema, role vocabulary, adding a theme, scheme or emitter, wallpaper mode. |
+| `docs/10-themes.md` | Theme schema, role vocabulary, adding a theme, scheme or emitter, colours from the wallpaper, several monitors. |
 | `docs/11-switcher.md` | Using the switcher, and how one click reaches every application. |
 | `docs/12-shell-backends.md` | Backend anatomy, switching, writing a new one. |
 | `docs/20-hyprland.md` | Keybind map, monitor configuration, window rules. |
