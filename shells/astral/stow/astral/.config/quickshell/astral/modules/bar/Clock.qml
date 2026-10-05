@@ -1,4 +1,5 @@
-// The time, under a calendar icon: it opens the dashboard.
+// The time, under a calendar icon. Hovering shows the date and the month
+// beside the bar (Popouts.qml); a click opens the dashboard.
 //
 // SystemClock ticks on the minute rather than on a Timer, so the bar is not
 // woken once a second to redraw a string that has not changed.
@@ -12,6 +13,8 @@ BarPill {
     id: root
 
     readonly property date now: clock.date
+
+    popout: "clock"
 
     onClicked: Ui.toggle("dashboard")
 

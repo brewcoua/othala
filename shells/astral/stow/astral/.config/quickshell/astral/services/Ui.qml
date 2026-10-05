@@ -21,6 +21,8 @@ Singleton {
     readonly property bool anyOpen: root.launcher || root.centre || root.session || root.dashboard || root.utilities
 
     function closeAll(): void {
+        if (root.session)
+            root.closePopout();
         root.launcher = false;
         root.centre = false;
         root.session = false;
@@ -60,7 +62,10 @@ Singleton {
     // Whether the pointer is on the bar item.
     property bool popoutHeld: false
 
+    // `session` pins the power popout (PowerModule.qml); another popout
+    // takes its place and unpins it.
     function hoverPopout(name: string, item: Item, data: var): void {
+        root.session = root.session && name === "power";
         root.popout = name;
         root.popoutItem = item;
         root.popoutData = data;
@@ -73,6 +78,7 @@ Singleton {
     }
 
     function closePopout(): void {
+        root.session = false;
         root.popout = "";
         root.popoutItem = null;
         root.popoutData = null;

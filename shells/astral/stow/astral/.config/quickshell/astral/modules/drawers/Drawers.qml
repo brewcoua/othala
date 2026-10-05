@@ -21,7 +21,6 @@ import qs.modules.dashboard
 import qs.modules.launcher
 import qs.modules.notifications
 import qs.modules.osd
-import qs.modules.session
 import qs.modules.utilities
 
 Variants {
@@ -104,9 +103,10 @@ Variants {
             readonly property bool sessionOpen: Ui.session && win.focused
             readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen || win.launcherOpen || win.sessionOpen
             // The bar's popout, on the monitor of the bar item it hangs from.
-            // It closes a moment after the pointer has left both.
+            // It closes a moment after the pointer has left both, unless the
+            // session key pinned it.
             readonly property bool popoutOpen: Ui.popout !== "" && Ui.popoutItem?.QsWindow.window === win
-            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered
+            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered || Ui.session
 
             onPopoutInsideChanged: {
                 if (win.popoutInside)
@@ -128,18 +128,12 @@ Variants {
                 popout.centre = item.mapToItem(null, 0, item.height / 2).y;
             }
             // Toasts make way for any panel on the right edge.
-            readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities && !Ui.session
-            // The sliders are not one of Ui's panels: they show while hovered
-            // and for a moment after a volume or brightness change, beside
-            // whatever else is open, and never take the keyboard. The session
-            // menu hangs in the same place, so it wins.
-            readonly property bool osdHovered: osdZone.containsMouse || osd.hovered
-            readonly property bool osdOpen: (win.osdHovered || osdGrace.running || (osdPulse.running && win.focused)) && !win.sessionOpen
-
-            onOsdHoveredChanged: {
-                if (!win.osdHovered)
-                    osdGrace.restart();
-            }
+            readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities
+            // The sliders are not one of Ui's panels: they show for a moment
+            // after a volume or brightness change, beside whatever else is
+            // open, stay while the pointer is on them, and never take the
+            // keyboard.
+            readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
             readonly property rect inner: Qt.rect(Theme.edge("left"), Theme.edge("top"), win.width - Theme.edge("left") - Theme.edge("right"), win.height - Theme.edge("top") - Theme.edge("bottom"))
 
@@ -184,11 +178,6 @@ Variants {
 
                 Region {
                     item: launcher
-                    intersection: Intersection.Subtract
-                }
-
-                Region {
-                    item: session
                     intersection: Intersection.Subtract
                 }
 
@@ -248,9 +237,10 @@ Variants {
                 }
             }
 
+            // The session key's popout takes the keyboard (Popouts.qml).
             onSessionOpenChanged: {
                 if (win.sessionOpen)
-                    sessionPanel.forceActiveFocus();
+                    popoutPanel.forceActiveFocus();
             }
 
             // A click anywhere outside this window closes what it has open.
@@ -309,10 +299,6 @@ Variants {
                     }
 
                     DrawerShape {
-                        drawer: session
-                    }
-
-                    DrawerShape {
                         drawer: toasts
                     }
 
@@ -328,10 +314,9 @@ Variants {
 
             // Pushing the pointer to an edge opens the panel that hangs there:
             // the middle of the top edge the dashboard; the top of the right
-            // edge the notification centre, its middle the sliders and its
-            // foot the control centre; the bottom edge the launcher. The session menu opens only from the
-            // power button or its key. Declared before the bar, so the bar's
-            // modules, drawn above, keep their clicks.
+            // edge the notification centre and its foot the control centre.
+            // Declared before the bar, so the bar's modules, drawn above, keep
+            // their clicks.
             HoverZone {
                 x: win.inner.x + win.inner.width / 3
                 y: 0
@@ -348,24 +333,6 @@ Variants {
                 height: win.inner.height / 3
                 panel: "centre"
                 drawer: centre
-            }
-
-            MouseArea {
-                id: osdZone
-
-                x: win.inner.x + win.inner.width
-                y: win.inner.y + win.inner.height / 3
-                width: win.width - x
-                height: win.inner.height / 3
-                hoverEnabled: true
-            }
-
-            // The grace covers the gap between zone and panel while the
-            // panel is still sliding out under the pointer.
-            Timer {
-                id: osdGrace
-
-                interval: 200
             }
 
             // Only the monitor showing the popout may close it: on every other
@@ -419,15 +386,6 @@ Variants {
                 drawer: utilities
             }
 
-            HoverZone {
-                x: win.inner.x + win.inner.width / 3
-                y: win.inner.y + win.inner.height
-                width: win.inner.width / 3
-                height: win.height - y
-                panel: "launcher"
-                drawer: launcher
-            }
-
             Bar {
                 width: Theme.barSize
                 height: win.height
@@ -458,6 +416,7 @@ Variants {
                 id: utilities
 
                 edge: "right"
+                flushEnd: true
                 open: win.utilitiesOpen
                 contentWidth: utilitiesPanel.implicitWidth
                 contentHeight: utilitiesPanel.implicitHeight
@@ -465,7 +424,7 @@ Variants {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.edge("right")
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.edge("bottom") + Theme.rounding.large
+                anchors.bottomMargin: Theme.edge("bottom")
 
                 Utilities {
                     id: utilitiesPanel
@@ -520,27 +479,6 @@ Variants {
             }
 
             Drawer {
-                id: session
-
-                edge: "right"
-                open: win.sessionOpen
-                contentWidth: sessionPanel.implicitWidth
-                contentHeight: sessionPanel.implicitHeight
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right")
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: (Theme.edge("top") - Theme.edge("bottom")) / 2
-
-                SessionMenu {
-                    id: sessionPanel
-
-                    anchors.fill: parent
-                    shown: win.sessionOpen
-                }
-            }
-
-            Drawer {
                 id: osd
 
                 edge: "right"
@@ -558,22 +496,29 @@ Variants {
                 }
             }
 
-            // Level with the bar item it belongs to, kept inside the frame.
-            // Placed by the content's final height, not the animated one, so
-            // position and size move together instead of y chasing a target.
+            // Level with the bar item it belongs to, kept inside the frame;
+            // within a radius of the top or bottom it sits in that corner
+            // instead, flaring into the frame there. Placed by the content's
+            // final height, not the animated one, so position and size move
+            // together instead of y chasing a target.
             Drawer {
                 id: popout
 
                 property real centre: 0
+                readonly property real first: win.inner.y
+                readonly property real last: win.inner.y + win.inner.height - popoutPanel.implicitHeight
+                readonly property real wanted: popout.centre - popoutPanel.implicitHeight / 2
 
                 edge: "left"
+                flushStart: popout.wanted < popout.first + Theme.rounding.large
+                flushEnd: !popout.flushStart && popout.wanted > popout.last - Theme.rounding.large
                 open: win.popoutOpen
                 contentWidth: popoutPanel.implicitWidth
                 contentHeight: popoutPanel.implicitHeight
 
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.edge("left")
-                y: Math.max(win.inner.y + Theme.rounding.large, Math.min(popout.centre - popoutPanel.implicitHeight / 2, win.inner.y + win.inner.height - Theme.rounding.large - popoutPanel.implicitHeight))
+                y: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
                 Behavior on y {
                     enabled: popout.visible
