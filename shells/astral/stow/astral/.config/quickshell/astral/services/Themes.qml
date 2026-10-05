@@ -49,11 +49,14 @@ Singleton {
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
     readonly property bool tweaked: Object.keys(root.overrides).length > 0
 
-    // One command at a time. A click that lands mid-apply replaces whatever
+    // One request at a time. A click that lands mid-apply replaces whatever
     // was queued instead of interrupting the run: an apply is half a dozen
     // emitters and a reload hook each, and killing it halfway leaves the
-    // fragments disagreeing with theme.json.
+    // fragments disagreeing with theme.json. A request is a list of
+    // commands; `rest` is what remains of the running one, dropped when a
+    // command fails.
     property var queued: null
+    property var rest: []
     readonly property bool busy: proc.running || root.queued !== null
 
     // The last failure, cleared by the next success, shown by the switcher.
@@ -107,6 +110,17 @@ Singleton {
         root.request(["theme", "unset", key]);
     }
 
+    // `>tweak`'s draft: the unsets first, then every set in one run.
+    function apply(sets: var, unsets: var): void {
+        const steps = [];
+        if (unsets.length > 0)
+            steps.push(["theme", "unset"].concat(unsets));
+        if (sets.length > 0)
+            steps.push(["theme", "set"].concat(sets));
+        if (steps.length > 0)
+            root.run(steps);
+    }
+
     function resetTweaks(): void {
         root.request(["theme", "unset", "--all"]);
     }
@@ -116,12 +130,21 @@ Singleton {
     }
 
     function request(args: var): void {
+        root.run([args]);
+    }
+
+    function run(steps: var): void {
         if (proc.running) {
-            root.queued = args;
+            root.queued = steps;
             return;
         }
         root.queued = null;
-        proc.exec([root.bin].concat(args));
+        root.start(steps);
+    }
+
+    function start(steps: var): void {
+        root.rest = steps.slice(1);
+        proc.exec([root.bin].concat(steps[0]));
     }
 
     // The CLI logs to stderr with info:/warn:/error: prefixes; the last
@@ -152,10 +175,14 @@ Singleton {
                 console.warn("astral: " + proc.command.join(" ") + ": " + root.error);
             }
 
+            if (code === 0 && root.rest.length > 0) {
+                root.start(root.rest);
+                return;
+            }
             const next = root.queued;
             root.queued = null;
             if (next !== null)
-                proc.exec([root.bin].concat(next));
+                root.start(next);
         }
     }
 
