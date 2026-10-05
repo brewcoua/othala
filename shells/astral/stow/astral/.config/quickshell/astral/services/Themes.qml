@@ -36,10 +36,12 @@ Singleton {
     // Entries are resolved themes, in the same shape as theme.json minus
     // applied_at, so any one of them can be handed straight to Theme.preview.
     readonly property var themes: root.ready ? (root.data.themes || []) : []
+    // Saved looks, resolved the same way, each with its name as `preset`.
+    readonly property var presets: root.ready ? (root.data.presets || []) : []
     readonly property var schemes: root.ready ? (root.data.schemes || []) : []
     readonly property var wallpapers: root.ready ? (root.data.wallpapers || []) : []
 
-    // Themes the CLI could not resolve, each with the reason. Shown rather
+    // Themes and presets the CLI could not resolve, each with the reason. Shown rather
     // than hidden: a theme that quietly vanished from the switcher tells
     // nobody that its wallpaper is missing.
     readonly property var broken: root.ready ? (root.data.broken || []) : []
@@ -47,7 +49,6 @@ Singleton {
     // The [overrides] sections of local.toml, which is what `>tweak`
     // edits and the only part of that file othala writes.
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
-    readonly property bool tweaked: Object.keys(root.overrides).length > 0
 
     // One request at a time. A click that lands mid-apply replaces whatever
     // was queued instead of interrupting the run: an apply is half a dozen
@@ -121,8 +122,16 @@ Singleton {
             root.run(steps);
     }
 
-    function resetTweaks(): void {
-        root.request(["theme", "unset", "--all"]);
+    function usePreset(name: string): void {
+        root.request(["preset", "use", name]);
+    }
+
+    function savePreset(name: string): void {
+        root.request(["preset", "save", name]);
+    }
+
+    function removePreset(name: string): void {
+        root.request(["preset", "rm", name]);
     }
 
     function refresh(): void {

@@ -11,7 +11,7 @@
 //   keep (the launcher stays open after run), preview (a resolved theme for
 //   Theme.preview while the row is selected), palette (a wallpaper's main
 //   colours, as `#rrggbb`), fits (a wallpaper among the closest to the
-//   scheme, badged).
+//   scheme, badged), remove (Delete).
 //
 // `>tweak` has no rows: the launcher shows TweakPanel.qml instead.
 //
@@ -54,6 +54,12 @@ Item {
             "name": "tweak",
             "icon": Icons.tune,
             "subtitle": "Override radius, gaps, fonts and the rest",
+            "arg": true
+        },
+        {
+            "name": "preset",
+            "icon": Icons.preset,
+            "subtitle": "Save the look under a name, switch back to it, Delete removes",
             "arg": true
         },
         {
@@ -107,7 +113,7 @@ Item {
     readonly property string typed: (root.space < 0 ? root.body : root.body.slice(0, root.space)).toLowerCase()
     readonly property string name: root.typed === "tweaks" ? "tweak" : root.typed
     readonly property string needle: root.space < 0 ? "" : root.body.slice(root.space + 1).trim().toLowerCase()
-    readonly property bool listing: root.space < 0 || !["theme", "wallpaper", "scheme", "tweak", "calc"].includes(root.name)
+    readonly property bool listing: root.space < 0 || !["theme", "wallpaper", "scheme", "tweak", "preset", "calc"].includes(root.name)
 
     readonly property var results: {
         if (root.listing)
@@ -121,6 +127,8 @@ Item {
             return root.schemeRows();
         case "tweak":
             return [];
+        case "preset":
+            return root.presetRows();
         default:
             return root.calcRows();
         }
@@ -164,13 +172,55 @@ Item {
         // Listed, not dropped: a theme that quietly vanished tells nobody
         // its wallpaper is missing. The reason the CLI gave is the fix.
         for (const b of Themes.broken) {
-            if (root.matches(b.theme))
+            if (b.theme && root.matches(b.theme))
                 rows.push({
                     "icon": Icons.warning,
                     "title": b.theme,
                     "subtitle": b.error,
                     "keep": true,
                     "run": () => {}
+                });
+        }
+        return rows;
+    }
+
+    // Saved looks (`othala preset`), previewed like themes. A valid name
+    // typed saves the look as it is now under that name.
+    function presetRows(): var {
+        const rows = [];
+        if (/^[a-z0-9][a-z0-9_-]*$/.test(root.needle) && root.needle.length <= 64) {
+            const name = root.needle;
+            const taken = Themes.presets.some(p => p.preset === name);
+            rows.push({
+                "icon": Icons.save,
+                "title": (taken ? "Replace " : "Save the current look as ") + name,
+                "subtitle": "Theme, tweaks and wallpapers, as they are now",
+                "keep": true,
+                "run": () => Themes.savePreset(name)
+            });
+        }
+        for (const p of Themes.presets) {
+            if (root.matches(p.preset + " " + p.name + " " + p.scheme))
+                rows.push({
+                    "image": p.wallpaper ? (p.wallpaper.thumb || p.wallpaper.path || "") : "",
+                    "title": p.preset,
+                    "subtitle": p.name + " · " + p.scheme,
+                    "colors": p.colors,
+                    "keep": true,
+                    "preview": p,
+                    "run": () => Themes.usePreset(p.preset),
+                    "remove": () => Themes.removePreset(p.preset)
+                });
+        }
+        for (const b of Themes.broken) {
+            if (b.preset && root.matches(b.preset))
+                rows.push({
+                    "icon": Icons.warning,
+                    "title": b.preset,
+                    "subtitle": b.error,
+                    "keep": true,
+                    "run": () => {},
+                    "remove": () => Themes.removePreset(b.preset)
                 });
         }
         return rows;
