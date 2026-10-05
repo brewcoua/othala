@@ -20,6 +20,7 @@ pub mod migrate;
 pub mod model;
 pub mod overrides;
 pub mod palette;
+pub mod preset;
 pub mod resolve;
 pub mod scheme;
 pub mod screens;

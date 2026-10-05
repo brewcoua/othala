@@ -62,7 +62,12 @@ fn wallpaper(ctx: &Ctx, path: PathBuf, screen: Option<String>) -> Result<ExitCod
     apply(ctx, default(ctx)?, Wallpaper::Force { path, screen }, None)
 }
 
-fn apply(ctx: &Ctx, name: ThemeName, wallpaper: Wallpaper, overrides: Option<Map<String, Value>>) -> Result<ExitCode> {
+pub fn apply(
+    ctx: &Ctx,
+    name: ThemeName,
+    wallpaper: Wallpaper,
+    overrides: Option<Map<String, Value>>,
+) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
     let req = Request { theme: name, wallpaper, overrides };
     let plan = apply::plan(&ctx.sys, &req)?;

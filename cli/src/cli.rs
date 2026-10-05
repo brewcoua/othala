@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, PackageName, SetName, ThemeName, WallpaperId};
+use crate::names::{BackendName, EmitterName, PackageName, PresetName, SetName, ThemeName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -145,6 +145,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: Option<ThemeCmd>,
     },
+    /// Presets: the look of this machine saved under a name (default: list).
+    Preset {
+        #[command(subcommand)]
+        cmd: Option<PresetCmd>,
+    },
     /// Render one emitter against the active theme.
     Emit {
         app: EmitterName,
@@ -225,6 +230,21 @@ pub enum ThemeCmd {
     Index,
     /// Check that themes, schemes and the wallpaper manifest agree.
     Check,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PresetCmd {
+    /// Every preset.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Save the theme, the overrides and the wallpapers as they are now.
+    Save { name: PresetName },
+    /// Apply a preset.
+    Use { name: PresetName },
+    /// Delete a preset.
+    Rm { name: PresetName },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]

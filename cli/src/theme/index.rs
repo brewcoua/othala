@@ -1,6 +1,7 @@
 //! The switcher catalogue, `~/.local/state/othala/themes.json` (SPECS.md
-//! §4.6): every theme resolved as though it had been applied, every scheme's
-//! colours, every wallpaper on this machine, and the overrides in force.
+//! §4.6): every theme and every preset resolved as though it had been
+//! applied, every scheme's colours, every wallpaper on this machine, and the
+//! overrides in force.
 //!
 //! It exists because the shell may not run the theme engine. Resolving a theme
 //! means reading the repository and possibly running matugen, which is the
@@ -13,9 +14,10 @@ use std::collections::BTreeMap;
 use anyhow::Result;
 use serde_json::{Value, json};
 
+use super::model::State;
 use super::resolve::{now_utc, resolve};
 use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
-use super::{palette, thumbs, wallpaper_file};
+use super::{palette, preset, thumbs, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::ops::fs::WriteFile;
 
@@ -67,24 +69,36 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
         match resolve(sys, &name, None, overrides) {
             Ok(r) => {
                 cache.extend(r.cache);
-                let thumb = r.state.wallpaper.path.as_deref().and_then(|p| {
-                    let loc = sys.fs.locate(std::path::Path::new(p))?;
-                    let id = r.state.wallpaper.id.as_deref()?;
-                    thumbs.get(sys, id, &loc)
-                });
-                let mut v = serde_json::to_value(&r.state)?;
-                if let Value::Object(m) = &mut v {
-                    m.shift_remove("applied_at");
-                    if let Some(Value::Object(w)) = m.get_mut("wallpaper") {
-                        w.insert("thumb".into(), thumb.map_or(Value::Null, Value::String));
-                    }
-                }
-                themes.push(v);
+                themes.push(entry(sys, &mut thumbs, &r.state)?);
             }
             Err(e) => {
                 let err = e.to_string();
                 tracing::warn!("theme {name} is not usable: {err}");
                 broken.push(json!({ "theme": name, "error": err }));
+            }
+        }
+    }
+
+    // Each preset as it would apply, so hovering one previews it too.
+    let mut presets = Vec::new();
+    for name in preset::names(sys)? {
+        let resolved = preset::read(sys, &name).and_then(|mut p| {
+            p.prune();
+            resolve(sys, &p.theme, p.wallpaper.as_deref(), &Value::Object(p.overrides))
+        });
+        match resolved {
+            Ok(r) => {
+                cache.extend(r.cache);
+                let mut v = entry(sys, &mut thumbs, &r.state)?;
+                if let Value::Object(m) = &mut v {
+                    m.insert("preset".into(), json!(name));
+                }
+                presets.push(v);
+            }
+            Err(e) => {
+                let err = format!("{e:#}");
+                tracing::warn!("preset {name} is not usable: {err}");
+                broken.push(json!({ "preset": name, "error": err }));
             }
         }
     }
@@ -126,6 +140,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let doc = json!({
         "generated_at": now_utc(),
         "themes": themes,
+        "presets": presets,
         "schemes": schemes,
         "wallpapers": wallpapers,
         "broken": broken,
@@ -140,6 +155,24 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     Ok(Index { file: WriteFile::new(index_loc(), text, 0o644), cache })
 }
 
+/// A resolved state as the catalogue lists it: without its stamp, and with
+/// its wallpaper's thumbnail.
+fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
+    let thumb = state.wallpaper.path.as_deref().and_then(|p| {
+        let loc = sys.fs.locate(std::path::Path::new(p))?;
+        let id = state.wallpaper.id.as_deref()?;
+        thumbs.get(sys, id, &loc)
+    });
+    let mut v = serde_json::to_value(state)?;
+    if let Value::Object(m) = &mut v {
+        m.shift_remove("applied_at");
+        if let Some(Value::Object(w)) = m.get_mut("wallpaper") {
+            w.insert("thumb".into(), thumb.map_or(Value::Null, Value::String));
+        }
+    }
+    Ok(v)
+}
+
 /// The catalogue is derived data, rebuilt when anything it derives from is
 /// newer. A stale one offers themes that no longer exist, which the switcher
 /// can only find out by failing to apply one.
@@ -151,6 +184,7 @@ pub fn stale(sys: &Sys) -> Result<bool> {
         Loc::new(Root::Repo, "schemes")?,
         manifest_loc(),
         local_toml::loc(),
+        preset::dir(),
         Loc::new(Root::Data, "wallpapers")?,
     ];
     for src in sources {

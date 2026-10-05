@@ -124,7 +124,13 @@ fn first_header(doc: &mut DocumentMut) -> Option<&mut Table> {
 
 /// A new file: the header, then the sections, as the bash wrote them.
 fn fresh(new: &Map<String, Value>) -> String {
-    let mut s = HEADER.to_owned();
+    HEADER.to_owned() + &sections(new)
+}
+
+/// `[overrides]` and `[overrides.*]` as a new file writes them, after a
+/// blank line; nothing when there are none.
+pub fn sections(new: &Map<String, Value>) -> String {
+    let mut s = String::new();
     if new.is_empty() {
         return s;
     }

@@ -76,6 +76,7 @@ QtObject {
     readonly property string rotate: "rotate_right"
     readonly property string external: "open_in_new"
     readonly property string save: "save"
+    readonly property string preset: "bookmarks"
     readonly property string secure: "lock"
     readonly property string powerSaver: "eco"
     readonly property string balanced: "balance"

@@ -39,6 +39,9 @@ pub enum Wallpaper {
     /// This file (`theme wallpaper <path>`), on one monitor under `split`
     /// (`--screen`).
     Force { path: PathBuf, screen: Option<String> },
+    /// A preset's (`preset use`): its wallpaper, or the theme's own, and its
+    /// picks under split.
+    Preset { path: Option<PathBuf>, screens: BTreeMap<String, String> },
 }
 
 pub struct Request {
@@ -206,6 +209,7 @@ fn picks(
             (picks, forced)
         }
         Wallpaper::Force { path, .. } => (BTreeMap::new(), Some(path.clone())),
+        Wallpaper::Preset { path, screens } => (screens.clone(), path.clone()),
     })
 }
 

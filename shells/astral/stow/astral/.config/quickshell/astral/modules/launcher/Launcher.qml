@@ -33,9 +33,10 @@ FocusScope {
     // `>wallpaper` as a grid rather than a strip; each opening starts as a
     // strip.
     property bool grid: false
-    // Themes are told apart by their wallpapers, so their rows are tall
-    // enough to show them.
-    readonly property int rowHeight: root.mode === "theme" ? Theme.iconSize * 4 : Theme.iconSize * 2 + Theme.padding.small
+    // Themes and presets are told apart by their wallpapers, so their rows
+    // are tall enough to show them.
+    readonly property bool looks: root.mode === "theme" || root.mode === "preset"
+    readonly property int rowHeight: root.looks ? Theme.iconSize * 4 : Theme.iconSize * 2 + Theme.padding.small
 
     readonly property var results: root.command ? commands.results : Apps.search(query.text).map(entry => ({
                 "app": entry.icon,
@@ -52,7 +53,7 @@ FocusScope {
         return root.shown && row !== undefined && row.preview ? row.preview : null;
     }
 
-    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.mode === "theme" || root.tweaking ? 56 : 44))
+    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.looks || root.tweaking ? 56 : 44))
     implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : root.tweaking ? panel.height : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
 
     Behavior on implicitWidth {
@@ -578,6 +579,8 @@ FocusScope {
             Keys.onDeletePressed: event => {
                 if (root.tweaking)
                     panel.reset();
+                else if (root.results[root.selected]?.remove)
+                    root.results[root.selected].remove();
                 else
                     event.accepted = false;
             }

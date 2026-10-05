@@ -10,6 +10,7 @@ pub mod doctor;
 pub mod hardware;
 pub mod link;
 pub mod meta;
+pub mod preset;
 pub mod repo;
 pub mod selfupdate;
 pub mod shell;
@@ -50,6 +51,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Display { cmd } => display::run(ctx, cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Theme { cmd } => theme::run(ctx, cmd),
+        Command::Preset { cmd } => preset::run(ctx, cmd),
         Command::Wallpaper { cmd } => wallpaper::run(ctx, cmd),
         Command::Emit { app, stdout, stdin } => theme::emit(ctx, &app, stdout, stdin),
         Command::Diff { json } => diff::diff(ctx, json),

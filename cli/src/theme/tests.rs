@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use super::apply::{self, Request, Wallpaper};
 use super::model::{Mode, State};
+use super::{index, preset};
 use crate::emit;
 use crate::names::ThemeName;
 use crate::paths::Paths;
@@ -223,4 +224,57 @@ fn a_state_file_from_before_the_modes_still_reads() {
     w.remove("screens");
     let s: State = serde_json::from_value(v).unwrap();
     assert_eq!(s.wallpaper.mode, Mode::Duplicate);
+}
+
+#[test]
+fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let (one, two) = (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]));
+    set(&f, &one, None, Some(serde_json::json!({ "wallpaper_mode": "split", "shape": { "radius": 3 } })));
+    set(&f, &two, Some("B"), None);
+
+    let saved = preset::capture(&f.sys).unwrap();
+    assert_eq!(preset::Preset::parse(&saved.render()).unwrap(), saved, "{}", saved.render());
+    let name = crate::names::PresetName::try_from("mine").unwrap();
+    std::fs::create_dir_all(f.t.path().join("home/.config/othala/presets")).unwrap();
+    std::fs::write(f.sys.fs.abs(&preset::loc(&name)), saved.render()).unwrap();
+
+    // Away from it: another theme, no overrides.
+    let req = Request { theme: theme("nocturne"), wallpaper: Wallpaper::Own, overrides: Some(serde_json::Map::new()) };
+    run(&f, apply::plan(&f.sys, &req).unwrap().ops);
+
+    let p = preset::read(&f.sys, &name).unwrap();
+    let req = Request {
+        theme: p.theme,
+        wallpaper: Wallpaper::Preset { path: p.wallpaper, screens: p.screens },
+        overrides: Some(p.overrides),
+    };
+    let plan = apply::plan(&f.sys, &req).unwrap();
+    run(&f, plan.ops);
+    let s = plan.state;
+    assert_eq!(s.theme.as_str(), "ember");
+    assert_eq!(s.shape.radius, 3);
+    assert_eq!(s.wallpaper.mode, Mode::Split);
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", two.as_str())]);
+    assert_eq!(preset::capture(&f.sys).unwrap(), saved, "applying it reproduces it");
+
+    let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
+    assert_eq!(doc["presets"][0]["preset"], "mine");
+    assert_eq!(doc["presets"][0]["shape"]["radius"], 3);
+}
+
+#[test]
+fn a_preset_whose_pictures_are_gone_falls_back_to_the_theme() {
+    let f = fixture();
+    let one = picture(&f, "1.png", [255, 0, 0]);
+    let mut p = preset::Preset::parse(&format!(
+        "theme = \"ember\"\nwallpaper = \"{one}\"\n\n[screens]\nA = \"{one}\"\nB = \"/nowhere/2.png\"\n"
+    ))
+    .unwrap();
+    std::fs::remove_file(&one).unwrap();
+    let gone = p.prune();
+    assert_eq!(gone.len(), 3, "{gone:?}");
+    assert!(p.wallpaper.is_none() && p.screens.is_empty());
 }

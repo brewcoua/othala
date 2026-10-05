@@ -98,6 +98,8 @@ name_type!(/// A stow package under `stow/`.
     PackageName, "stow package");
 name_type!(/// An emitter under `emit/`.
     EmitterName, "emitter");
+name_type!(/// A preset under `~/.config/othala/presets/`.
+    PresetName, "preset");
 
 #[cfg(test)]
 mod tests {

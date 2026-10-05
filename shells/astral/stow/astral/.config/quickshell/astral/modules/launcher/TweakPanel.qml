@@ -140,12 +140,15 @@ Item {
     // A bool, so that the rows (and the view) are rebuilt when it flips and
     // not on every step of the draft.
     readonly property bool stretched: root.value(root.settings.find(s => s.key === "wallpaper_mode")) === "stretch"
+    // The keys here that are overridden. Resetting drops these only: an
+    // override set elsewhere, such as the scheme `>scheme` pins, stays.
+    readonly property var overridden: root.settings.filter(s => Themes.tweak(s.key) !== undefined).map(s => s.key)
     readonly property var rows: {
         const rows = root.settings.filter(s => (!s.stretch || root.stretched) && root.matches(s.group + " " + s.label + " " + s.key));
-        if (Themes.tweaked && root.matches("reset every tweak"))
+        if (root.overridden.length > 0 && root.matches("reset these tweaks"))
             rows.push({
                 "group": "",
-                "label": "Reset every tweak",
+                "label": "Reset these tweaks",
                 "key": "",
                 "all": true
             });
@@ -264,12 +267,12 @@ Item {
         root.draft = draft;
     }
 
-    // On "Reset every tweak", that; anywhere else, the draft.
+    // On "Reset these tweaks", that; anywhere else, the draft.
     function commit(): void {
         const s = root.rows[root.selected];
         if (s !== undefined && s.all) {
             root.draft = {};
-            Themes.resetTweaks();
+            Themes.apply([], root.overridden);
             return;
         }
         const sets = [], unsets = [];
