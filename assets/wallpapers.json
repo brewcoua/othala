@@ -856,6 +856,37 @@
       "cgi"
     ]
   },
+  "wallhaven-exdewo": {
+    "source_url": "https://w.wallhaven.cc/full/ex/wallhaven-exdewo.jpg",
+    "sha256": "04fa3b88378cf2d3b1e4d6d56afbc91f36ee298752b2aec888ce9179a6674275",
+    "bytes": 350602,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/exdewo",
+    "tags": [
+      "washiya0",
+      "vocaloid",
+      "hair between eyes",
+      "face",
+      "blue hair",
+      "signature",
+      "aqua eyes",
+      "frontal view",
+      "long hair",
+      "closed mouth",
+      "anime girls",
+      "feathers",
+      "expressionless",
+      "birds",
+      "drawing",
+      "hatsune miku",
+      "watermarked",
+      "sleeveless",
+      "angry",
+      "looking at viewer",
+      "closeup",
+      "twintails"
+    ]
+  },
   "wallhaven-gw1zk3": {
     "source_url": "https://w.wallhaven.cc/full/gw/wallhaven-gw1zk3.png",
     "sha256": "144eb0ab3a116c4265c68085925dbbff64149a2016c3dc92337d733ec45d1798",
@@ -961,6 +992,34 @@
       "architecture"
     ]
   },
+  "wallhaven-jx6g7q": {
+    "source_url": "https://w.wallhaven.cc/full/jx/wallhaven-jx6g7q.jpg",
+    "sha256": "3e16d44e1d0a8c85d231a734bfe4ed6f11a53ba0196016435c8faeedb13698a0",
+    "bytes": 383779,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/jx6g7q",
+    "tags": [
+      "anime",
+      "looking at viewer",
+      "sword",
+      "fire",
+      "washiya0",
+      "face",
+      "tassels",
+      "tassel earrings",
+      "black hair",
+      "red eyes",
+      "parted lips",
+      "uniform",
+      "leaves",
+      "hair between eyes",
+      "cape",
+      "long sleeves",
+      "smiling",
+      "anime girls",
+      "women with swords"
+    ]
+  },
   "wallhaven-k8dvy7": {
     "source_url": "https://w.wallhaven.cc/full/k8/wallhaven-k8dvy7.jpg",
     "sha256": "d79768de55c96172a99672a50cd335f75f368b1bc8b1d664721abffd3e0753c8",
@@ -987,6 +1046,24 @@
       "power lines",
       "sky",
       "grass"
+    ]
+  },
+  "wallhaven-l883ky": {
+    "source_url": "https://w.wallhaven.cc/full/l8/wallhaven-l883ky.jpg",
+    "sha256": "13be8b6ea6b29d45c860ae862e00bbb53fb1e93a0461212ff59fc23e7ee3a1cf",
+    "bytes": 505349,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/l883ky",
+    "tags": [
+      "skull",
+      "red eyes",
+      "black hair",
+      "rose",
+      "portrait display",
+      "anime girls",
+      "skeleton",
+      "flowers",
+      "washiya0"
     ]
   },
   "wallhaven-ly32zp": {
@@ -1106,6 +1183,33 @@
       "frontal view"
     ]
   },
+  "wallhaven-ml3prm": {
+    "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml3prm.jpg",
+    "sha256": "f2f77a7d9ddfad1f6e0443daf6e1b02f5fc8e6faf89ba2a3a1c34e31975a45b2",
+    "bytes": 482441,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/ml3prm",
+    "tags": [
+      "anime girls",
+      "red eyes",
+      "red",
+      "black hair",
+      "japanese art",
+      "manga",
+      "flowers",
+      "kanji",
+      "face",
+      "closed mouth",
+      "long hair",
+      "looking at viewer",
+      "bangs",
+      "painted nails",
+      "long nails",
+      "leaves",
+      "washiya0",
+      "lying down"
+    ]
+  },
   "wallhaven-ml96zk": {
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-ml96zk.png",
     "sha256": "8029b77eed6887b9eb1d83dcae2871be2dcf151afff82e2e828affd353955c53",
@@ -1164,6 +1268,41 @@
       "standing"
     ]
   },
+  "wallhaven-mlpprm": {
+    "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-mlpprm.jpg",
+    "sha256": "289cea435c7cc1d8e221f65ec1e4f69a41043eeada029c767792d0ab3004bf4d",
+    "bytes": 1632008,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/mlpprm",
+    "tags": [
+      "washiya0",
+      "anime girls",
+      "katana",
+      "flowers",
+      "sword",
+      "women with swords",
+      "schoolgirl",
+      "school uniform",
+      "long sleeves",
+      "long hair",
+      "black hair",
+      "closed mouth",
+      "looking at viewer",
+      "red eyes",
+      "whole body",
+      "tassels",
+      "tassel earrings",
+      "uniform",
+      "smiling",
+      "skirt",
+      "leaves",
+      "boots",
+      "cape",
+      "glitched",
+      "arrows",
+      "text"
+    ]
+  },
   "wallhaven-mly2vm": {
     "source_url": "https://w.wallhaven.cc/full/ml/wallhaven-mly2vm.png",
     "sha256": "c3271d926d447959aa4a3e8815ec77dd3a42abb27eb6cd2af75cb8fd3a31c12a",
@@ -1215,6 +1354,34 @@
       "low light",
       "street light",
       "numbers"
+    ]
+  },
+  "wallhaven-og9yw5": {
+    "source_url": "https://w.wallhaven.cc/full/og/wallhaven-og9yw5.jpg",
+    "sha256": "26dc24652f82adea11f08a8120a9416360b0006ae4d207a29354ff11a5a08d7d",
+    "bytes": 492978,
+    "themes": [],
+    "attribution": "wallhaven.cc/w/og9yw5",
+    "tags": [
+      "washiya0",
+      "sword",
+      "looking at viewer",
+      "red eyes",
+      "legs crossed",
+      "higanbana",
+      "lying down",
+      "lying on back",
+      "black hair",
+      "bent legs",
+      "schoolgirl",
+      "school uniform",
+      "closed mouth",
+      "flowers",
+      "spider lilies",
+      "anime girls",
+      "skirt",
+      "kanji",
+      "thighs"
     ]
   },
   "wallhaven-ogjjx9": {
