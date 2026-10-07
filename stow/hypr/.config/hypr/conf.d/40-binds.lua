@@ -43,6 +43,13 @@ if othala.clipboard ~= "" then
     hl.bind(mod .. " + v", hl.dsp.exec_cmd(othala.clipboard))
 end
 
+-- Screenshots and recordings, picked on screen; Print again stops a
+-- recording. SUPER+n stays the quick region-to-clipboard shot that works
+-- without a shell.
+if othala.capture ~= "" then
+    hl.bind("Print", hl.dsp.exec_cmd(othala.capture))
+end
+
 -- Focus and move, home row and arrows alike
 local directions = {
     h = "left",

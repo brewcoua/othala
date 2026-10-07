@@ -56,6 +56,7 @@ workspaces 1 to 10, a scratchpad and a resize mode.
 | `SUPER + SHIFT + n` | Notification centre. Backend only |
 | `SUPER + a`, `SUPER + grave` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
 | `SUPER + v` | Clipboard history at the pointer. Backend only |
+| `Print` | Capture: screenshot or record a region, window or screen; again to stop a recording. Backend only |
 
 ### Session
 
