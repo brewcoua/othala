@@ -17,13 +17,14 @@ Singleton {
     property bool centre: false
     property bool dashboard: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.popout !== ""
+    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.clipboard || root.popout !== ""
 
     function closeAll(): void {
         root.closePopout();
         root.launcher = false;
         root.centre = false;
         root.dashboard = false;
+        root.clipboard = false;
     }
 
     function show(which: string): void {
@@ -73,6 +74,18 @@ Singleton {
             root.closeAll();
         else
             root.showPopout(name, item, data, session);
+    }
+
+    // The clipboard history, at `clipboardAt`: the pointer, in global
+    // coordinates, which also says which monitor it is on.
+    property bool clipboard: false
+    property point clipboardAt: Qt.point(0, 0)
+
+    function showClipboard(x: real, y: real): void {
+        root.closeAll();
+        // The flag last: setting it opens the panel, which reads the point.
+        root.clipboardAt = Qt.point(x, y);
+        root.clipboard = true;
     }
 
     function closePopout(): void {

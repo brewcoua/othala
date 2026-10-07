@@ -86,6 +86,11 @@ QtObject {
     readonly property string balanced: "balance"
     readonly property string performance: "speed"
 
+    // The clipboard history.
+    readonly property string pin: "keep"
+    readonly property string unpin: "keep_off"
+    readonly property string clearAll: "delete_sweep"
+
     readonly property string lock: "lock"
     readonly property string logout: "logout"
     readonly property string suspend: "bedtime"

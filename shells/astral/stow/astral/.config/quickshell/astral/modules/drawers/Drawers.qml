@@ -17,6 +17,7 @@ import Quickshell.Wayland
 import qs.services
 import qs.components
 import qs.modules.bar
+import qs.modules.clipboard
 import qs.modules.dashboard
 import qs.modules.launcher
 import qs.modules.notifications
@@ -61,7 +62,9 @@ Variants {
             // The bar's popout, on the monitor of the bar item it hangs from,
             // or on the focused one when a key opened it.
             readonly property bool popoutOpen: Ui.popout !== "" && (Ui.popoutItem ? Ui.popoutItem.QsWindow.window === win : win.focused)
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen
+            // The clipboard history, on the monitor under the pointer.
+            readonly property bool clipboardOpen: Ui.clipboard && Ui.clipboardAt.x >= win.screen.x && Ui.clipboardAt.x < win.screen.x + win.screen.width && Ui.clipboardAt.y >= win.screen.y && Ui.clipboardAt.y < win.screen.y + win.screen.height
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen || win.clipboardOpen
 
             onPopoutOpenChanged: {
                 win.followPopout();
@@ -143,6 +146,11 @@ Variants {
                     item: popout
                     intersection: Intersection.Subtract
                 }
+
+                Region {
+                    item: clipboard
+                    intersection: Intersection.Subtract
+                }
             }
 
             onCentreOpenChanged: {
@@ -158,6 +166,14 @@ Variants {
             onLauncherOpenChanged: {
                 if (win.launcherOpen)
                     launcherPanel.forceActiveFocus();
+            }
+
+            // Placed once per opening, so it stays put as it fades out.
+            onClipboardOpenChanged: {
+                if (!win.clipboardOpen)
+                    return;
+                clipboard.at = Qt.point(Ui.clipboardAt.x - win.screen.x, Ui.clipboardAt.y - win.screen.y);
+                clipboardPanel.forceActiveFocus();
             }
 
             // Setting a wallpaper in hyprpaper takes the keyboard from this
@@ -242,6 +258,19 @@ Variants {
                     DrawerShape {
                         drawer: popout
                     }
+                }
+
+                // The clipboard history floats free of the edges, so its
+                // background is a plain rounded panel.
+                Rectangle {
+                    x: clipboard.x
+                    y: clipboard.y
+                    width: clipboard.width
+                    height: clipboard.height
+                    opacity: clipboard.opacity
+                    visible: clipboard.visible
+                    radius: Theme.rounding.large
+                    color: Theme.c.surface
                 }
             }
 
@@ -417,6 +446,37 @@ Variants {
                     anchors.fill: parent
                     shown: win.popoutOpen
                     maxHeight: Math.round(win.inner.height * 0.7)
+                }
+            }
+
+            // Below and right of the pointer, or above and left of it where
+            // there is no room, and always inside the frame.
+            Item {
+                id: clipboard
+
+                property point at: Qt.point(0, 0)
+                readonly property real panelWidth: clipboardPanel.implicitWidth
+                readonly property real panelHeight: clipboardPanel.implicitHeight
+
+                x: Math.max(win.inner.x, Math.min(clipboard.at.x + clipboard.panelWidth > win.inner.x + win.inner.width ? clipboard.at.x - clipboard.panelWidth : clipboard.at.x, win.inner.x + win.inner.width - clipboard.panelWidth))
+                y: Math.max(win.inner.y, Math.min(clipboard.at.y + clipboard.panelHeight > win.inner.y + win.inner.height ? clipboard.at.y - clipboard.panelHeight : clipboard.at.y, win.inner.y + win.inner.height - clipboard.panelHeight))
+                // No size while shut, so the input mask lets clicks through.
+                width: clipboard.visible ? clipboard.panelWidth : 0
+                height: clipboard.visible ? clipboard.panelHeight : 0
+                opacity: win.clipboardOpen ? 1 : 0
+                visible: clipboard.opacity > 0
+
+                Behavior on opacity {
+                    Anim {
+                        duration: Theme.anim.durations.small
+                    }
+                }
+
+                ClipboardPanel {
+                    id: clipboardPanel
+
+                    anchors.fill: parent
+                    shown: win.clipboardOpen
                 }
             }
 

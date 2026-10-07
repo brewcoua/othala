@@ -11,7 +11,8 @@
     "session",
     "switcher",
     "dashboard",
-    "utilities"
+    "utilities",
+    "clipboard"
   ],
 
   "packages": [
@@ -40,6 +41,7 @@
     "lock": "qs ipc -c astral call lock lock",
     "session": "qs ipc -c astral call session toggle",
     "notifications": "qs ipc -c astral call notifications toggle",
+    "clipboard": "qs ipc -c astral call clipboard toggle",
     "volume_up": "qs ipc -c astral call audio raise",
     "volume_down": "qs ipc -c astral call audio lower",
     "mute": "qs ipc -c astral call audio mute",
