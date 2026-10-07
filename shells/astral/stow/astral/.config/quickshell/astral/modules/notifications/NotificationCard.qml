@@ -102,7 +102,8 @@ Item {
         onFinished: root.dismissed()
     }
 
-    Rectangle {
+    // Clips to its rounding, so the timeout bar follows the corners.
+    ClippingRectangle {
         id: card
 
         width: root.width
@@ -112,7 +113,6 @@ Item {
         color: root.critical ? Theme.fade(Theme.c.error, 0.16) : Theme.layer(2)
         border.width: root.critical ? Math.max(1, Theme.border) : 0
         border.color: Theme.c.error
-        clip: true
 
         Behavior on implicitHeight {
             Anim {
