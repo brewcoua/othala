@@ -953,7 +953,7 @@ files that run are the files in the checkout — for `astral`,
 | Key | Meaning |
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
-| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities, clipboard it provides |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities, clipboard, capture it provides |
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
@@ -983,7 +983,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `Capture` (`grim` for screenshots, `gpu-screen-recorder` for recordings, with the audio toggles kept in `~/.local/state/othala/capture.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
@@ -1007,6 +1007,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
   `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
+  `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does),
   `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen) and
   `lock/`.
@@ -1023,7 +1024,7 @@ opaque can never become translucent afterwards and the theme has not been read w
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
-with targets `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `session`, `lock`, `audio` and
+with targets `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `session`, `lock`, `audio` and
 `brightness`. `launcher themes` is the switcher's key: it opens the launcher on `>theme `.
 `qs ipc -c astral show` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
@@ -1031,7 +1032,8 @@ unlocking deliberately is not, since the only way out of the lock screen is the 
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
 out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive
-zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
+zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock),
+`astral-capture` (the capture overlay, one per monitor, above everything) and
 `astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what the `layer_rules` in `profile.json` match on. Layer blur is
 still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
@@ -1556,11 +1558,3 @@ Phase 10 replaced the bash CLI once it had outgrown what bash does safely: hooks
 and updating the CLI meant pulling the checkout it ran from. The Rust CLI was built beside the
 bash one and held to it — the linker against stow's own plan, every emitter byte for byte against
 its script for every theme — before the scripts were deleted.
-
-### Backlog
-
-Not scheduled, kept so they are not lost:
-
-- **Capture.** `Print` opens an astral interface that takes a screenshot (with `grim` and
-  `slurp`, as `othala.screenshot` does now) or records the screen, replacing the bare
-  screenshot command.

@@ -72,7 +72,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `Capture` (`grim` for screenshots, `gpu-screen-recorder` for recordings, with the audio toggles kept in `~/.local/state/othala/capture.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue, and the only place the shell runs the
   CLI). No module reaches past them.
@@ -98,6 +98,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
   `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
+  `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does),
   `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen), `lock/`.
 
@@ -122,14 +123,15 @@ qs ipc -c astral call launcher themes     # the launcher on `>theme `
 qs ipc -c astral call audio raise
 ```
 
-Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `session`, `lock`,
+Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `session`, `lock`,
 `audio` and `brightness`. `launcher themes` is the switcher's key. The media keys route through `audio` and `brightness` rather than straight to
 `wpctl` so the OSD sees the change. Locking is exposed; unlocking deliberately is not — the only
 way out of the lock screen is the PAM stack.
 
 Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides
 out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive
-zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock) and
+zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock),
+`astral-capture` (the capture overlay, one per monitor, above everything) and
 `astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer), which is what `layer_rules` matches on. Layer blur is still gated by
 `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
