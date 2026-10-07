@@ -234,6 +234,18 @@ LazyLoader {
             }
         }
 
+        Minimap {
+            anchors.right: view.right
+            anchors.top: parent.top
+            anchors.margins: Theme.spacing.large
+            naturalWidth: win.naturalWidth
+            naturalHeight: win.naturalHeight
+            zoom: win.shown
+            offset: win.offset
+            viewport: Qt.size(view.width, view.height)
+            onNavigate: (x, y) => win.moveTo(x, y)
+        }
+
         ToolBar {
             anchors.horizontalCenter: view.horizontalCenter
             anchors.bottom: parent.bottom
