@@ -61,6 +61,7 @@ steps it will run, and asks before starting; `--theme`, `--shell` and `--yes` an
 | Shell | `othala shell use astral` | Installs `packages/shell-astral.json`, stows the backend, writes `hypr-shell.lua`, starts it |
 | System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the four units they configure |
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
+| `defaults` | writes `~/.config/mimeapps.list` | Pictures open in astral's viewer, else `swayimg`; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept. Each value is a list, and xdg-open takes the first whose desktop file exists, so the same file works under either backend |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
 The step names in the first column are what `--from` and `--only` take; the rest are

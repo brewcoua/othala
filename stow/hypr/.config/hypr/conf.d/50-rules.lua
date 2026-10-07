@@ -54,6 +54,20 @@ hl.window_rule({
     no_initial_focus = true,
 })
 
+-- Pictures and video are shown as they are, never through the theme's
+-- window opacity: astral's image viewer and mpv.
+hl.window_rule({
+    name = "opaque-images",
+    match = { class = "^(org\\.quickshell)$", title = ".* — Images$" },
+    opaque = true,
+})
+
+hl.window_rule({
+    name = "opaque-mpv",
+    match = { class = "^mpv$" },
+    opaque = true,
+})
+
 -- A fullscreen video should not let the screen lock
 hl.window_rule({
     name = "inhibit-idle-fullscreen-browser",
