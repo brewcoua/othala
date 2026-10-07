@@ -1,10 +1,12 @@
-// The machine's state at a glance: notifications, network, Bluetooth,
-// volume and battery, one icon each, together in one long pill. The bell
-// opens the notification centre; every other icon opens just its own page
-// of the control centre beside the bar.
+// The machine's state at a glance: notifications, any setting left on,
+// network, Bluetooth, volume and battery, one icon each, together in one
+// long pill. The bell opens the notification centre; every other icon opens
+// just its own page of the control centre beside the bar, or the control
+// centre itself for a setting that has no page.
 
 import QtQuick
 import Quickshell.Services.Notifications
+import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
@@ -42,6 +44,98 @@ Rectangle {
                 text: Notifs.dnd ? Icons.bellOff : (Notifs.unreadUrgency >= 0 ? Icons.bellUnread : Icons.bell)
                 fill: Notifs.unreadUrgency >= 0 ? 1 : 0
                 color: Ui.centre ? Theme.c.on_primary : Notifs.unreadUrgency === NotificationUrgency.Critical ? Theme.c.error : Notifs.unreadUrgency === NotificationUrgency.Normal ? Theme.c.primary : Theme.c.on_surface_dim
+            }
+        }
+
+        // Settings that change how the machine behaves until turned off,
+        // shown only while they are on. A click opens where they are turned
+        // off rather than turning them off: the pill is too small a target
+        // for a switch.
+        Page {
+            id: awake
+
+            visible: Power.inhibitIdle
+
+            onClicked: Ui.togglePopout("control", awake, "", false)
+
+            Glyph {
+                text: Icons.caffeine
+                color: awake.tint
+            }
+        }
+
+        Page {
+            id: profile
+
+            visible: Power.profile !== PowerProfile.Balanced
+            popout: "battery"
+
+            Glyph {
+                text: Power.profile === PowerProfile.PowerSaver ? Icons.powerSaver : Icons.performance
+                color: profile.tint
+            }
+        }
+
+        Page {
+            id: nightLight
+
+            visible: NightLight.enabled
+
+            onClicked: Ui.togglePopout("control", nightLight, "", false)
+
+            Glyph {
+                text: Icons.nightLight
+                color: nightLight.tint
+            }
+        }
+
+        Page {
+            id: airplane
+
+            visible: Airplane.enabled
+
+            onClicked: Ui.togglePopout("control", airplane, "", false)
+
+            Glyph {
+                text: Icons.airplane
+                color: airplane.tint
+            }
+        }
+
+        Page {
+            id: gameMode
+
+            visible: GameMode.enabled
+
+            onClicked: Ui.togglePopout("control", gameMode, "", false)
+
+            Glyph {
+                text: Icons.gameMode
+                color: gameMode.tint
+            }
+        }
+
+        Page {
+            id: vpn
+
+            visible: Network.vpnActive
+            popout: "network"
+
+            Glyph {
+                text: Icons.vpn
+                color: vpn.tint
+            }
+        }
+
+        Page {
+            id: mic
+
+            visible: Audio.sourceReady && Audio.sourceMuted
+            popout: "audio"
+
+            Glyph {
+                text: Icons.micOff
+                color: mic.highlight ? Theme.c.on_primary : Theme.c.error
             }
         }
 

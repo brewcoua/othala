@@ -1,5 +1,6 @@
-// The control centre: sliders and quick toggles up front, a page each for
-// networks, Bluetooth, audio devices, power and displays, and the session
+// The control centre: sliders up front, then tiles for what has a page and
+// icon toggles for what is only on or off, a page each for networks,
+// Bluetooth, audio devices, power and displays, and the session
 // actions at the foot. The bar's power module and the utilities and session
 // keys open it, in the popout beside the bar (Popouts.qml), which also sizes
 // and pads it. The status icons open single pages without it.
@@ -104,8 +105,49 @@ FocusScope {
             IconButton {
                 visible: tile.opens !== ""
                 icon: Icons.forward
+                foreground: tile.on ? Theme.c.on_primary : Theme.c.on_surface
                 onClicked: root.page = tile.opens
             }
+        }
+    }
+
+    // A setting that is only on or off: an icon, named in a tooltip.
+    component Toggle: Rectangle {
+        id: toggle
+
+        property string icon: ""
+        property string label: ""
+        property bool on: false
+
+        signal toggled
+
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 0
+        radius: Theme.rounding.normal
+        color: toggle.on ? Theme.c.primary : Theme.layer(2)
+
+        Behavior on color {
+            CAnim {}
+        }
+
+        Glyph {
+            anchors.centerIn: parent
+            text: toggle.icon
+            fill: toggle.on ? 1 : 0
+            color: toggle.on ? Theme.c.on_primary : Theme.c.on_surface
+        }
+
+        StateLayer {
+            id: toggleArea
+
+            colour: toggle.on ? Theme.c.on_primary : Theme.c.on_surface
+            onClicked: toggle.toggled()
+        }
+
+        Tooltip {
+            text: toggle.label
+            visible: toggleArea.containsMouse
         }
     }
 
@@ -145,63 +187,100 @@ FocusScope {
                 onMoved: v => Brightness.set(Math.round(v * 100))
             }
 
-            GridLayout {
+            // Tiles for what has a page of its own, beside icon toggles for
+            // the settings that are only on or off, the two halves as tall
+            // as each other.
+            RowLayout {
                 Layout.fillWidth: true
-                columns: 2
-                rowSpacing: Theme.spacing.small
-                columnSpacing: Theme.spacing.small
+                spacing: Theme.spacing.small
 
-                Tile {
-                    icon: Network.wired ? Icons.wired : (Network.wifiEnabled ? Icons.wifi : Icons.wifiOff)
-                    label: "Network"
-                    detail: [Network.wired ? "Wired" : (Network.active?.ssid ?? ""), Network.vpnActive ? "VPN" : ""].filter(s => s !== "").join(" · ")
-                    // Wired or Wi-Fi, so the page decides what a click toggles.
-                    on: Network.wired || Network.active !== null
-                    opens: "network"
-                    onToggled: root.page = "network"
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 0
+                    spacing: Theme.spacing.small
+
+                    Tile {
+                        icon: Network.wired ? Icons.wired : (Network.wifiEnabled ? Icons.wifi : Icons.wifiOff)
+                        label: "Network"
+                        detail: [Network.wired ? "Wired" : (Network.active?.ssid ?? ""), Network.vpnActive ? "VPN" : ""].filter(s => s !== "").join(" · ")
+                        // Wired or Wi-Fi, so the page decides what a click toggles.
+                        on: Network.wired || Network.active !== null
+                        opens: "network"
+                        onToggled: root.page = "network"
+                    }
+
+                    Tile {
+                        visible: Bluetooth.available
+                        icon: Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : (Bluetooth.enabled ? Icons.bluetooth : Icons.bluetoothOff)
+                        label: "Bluetooth"
+                        detail: Bluetooth.connected.length === 1 ? Bluetooth.connected[0].name : (Bluetooth.connected.length > 1 ? Bluetooth.connected.length + " devices" : "")
+                        on: Bluetooth.enabled
+                        opens: "bluetooth"
+                        onToggled: Bluetooth.setEnabled(!Bluetooth.enabled)
+                    }
+
+                    // Cycles saver, balanced and, where there is one, performance.
+                    Tile {
+                        readonly property var order: Power.hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
+
+                        icon: Power.profile === PowerProfile.PowerSaver ? Icons.powerSaver : (Power.profile === PowerProfile.Performance ? Icons.performance : Icons.balanced)
+                        label: "Power"
+                        detail: PowerProfile.toString(Power.profile)
+                        on: Power.profile !== PowerProfile.Balanced
+                        opens: "battery"
+                        onToggled: Power.setProfile(order[(order.indexOf(Power.profile) + 1) % order.length])
+                    }
                 }
 
-                Tile {
-                    visible: Bluetooth.available
-                    icon: Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : (Bluetooth.enabled ? Icons.bluetooth : Icons.bluetoothOff)
-                    label: "Bluetooth"
-                    detail: Bluetooth.connected.length === 1 ? Bluetooth.connected[0].name : (Bluetooth.connected.length > 1 ? Bluetooth.connected.length + " devices" : "")
-                    on: Bluetooth.enabled
-                    opens: "bluetooth"
-                    onToggled: Bluetooth.setEnabled(!Bluetooth.enabled)
-                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 0
+                    columns: 3
+                    rowSpacing: Theme.spacing.small
+                    columnSpacing: Theme.spacing.small
 
-                Tile {
-                    icon: Icons.dnd
-                    label: "Do not disturb"
-                    on: Notifs.dnd
-                    onToggled: Notifs.dnd = !Notifs.dnd
-                }
+                    Toggle {
+                        icon: Icons.dnd
+                        label: "Do not disturb"
+                        on: Notifs.dnd
+                        onToggled: Notifs.dnd = !Notifs.dnd
+                    }
 
-                Tile {
-                    icon: Icons.nightLight
-                    label: "Night light"
-                    on: NightLight.enabled
-                    onToggled: NightLight.enabled = !NightLight.enabled
-                }
+                    Toggle {
+                        icon: Icons.nightLight
+                        label: "Night light"
+                        on: NightLight.enabled
+                        onToggled: NightLight.enabled = !NightLight.enabled
+                    }
 
-                Tile {
-                    icon: Icons.caffeine
-                    label: "Keep awake"
-                    on: Power.inhibitIdle
-                    onToggled: Power.inhibitIdle = !Power.inhibitIdle
-                }
+                    Toggle {
+                        icon: Icons.caffeine
+                        label: "Keep awake"
+                        on: Power.inhibitIdle
+                        onToggled: Power.inhibitIdle = !Power.inhibitIdle
+                    }
 
-                // Cycles saver, balanced and, where there is one, performance.
-                Tile {
-                    readonly property var order: Power.hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
+                    Toggle {
+                        icon: on ? Icons.micOff : Icons.mic
+                        label: "Mute microphone"
+                        on: Audio.sourceReady && Audio.sourceMuted
+                        onToggled: Audio.toggleSourceMute()
+                    }
 
-                    icon: Power.profile === PowerProfile.PowerSaver ? Icons.powerSaver : (Power.profile === PowerProfile.Performance ? Icons.performance : Icons.balanced)
-                    label: "Power"
-                    detail: PowerProfile.toString(Power.profile)
-                    on: Power.profile !== PowerProfile.Balanced
-                    opens: "battery"
-                    onToggled: Power.setProfile(order[(order.indexOf(Power.profile) + 1) % order.length])
+                    Toggle {
+                        icon: Icons.airplane
+                        label: "Airplane mode"
+                        on: Airplane.enabled
+                        onToggled: Airplane.setEnabled(!Airplane.enabled)
+                    }
+
+                    Toggle {
+                        icon: Icons.gameMode
+                        label: "Game mode"
+                        on: GameMode.enabled
+                        onToggled: GameMode.setEnabled(!GameMode.enabled)
+                    }
                 }
             }
 

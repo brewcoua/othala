@@ -65,6 +65,8 @@ QtObject {
     readonly property string dnd: "do_not_disturb_on"
     readonly property string nightLight: "nightlight"
     readonly property string caffeine: "coffee"
+    readonly property string airplane: "flight"
+    readonly property string gameMode: "sports_esports"
     readonly property string mic: "mic"
     readonly property string headphones: "headphones"
     readonly property string display: "monitor"

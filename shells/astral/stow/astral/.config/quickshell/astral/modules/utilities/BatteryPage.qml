@@ -38,18 +38,29 @@ ColumnLayout {
     RowLayout {
         spacing: Theme.spacing.small
 
-        Repeater {
-            model: root.order
+        StyledText {
+            text: "Profile"
+            font.bold: true
+        }
 
-            Chip {
-                required property int modelData
+        StyledText {
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignRight
+            text: PowerProfile.toString(Power.profile)
+            color: Theme.c.on_surface_dim
+        }
+    }
 
-                Layout.fillWidth: true
-                glyph: modelData === PowerProfile.PowerSaver ? Icons.powerSaver : (modelData === PowerProfile.Performance ? Icons.performance : Icons.balanced)
-                text: PowerProfile.toString(modelData)
-                selected: Power.profile === modelData
-                onClicked: Power.setProfile(modelData)
-            }
+    // Saver to performance, left to right, the icon in the fill following.
+    Slider {
+        Layout.fillWidth: true
+        steps: root.order.length - 1
+        value: Math.max(0, root.order.indexOf(Power.profile)) / steps
+        icon: Power.profile === PowerProfile.PowerSaver ? Icons.powerSaver : (Power.profile === PowerProfile.Performance ? Icons.performance : Icons.balanced)
+        onMoved: v => {
+            const profile = root.order[Math.round(v * steps)];
+            if (profile !== Power.profile)
+                Power.setProfile(profile);
         }
     }
 }
