@@ -97,6 +97,16 @@ QtObject {
     readonly property string video: "videocam"
     readonly property string record: "radio_button_checked"
 
+    // The image viewer.
+    readonly property string backward: "chevron_left"
+    readonly property string zoomIn: "zoom_in"
+    readonly property string zoomOut: "zoom_out"
+    readonly property string fit: "fit_screen"
+    readonly property string copy: "content_copy"
+    readonly property string folder: "folder_open"
+    readonly property string trash: "delete"
+    readonly property string info: "info"
+
     readonly property string lock: "lock"
     readonly property string logout: "logout"
     readonly property string suspend: "bedtime"

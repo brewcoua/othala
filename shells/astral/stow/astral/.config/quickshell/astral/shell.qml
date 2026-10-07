@@ -25,6 +25,7 @@ import qs.modules.capture
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.osd
+import qs.modules.viewer
 import qs.modules.wallpaper
 
 ShellRoot {
@@ -39,6 +40,8 @@ ShellRoot {
     Drawers {}
 
     CaptureOverlay {}
+
+    ImageViewer {}
 
     // Single-surface overlays. Each is hidden until something in services/Ui
     // or services/Session says otherwise, so instantiating them all up front
@@ -113,6 +116,16 @@ ShellRoot {
 
         function stop(): void {
             Capture.stop();
+        }
+    }
+
+    // The image viewer, on a picture; the astral-images desktop entry
+    // calls it with an absolute path.
+    IpcHandler {
+        target: "viewer"
+
+        function open(path: string): void {
+            Viewer.present(path);
         }
     }
 

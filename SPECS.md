@@ -149,7 +149,7 @@ the contract.
 | Category | Meaning | Applications |
 |---|---|---|
 | **Stowed** | Hand-written, symlinked, never rewritten by othala | `git`, `zsh`, `agents` |
-| **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf` |
+| **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
 Several entries have moved since this table was first written, all for the same reason — the
@@ -544,6 +544,8 @@ resolved state as their context. Required emitters:
 | `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup, so a running instance keeps the colours it started with |
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build`, which compiles the theme into the cache bat actually reads |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
+| `task` | `generated/taskrc`: Taskwarrior's `dark-16` or `light-16` theme, so its colours come from the terminal palette | none: read on every run |
+| `mpv` | `generated/mpv.conf`: the OSD font and colours, and uosc's | none: read at start |
 
 A shell backend may ship emitters of its own, in `shells/<name>/emit/<app>/`, and othala runs them
 only while that backend is installed. `minimal` ships one: `waybar`, writing
@@ -962,8 +964,9 @@ files that run are the files in the checkout — for `astral`,
 | `replaces` | Applications that must not run alongside it (§2.2) |
 
 `othala shell use <name>` unlinks the old backend's packages, links the new one's with the same
-backups as `othala link` (§2.3), regenerates `generated/hypr-shell.lua`, reloads Hyprland and
-starts it. Unlinking removes exactly the links that point into the old backend's packages, so the
+backups as `othala link` (§2.3), regenerates `generated/hypr-shell.lua`, reloads Hyprland, rebuilds
+`~/.local/share/applications/mimeinfo.cache` (GIO finds a backend's desktop entries for a type
+only through it) and starts it. Unlinking removes exactly the links that point into the old backend's packages, so the
 swap leaves no orphans.
 
 `generated/hypr-shell.lua` is the only place Hyprland learns which shell is running, which
@@ -983,12 +986,12 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `Capture` (`grim` for screenshots, `gpu-screen-recorder` for recordings, with the audio toggles kept in `~/.local/state/othala/capture.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `Capture` (`grim` for screenshots, `gpu-screen-recorder` for recordings, with the audio toggles kept in `~/.local/state/othala/capture.json`; a click on its "saved" notification shows the file in the file manager), `Viewer` (the picture the image viewer shows, its siblings and its properties, read with `magick identify`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
 - `components/` — `StyledText`, `Glyph` and `Icons` (Material Symbols
-  ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `Anim` and `CAnim`.
+  ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `ToolBar`, `ToolButton`, `ToolDivider`, `Anim` and `CAnim`.
 - `modules/` — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
   it), `bar/` (contents from `layout.bar_modules`, and the popouts that a click on the status
@@ -1007,8 +1010,8 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
   `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
-  `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does),
-  `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
+  `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does), `viewer/` (the image viewer: a window of its own, tiled like any other, opened by the `astral-images` desktop entry; it zooms, pans and rotates, walks the other pictures in the folder, and shows the file's properties and EXIF tags in a side panel),
+  `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key; a click on a notification's body invokes its `default` action), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen) and
   `lock/`.
 
@@ -1024,7 +1027,7 @@ opaque can never become translucent afterwards and the theme has not been read w
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
-with targets `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `session`, `lock`, `audio` and
+with targets `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `viewer`, `session`, `lock`, `audio` and
 `brightness`. `launcher themes` is the switcher's key: it opens the launcher on `>theme `.
 `qs ipc -c astral show` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
@@ -1408,14 +1411,15 @@ the one piece of othala that runs unverified. It:
    refusing a path pacman owns;
 6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
 
-`othala bootstrap` then runs fourteen steps, each a command that exists on its own: `base`
+`othala bootstrap` then runs fifteen steps, each a command that exists on its own: `base`
 (`git`, `base-devel`), `helper` (paru, built from source in a temporary directory, unless a
 working AUR helper is installed), `checkout` (clone `OTHALA_REPO` into `OTHALA_ROOT`, default
 `~/.local/share/othala/repo`, or fast-forward it), `packages`, `hardware` (what this machine's
 CPU and GPU need, §9), `assets` (every wallpaper and
 font), `links`, `plugins` (Neovim and tmux), `index` (render every theme), `theme` (the default or
 the chosen one), `shell` (`astral` unless told otherwise), `system` (the root-owned files and
-system units, §2.4), `services` (user units) and `login-shell` (`chsh` to zsh, last, so a failure
+system units, §2.4), `services` (user units), `defaults` (the default applications for pictures and video, in
+`~/.config/mimeapps.list`) and `login-shell` (`chsh` to zsh, last, so a failure
 never leaves an account with an unusable shell). On a terminal it asks for the theme and the
 backend and shows the plan before starting; `--theme`, `--shell` and `--yes` answer for it.
 

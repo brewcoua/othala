@@ -47,6 +47,9 @@ Item {
     }
 
     readonly property bool critical: root.urgency === NotificationUrgency.Critical
+    // The action a click on the card itself runs, by the specification's
+    // name for it; it gets no button of its own.
+    readonly property var defaultAction: root.notification?.actions.find(a => a.identifier === "default") ?? null
     readonly property bool hovered: hover.hovered
 
     signal dismissed
@@ -118,6 +121,12 @@ Item {
             Anim {
                 duration: Theme.anim.durations.small
             }
+        }
+
+        // First, so the buttons above it keep their own clicks.
+        StateLayer {
+            visible: root.defaultAction !== null
+            onClicked: root.defaultAction?.invoke()
         }
 
         // The sender's image when it sends one, with its icon as a badge;
@@ -211,7 +220,7 @@ Item {
                 Repeater {
                     id: actions
 
-                    model: root.notification?.actions ?? []
+                    model: root.notification?.actions.filter(a => a.identifier !== "default") ?? []
 
                     Rectangle {
                         id: action

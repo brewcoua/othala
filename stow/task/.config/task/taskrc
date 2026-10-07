@@ -1,0 +1,21 @@
+# Taskwarrior 3: behaviour only. The colour theme comes from the theme engine
+# through the include at the end (SPECS.md §2.2): Taskwarrior's own 16-colour
+# theme for the theme's variant, so tasks draw in the terminal's palette.
+
+# XDG locations rather than ~/.task.
+data.location=~/.local/share/task
+hooks.location=~/.config/task/hooks
+
+# Taskwarrior writes this key into its rc once `task news` has been read; set
+# here so it never writes into this tracked file. Bump it after reading the
+# news of a new release.
+news.version=3.5.0
+
+weekstart=monday
+dateformat=Y-M-D
+dateformat.annotation=Y-M-D
+search.case.sensitive=no
+# One pending instance of a recurring task at a time, not one per period.
+recurrence.limit=1
+
+include ~/.local/state/othala/generated/taskrc

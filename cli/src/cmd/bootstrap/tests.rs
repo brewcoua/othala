@@ -22,7 +22,10 @@ fn an_unfinished_run_resumes_and_a_finished_one_starts_over() {
     assert_eq!(selected(&[], None, None), ORDER);
     assert_eq!(selected(&[Step::Base, Step::Helper], None, None)[0], Step::Checkout);
     assert_eq!(selected(&ORDER, None, None), ORDER);
-    assert_eq!(selected(&[], Some(Step::System), None), [Step::System, Step::Services, Step::LoginShell]);
+    assert_eq!(
+        selected(&[], Some(Step::System), None),
+        [Step::System, Step::Services, Step::Defaults, Step::LoginShell]
+    );
     assert_eq!(selected(&[], None, Some(Step::Theme)), [Step::Theme]);
 }
 
@@ -109,4 +112,33 @@ fn a_missing_helper_is_built_from_the_aur() {
         "{cmds:?}"
     );
     assert!(cmds.contains(&"makepkg -si".to_owned()), "{cmds:?}");
+}
+
+#[test]
+fn default_applications_are_set_and_the_rest_of_mimeapps_kept() {
+    if paths::var("OTHALA_OS_ID").is_some() {
+        return;
+    }
+    let s = arch();
+    let file = s.sys.paths.config_home.join("mimeapps.list");
+    s.put(
+        &file,
+        "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=feh.desktop;\ntext/html=librewolf.desktop;\n",
+    );
+    bootstrap(&s.ctx("othala bootstrap"), &opts(Some(Step::Defaults))).unwrap();
+    let once = s.read(&file).unwrap();
+    assert!(once.starts_with("[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\n"), "{once}");
+    assert!(once.contains("image/png=astral-images.desktop;swayimg.desktop;\n"), "{once}");
+    assert!(once.contains("video/mp4=mpv.desktop;\n"), "{once}");
+    assert!(once.contains("text/html=librewolf.desktop;\n"), "{once}");
+    assert!(!once.contains("feh"), "{once}");
+    assert_eq!(with_defaults(&once), once);
+}
+
+#[test]
+fn a_missing_mimeapps_gets_the_section() {
+    let fresh = with_defaults("");
+    assert!(fresh.starts_with("[Default Applications]\nimage/png="), "{fresh}");
+    assert_eq!(fresh.lines().count(), 1 + IMAGE_TYPES.len() + VIDEO_TYPES.len());
+    assert_eq!(with_defaults(&fresh), fresh);
 }

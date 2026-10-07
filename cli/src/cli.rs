@@ -358,6 +358,8 @@ pub enum BootstrapStep {
     System,
     /// The user units the desktop needs.
     Services,
+    /// Default applications for pictures and video.
+    Defaults,
     LoginShell,
 }
 
@@ -377,6 +379,7 @@ impl BootstrapStep {
             Self::Shell => "shell",
             Self::System => "system",
             Self::Services => "services",
+            Self::Defaults => "defaults",
             Self::LoginShell => "login-shell",
         }
     }

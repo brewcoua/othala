@@ -5,8 +5,10 @@
     "cava",
     "gpu-screen-recorder",
     "hyprsunset",
+    "kimageformats",
     "libqalculate",
     "nwg-displays",
+    "qt6-imageformats",
     "quickshell",
     "ttf-material-symbols-variable"
   ],

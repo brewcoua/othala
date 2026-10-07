@@ -12,6 +12,7 @@ use crate::link;
 use crate::names::{BackendName, SetName};
 use crate::shell::{self, Hook, Profile};
 use crate::txn::op::Op;
+use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::reload::{Hook as Reload, Reload as ReloadOp};
 
 pub fn run(ctx: &Ctx, cmd: Option<ShellCmd>) -> Result<ExitCode> {
@@ -128,6 +129,13 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
     // Hyprland only reads the fragment on a config reload, and only reloads
     // a bind by registering it again, so new keybinds need a reload.
     after.push(ReloadOp::new(Reload::HyprctlReload).into());
+    // A backend's desktop entries are only offered for the types they open
+    // once this cache lists them: GIO, and so Thunar, reads it rather than
+    // the entries.
+    let apps = sys.paths.home.join(".local/share/applications");
+    let argv =
+        Argv::new("sh", ["-c", "[ ! -d \"$1\" ] || update-desktop-database \"$1\"", "sh"]).arg(apps.to_string_lossy());
+    after.push(Exec::hook("desktop entries", argv, false).into());
     after.extend(shell::hook_ops(name, &profile, if switching { Hook::Start } else { Hook::Reload }));
 
     let mut txn = ctx.txn("shell");

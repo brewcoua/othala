@@ -100,7 +100,8 @@ gets a working shell.
 | `fzf` | `source <(fzf --zsh)`, guarded on a terminal — its widgets warn when there is none, as in `zsh -ic …` from a script |
 | `zoxide` | `eval "$(zoxide init zsh)"`, after fzf because interactive `zi` needs it |
 | `yazi` | the `y` function: runs yazi, then `cd`s to wherever it exited |
-| `ripgrep` `fd` `jq` `croc` `task` `pass` | no shell integration; they are just on PATH |
+| `ripgrep` `fd` `jq` `croc` `pass` | no shell integration; they are just on PATH |
+| `task` | no shell integration. `stow/task` holds its `taskrc`: data under `~/.local/share/task`, ISO dates, Monday weeks, case-insensitive search, and the theme's `dark-16` or `light-16` colours |
 
 `y` is the only thing othala supplies for yazi. yazi itself runs on its defaults and is not a
 managed package.

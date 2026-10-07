@@ -21,6 +21,8 @@
 //!   read through configs that are already linked;
 //! * the system files after the shell backend, because the greeter they
 //!   configure launches the session the backend has to be ready for;
+//! * the default applications after the shell backend, whose viewer they
+//!   name first;
 //! * chsh last, so a failure never leaves an account with an unusable shell.
 
 use std::path::{Path, PathBuf};
@@ -38,13 +40,14 @@ use crate::sys::fs::ambient_stat;
 use crate::sys::{Cmd, Loc, Root};
 use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::exec::{Argv, Exec};
+use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{PackageInstall, Tool};
 use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
 use crate::{compat, paths, pkg, platform, repo, shell, theme};
 
 /// Every step, in order.
-pub const ORDER: [Step; 14] = [
+pub const ORDER: [Step; 15] = [
     Step::Base,
     Step::Helper,
     Step::Checkout,
@@ -58,6 +61,7 @@ pub const ORDER: [Step; 14] = [
     Step::Shell,
     Step::System,
     Step::Services,
+    Step::Defaults,
     Step::LoginShell,
 ];
 
@@ -66,6 +70,15 @@ pub const ORDER: [Step; 14] = [
 /// Wayland session that does not exist yet.
 const USER_UNITS: [&str; 5] =
     ["foot-server.socket", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service", "gpg-agent.socket"];
+
+/// The default applications for these types, in `mimeapps.list`. Each is a
+/// list, and xdg-open and GIO take the first whose desktop file exists: the
+/// astral viewer's is only linked while astral is the shell backend.
+const IMAGE_TYPES: [&str; 10] = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "svg+xml", "avif", "heif", "jxl"];
+const IMAGE_APPS: &str = "astral-images.desktop;swayimg.desktop;";
+const VIDEO_TYPES: [&str; 8] = ["mp4", "webm", "x-matroska", "quicktime", "x-msvideo", "mpeg", "ogg", "3gpp"];
+const VIDEO_APPS: &str = "mpv.desktop;";
+const DEFAULTS_SECTION: &str = "[Default Applications]";
 
 const BASE_PACKAGES: [&str; 2] = ["base-devel", "git"];
 const PARU: &str = "https://aur.archlinux.org/paru.git";
@@ -202,6 +215,7 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         }
         Step::System => ok(super::system::system(ctx)),
         Step::Services => services(ctx),
+        Step::Defaults => defaults(ctx),
         Step::LoginShell => {
             login_shell(ctx);
             Ok(())
@@ -367,6 +381,55 @@ fn services(ctx: &Ctx) -> Result<()> {
     }
     txn.run()?;
     Ok(())
+}
+
+/// Pictures and video open in the desktop's viewers. Only the keys for
+/// those types are written; the rest of `mimeapps.list` is the user's.
+fn defaults(ctx: &Ctx) -> Result<()> {
+    let _span = tracing::info_span!("defaults").entered();
+    let sys = &ctx.sys;
+    let loc = Loc::under(Root::Home, &sys.paths.home, &sys.paths.config_home.join("mimeapps.list"))?;
+    let old = sys.fs.read_string(&loc)?.unwrap_or_default();
+    let mut txn = ctx.txn("defaults");
+    txn.push(WriteFile::new(loc, with_defaults(&old), 0o644));
+    txn.run()?;
+    Ok(())
+}
+
+/// `mimeapps` with ours first in its `[Default Applications]`, replacing any
+/// earlier choice for the same types.
+fn with_defaults(mimeapps: &str) -> String {
+    let ours: Vec<String> = IMAGE_TYPES
+        .iter()
+        .map(|t| format!("image/{t}={IMAGE_APPS}"))
+        .chain(VIDEO_TYPES.iter().map(|t| format!("video/{t}={VIDEO_APPS}")))
+        .collect();
+    let key = |line: &str| line.split_once('=').map(|(k, _)| k.trim().to_owned());
+    let keys: Vec<String> = ours.iter().filter_map(|l| key(l)).collect();
+    let mut out = Vec::new();
+    let mut found = false;
+    let mut inside = false;
+    for line in mimeapps.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            inside = t == DEFAULTS_SECTION;
+        } else if inside && key(t).is_some_and(|k| keys.contains(&k)) {
+            continue;
+        }
+        out.push(line.to_owned());
+        if inside && t == DEFAULTS_SECTION {
+            found = true;
+            out.extend(ours.iter().cloned());
+        }
+    }
+    if !found {
+        if out.last().is_some_and(|l| !l.trim().is_empty()) {
+            out.push(String::new());
+        }
+        out.push(DEFAULTS_SECTION.to_owned());
+        out.extend(ours);
+    }
+    out.join("\n") + "\n"
 }
 
 /// zsh as the login shell, and chsh only when it changes something: it asks
