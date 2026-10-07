@@ -74,7 +74,8 @@ does the same.
     "density": "comfortable",       // compact | comfortable
     "dock": false,
     "bar_modules": ["logo", "workspaces", "activeWindow",
-                    "tray", "clock", "status", "power"]
+                    "tray", "clock", "status", "power"],
+    "bar_screens": "all"            // all | primary; optional, all when absent
   },
   "fonts":  { "ui": "Rubik", "mono": "JetBrainsMono Nerd Font Mono", "size": 13 }
 }
@@ -85,13 +86,14 @@ does the same.
 icons; `bar` is for the other backends. `spacer` expands to fill what is left over,
 which is how one list produces a left, centre and right group without a second schema; a bar
 with no spacer is simply left-aligned. `activeWindow` fills what is left over too, with its
-title centred in it. The module names are `logo` (the way into the launcher), `workspaces`
-(with a symbol per window), `activeWindow`, `mpris` (a note that opens a small player on hover), `tray`, `audio`, `battery`, `theme` (the
-active theme, and the way into the switcher), `notifications`, `clock` (the time to the second,
-the date, the week and the month in a popout on hover; a click opens the dashboard), `status`
-(network, Bluetooth, volume and battery icons, each opening its own popout beside the bar on
-hover) and `power` (the session actions in a popout on hover; a click or the session key pins
-it). A backend warns about a name it does not implement and carries on.
+title centred in it. `bar_screens` `primary` draws the bar on the primary monitor only, the
+one at 0,0, else the first Hyprland lists; the others keep a plain frame. The module names are `logo` (the way into the launcher), `workspaces`
+(with a symbol per window), `activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the
+active theme, and the way into the switcher), `notifications`, `clock` (the time; a click opens
+the dashboard), `status` (a bell lit by the most urgent notification the centre has not shown
+yet, which opens the centre; then network, Bluetooth, volume and battery icons, each opening only its own
+page of the control centre beside the bar) and `power` (the control centre, whose
+foot holds the session actions; the session key opens it with the keyboard on them). A backend warns about a name it does not implement and carries on.
 
 `shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
 border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
