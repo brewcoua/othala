@@ -16,7 +16,9 @@ Flickable {
     // The secured network whose password is being typed, if any.
     property string asking: ""
 
-    implicitHeight: content.implicitHeight
+    // Seven rows tall at most, so a crowded neighbourhood scrolls rather
+    // than stretching the panel up the screen; the strongest come first.
+    implicitHeight: Math.min(content.implicitHeight, 7 * (Theme.iconSize * 2 + Theme.spacing.small))
     contentHeight: content.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
