@@ -190,7 +190,7 @@ FocusScope {
 
                 IconImage {
                     visible: row.modelData.app !== undefined
-                    implicitSize: Math.round(Theme.iconSize * 1.5)
+                    implicitSize: Theme.iconSizes.larger
                     source: row.modelData.app !== undefined ? Quickshell.iconPath(row.modelData.app, "application-x-executable") : ""
                 }
 
@@ -212,7 +212,7 @@ FocusScope {
 
                 Glyph {
                     visible: row.modelData.icon !== undefined
-                    Layout.preferredWidth: Math.round(Theme.iconSize * 1.5)
+                    Layout.preferredWidth: Theme.iconSizes.larger
                     text: row.modelData.icon ?? ""
                     color: row.modelData.icon === Icons.warning ? Theme.c.warning : Theme.c.on_surface_dim
                 }
@@ -292,7 +292,7 @@ FocusScope {
             anchors.centerIn: parent
             visible: card.modelData.icon !== undefined
             text: card.modelData.icon ?? ""
-            font.pixelSize: Theme.iconSize * 2
+            font.pixelSize: Theme.iconSizes.large
             color: Theme.c.on_surface_dim
         }
 

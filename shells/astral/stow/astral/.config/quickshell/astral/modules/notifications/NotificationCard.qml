@@ -248,7 +248,7 @@ Item {
 
             IconButton {
                 icon: Icons.close
-                size: Math.round(Theme.iconSize * 1.4)
+                glyphSize: Theme.iconSizes.small
                 onClicked: root.fling(1)
             }
 
@@ -256,7 +256,7 @@ Item {
             IconButton {
                 visible: root.expanded || message.truncated
                 icon: root.expanded ? Icons.collapse : Icons.expand
-                size: Math.round(Theme.iconSize * 1.4)
+                glyphSize: Theme.iconSizes.small
                 onClicked: root.expanded = !root.expanded
             }
         }

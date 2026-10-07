@@ -26,7 +26,7 @@ Scope {
 
         implicitWidth: 1
         implicitHeight: 1
-        exclusiveZone: Theme.edge(zone.side)
+        exclusiveZone: Theme.edge(zone.side, root.screen)
 
         anchors {
             top: zone.side === "top"

@@ -121,7 +121,7 @@ Grid {
                         Glyph {
                             anchors.centerIn: parent
                             text: Icons.app(Hypr.appId(window.modelData))
-                            font.pixelSize: Math.min(Theme.iconSize * 1.5, parent.height * 0.6)
+                            font.pixelSize: Math.min(Theme.iconSizes.larger, parent.height * 0.6)
                             color: Theme.c.on_surface
                         }
 

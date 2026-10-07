@@ -114,7 +114,7 @@ GridLayout {
 
             Glyph {
                 text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : Icons.weather(2, true)
-                font.pixelSize: Theme.iconSize * 2.5
+                font.pixelSize: Theme.iconSizes.large
                 color: Theme.c.tertiary
             }
 
@@ -173,7 +173,7 @@ GridLayout {
                     visible: face.status !== Image.Ready
                     text: Icons.person
                     fill: 1
-                    font.pixelSize: Theme.iconSize * 2
+                    font.pixelSize: Theme.iconSizes.large
                     color: Theme.c.primary
                 }
             }
@@ -183,7 +183,7 @@ GridLayout {
                 rowSpacing: Theme.spacing.small / 2
                 columnSpacing: Theme.spacing.small
 
-                StyledText {
+                Mark {
                     text: ""
                     color: Theme.c.tertiary
                 }
@@ -303,7 +303,7 @@ GridLayout {
                         anchors.centerIn: parent
                         visible: Players.art === ""
                         text: Icons.music
-                        font.pixelSize: Theme.iconSize * 2
+                        font.pixelSize: Theme.iconSizes.large
                         color: Theme.c.on_surface_dim
                     }
                 }

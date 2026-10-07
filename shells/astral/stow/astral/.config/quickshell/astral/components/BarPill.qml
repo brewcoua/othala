@@ -4,7 +4,9 @@
 // never has to state its length. Across the bar it is one icon thick, so a
 // pill holding only text lines up with one holding an icon, and the layout
 // centres each child, which a plain Column does not. Hover, click,
-// right-click and scroll are all the bar ever needs from a pointer.
+// right-click and scroll are all the bar ever needs from a pointer. Hovering
+// opens nothing: a pill with a popout opens it on a click, and is
+// highlighted while it is open.
 
 import QtQuick
 import QtQuick.Layouts
@@ -15,10 +17,10 @@ Rectangle {
 
     default property alias content: layout.data
 
-    property bool highlight: false
+    property bool highlight: Ui.popoutItem === root
     property real hpad: Theme.padding.normal
-    // The popout that hovering opens beside the bar (Ui.hoverPopout), if any,
-    // and what it is about.
+    // The popout a click opens beside the bar (Ui.togglePopout), if any, and
+    // what it is about. A pill with one does not emit `clicked`.
     property string popout: ""
     property var popoutData: null
 
@@ -26,17 +28,6 @@ Rectangle {
     signal rightClicked
     signal middleClicked
     signal scrolled(int delta)
-
-    readonly property bool hovered: pointer.containsMouse
-
-    onHoveredChanged: {
-        if (root.popout === "")
-            return;
-        if (root.hovered)
-            Ui.hoverPopout(root.popout, root, root.popoutData);
-        else
-            Ui.leavePopout(root);
-    }
 
     readonly property real thickness: Theme.iconSize + 2 * Theme.padding.small
 
@@ -76,6 +67,8 @@ Rectangle {
                 root.rightClicked();
             else if (event.button === Qt.MiddleButton)
                 root.middleClicked();
+            else if (root.popout !== "")
+                Ui.togglePopout(root.popout, root, root.popoutData, false);
             else
                 root.clicked();
         }

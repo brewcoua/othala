@@ -61,7 +61,7 @@ ColumnLayout {
 
                     Glyph {
                         text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : ""
-                        font.pixelSize: Theme.iconSize * 3.5
+                        font.pixelSize: Theme.iconSizes.extraLarge
                         color: Theme.c.tertiary
                     }
 

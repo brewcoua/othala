@@ -1,21 +1,16 @@
-// What hovering a bar module opens beside the bar (Ui.popout): a network,
-// Bluetooth or audio page from the control centre, the battery and power
-// profiles, a live preview of the focused window, the playing track, a
-// tray item's menu, the session actions, or the date and the month.
+// What a click on a bar module opens beside the bar (Ui.popout): the control
+// centre, one of its pages on its own for a status icon, a live preview of
+// the focused window, the playing track, or a tray item's menu. It stays until a click outside, Escape or the same click
+// again closes it.
 //
-// The session actions are also what Ui.session opens from a key; then the
-// popout holds without the pointer, and takes the keyboard.
 // Drawers.qml hangs it from the bar, level with the module, and holds
 // `name` and `about` (Ui.popout, Ui.popoutData) while it slides shut.
 
 import QtQuick
-import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
-import Quickshell.Services.UPower
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs.services
@@ -27,18 +22,20 @@ FocusScope {
 
     property string name: ""
     property var about: null
+    property bool shown: false
     property real maxHeight: 0
 
     readonly property var titles: ({
             "network": "Network",
             "bluetooth": "Bluetooth",
             "audio": "Audio",
-            "battery": "Battery",
-            "power": "Session"
+            "battery": "Power"
         })
 
-    implicitWidth: Math.round(Theme.fontSize * 24)
+    implicitWidth: Math.round(Theme.fontSize * (root.name === "control" ? 30 : 24))
     implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Theme.padding.large)
+
+    Keys.onEscapePressed: Ui.closeAll()
 
     ColumnLayout {
         id: column
@@ -61,6 +58,8 @@ FocusScope {
             focus: true
             sourceComponent: {
                 switch (root.name) {
+                case "control":
+                    return control;
                 case "network":
                     return network;
                 case "bluetooth":
@@ -75,14 +74,18 @@ FocusScope {
                     return media;
                 case "traymenu":
                     return trayMenu;
-                case "power":
-                    return power;
-                case "clock":
-                    return clock;
                 default:
                     return null;
                 }
             }
+        }
+    }
+
+    Component {
+        id: control
+
+        Utilities {
+            shown: root.shown
         }
     }
 
@@ -122,53 +125,7 @@ FocusScope {
     Component {
         id: battery
 
-        ColumnLayout {
-            id: profiles
-
-            spacing: Theme.spacing.normal
-
-            readonly property var order: Power.hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
-
-            RowLayout {
-                visible: Battery.present
-                spacing: Theme.spacing.small
-
-                Glyph {
-                    text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
-                    color: Battery.low ? Theme.c.error : Theme.c.primary
-                }
-
-                StyledText {
-                    text: Math.round(Battery.percentage) + "%"
-                    font.bold: true
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Battery.timeText()
-                    color: Theme.c.on_surface_dim
-                    elide: Text.ElideRight
-                }
-            }
-
-            RowLayout {
-                spacing: Theme.spacing.small
-
-                Repeater {
-                    model: profiles.order
-
-                    Chip {
-                        required property int modelData
-
-                        Layout.fillWidth: true
-                        glyph: modelData === PowerProfile.PowerSaver ? Icons.powerSaver : (modelData === PowerProfile.Performance ? Icons.performance : Icons.balanced)
-                        text: PowerProfile.toString(modelData)
-                        selected: Power.profile === modelData
-                        onClicked: Power.setProfile(modelData)
-                    }
-                }
-            }
-        }
+        BatteryPage {}
     }
 
     Component {
@@ -249,7 +206,8 @@ FocusScope {
                     implicitHeight: Theme.iconSize
 
                     IconImage {
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        implicitSize: Theme.ink(Theme.iconSizes.normal)
                         visible: player.sourceIcon !== ""
                         source: player.sourceIcon
                         asynchronous: true
@@ -272,7 +230,6 @@ FocusScope {
 
                 IconButton {
                     visible: Players.list.length > 1
-                    size: Math.round(Theme.iconSize * 1.6)
                     icon: Icons.swap
                     onClicked: Players.choose(Players.list[(Players.list.indexOf(player.mpris) + 1) % Players.list.length])
                 }
@@ -346,7 +303,7 @@ FocusScope {
                             anchors.centerIn: parent
                             visible: Players.art === ""
                             text: Icons.music
-                            font.pixelSize: Theme.iconSize * 2
+                            font.pixelSize: Theme.iconSizes.large
                             color: Theme.c.on_surface_dim
                         }
                     }
@@ -424,7 +381,7 @@ FocusScope {
                         text: Players.playing ? Icons.pause : Icons.play
                         fill: 1
                         color: Players.playing ? Theme.c.on_primary : Theme.c.primary
-                        font.pixelSize: Math.round(player.control * 0.6)
+                        font.pixelSize: Theme.iconSizes.larger
                     }
 
                     StateLayer {
@@ -449,188 +406,6 @@ FocusScope {
                     onClicked: {
                         const state = player.mpris.loopState;
                         player.mpris.loopState = state === MprisLoopState.None ? MprisLoopState.Playlist : (state === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None);
-                    }
-                }
-            }
-        }
-    }
-
-    // Lock, suspend, log out, reboot, power off. Nothing asks for
-    // confirmation except by needing a deliberate click or Return: a dialog
-    // in front of a power button is friction people learn to click through.
-    Component {
-        id: power
-
-        FocusScope {
-            id: session
-
-            // The keyboard's row when a key opened it; the pointer's
-            // otherwise.
-            property int current: Ui.session ? 0 : -1
-            property real uptime: 0
-
-            readonly property var actions: [
-                {
-                    "icon": Icons.lock,
-                    "label": "Lock",
-                    "run": () => Session.lock()
-                },
-                {
-                    "icon": Icons.suspend,
-                    "label": "Suspend",
-                    "run": () => Session.suspend()
-                },
-                {
-                    "icon": Icons.logout,
-                    "label": "Log out",
-                    "run": () => Session.logout()
-                },
-                {
-                    "icon": Icons.reboot,
-                    "label": "Reboot",
-                    "run": () => Session.reboot()
-                },
-                {
-                    "icon": Icons.power,
-                    "label": "Power off",
-                    "run": () => Session.poweroff()
-                }
-            ]
-
-            function run(index: int): void {
-                Ui.closeAll();
-                Ui.closePopout();
-                session.actions[index].run();
-            }
-
-            implicitHeight: list.implicitHeight
-            focus: true
-
-            Keys.onEscapePressed: Ui.closeAll()
-            Keys.onUpPressed: session.current = (session.current + session.actions.length - 1) % session.actions.length
-            Keys.onDownPressed: session.current = (session.current + 1) % session.actions.length
-            Keys.onReturnPressed: session.run(Math.max(0, session.current))
-            Keys.onEnterPressed: session.run(Math.max(0, session.current))
-
-            FileView {
-                path: "/proc/uptime"
-                onLoaded: session.uptime = Number(this.text().split(" ")[0])
-            }
-
-            ColumnLayout {
-                id: list
-
-                anchors.left: parent.left
-                anchors.right: parent.right
-                spacing: 0
-
-                StyledText {
-                    Layout.bottomMargin: Theme.spacing.small
-                    readonly property int hours: Math.floor(session.uptime / 3600)
-                    readonly property int minutes: Math.floor(session.uptime % 3600 / 60)
-                    text: "Up " + (hours >= 24 ? Math.floor(hours / 24) + " d " + hours % 24 + " h" : hours > 0 ? hours + " h " + minutes + " min" : minutes + " min")
-                    color: Theme.c.on_surface_dim
-                }
-
-                Repeater {
-                    model: session.actions
-
-                    ListItem {
-                        required property int index
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        icon: modelData.icon
-                        title: modelData.label
-                        active: session.current === index
-                        onClicked: session.run(index)
-                    }
-                }
-            }
-        }
-    }
-
-    // The time to the second, the full date and the month, today marked.
-    // The dashboard, a click on the clock away, has the rest.
-    Component {
-        id: clock
-
-        ColumnLayout {
-            id: calendar
-
-            readonly property date now: ticker.date
-
-            // ISO 8601: the week holding the year's first Thursday is week 1.
-            function week(d: date): int {
-                const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-                t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-                return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
-            }
-
-            spacing: Theme.spacing.small
-
-            SystemClock {
-                id: ticker
-
-                precision: SystemClock.Seconds
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDateTime(calendar.now, "HH:mm:ss")
-                font.pixelSize: Theme.fontSizes.extraLarge
-                font.bold: true
-                color: Theme.c.primary
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDateTime(calendar.now, "dddd d MMMM yyyy")
-            }
-
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.bottomMargin: Theme.spacing.small
-                text: "Week " + calendar.week(calendar.now)
-                font.pixelSize: Theme.fontSizes.small
-                color: Theme.c.on_surface_dim
-            }
-
-            QQC.DayOfWeekRow {
-                Layout.fillWidth: true
-                delegate: StyledText {
-                    required property string shortName
-
-                    text: shortName.slice(0, 2)
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Theme.fontSizes.small
-                    color: Theme.c.on_surface_dim
-                }
-            }
-
-            QQC.MonthGrid {
-                id: grid
-
-                Layout.fillWidth: true
-                month: calendar.now.getMonth()
-                year: calendar.now.getFullYear()
-
-                delegate: Rectangle {
-                    required property var model
-
-                    readonly property bool today: model.today
-
-                    implicitWidth: Theme.iconSize + Theme.padding.small * 2
-                    implicitHeight: implicitWidth
-                    radius: height / 2
-                    color: today ? Theme.c.primary : "transparent"
-
-                    StyledText {
-                        anchors.centerIn: parent
-                        text: parent.model.day
-                        font.pixelSize: Theme.fontSizes.small
-                        color: parent.today ? Theme.c.on_primary : Theme.c.on_surface
-                        opacity: parent.model.month === grid.month ? 1 : 0.35
                     }
                 }
             }

@@ -1,6 +1,6 @@
 // The focused window: its application's symbol, and its title running down
 // the bar, cut to whatever height the other modules leave. With nothing
-// focused, the desktop. Hovering shows a live preview beside the bar.
+// focused, the desktop. A click shows a live preview beside the bar.
 
 import QtQuick
 import qs.services
@@ -23,7 +23,7 @@ Item {
 
         Glyph {
             text: Icons.app(Hypr.appId(root.toplevel))
-            color: Theme.c.primary
+            color: pill.highlight ? Theme.c.on_primary : Theme.c.primary
         }
 
         // A rotated label is still laid out unrotated, so the holder swaps
@@ -40,7 +40,7 @@ Item {
                 text: root.title
                 elide: Text.ElideRight
                 rotation: 90
-                color: Theme.c.primary
+                color: pill.highlight ? Theme.c.on_primary : Theme.c.primary
             }
         }
     }

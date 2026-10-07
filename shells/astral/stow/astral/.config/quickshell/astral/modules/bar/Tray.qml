@@ -1,13 +1,11 @@
 // The system tray.
 //
-// Left click activates an item, right click opens its menu where it has one,
-// and hovering one with a menu shows that menu beside the bar. The items
-// share one long pill.
+// Left click activates an item, and right click opens its menu beside the
+// bar where it has one. The items share one long pill.
 // Items marked Passive are hidden: the specification means them to be, and a
 // tray full of dormant icons is what made trays unpopular.
 
 import QtQuick
-import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import qs.services
@@ -46,8 +44,6 @@ Rectangle {
                 required property var modelData
 
                 implicitHeight: Theme.iconSize + Theme.padding.small
-                popout: pill.modelData.hasMenu ? "traymenu" : ""
-                popoutData: pill.modelData
 
                 onClicked: {
                     if (pill.modelData.onlyMenu)
@@ -60,15 +56,13 @@ Rectangle {
                 onMiddleClicked: pill.modelData.secondaryActivate()
 
                 function openMenu(): void {
-                    if (!pill.modelData.hasMenu)
-                        return;
-                    const at = pill.mapToItem(null, 0, pill.height);
-                    pill.modelData.display(pill.QsWindow.window, at.x, at.y);
+                    if (pill.modelData.hasMenu)
+                        Ui.togglePopout("traymenu", pill, pill.modelData, false);
                 }
 
                 IconImage {
                     source: pill.modelData.icon
-                    implicitSize: Theme.iconSize
+                    implicitSize: Theme.ink(Theme.iconSizes.normal)
                 }
             }
         }

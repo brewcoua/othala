@@ -12,9 +12,8 @@ BarPill {
 
     onClicked: Ui.toggle("launcher")
 
-    StyledText {
+    Mark {
         text: ""
-        font.pixelSize: Math.round(Theme.iconSize * 1.6)
         color: Ui.launcher ? Theme.c.on_primary : Theme.c.tertiary
     }
 }

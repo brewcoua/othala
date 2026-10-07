@@ -84,12 +84,28 @@ Singleton {
     readonly property int barSize: Math.round(root.fontSize * (root.compact ? 2.1 : 2.6)) + 2 * root.pad
     readonly property int iconSize: Math.round(root.fontSize * (root.compact ? 1.35 : 1.65))
 
+    // Which monitors show the bar: "all", or "primary" for the one at 0,0,
+    // else the first, which is the monitor the CLI calls primary.
+    readonly property string barScreens: ready ? (root.d.layout.bar_screens ?? "all") : "all"
+    readonly property var primaryScreen: {
+        const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i].x === 0 && screens[i].y === 0)
+                return screens[i];
+        }
+        return screens.length > 0 ? screens[0] : null;
+    }
+
+    function hasBar(screen: var): bool {
+        return root.barScreens !== "primary" || screen === root.primaryScreen;
+    }
+
     // The frame around the screen (modules/drawers): this thick on every
-    // side but the left, where it is the bar.
+    // side but the left, where it is the bar on a monitor that has one.
     readonly property int frame: Math.max(2, root.gap)
 
-    function edge(side: string): int {
-        return side === "left" ? root.barSize : root.frame;
+    function edge(side: string, screen: var): int {
+        return side === "left" && root.hasBar(screen) ? root.barSize : root.frame;
     }
 
     // Scales for the redesigned surfaces. The steps keep caelestia's
@@ -117,6 +133,23 @@ Singleton {
             "larger": Math.round(12 * root.unit),
             "large": Math.round(15 * root.unit)
         })
+    // Every icon is one of these sizes, never a multiple picked on the spot,
+    // so icons side by side match. `ink` is how much of that box a Material
+    // Symbol actually draws: they sit in a 24-unit square with 2 units of
+    // margin all round. A picture or a text-font mark (Mark.qml) is sized to
+    // the ink, not the box, to look the same size as the symbols beside it.
+    readonly property var iconSizes: ({
+            "small": Math.round(root.iconSize * 0.75),
+            "normal": root.iconSize,
+            "larger": Math.round(root.iconSize * 1.5),
+            "large": root.iconSize * 2,
+            "extraLarge": root.iconSize * 3
+        })
+
+    function ink(size: real): int {
+        return Math.round(size * 20 / 24);
+    }
+
     readonly property var fontSizes: ({
             "small": root.fontSize - 2,
             "smaller": root.fontSize - 1,

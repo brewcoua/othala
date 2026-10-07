@@ -1,5 +1,5 @@
-// The time, under a calendar icon. Hovering shows the date and the month
-// beside the bar (Popouts.qml); a click opens the dashboard.
+// The time, under a calendar icon. A click opens the dashboard, which has
+// the date and the month.
 //
 // SystemClock ticks on the minute rather than on a Timer, so the bar is not
 // woken once a second to redraw a string that has not changed.
@@ -14,7 +14,7 @@ BarPill {
 
     readonly property date now: clock.date
 
-    popout: "clock"
+    highlight: Ui.dashboard
 
     onClicked: Ui.toggle("dashboard")
 
@@ -26,7 +26,7 @@ BarPill {
 
     Glyph {
         text: Icons.calendar
-        color: Theme.c.tertiary
+        color: root.highlight ? Theme.c.on_primary : Theme.c.tertiary
     }
 
     // Stacked hours over minutes: the bar is as wide as an icon and no wider.
@@ -34,5 +34,6 @@ BarPill {
         text: Qt.formatDateTime(root.now, "HH\nmm")
         horizontalAlignment: Text.AlignHCenter
         font.bold: true
+        color: root.highlight ? Theme.c.on_primary : Theme.c.on_surface
     }
 }

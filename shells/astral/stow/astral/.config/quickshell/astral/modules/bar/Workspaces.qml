@@ -166,7 +166,7 @@ Item {
                             required property var modelData
 
                             text: Icons.app(Hypr.appId(modelData))
-                            font.pixelSize: Math.round(Theme.iconSize * 0.75)
+                            font.pixelSize: Theme.iconSizes.small
                             color: slot.marked ? Theme.c.on_primary : Theme.c.on_surface_dim
                         }
                     }

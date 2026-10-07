@@ -1,6 +1,8 @@
-// Unread notifications, and the way into the centre.
+// The way into the centre, lit by the most urgent notification it has not
+// shown yet, with how many are still tracked.
 
 import QtQuick
+import Quickshell.Services.Notifications
 import qs.services
 import qs.components
 
@@ -13,8 +15,9 @@ BarPill {
     onRightClicked: Notifs.clear()
 
     Glyph {
-        text: Icons.bell
-        color: Ui.centre ? Theme.c.on_primary : (Notifs.count > 0 ? Theme.c.accent : Theme.c.on_surface_dim)
+        text: Notifs.dnd ? Icons.bellOff : (Notifs.unreadUrgency >= 0 ? Icons.bellUnread : Icons.bell)
+        fill: Notifs.unreadUrgency >= 0 ? 1 : 0
+        color: Ui.centre ? Theme.c.on_primary : Notifs.unreadUrgency === NotificationUrgency.Critical ? Theme.c.error : Notifs.unreadUrgency === NotificationUrgency.Normal ? Theme.c.primary : Theme.c.on_surface_dim
     }
 
     StyledText {

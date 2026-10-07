@@ -27,6 +27,8 @@ QtObject {
     readonly property string brightness: "brightness_6"
     readonly property string clock: "schedule"
     readonly property string bell: "notifications"
+    readonly property string bellUnread: "notifications_active"
+    readonly property string bellOff: "notifications_off"
     readonly property string search: "search"
     readonly property string close: "close"
     readonly property string warning: "warning"

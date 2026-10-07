@@ -162,7 +162,7 @@ RowLayout {
             spacing: Theme.spacing.small
 
             Item {
-                implicitWidth: Math.round(Theme.iconSize * 1.6)
+                implicitWidth: Theme.iconSizes.larger
                 implicitHeight: implicitWidth
 
                 IconImage {
@@ -244,7 +244,7 @@ RowLayout {
             anchors.centerIn: parent
             text: marker.icon
             fill: 1
-            font.pixelSize: Math.round(Theme.iconSize * 0.8)
+            font.pixelSize: Theme.iconSizes.small
             color: Theme.c.on_surface_dim
         }
     }
@@ -340,7 +340,7 @@ RowLayout {
                         anchors.centerIn: parent
                         visible: Players.art === ""
                         text: Icons.music
-                        font.pixelSize: Theme.iconSize * 3
+                        font.pixelSize: Theme.iconSizes.extraLarge
                         color: Theme.c.on_surface_dim
                     }
                 }
@@ -414,6 +414,7 @@ RowLayout {
                 IconButton {
                     visible: root.player?.shuffleSupported ?? false
                     size: root.control
+                    glyphSize: Theme.iconSizes.larger
                     icon: Icons.shuffle
                     filled: root.player?.shuffle ?? false
                     onClicked: root.player.shuffle = !root.player.shuffle
@@ -421,6 +422,7 @@ RowLayout {
 
                 IconButton {
                     size: root.control
+                    glyphSize: Theme.iconSizes.larger
                     fill: 1
                     icon: Icons.previous
                     onClicked: Players.previous()
@@ -446,7 +448,7 @@ RowLayout {
                         text: Players.playing ? Icons.pause : Icons.play
                         fill: 1
                         color: Players.playing ? Theme.c.on_primary : Theme.c.primary
-                        font.pixelSize: Math.round(root.control * 0.6)
+                        font.pixelSize: Theme.iconSizes.larger
                     }
 
                     StateLayer {
@@ -457,6 +459,7 @@ RowLayout {
 
                 IconButton {
                     size: root.control
+                    glyphSize: Theme.iconSizes.larger
                     fill: 1
                     icon: Icons.next
                     onClicked: Players.next()
@@ -466,6 +469,7 @@ RowLayout {
                 IconButton {
                     visible: root.player?.loopSupported ?? false
                     size: root.control
+                    glyphSize: Theme.iconSizes.larger
                     icon: root.player?.loopState === MprisLoopState.Track ? Icons.repeatOne : Icons.repeat
                     filled: (root.player?.loopState ?? MprisLoopState.None) !== MprisLoopState.None
                     onClicked: {

@@ -75,6 +75,14 @@ Item {
         },
         {
             "group": "Type and layout",
+            "label": "Bar on",
+            "key": "layout.bar_screens",
+            "path": "layout.bar_screens",
+            "fallback": "all",
+            "options": [["Every screen", "all"], ["The primary", "primary"]]
+        },
+        {
+            "group": "Type and layout",
             "label": "Font size",
             "key": "fonts.size",
             "path": "fonts.size",
