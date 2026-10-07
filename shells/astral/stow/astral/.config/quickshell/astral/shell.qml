@@ -99,6 +99,23 @@ ShellRoot {
         }
     }
 
+    // The clipboard history, at the pointer.
+    IpcHandler {
+        target: "clipboard"
+
+        function toggle(): void {
+            Clipboard.toggle();
+        }
+
+        function open(): void {
+            Clipboard.open();
+        }
+
+        function close(): void {
+            Ui.closeAll();
+        }
+    }
+
     IpcHandler {
         target: "launcher"
 

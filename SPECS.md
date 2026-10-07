@@ -953,7 +953,7 @@ files that run are the files in the checkout — for `astral`,
 | Key | Meaning |
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
-| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities it provides |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities, clipboard it provides |
 | `packages` | `packages/<name>.json` manifests it needs |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
@@ -983,7 +983,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue of §4.6, and the only place the shell
   runs the CLI). No module reaches past them.
@@ -1006,6 +1006,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   keep awake, the microphone, airplane mode and game mode; pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
+  `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
   `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen) and
   `lock/`.
@@ -1022,7 +1023,7 @@ opaque can never become translucent afterwards and the theme has not been read w
 window appears.
 
 Hyprland reaches the shell over Quickshell's IPC: `qs ipc -c astral call <target> <function>`,
-with targets `launcher`, `notifications`, `dashboard`, `utilities`, `session`, `lock`, `audio` and
+with targets `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `session`, `lock`, `audio` and
 `brightness`. `launcher themes` is the switcher's key: it opens the launcher on `>theme `.
 `qs ipc -c astral show` lists them. The media keys route through `audio` and `brightness`
 rather than straight to `wpctl` so that the OSD sees the change; locking is exposed and
@@ -1563,5 +1564,3 @@ Not scheduled, kept so they are not lost:
 - **Capture.** `Print` opens an astral interface that takes a screenshot (with `grim` and
   `slurp`, as `othala.screenshot` does now) or records the screen, replacing the bare
   screenshot command.
-- **Clipboard history.** `SUPER + v` opens the `cliphist` history at the pointer, in the manner
-  of KDE's Klipper, and pastes the chosen entry.

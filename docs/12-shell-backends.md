@@ -72,7 +72,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   (`brightnessctl` for a backlight, else `ddcutil` over DDC/CI), `Players` (MPRIS), `Apps` (desktop entries), `Notifs` (with do not
   disturb, kept across restarts in `~/.local/state/othala/astral.json`), `Network` (`nmcli`), `Bluetooth` (BlueZ, with
   `bluetoothctl` as its pairing agent), `Monitors` (`hyprctl`), `Power` (power
-  profiles, idle inhibition), `NightLight` (`hyprsunset`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
+  profiles, idle inhibition), `NightLight` (`hyprsunset`), `Airplane` (`rfkill`), `GameMode` (`hyprctl`), `Clipboard` (`cliphist`, with pins kept in `~/.local/state/othala/clipboard.json`), `SysStats` (`/proc`, hwmon, `nvidia-smi`, `top`), `Weather` (ip-api.com for the place,
   Open-Meteo for the forecast), `Cava` (the `cava` spectrum), `Lyrics` (lrclib.net), `Session`, `Ui`
   (what is currently open) and `Themes` (the catalogue, and the only place the shell runs the
   CLI). No module reaches past them.
@@ -97,6 +97,7 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   Hyprland reloads its configuration, a theme change included); pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
+  `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
   `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen), `lock/`.
 

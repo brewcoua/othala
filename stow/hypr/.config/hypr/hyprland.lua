@@ -25,6 +25,7 @@ othala = {
     notifications = "",
     switcher = "",
     utilities = "",
+    clipboard = "",
 
     -- Media keys. A shell backend routes these through itself so that its
     -- on-screen display sees the change; on its own, Hyprland talks to

@@ -38,6 +38,11 @@ if othala.utilities ~= "" then
     hl.bind(mod .. " + grave", hl.dsp.exec_cmd(othala.utilities))
 end
 
+-- Clipboard history, at the pointer. A shell backend's too.
+if othala.clipboard ~= "" then
+    hl.bind(mod .. " + v", hl.dsp.exec_cmd(othala.clipboard))
+end
+
 -- Focus and move, home row and arrows alike
 local directions = {
     h = "left",
