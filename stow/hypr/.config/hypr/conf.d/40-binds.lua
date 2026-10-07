@@ -32,9 +32,10 @@ if othala.switcher ~= "" then
 end
 
 -- Quick settings: networks, Bluetooth, audio devices, displays. A shell
--- backend's, like the switcher.
+-- backend's, like the switcher. On a or on the key left of 1.
 if othala.utilities ~= "" then
     hl.bind(mod .. " + a", hl.dsp.exec_cmd(othala.utilities))
+    hl.bind(mod .. " + grave", hl.dsp.exec_cmd(othala.utilities))
 end
 
 -- Focus and move, home row and arrows alike

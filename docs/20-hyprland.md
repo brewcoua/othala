@@ -54,7 +54,7 @@ workspaces 1 to 10, a scratchpad and a resize mode.
 | `SUPER + n` | Screenshot a region to the clipboard (`grim` + `slurp` + `wl-copy`) |
 | `SUPER + o` | The theme switcher. Registered only when a backend provides one |
 | `SUPER + SHIFT + n` | Notification centre. Backend only |
-| `SUPER + a` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
+| `SUPER + a`, `SUPER + grave` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
 
 ### Session
 
