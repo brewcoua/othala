@@ -29,8 +29,11 @@ Rectangle {
         CAnim {}
     }
 
+    // Filled and centred by its own alignment: centerIn truncates the
+    // glyph's fractional width, which lands it a pixel right in an odd
+    // button.
     Glyph {
-        anchors.centerIn: parent
+        anchors.fill: parent
         text: root.icon
         fill: root.fill
         color: root.foreground
