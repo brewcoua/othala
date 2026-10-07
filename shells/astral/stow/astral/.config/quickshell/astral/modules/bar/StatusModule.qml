@@ -47,6 +47,38 @@ Rectangle {
             }
         }
 
+        // A recording, and how long it has run; a click stops it.
+        BarPill {
+            id: recording
+
+            property int seconds: 0
+
+            visible: Capture.recording
+            hpad: Theme.padding.smaller
+
+            onClicked: Capture.stop()
+
+            Timer {
+                running: Capture.recording
+                repeat: true
+                triggeredOnStart: true
+                interval: 1000
+                onTriggered: recording.seconds = Math.round((Date.now() - Capture.startedAt.getTime()) / 1000)
+            }
+
+            Glyph {
+                text: Icons.record
+                fill: 1
+                color: Theme.c.error
+            }
+
+            StyledText {
+                text: Math.floor(recording.seconds / 60) + ":" + String(recording.seconds % 60).padStart(2, "0")
+                font.pixelSize: Theme.fontSizes.small
+                color: Theme.c.error
+            }
+        }
+
         // Settings that change how the machine behaves until turned off,
         // shown only while they are on. A click opens where they are turned
         // off rather than turning them off: the pill is too small a target

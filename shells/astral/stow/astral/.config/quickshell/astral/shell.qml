@@ -21,6 +21,7 @@
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.modules.capture
 import qs.modules.drawers
 import qs.modules.lock
 import qs.modules.osd
@@ -36,6 +37,8 @@ ShellRoot {
     // toasts, session menu and the rest: one window per monitor, by way of
     // Variants.
     Drawers {}
+
+    CaptureOverlay {}
 
     // Single-surface overlays. Each is hidden until something in services/Ui
     // or services/Session says otherwise, so instantiating them all up front
@@ -96,6 +99,20 @@ ShellRoot {
 
         function close(): void {
             Ui.closeAll();
+        }
+    }
+
+    // Screenshots and recordings: `toggle` is Print, which also stops a
+    // recording.
+    IpcHandler {
+        target: "capture"
+
+        function toggle(): void {
+            Capture.toggle();
+        }
+
+        function stop(): void {
+            Capture.stop();
         }
     }
 

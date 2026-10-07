@@ -17,7 +17,7 @@ Singleton {
     property bool centre: false
     property bool dashboard: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.clipboard || root.popout !== ""
+    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.clipboard || root.capture || root.popout !== ""
 
     function closeAll(): void {
         root.closePopout();
@@ -25,6 +25,7 @@ Singleton {
         root.centre = false;
         root.dashboard = false;
         root.clipboard = false;
+        root.capture = false;
     }
 
     function show(which: string): void {
@@ -86,6 +87,14 @@ Singleton {
         // The flag last: setting it opens the panel, which reads the point.
         root.clipboardAt = Qt.point(x, y);
         root.clipboard = true;
+    }
+
+    // The capture overlay, over every monitor.
+    property bool capture: false
+
+    function showCapture(): void {
+        root.closeAll();
+        root.capture = true;
     }
 
     function closePopout(): void {

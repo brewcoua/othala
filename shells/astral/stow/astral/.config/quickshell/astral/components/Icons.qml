@@ -91,6 +91,12 @@ QtObject {
     readonly property string unpin: "keep_off"
     readonly property string clearAll: "delete_sweep"
 
+    // Capture.
+    readonly property string region: "crop_free"
+    readonly property string photo: "photo_camera"
+    readonly property string video: "videocam"
+    readonly property string record: "radio_button_checked"
+
     readonly property string lock: "lock"
     readonly property string logout: "logout"
     readonly property string suspend: "bedtime"
