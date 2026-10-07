@@ -16,6 +16,6 @@ hl.on("hyprland.start", function()
     -- Authentication prompts for anything asking polkit for privileges
     hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
 
-    -- Clipboard history, read by the launcher
+    -- Clipboard history, read by the shell's clipboard panel
     hl.exec_cmd("wl-paste --watch cliphist store")
 end)
