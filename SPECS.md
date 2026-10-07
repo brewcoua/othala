@@ -421,8 +421,8 @@ lists; the others keep a plain frame. The other names
 are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
 `activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the active theme, and the way
 into the switcher), `notifications`, `clock` (the time; a click opens the dashboard), `status` (a bell
-lit by the most urgent notification the centre has not shown yet, which opens the centre; then
-network, Bluetooth, volume and battery icons, each opening only its own
+lit by the most urgent notification the centre has not shown yet, which opens the centre; an icon for each setting left on (keep awake, a power profile other
+than balanced, night light, airplane mode, game mode, a VPN, a muted microphone); then network, Bluetooth, volume and battery icons, each opening only its own
 page of the control centre beside the bar) and `power` (the control centre, whose foot holds the session actions; the
 session key opens it with the keyboard on them). A backend warns on a
 name it does not implement and carries on, so a theme is never unusable because a bar module is
@@ -695,7 +695,7 @@ filters what a command offers:
   `>shutdown`.
 
 Bound to `SUPER + o`, which opens the launcher on `>theme `, and reachable from the bar's `theme`
-module and the control centre's Themes row.
+module.
 
 ### 4.2 Interaction
 
@@ -1001,8 +1001,9 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
   there; and the week's weather. Opened from the clock or by hovering the middle of the top edge, on every monitor),
-  `utilities/` (the control centre, in the popout beside the bar: sliders, quick
-  toggles, pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
+  `utilities/` (the control centre, in the popout beside the bar: sliders; tiles for
+  network, Bluetooth and the power profile beside icon toggles for do not disturb, night light,
+  keep awake, the microphone, airplane mode and game mode; pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
   `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
@@ -1554,3 +1555,13 @@ Phase 10 replaced the bash CLI once it had outgrown what bash does safely: hooks
 and updating the CLI meant pulling the checkout it ran from. The Rust CLI was built beside the
 bash one and held to it — the linker against stow's own plan, every emitter byte for byte against
 its script for every theme — before the scripts were deleted.
+
+### Backlog
+
+Not scheduled, kept so they are not lost:
+
+- **Capture.** `Print` opens an astral interface that takes a screenshot (with `grim` and
+  `slurp`, as `othala.screenshot` does now) or records the screen, replacing the bare
+  screenshot command.
+- **Clipboard history.** `SUPER + v` opens the `cliphist` history at the pointer, in the manner
+  of KDE's Klipper, and pastes the chosen entry.
