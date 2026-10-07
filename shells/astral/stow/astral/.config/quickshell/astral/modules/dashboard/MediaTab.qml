@@ -251,7 +251,9 @@ RowLayout {
 
     Card {
         Layout.fillHeight: true
-        implicitWidth: Math.round(Theme.fontSize * 26)
+        // Never narrower than the controls, which grow with the icons under
+        // a roomier density.
+        implicitWidth: Math.max(Math.round(Theme.fontSize * 26), controls.implicitWidth + 2 * Theme.padding.large)
         implicitHeight: main.implicitHeight + 2 * Theme.padding.large
 
         // In the corner beside the cover, out of the way of the lyrics.
@@ -407,6 +409,8 @@ RowLayout {
             }
 
             RowLayout {
+                id: controls
+
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Theme.spacing.small
                 enabled: Players.has
