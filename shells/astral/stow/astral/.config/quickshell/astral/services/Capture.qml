@@ -32,6 +32,10 @@ Singleton {
     readonly property string pictures: Quickshell.env("HOME") + "/Pictures/Screenshots"
     readonly property string videos: Quickshell.env("HOME") + "/Videos/Recordings"
 
+    // Ends a script that saved "$f": notifies, and a click on the
+    // notification shows the file in the file manager, selected.
+    readonly property string announce: "act=$(notify-send -a \"$app\" -i \"$icon\" -A 'default=Show in folder' \"$summary\" \"$f\") && [ \"$act\" = default ] && dbus-send --session --type=method_call --dest=org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:\"file://$f\" string:"
+
     function frame(screen: var): string {
         return root.frames + "/" + screen.name + ".png";
     }
@@ -72,7 +76,7 @@ Singleton {
         const r = n => Math.round(n * scale);
         const geometry = r(rect.width) + "x" + r(rect.height) + "+" + r(rect.x) + "+" + r(rect.y);
         const file = root.pictures + "/Screenshot_" + root.stamp() + ".png";
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$3\")\" && magick \"$1\" -crop \"$2\" +repage \"$3\" && wl-copy --type image/png < \"$3\" && notify-send -a Screenshot -i \"$3\" \"Screenshot saved\" \"$3\"", "sh", root.frame(screen), geometry, file]);
+        Quickshell.execDetached(["sh", "-c", "f=$3 app=Screenshot icon=$3 summary='Screenshot saved'; mkdir -p \"$(dirname \"$f\")\" && magick \"$1\" -crop \"$2\" +repage \"$f\" && wl-copy --type image/png < \"$f\" && " + root.announce, "sh", root.frame(screen), geometry, file]);
     }
 
     function record(screen: var, rect: rect, whole: bool): void {
@@ -118,7 +122,7 @@ Singleton {
         }
         onExited: code => {
             if (code === 0)
-                Quickshell.execDetached(["notify-send", "-a", "Recording", "Recording saved", root.file]);
+                Quickshell.execDetached(["sh", "-c", "f=$1 app=Recording icon=video-x-generic summary='Recording saved'; " + root.announce, "sh", root.file]);
             else
                 Quickshell.execDetached(["notify-send", "-a", "Recording", "-u", "critical", "Recording failed", recorderErrors.text.trim().split("\n").slice(-3).join("\n")]);
         }

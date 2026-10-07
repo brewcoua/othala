@@ -8,7 +8,6 @@
 // under the pointer lit until then. Escape, or Print again, closes.
 
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import qs.services
@@ -210,124 +209,72 @@ Variants {
             }
         }
 
-        // An icon button named in a tooltip.
-        component Tool: IconButton {
-            id: tool
-
-            property string tip: ""
-
-            // Round, to sit concentric in the pill around them.
-            radius: tool.height / 2
-
-            HoverHandler {
-                id: hover
-            }
-
-            Tooltip {
-                text: tool.tip
-                visible: hover.hovered
-            }
-        }
-
-        component Divider: Rectangle {
-            Layout.preferredWidth: 1
-            Layout.preferredHeight: Theme.iconSize
-            Layout.leftMargin: Theme.spacing.small
-            Layout.rightMargin: Theme.spacing.small
-            color: Theme.c.border
-        }
-
-        Rectangle {
+        ToolBar {
             id: toolbar
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.spacing.large * 2
-            implicitWidth: tools.implicitWidth + 2 * Theme.padding.small
-            implicitHeight: tools.implicitHeight + 2 * Theme.padding.small
-            radius: Theme.rounding.full
-            color: Theme.c.surface
-            border.width: Math.max(1, Theme.border)
-            border.color: Theme.c.border
             // Out of the way while a region is dragged near it, so one can be
             // drawn over where it sits. The drag holds the pointer, so its
             // own MouseArea never sees it come close.
             opacity: Capture.mode === "region" && area.pressed && area.mouseX > toolbar.x - toolbar.height && area.mouseX < toolbar.x + toolbar.width + toolbar.height && area.mouseY > toolbar.y - toolbar.height ? 0 : 1
 
-            Behavior on opacity {
-                Anim {
-                    duration: Theme.anim.durations.small
-                }
+            ToolButton {
+                icon: Icons.region
+                tip: "Region (1)"
+                filled: Capture.mode === "region"
+                onClicked: win.setMode("region")
             }
 
-            // Keeps the pointer from aiming through the bar.
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
+            ToolButton {
+                icon: Icons.window
+                tip: "Window (2)"
+                filled: Capture.mode === "window"
+                onClicked: win.setMode("window")
             }
 
-            RowLayout {
-                id: tools
+            ToolButton {
+                icon: Icons.display
+                tip: "Screen (3)"
+                filled: Capture.mode === "screen"
+                onClicked: win.setMode("screen")
+            }
 
-                anchors.centerIn: parent
-                spacing: Theme.spacing.small / 2
+            ToolDivider {}
 
-                Tool {
-                    icon: Icons.region
-                    tip: "Region (1)"
-                    filled: Capture.mode === "region"
-                    onClicked: win.setMode("region")
-                }
+            ToolButton {
+                icon: Icons.photo
+                tip: "Screenshot (P)"
+                filled: !Capture.video
+                onClicked: Capture.video = false
+            }
 
-                Tool {
-                    icon: Icons.window
-                    tip: "Window (2)"
-                    filled: Capture.mode === "window"
-                    onClicked: win.setMode("window")
-                }
+            ToolButton {
+                icon: Icons.video
+                tip: "Recording (V)"
+                filled: Capture.video
+                onClicked: Capture.video = true
+            }
 
-                Tool {
-                    icon: Icons.display
-                    tip: "Screen (3)"
-                    filled: Capture.mode === "screen"
-                    onClicked: win.setMode("screen")
-                }
+            ToolDivider {
+                visible: Capture.video
+            }
 
-                Divider {}
+            ToolButton {
+                visible: Capture.video
+                icon: Capture.desktopAudio ? Icons.volumeHigh : Icons.volumeOff
+                tip: Capture.desktopAudio ? "Recording desktop audio" : "Not recording desktop audio"
+                filled: Capture.desktopAudio
+                onClicked: Capture.setDesktopAudio(!Capture.desktopAudio)
+            }
 
-                Tool {
-                    icon: Icons.photo
-                    tip: "Screenshot (P)"
-                    filled: !Capture.video
-                    onClicked: Capture.video = false
-                }
-
-                Tool {
-                    icon: Icons.video
-                    tip: "Recording (V)"
-                    filled: Capture.video
-                    onClicked: Capture.video = true
-                }
-
-                Divider {
-                    visible: Capture.video
-                }
-
-                Tool {
-                    visible: Capture.video
-                    icon: Capture.desktopAudio ? Icons.volumeHigh : Icons.volumeOff
-                    tip: Capture.desktopAudio ? "Recording desktop audio" : "Not recording desktop audio"
-                    filled: Capture.desktopAudio
-                    onClicked: Capture.setDesktopAudio(!Capture.desktopAudio)
-                }
-
-                Tool {
-                    visible: Capture.video
-                    icon: Capture.mic ? Icons.mic : Icons.micOff
-                    tip: Capture.mic ? "Recording the microphone" : "Not recording the microphone"
-                    filled: Capture.mic
-                    onClicked: Capture.setMic(!Capture.mic)
-                }
+            ToolButton {
+                visible: Capture.video
+                icon: Capture.mic ? Icons.mic : Icons.micOff
+                tip: Capture.mic ? "Recording the microphone" : "Not recording the microphone"
+                filled: Capture.mic
+                onClicked: Capture.setMic(!Capture.mic)
             }
         }
 
