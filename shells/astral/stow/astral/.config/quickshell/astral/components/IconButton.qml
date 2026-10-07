@@ -1,6 +1,6 @@
 // A round button holding one icon. `filled` puts it on the primary colour,
 // for the one action in a group that matters most; `fill` fills the glyph
-// without it. The icon is one of Theme.iconSizes whatever the button's
+// without it, and `foreground` recolours it for whatever it sits on. The icon is one of Theme.iconSizes whatever the button's
 // `size`, so buttons of different sizes still show matching icons.
 
 import QtQuick
@@ -17,7 +17,7 @@ Rectangle {
 
     signal clicked
 
-    readonly property color foreground: root.filled ? Theme.c.on_primary : Theme.c.on_surface
+    property color foreground: root.filled ? Theme.c.on_primary : Theme.c.on_surface
 
     implicitWidth: root.size
     implicitHeight: root.size

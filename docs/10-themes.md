@@ -91,7 +91,7 @@ one at 0,0, else the first Hyprland lists; the others keep a plain frame. The mo
 (with a symbol per window), `activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the
 active theme, and the way into the switcher), `notifications`, `clock` (the time; a click opens
 the dashboard), `status` (a bell lit by the most urgent notification the centre has not shown
-yet, which opens the centre; then network, Bluetooth, volume and battery icons, each opening only its own
+yet, which opens the centre; an icon for each setting left on (keep awake, a power profile other than balanced, night light, airplane mode, game mode, a VPN, a muted microphone); then network, Bluetooth, volume and battery icons, each opening only its own
 page of the control centre beside the bar) and `power` (the control centre, whose
 foot holds the session actions; the session key opens it with the keyboard on them). A backend warns about a name it does not implement and carries on.
 

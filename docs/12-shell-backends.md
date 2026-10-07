@@ -90,8 +90,11 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
   there; and the week's weather. Opened from the clock or by hovering the middle of the top edge, on every monitor),
-  `utilities/` (the control centre, in the popout beside the bar: sliders, quick
-  toggles, pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
+  `utilities/` (the control centre, in the popout beside the bar: sliders; tiles for
+  network, Bluetooth and the power profile beside icon toggles for do not disturb, night light,
+  keep awake, the microphone, airplane mode (every radio blocked through rfkill) and game mode
+  (Hyprland's animations, blur and shadows off and windows opaque, until it is turned off or
+  Hyprland reloads its configuration, a theme change included); pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
   power and displays, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
   `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and

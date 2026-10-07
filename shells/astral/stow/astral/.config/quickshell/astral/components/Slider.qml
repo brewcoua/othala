@@ -1,7 +1,9 @@
 // A Material 3 filled slider: a thick track, filled up to the value, with the
 // icon riding inside the filled part. Emits `moved` rather than setting
 // `value`, so `value` can stay bound to the service it shows. `vertical`
-// fills from the bottom up, with the icon at the bottom.
+// fills from the bottom up, with the icon at the bottom. `steps` above zero
+// makes it choose among `steps + 1` stops, marked on the track, with the
+// fill's end resting just past the chosen one.
 
 import QtQuick
 import qs.services
@@ -12,11 +14,15 @@ Rectangle {
     property real value: 0
     property string icon: ""
     property bool vertical: false
+    property int steps: 0
 
     signal moved(real value)
     signal iconClicked
 
     readonly property real shown: drag.pressed ? drag.at : Math.max(0, Math.min(1, root.value))
+    // A stepped slider's stops run from the icon's centre to the far end's
+    // matching point, so the first stop is the icon itself.
+    readonly property real travel: root.length - root.thickness
 
     readonly property real thickness: root.vertical ? root.width : root.height
     readonly property real length: root.vertical ? root.height : root.width
@@ -27,7 +33,7 @@ Rectangle {
     color: Theme.layer(3)
 
     Rectangle {
-        readonly property real filled: Math.max(root.thickness, root.length * root.shown)
+        readonly property real filled: root.steps > 0 ? root.thickness + root.travel * root.shown : Math.max(root.thickness, root.length * root.shown)
 
         anchors.left: parent.left
         anchors.bottom: parent.bottom
@@ -62,16 +68,37 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
 
         function update(event: var): void {
-            const at = root.vertical ? 1 - event.y / root.height : event.x / root.width;
-            drag.at = Math.max(0, Math.min(1, at));
+            const pos = root.vertical ? root.height - event.y : event.x;
+            const at = Math.max(0, Math.min(1, root.steps > 0 ? (pos - root.thickness / 2) / root.travel : pos / root.length));
+            drag.at = root.steps > 0 ? Math.round(at * root.steps) / root.steps : at;
             root.moved(drag.at);
         }
 
         onPressed: event => drag.update(event)
         onPositionChanged: event => drag.update(event)
         onWheel: event => {
-            root.moved(Math.max(0, Math.min(1, root.value + (event.angleDelta.y > 0 ? 0.05 : -0.05))));
+            const step = root.steps > 0 ? 1 / root.steps : 0.05;
+            root.moved(Math.max(0, Math.min(1, root.value + (event.angleDelta.y > 0 ? step : -step))));
             event.accepted = true;
+        }
+    }
+
+    // The stops past the icon, inked to read on the fill or the track.
+    Repeater {
+        model: root.steps
+
+        Rectangle {
+            required property int index
+
+            readonly property real stop: (index + 1) / root.steps
+            readonly property real centre: root.thickness / 2 + root.travel * stop
+
+            x: root.vertical ? (root.width - width) / 2 : centre - width / 2
+            y: root.vertical ? root.height - centre - height / 2 : (root.height - height) / 2
+            width: Theme.padding.small
+            height: width
+            radius: width / 2
+            color: root.shown >= stop ? Theme.c.on_primary : Theme.c.on_surface_dim
         }
     }
 
