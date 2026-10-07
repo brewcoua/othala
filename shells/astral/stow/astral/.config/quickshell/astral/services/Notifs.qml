@@ -10,12 +10,14 @@ pragma Singleton
 // the centre until dismissed. `popups` is the short-lived subset drawn as
 // toasts; a notification leaves `popups` when its timeout expires but stays
 // in `history`, which is the distinction a notification area exists for.
-// The centre shows `history` as `groups`, one per application.
+// The centre shows `history` as `groups`, one per application. `unread` is
+// what arrived since the centre was last open, which the bar's bell shows.
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
+import qs.services
 
 Singleton {
     id: root
@@ -72,6 +74,22 @@ Singleton {
         if (minutes < 24 * 60)
             return Math.floor(minutes / 60) + "h";
         return Math.floor(minutes / (24 * 60)) + "d";
+    }
+
+    // Ids that arrived while the centre was shut, since it was last open.
+    // Those restored across a reload were there before it, so count as seen.
+    property var unseen: []
+    readonly property var unread: root.history.values.filter(n => root.unseen.includes(n.id))
+    // The highest NotificationUrgency among them, -1 for none.
+    readonly property int unreadUrgency: root.unread.reduce((most, n) => Math.max(most, n.urgency), -1)
+
+    Connections {
+        target: Ui
+
+        function onCentreChanged(): void {
+            if (Ui.centre)
+                root.unseen = [];
+        }
     }
 
     property var popups: []
@@ -136,6 +154,8 @@ Singleton {
 
             if (notification.lastGeneration)
                 return;
+            if (!Ui.centre)
+                root.unseen = root.unseen.concat([notification.id]);
             if (root.dnd && notification.urgency !== NotificationUrgency.Critical)
                 return;
 

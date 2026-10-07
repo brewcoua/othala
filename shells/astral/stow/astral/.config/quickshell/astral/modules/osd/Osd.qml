@@ -35,7 +35,7 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     anchors.right: true
-    margins.right: Theme.edge("right")
+    margins.right: Theme.edge("right", root.screen)
 
     // Shown, not touched: clicks go through to whatever is underneath.
     mask: Region {}

@@ -1,7 +1,7 @@
 // What is playing, as a note beside the tray.
 //
-// Hover shows a small player beside the bar, click plays or pauses, scroll
-// steps tracks. The full player stays in the dashboard.
+// A click opens a small player beside the bar, a middle click plays or
+// pauses, scroll steps tracks. The full player stays in the dashboard.
 
 import QtQuick
 import qs.services
@@ -13,11 +13,11 @@ BarPill {
     visible: Players.has
     popout: "media"
 
-    onClicked: Players.playPause()
+    onMiddleClicked: Players.playPause()
     onScrolled: delta => delta > 0 ? Players.next() : Players.previous()
 
     Glyph {
         text: Icons.music
-        color: Players.playing ? Theme.c.primary : Theme.c.on_surface_dim
+        color: root.highlight ? Theme.c.on_primary : Players.playing ? Theme.c.primary : Theme.c.on_surface_dim
     }
 }

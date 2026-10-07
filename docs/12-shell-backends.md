@@ -80,18 +80,21 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `Anim` and `CAnim`.
 - **`modules/`** — `drawers/` (one full-screen window per monitor: a frame around the screen
   whose widest side is the bar, with panels such as the notification centre sliding out of
-  it), `bar/` (contents from `layout.bar_modules`, and the popouts that hovering the status
-  icons, the active window, the clock, the power button or a tray item opens beside the bar; a
-  popout near the top or bottom of the bar sits in that corner of the frame), `dashboard/` (tabs: an overview of user, weather,
+  it), `bar/` (contents from `layout.bar_modules`, and the popouts that a click on the status
+  icons, the active window, the player, the power button or a tray item's right click opens
+  beside the bar; a popout near the top or bottom of the bar sits in that corner of the frame.
+  Nothing opens on hover except the dashboard, and nothing closes when the pointer leaves: a
+  click outside, Escape or the same click again does), `dashboard/` (tabs: an overview of user, weather,
   time, month, load and what is playing, with caelestia's `assets/bongocat.gif` drumming at the
   tempo `Cava` hears; media with a player picker, a spectrum ring and synced
   lyrics; CPU and GPU with temperatures, memory, disk, network and the busiest processes; every
   workspace with live window pictures, where a window dragged onto another workspace moves
-  there; and the week's weather. Opened from the clock or by hovering the top edge),
-  `utilities/` (the control centre, out of the frame's bottom-right corner: sliders, quick
-  toggles, and pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices
-  and displays; opened by hovering the foot of the right edge),
-  `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell, by hovering the top of the right edge, or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
+  there; and the week's weather. Opened from the clock or by hovering the middle of the top edge, on every monitor),
+  `utilities/` (the control centre, in the popout beside the bar: sliders, quick
+  toggles, pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
+  power and displays, and the session actions at its foot; opened from the power module or
+  with its key, while a status icon opens one of its pages alone),
+  `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and
   brightness sliders for a moment after a change, and a meter over the lock screen), `lock/`.
 
 

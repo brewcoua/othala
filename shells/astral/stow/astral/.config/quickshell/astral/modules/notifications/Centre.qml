@@ -170,7 +170,7 @@ Item {
                     spacing: Theme.spacing.small
 
                     IconImage {
-                        implicitSize: Theme.iconSize
+                        implicitSize: Theme.ink(Theme.iconSizes.normal)
                         source: Quickshell.iconPath(group.info.icon, true)
                         visible: source.toString() !== ""
                     }
@@ -192,7 +192,7 @@ Item {
 
                     IconButton {
                         icon: Icons.close
-                        size: Math.round(Theme.iconSize * 1.4)
+                        glyphSize: Theme.iconSizes.small
                         onClicked: Notifs.dismissApp(group.modelData)
                     }
                 }
@@ -232,7 +232,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Notifs.dnd ? Icons.dnd : Icons.bell
             color: Theme.c.on_surface_dim
-            font.pixelSize: Theme.iconSize * 2
+            font.pixelSize: Theme.iconSizes.large
         }
 
         StyledText {

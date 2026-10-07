@@ -1,6 +1,8 @@
-// The control centre: sliders and quick toggles up front, and a page each
-// for networks, Bluetooth, audio devices and displays. Hangs from the
-// frame's right edge (Drawers.qml), and opens on hover of its lower part.
+// The control centre: sliders and quick toggles up front, a page each for
+// networks, Bluetooth, audio devices, power and displays, and the session
+// actions at the foot. The bar's power module and the utilities and session
+// keys open it, in the popout beside the bar (Popouts.qml), which also sizes
+// and pads it. The status icons open single pages without it.
 
 import QtQuick
 import QtQuick.Layouts
@@ -8,11 +10,10 @@ import Quickshell.Services.UPower
 import qs.services
 import qs.components
 
-Item {
+FocusScope {
     id: root
 
     property bool shown: false
-    property real maxHeight: 0
     // "" for the front page, else the name of one of the pages below.
     property string page: ""
 
@@ -20,15 +21,20 @@ Item {
             "network": "Network",
             "bluetooth": "Bluetooth",
             "audio": "Audio devices",
+            "battery": "Power",
             "displays": "Displays"
         })
 
-    implicitWidth: Math.round(Theme.fontSize * 30)
-    implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Theme.padding.large)
+    implicitHeight: column.implicitHeight
+    focus: true
 
+    // The keyboard's session action is set here, not bound: the arrow keys
+    // overwrite it, and the panel outlives one opening.
     onShownChanged: {
         if (!root.shown)
-            root.page = "";
+            return;
+        root.page = "";
+        session.current = Ui.session ? 0 : -1;
     }
 
     Keys.onEscapePressed: {
@@ -107,26 +113,7 @@ Item {
         id: column
 
         anchors.fill: parent
-        anchors.margins: Theme.padding.large
         spacing: Theme.spacing.normal
-
-        // A page's header: back, and its name.
-        RowLayout {
-            visible: root.page !== ""
-            spacing: Theme.spacing.small
-
-            IconButton {
-                icon: Icons.back
-                onClicked: root.page = ""
-            }
-
-            StyledText {
-                Layout.fillWidth: true
-                text: root.titles[root.page] ?? ""
-                font.pixelSize: Theme.fontSizes.larger
-                font.bold: true
-            }
-        }
 
         // The front page.
         ColumnLayout {
@@ -213,6 +200,7 @@ Item {
                     label: "Power"
                     detail: PowerProfile.toString(Power.profile)
                     on: Power.profile !== PowerProfile.Balanced
+                    opens: "battery"
                     onToggled: Power.setProfile(order[(order.indexOf(Power.profile) + 1) % order.length])
                 }
             }
@@ -244,15 +232,117 @@ Item {
                 }
             }
 
-            ListItem {
-                Layout.fillWidth: true
-                icon: Icons.palette
-                title: "Themes"
-                subtitle: Theme.themeName
-                onClicked: Ui.prompt(">theme ")
+            // Lock, suspend, log out, reboot, power off, one icon tile each,
+            // named in a tooltip. Nothing asks for confirmation except by needing a deliberate
+            // click or Return: a dialog in front of a power button is
+            // friction people learn to click through.
+            FocusScope {
+                id: session
 
-                Glyph {
-                    text: Icons.forward
+                // The keyboard's action, from Lock when the session key
+                // opened the panel; -1, none, when a click did.
+                property int current: -1
+
+                readonly property var actions: [
+                    {
+                        "icon": Icons.lock,
+                        "label": "Lock",
+                        "run": () => Session.lock()
+                    },
+                    {
+                        "icon": Icons.suspend,
+                        "label": "Suspend",
+                        "run": () => Session.suspend()
+                    },
+                    {
+                        "icon": Icons.logout,
+                        "label": "Log out",
+                        "run": () => Session.logout()
+                    },
+                    {
+                        "icon": Icons.reboot,
+                        "label": "Reboot",
+                        "run": () => Session.reboot()
+                    },
+                    {
+                        "icon": Icons.power,
+                        "label": "Power off",
+                        "run": () => Session.poweroff()
+                    }
+                ]
+
+                function run(index: int): void {
+                    Ui.closeAll();
+                    session.actions[index].run();
+                }
+
+                function move(by: int): void {
+                    session.current = (Math.max(0, session.current) + by + session.actions.length) % session.actions.length;
+                }
+
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.spacing.small
+                implicitHeight: actionsRow.implicitHeight
+                focus: Ui.session
+
+                Keys.onLeftPressed: session.move(-1)
+                Keys.onRightPressed: session.move(1)
+                Keys.onUpPressed: session.move(-1)
+                Keys.onDownPressed: session.move(1)
+                Keys.onReturnPressed: session.run(Math.max(0, session.current))
+                Keys.onEnterPressed: session.run(Math.max(0, session.current))
+
+                RowLayout {
+                    id: actionsRow
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    spacing: Theme.spacing.small
+
+                    Repeater {
+                        model: session.actions
+
+                        Rectangle {
+                            id: action
+
+                            required property int index
+                            required property var modelData
+
+                            readonly property bool selected: session.current === action.index
+                            readonly property color foreground: action.selected ? Theme.c.on_primary : Theme.c.on_surface
+
+                            // Equal widths whatever the label: the layout
+                            // shares out the row from a zero preference.
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            implicitHeight: Theme.iconSizes.normal + 2 * Theme.padding.normal
+                            radius: Theme.rounding.normal
+                            color: action.selected ? Theme.c.primary : Theme.layer(2)
+
+                            Behavior on color {
+                                CAnim {}
+                            }
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                text: action.modelData.icon
+                                color: action.foreground
+                            }
+
+                            StateLayer {
+                                id: pointer
+
+                                colour: action.foreground
+                                onClicked: session.run(action.index)
+                            }
+
+                            Tooltip {
+                                text: action.modelData.label
+                                visible: pointer.containsMouse || action.selected
+                                delay: action.selected ? 0 : 500
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -270,11 +360,35 @@ Item {
                     return "BluetoothPage.qml";
                 case "audio":
                     return "AudioPage.qml";
+                case "battery":
+                    return "BatteryPage.qml";
                 case "displays":
                     return "DisplaysPage.qml";
                 default:
                     return "";
                 }
+            }
+        }
+
+        // A page's foot: back, and its name, where the front page has the
+        // session actions. The panel grows upward from the bottom of the
+        // bar, so the foot is what stays under the pointer between pages.
+        RowLayout {
+            Layout.topMargin: Theme.spacing.small
+            Layout.preferredHeight: Theme.iconSizes.normal + 2 * Theme.padding.normal
+            visible: root.page !== ""
+            spacing: Theme.spacing.small
+
+            IconButton {
+                icon: Icons.back
+                onClicked: root.page = ""
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                text: root.titles[root.page] ?? ""
+                font.pixelSize: Theme.fontSizes.larger
+                font.bold: true
             }
         }
     }

@@ -1,6 +1,7 @@
 // A round button holding one icon. `filled` puts it on the primary colour,
 // for the one action in a group that matters most; `fill` fills the glyph
-// without it.
+// without it. The icon is one of Theme.iconSizes whatever the button's
+// `size`, so buttons of different sizes still show matching icons.
 
 import QtQuick
 import qs.services
@@ -11,7 +12,8 @@ Rectangle {
     property string icon: ""
     property bool filled: false
     property real fill: root.filled ? 1 : 0
-    property real size: Theme.iconSize + 2 * Theme.padding.small
+    property real glyphSize: Theme.iconSizes.normal
+    property real size: root.glyphSize + 2 * Theme.padding.small
 
     signal clicked
 
@@ -32,7 +34,7 @@ Rectangle {
         text: root.icon
         fill: root.fill
         color: root.foreground
-        font.pixelSize: Math.round(root.size * 0.55)
+        font.pixelSize: root.glyphSize
     }
 
     StateLayer {

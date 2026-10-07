@@ -137,6 +137,9 @@ fn use_show_diff_and_overrides() {
     assert!(local.ends_with("[overrides.shape]\nradius = 3\n"), "{local}");
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
     assert_eq!(state["shape"]["radius"], 3);
+    e.othala().args(["theme", "set", "layout.bar_screens", "primary"]).assert().success();
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
+    assert_eq!(state["layout"]["bar_screens"], "primary");
     e.othala().args(["theme", "set", "nope", "1"]).assert().code(1).stderr(predicate::str::contains("error: "));
     e.othala().args(["theme", "unset", "--all"]).assert().success();
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();

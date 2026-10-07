@@ -82,15 +82,16 @@ ShellRoot {
         }
     }
 
+    // The control centre, beside the focused monitor's bar.
     IpcHandler {
         target: "utilities"
 
         function toggle(): void {
-            Ui.toggle("utilities");
+            Ui.togglePopout("control", null, "", false);
         }
 
         function open(): void {
-            Ui.show("utilities");
+            Ui.showPopout("control", null, "", false);
         }
 
         function close(): void {
@@ -122,15 +123,16 @@ ShellRoot {
         }
     }
 
+    // The control centre with the keyboard on its session actions.
     IpcHandler {
         target: "session"
 
         function toggle(): void {
-            Ui.toggle("session");
+            Ui.togglePopout("control", null, "", true);
         }
 
         function open(): void {
-            Ui.show("session");
+            Ui.showPopout("control", null, "", true);
         }
 
         function close(): void {

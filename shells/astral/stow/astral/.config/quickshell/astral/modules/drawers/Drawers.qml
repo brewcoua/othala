@@ -21,7 +21,6 @@ import qs.modules.dashboard
 import qs.modules.launcher
 import qs.modules.notifications
 import qs.modules.osd
-import qs.modules.utilities
 
 Variants {
     model: Quickshell.screens
@@ -35,59 +34,19 @@ Variants {
             screen: scope.modelData
         }
 
-        // Opens `panel` when the pointer arrives, if nothing else is open,
-        // and closes it once the pointer has left both this and the panel.
-        // A panel opened by a click or a key is left alone.
+        // Opens `panel` when the pointer arrives, if nothing else is open.
+        // Like every panel, it then stays until a click outside, Escape or
+        // its key closes it: leaving with the pointer does not.
         component HoverZone: MouseArea {
             id: zone
 
             property string panel: ""
-            property Drawer drawer
-            property bool opened: false
-
-            readonly property bool inside: zone.containsMouse || zone.drawer.hovered
 
             hoverEnabled: true
 
             onEntered: {
-                if (!Ui.anyOpen) {
+                if (!Ui.anyOpen)
                     Ui.show(zone.panel);
-                    zone.opened = true;
-                }
-            }
-
-            // The grace covers the gap between zone and panel while the
-            // panel is still sliding out under the pointer.
-            onInsideChanged: {
-                if (zone.inside)
-                    leave.stop();
-                else if (zone.opened)
-                    leave.restart();
-            }
-
-            // Its drawer also closes when its monitor loses focus, while the
-            // panel stays open in Ui and would follow the pointer to the
-            // next monitor; a panel the pointer opened closes instead.
-            Connections {
-                target: zone.drawer
-
-                function onOpenChanged(): void {
-                    if (zone.drawer.open)
-                        return;
-                    if (zone.opened && Ui[zone.panel])
-                        Ui.closeAll();
-                    zone.opened = false;
-                }
-            }
-
-            Timer {
-                id: leave
-
-                interval: 200
-                onTriggered: {
-                    if (zone.opened && !zone.inside)
-                        Ui.closeAll();
-                }
             }
         }
 
@@ -98,51 +57,45 @@ Variants {
             readonly property bool focused: Hyprland.focusedMonitor === Hyprland.monitorFor(win.screen)
             readonly property bool centreOpen: Ui.centre && win.focused
             readonly property bool dashboardOpen: Ui.dashboard && win.focused
-            readonly property bool utilitiesOpen: Ui.utilities && win.focused
             readonly property bool launcherOpen: Ui.launcher && win.focused
-            readonly property bool sessionOpen: Ui.session && win.focused
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.utilitiesOpen || win.launcherOpen || win.sessionOpen
-            // The bar's popout, on the monitor of the bar item it hangs from.
-            // It closes a moment after the pointer has left both, unless the
-            // session key pinned it.
-            readonly property bool popoutOpen: Ui.popout !== "" && Ui.popoutItem?.QsWindow.window === win
-            readonly property bool popoutInside: Ui.popoutHeld || popout.hovered || Ui.session
+            // The bar's popout, on the monitor of the bar item it hangs from,
+            // or on the focused one when a key opened it.
+            readonly property bool popoutOpen: Ui.popout !== "" && (Ui.popoutItem ? Ui.popoutItem.QsWindow.window === win : win.focused)
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen
 
-            onPopoutInsideChanged: {
-                if (win.popoutInside)
-                    popoutGrace.stop();
-                else
-                    popoutGrace.restart();
+            onPopoutOpenChanged: {
+                win.followPopout();
+                if (win.popoutOpen)
+                    popoutPanel.forceActiveFocus();
             }
 
-            onPopoutOpenChanged: win.followPopout()
-
             // Takes on what Ui says only while open, so the popout keeps its
-            // content and place as it slides shut.
+            // content and place as it slides shut. Without a bar item it sits
+            // at the foot of the edge.
             function followPopout(): void {
                 if (!win.popoutOpen)
                     return;
                 const item = Ui.popoutItem;
                 popoutPanel.name = Ui.popout;
                 popoutPanel.about = Ui.popoutData;
-                popout.centre = item.mapToItem(null, 0, item.height / 2).y;
+                popout.centre = item ? item.mapToItem(null, 0, item.height / 2).y : win.height;
             }
-            // Toasts make way for any panel on the right edge.
-            readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre && !Ui.utilities
+            // Toasts make way for the centre, which hangs where they do.
+            readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre
             // The sliders are not one of Ui's panels: they show for a moment
             // after a volume or brightness change, beside whatever else is
             // open, stay while the pointer is on them, and never take the
             // keyboard.
             readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
-            readonly property rect inner: Qt.rect(Theme.edge("left"), Theme.edge("top"), win.width - Theme.edge("left") - Theme.edge("right"), win.height - Theme.edge("top") - Theme.edge("bottom"))
+            readonly property rect inner: Qt.rect(Theme.edge("left", scope.modelData), Theme.edge("top", scope.modelData), win.width - Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData), win.height - Theme.edge("top", scope.modelData) - Theme.edge("bottom", scope.modelData))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
             // OnDemand, not Exclusive: with Exclusive, Hyprland 0.56 clears
             // the focus grab below the moment a panel opens, which closed it
             // again mid-animation.
-            WlrLayershell.keyboardFocus: (win.anyOpen || win.popoutOpen) && !refocus.running ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.anyOpen && !refocus.running ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 
@@ -172,11 +125,6 @@ Variants {
                 }
 
                 Region {
-                    item: utilities
-                    intersection: Intersection.Subtract
-                }
-
-                Region {
                     item: launcher
                     intersection: Intersection.Subtract
                 }
@@ -200,11 +148,6 @@ Variants {
             onCentreOpenChanged: {
                 if (win.centreOpen)
                     centrePanel.forceActiveFocus();
-            }
-
-            onUtilitiesOpenChanged: {
-                if (win.utilitiesOpen)
-                    utilitiesPanel.forceActiveFocus();
             }
 
             onDashboardOpenChanged: {
@@ -235,12 +178,6 @@ Variants {
                     if (!Themes.busy && win.launcherOpen)
                         refocus.restart();
                 }
-            }
-
-            // The session key's popout takes the keyboard (Popouts.qml).
-            onSessionOpenChanged: {
-                if (win.sessionOpen)
-                    popoutPanel.forceActiveFocus();
             }
 
             // A click anywhere outside this window closes what it has open.
@@ -291,10 +228,6 @@ Variants {
                     }
 
                     DrawerShape {
-                        drawer: utilities
-                    }
-
-                    DrawerShape {
                         drawer: launcher
                     }
 
@@ -312,39 +245,16 @@ Variants {
                 }
             }
 
-            // Pushing the pointer to an edge opens the panel that hangs there:
-            // the middle of the top edge the dashboard; the top of the right
-            // edge the notification centre and its foot the control centre.
-            // Declared before the bar, so the bar's modules, drawn above, keep
-            // their clicks.
+            // Pushing the pointer to the middle of the top edge opens the
+            // dashboard, the one panel that opens without a click. Declared
+            // before the bar, so the bar's modules, drawn above, keep their
+            // clicks.
             HoverZone {
                 x: win.inner.x + win.inner.width / 3
                 y: 0
                 width: win.inner.width / 3
                 height: win.inner.y
                 panel: "dashboard"
-                drawer: dashboard
-            }
-
-            HoverZone {
-                x: win.inner.x + win.inner.width
-                y: win.inner.y
-                width: win.width - x
-                height: win.inner.height / 3
-                panel: "centre"
-                drawer: centre
-            }
-
-            // Only the monitor showing the popout may close it: on every other
-            // one the pointer is never inside.
-            Timer {
-                id: popoutGrace
-
-                interval: 200
-                onTriggered: {
-                    if (win.popoutOpen && !win.popoutInside)
-                        Ui.closePopout();
-                }
             }
 
             Connections {
@@ -377,16 +287,10 @@ Variants {
                 }
             }
 
-            HoverZone {
-                x: win.inner.x + win.inner.width
-                y: win.inner.y + win.inner.height * 2 / 3
-                width: win.width - x
-                height: win.inner.height / 3
-                panel: "utilities"
-                drawer: utilities
-            }
-
+            // Under `layout.bar_screens = "primary"` the other monitors keep
+            // only the frame; their popout, opened by a key, still hangs there.
             Bar {
+                visible: Theme.hasBar(scope.modelData)
                 width: Theme.barSize
                 height: win.height
             }
@@ -400,7 +304,7 @@ Variants {
                 contentHeight: dashboardPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Theme.edge("left") - Theme.edge("right")) / 2
+                anchors.horizontalCenterOffset: (Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData)) / 2
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -409,29 +313,6 @@ Variants {
 
                     anchors.fill: parent
                     shown: win.dashboardOpen
-                }
-            }
-
-            Drawer {
-                id: utilities
-
-                edge: "right"
-                flushEnd: true
-                open: win.utilitiesOpen
-                contentWidth: utilitiesPanel.implicitWidth
-                contentHeight: utilitiesPanel.implicitHeight
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right")
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.edge("bottom")
-
-                Utilities {
-                    id: utilitiesPanel
-
-                    anchors.fill: parent
-                    shown: win.utilitiesOpen
-                    maxHeight: Math.round(win.inner.height * 0.85)
                 }
             }
 
@@ -445,7 +326,7 @@ Variants {
                 contentHeight: centrePanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right")
+                anchors.rightMargin: Theme.edge("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -467,7 +348,7 @@ Variants {
                 contentHeight: toastsPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right")
+                anchors.rightMargin: Theme.edge("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -487,9 +368,9 @@ Variants {
                 contentHeight: osdPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right")
+                anchors.rightMargin: Theme.edge("right", scope.modelData)
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: (Theme.edge("top") - Theme.edge("bottom")) / 2
+                anchors.verticalCenterOffset: (Theme.edge("top", scope.modelData) - Theme.edge("bottom", scope.modelData)) / 2
 
                 Sliders {
                     id: osdPanel
@@ -517,7 +398,7 @@ Variants {
                 contentHeight: popoutPanel.implicitHeight
 
                 anchors.left: parent.left
-                anchors.leftMargin: Theme.edge("left")
+                anchors.leftMargin: Theme.edge("left", scope.modelData)
                 y: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
                 Behavior on y {
@@ -534,6 +415,7 @@ Variants {
                     id: popoutPanel
 
                     anchors.fill: parent
+                    shown: win.popoutOpen
                     maxHeight: Math.round(win.inner.height * 0.7)
                 }
             }
@@ -547,9 +429,9 @@ Variants {
                 contentHeight: launcherPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Theme.edge("left") - Theme.edge("right")) / 2
+                anchors.horizontalCenterOffset: (Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData)) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.edge("bottom")
+                anchors.bottomMargin: Theme.edge("bottom", scope.modelData)
 
                 Launcher {
                     id: launcherPanel
