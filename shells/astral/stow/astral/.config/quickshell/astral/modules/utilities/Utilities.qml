@@ -1,7 +1,7 @@
 // The control centre: sliders up front, then tiles for what has a page and
 // icon toggles for what is only on or off, a page each for networks,
-// Bluetooth, audio devices, power and displays, and the session
-// actions at the foot. The bar's power module and the utilities and session
+// Bluetooth, audio devices and power, the displays settings (a modal of
+// their own, modules/displays), and the session actions at the foot. The bar's power module and the utilities and session
 // keys open it, in the popout beside the bar (Popouts.qml), which also sizes
 // and pads it. The status icons open single pages without it.
 
@@ -22,8 +22,7 @@ FocusScope {
             "network": "Network",
             "bluetooth": "Bluetooth",
             "audio": "Audio devices",
-            "battery": "Power",
-            "displays": "Displays"
+            "battery": "Power"
         })
 
     implicitHeight: column.implicitHeight
@@ -303,7 +302,7 @@ FocusScope {
                 subtitle: Monitors.list.filter(m => !m.disabled).length + " active"
                 onClicked: {
                     Monitors.refresh();
-                    root.page = "displays";
+                    Ui.show("displays");
                 }
 
                 Glyph {
@@ -441,8 +440,6 @@ FocusScope {
                     return "AudioPage.qml";
                 case "battery":
                     return "BatteryPage.qml";
-                case "displays":
-                    return "DisplaysPage.qml";
                 default:
                     return "";
                 }

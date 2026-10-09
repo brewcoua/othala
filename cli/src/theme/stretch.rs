@@ -273,7 +273,7 @@ mod tests {
             y,
             scale,
             transform: 0,
-            disabled: false,
+            ..Monitor::default()
         }
     }
 

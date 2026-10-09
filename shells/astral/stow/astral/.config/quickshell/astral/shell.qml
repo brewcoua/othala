@@ -88,6 +88,22 @@ ShellRoot {
         }
     }
 
+    IpcHandler {
+        target: "displays"
+
+        function toggle(): void {
+            Ui.toggle("displays");
+        }
+
+        function open(): void {
+            Ui.show("displays");
+        }
+
+        function close(): void {
+            Ui.closeAll();
+        }
+    }
+
     // The control centre, beside the focused monitor's bar.
     IpcHandler {
         target: "utilities"

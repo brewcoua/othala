@@ -115,7 +115,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
                 warnings.push(format!("no monitors to lay the wallpaper out on ({e:#}); it shows on all of them"));
                 Vec::new()
             },
-            screens::enabled,
+            |ms| screens::enabled(ms, screens::primary(sys).as_deref()),
         )
     };
     let primary = monitors.first().map(|m| m.name.as_str());

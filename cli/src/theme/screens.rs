@@ -4,10 +4,10 @@
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
-use crate::sys::{Cmd, Sys};
+use crate::sys::{Cmd, Loc, Root, Sys};
 
 /// One entry of `hyprctl monitors all -j`, as much of it as othala reads.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Monitor {
     pub name: String,
@@ -27,6 +27,25 @@ pub struct Monitor {
     pub transform: u8,
     #[serde(default)]
     pub disabled: bool,
+    #[serde(default)]
+    pub vrr: bool,
+    /// The output this one mirrors; `none` when it mirrors nothing.
+    #[serde(default)]
+    pub mirror_of: Option<String>,
+    /// The DRM format, such as `XRGB2101010` at 10 bits a channel.
+    #[serde(default)]
+    pub current_format: String,
+    /// Colour management, as `cm` in a monitor rule.
+    #[serde(default)]
+    pub color_management_preset: Option<String>,
+    #[serde(default)]
+    pub sdr_brightness: Option<f64>,
+    #[serde(default)]
+    pub sdr_saturation: Option<f64>,
+    #[serde(default)]
+    pub sdr_min_luminance: Option<f64>,
+    #[serde(default)]
+    pub sdr_max_luminance: Option<f64>,
 }
 
 impl Monitor {
@@ -62,11 +81,25 @@ pub fn all(sys: &Sys) -> Result<Vec<Monitor>> {
     serde_json::from_str(&json).context("reading hyprctl monitors")
 }
 
-/// The monitors showing a picture, the primary first: the one at 0,0, else
-/// the first Hyprland lists.
-pub fn enabled(mut monitors: Vec<Monitor>) -> Vec<Monitor> {
+/// `display.json`: what othala keeps about the monitors that Hyprland does
+/// not, which is which one is the primary.
+pub fn display_loc() -> Loc {
+    super::fixed(Root::State, "display.json")
+}
+
+/// The primary set with `othala display primary`, by output name.
+pub fn primary(sys: &Sys) -> Option<String> {
+    super::read_json(sys, &display_loc()).ok().flatten()?.get("primary")?.as_str().map(str::to_owned)
+}
+
+/// The monitors showing a picture, the primary first: `primary` when it is
+/// one of them, else the one at 0,0, else the first Hyprland lists.
+pub fn enabled(mut monitors: Vec<Monitor>, primary: Option<&str>) -> Vec<Monitor> {
     monitors.retain(|m| !m.disabled);
-    if let Some(i) = monitors.iter().position(|m| m.x == 0 && m.y == 0) {
+    let i = primary
+        .and_then(|p| monitors.iter().position(|m| m.name == p))
+        .or_else(|| monitors.iter().position(|m| m.x == 0 && m.y == 0));
+    if let Some(i) = i {
         monitors[..=i].rotate_right(1);
     }
     monitors

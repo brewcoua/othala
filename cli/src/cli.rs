@@ -295,11 +295,24 @@ pub enum AssetsCmd {
     Prune,
 }
 
-#[derive(Clone, Copy, Debug, Subcommand)]
+#[derive(Clone, Debug, Subcommand)]
 pub enum DisplayCmd {
     /// Write the current layout to generated/hypr-monitors.lua.
-    Save,
-    /// Remove it, back to the fallback in 20-monitors.lua and local.lua.
+    Save {
+        /// An ICC profile for one output, which Hyprland does not report
+        /// back; repeat for several.
+        #[arg(long, value_name = "OUTPUT=PATH")]
+        icc: Vec<String>,
+        /// Leave this workspace's monitor binding out. Hyprland cannot drop a
+        /// rule live, so the binding ends at the next reload.
+        #[arg(long, value_name = "WORKSPACE")]
+        unbind: Vec<String>,
+    },
+    /// Make one output the primary: the bar under `bar_screens = primary`,
+    /// and the wallpaper colours come from it.
+    Primary { output: String },
+    /// Remove the saved layout and the primary, back to the fallback in
+    /// 20-monitors.lua and local.lua.
     Reset,
 }
 

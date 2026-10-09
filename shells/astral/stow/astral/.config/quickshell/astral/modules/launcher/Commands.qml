@@ -236,7 +236,7 @@ Item {
         const now = Theme.data.wallpaper;
         const here = root.screen;
         const split = now.mode === "split" && here !== "";
-        const primary = Hypr.focusedMonitor?.x === 0 && Hypr.focusedMonitor?.y === 0;
+        const primary = Hypr.focusedMonitor?.name === Theme.primaryScreen?.name;
         const screens = split ? Object.assign({}, now.screens, {
             [here]: w.path
         }) : {};

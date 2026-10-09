@@ -19,6 +19,7 @@ import qs.components
 import qs.modules.bar
 import qs.modules.clipboard
 import qs.modules.dashboard
+import qs.modules.displays
 import qs.modules.launcher
 import qs.modules.notifications
 import qs.modules.osd
@@ -64,7 +65,8 @@ Variants {
             readonly property bool popoutOpen: Ui.popout !== "" && (Ui.popoutItem ? Ui.popoutItem.QsWindow.window === win : win.focused)
             // The clipboard history, on the monitor under the pointer.
             readonly property bool clipboardOpen: Ui.clipboard && Ui.clipboardAt.x >= win.screen.x && Ui.clipboardAt.x < win.screen.x + win.screen.width && Ui.clipboardAt.y >= win.screen.y && Ui.clipboardAt.y < win.screen.y + win.screen.height
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen || win.clipboardOpen
+            readonly property bool displaysOpen: Ui.displays && win.focused
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen || win.clipboardOpen || win.displaysOpen
 
             onPopoutOpenChanged: {
                 win.followPopout();
@@ -151,6 +153,16 @@ Variants {
                     item: clipboard
                     intersection: Intersection.Subtract
                 }
+
+                Region {
+                    item: scrim
+                    intersection: Intersection.Subtract
+                }
+
+                Region {
+                    item: cardHit
+                    intersection: Intersection.Subtract
+                }
             }
 
             onCentreOpenChanged: {
@@ -161,6 +173,11 @@ Variants {
             onDashboardOpenChanged: {
                 if (win.dashboardOpen)
                     dashboardPanel.forceActiveFocus();
+            }
+
+            onDisplaysOpenChanged: {
+                if (win.displaysOpen)
+                    displaysPanel.forceActiveFocus();
             }
 
             onLauncherOpenChanged: {
@@ -498,6 +515,95 @@ Variants {
 
                     anchors.fill: parent
                     shown: win.launcherOpen
+                }
+            }
+
+            // The displays settings light up the frame of the monitor they
+            // have selected, so the one on the desk is plain to see.
+            Rectangle {
+                x: win.inner.x
+                y: win.inner.y
+                width: win.inner.width
+                height: win.inner.height
+                radius: Theme.rounding.large
+                color: "transparent"
+                border.width: 3
+                border.color: Theme.c.primary
+                visible: Ui.displays && Monitors.selected === scope.modelData.name
+            }
+
+            ScreenCard {
+                id: card
+
+                output: scope.modelData.name
+                hostsSettings: win.displaysOpen
+                anchors.centerIn: parent
+            }
+
+            // Keep and Revert take clicks; the rest of the card does not
+            // need to.
+            Item {
+                id: cardHit
+
+                x: card.x
+                y: card.y
+                width: card.visible && Monitors.confirming ? card.width : 0
+                height: card.visible && Monitors.confirming ? card.height : 0
+            }
+
+            // The displays settings are a modal: the screen dims behind
+            // them, and a click on it closes them.
+            Rectangle {
+                id: scrim
+
+                width: win.displaysOpen ? win.width : 0
+                height: win.displaysOpen ? win.height : 0
+                color: "black"
+                opacity: win.displaysOpen ? 0.4 : 0
+                visible: scrim.opacity > 0
+
+                Behavior on opacity {
+                    Anim {
+                        duration: Theme.anim.durations.small
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Ui.closeAll()
+                }
+            }
+
+            Rectangle {
+                id: displays
+
+                x: win.inner.x + (win.inner.width - displays.width) / 2
+                y: win.inner.y + (win.inner.height - displays.height) / 2
+                width: Math.min(displaysPanel.implicitWidth, win.inner.width * 0.92)
+                height: Math.min(displaysPanel.implicitHeight, win.inner.height * 0.92)
+                radius: Theme.rounding.large
+                color: Theme.c.surface
+                clip: true
+                opacity: win.displaysOpen ? 1 : 0
+                visible: displays.opacity > 0
+
+                Behavior on opacity {
+                    Anim {
+                        duration: Theme.anim.durations.small
+                    }
+                }
+
+                // Clicks on the panel stay on the panel, not the scrim.
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                DisplaysPanel {
+                    id: displaysPanel
+
+                    anchors.fill: parent
+                    shown: win.displaysOpen
+                    maxHeight: win.inner.height * 0.92
                 }
             }
         }

@@ -97,9 +97,10 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   network, Bluetooth and the power profile beside icon toggles for do not disturb, night light,
   keep awake, the microphone, airplane mode (every radio blocked through rfkill) and game mode
   (Hyprland's animations, blur and shadows off and windows opaque, until it is turned off or
-  Hyprland reloads its configuration, a theme change included); pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
-  power and displays, and the session actions at its foot; opened from the power module or
+  Hyprland reloads its configuration, a theme change included); pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices
+  and power, a tile opening `displays/`, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
+  `displays/` (the displays settings, a modal over the focused monitor: drag-to-arrange, mode, refresh rate, scale, rotation, mirror, VRR, 10-bit, colour management, the primary, workspace bindings and Identify; Apply reverts after 15 seconds unless kept, [20-hyprland](20-hyprland.md#monitors)),
   `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
   `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does), `viewer/` (the image viewer: a window of its own, tiled like any other, opened by the `astral-images` desktop entry; it zooms, pans and rotates, with an overview of the whole picture in the corner while zoomed in, walks the other pictures in the folder, and shows the file's properties and EXIF tags in a side panel),
   `launcher/` (applications, and the `>` commands that are the switcher, [11-switcher](11-switcher.md)), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key; a click on a notification's body invokes its `default` action), `wallpaper/` (the switcher's wallpaper preview), `osd/` (volume, microphone and

@@ -6,16 +6,18 @@
 //! `conf.d` and before `local.lua`, so the fallback in `20-monitors.lua`
 //! loses to it and the machine's own file still wins.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
-use anyhow::Result;
-use serde_json::Value;
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use crate::cli::{DisplayCmd, ThemeCmd};
 use crate::cmd;
 use crate::context::Ctx;
-use crate::sys::{Loc, Root};
+use crate::sys::{Cmd, Loc, Root, Sys};
 use crate::theme::{
     self,
     screens::{self, Monitor},
@@ -28,16 +30,34 @@ pub fn run(ctx: &Ctx, cmd: DisplayCmd) -> Result<ExitCode> {
     let _span = tracing::info_span!("display").entered();
     let mut txn = ctx.txn("display");
     match cmd {
-        DisplayCmd::Save => {
-            txn.push(WriteFile::new(fragment_loc()?, render(&screens::all(&ctx.sys)?), 0o644));
+        DisplayCmd::Save { icc, unbind } => {
+            let mut profiles = BTreeMap::new();
+            for s in &icc {
+                let Some((output, path)) = s.split_once('=') else { bail!("--icc takes OUTPUT=PATH, not {s}") };
+                profiles.insert(output.to_owned(), path.to_owned());
+            }
+            let mut rules = workspace_rules(&ctx.sys)?;
+            rules.retain(|r| !unbind.contains(&r.workspace_string));
+            let text = render(&screens::all(&ctx.sys)?, &rules, &profiles);
+            txn.push(WriteFile::new(fragment_loc()?, text, 0o644));
+        }
+        DisplayCmd::Primary { output } => {
+            let monitors = screens::all(&ctx.sys)?;
+            if !monitors.iter().any(|m| m.name == output) {
+                let names: Vec<_> = monitors.iter().map(|m| m.name.as_str()).collect();
+                bail!("no output named {output}; Hyprland has {}", names.join(", "));
+            }
+            let text = serde_json::to_string_pretty(&json!({ "primary": output }))? + "\n";
+            txn.push(WriteFile::new(screens::display_loc(), text, 0o644));
         }
         DisplayCmd::Reset => {
             txn.push(Remove { loc: fragment_loc()?, prune_up_to: None });
+            txn.push(Remove { loc: screens::display_loc(), prune_up_to: None });
         }
     }
     txn.run()?;
-    // A split or stretched wallpaper is laid out on the monitors; follow
-    // the new layout.
+    // A split or stretched wallpaper is laid out on the monitors, and split
+    // takes its colours from the primary; follow the new layout.
     let laid_out = theme::read_state_value(&ctx.sys)
         .and_then(|v| v.pointer("/wallpaper/mode")?.as_str().map(|m| m != "duplicate"))
         .unwrap_or(false);
@@ -51,12 +71,63 @@ pub fn fragment_loc() -> Result<Loc> {
     Ok(Loc::new(Root::State, "generated/hypr-monitors.lua")?)
 }
 
+/// One entry of `hyprctl workspacerules -j`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkspaceRule {
+    workspace_string: String,
+    #[serde(default)]
+    monitor: String,
+    #[serde(default)]
+    default: bool,
+}
+
+/// The rules that bind a workspace to a monitor; the rest are not layout.
+fn workspace_rules(sys: &Sys) -> Result<Vec<WorkspaceRule>> {
+    let json = sys.run.stdout(&Cmd::new("hyprctl").args(["workspacerules", "-j"]))?;
+    let mut rules: Vec<WorkspaceRule> = serde_json::from_str(&json).context("reading hyprctl workspacerules")?;
+    rules.retain(|r| !r.monitor.is_empty());
+    Ok(rules)
+}
+
 fn lua_str(s: &str) -> String {
     // JSON string escapes are valid Lua escapes for everything JSON emits.
     Value::from(s).to_string()
 }
 
-fn render(monitors: &[Monitor]) -> String {
+/// The fields Hyprland would otherwise default, each only when it differs:
+/// a saved file says what was changed, not every setting there is.
+fn extras(m: &Monitor, icc: Option<&String>) -> Vec<String> {
+    let mut f = Vec::new();
+    if let Some(of) = m.mirror_of.as_deref().filter(|&o| o != "none") {
+        f.push(format!("mirror = {}", lua_str(of)));
+    }
+    if m.vrr {
+        f.push("vrr = 1".into());
+    }
+    if m.current_format.contains("2101010") {
+        f.push("bitdepth = 10".into());
+    }
+    if let Some(cm) = m.color_management_preset.as_deref().filter(|&c| c != "srgb") {
+        f.push(format!("cm = {}", lua_str(cm)));
+    }
+    for (key, value, default) in [
+        ("sdrbrightness", m.sdr_brightness, 1.0),
+        ("sdrsaturation", m.sdr_saturation, 1.0),
+        ("sdr_min_luminance", m.sdr_min_luminance, 0.2),
+        ("sdr_max_luminance", m.sdr_max_luminance, 80.0),
+    ] {
+        if let Some(v) = value.filter(|v| (v - default).abs() > 1e-6) {
+            f.push(format!("{key} = {v}"));
+        }
+    }
+    if let Some(path) = icc {
+        f.push(format!("icc = {}", lua_str(path)));
+    }
+    f
+}
+
+fn render(monitors: &[Monitor], rules: &[WorkspaceRule], icc: &BTreeMap<String, String>) -> String {
     let mut s = format!("-- {BANNER}\n");
     for m in monitors {
         let _ = write!(s, "\n-- {}\n", if m.description.is_empty() { &m.name } else { &m.description });
@@ -64,18 +135,30 @@ fn render(monitors: &[Monitor]) -> String {
             let _ = writeln!(s, "hl.monitor({{ output = {}, disabled = true }})", lua_str(&m.name));
             continue;
         }
+        let mut fields = vec![
+            format!("output = {}", lua_str(&m.name)),
+            format!("mode = \"{}x{}@{:.2}\"", m.width, m.height, m.refresh_rate),
+            format!("position = \"{}x{}\"", m.x, m.y),
+            format!("scale = {}", m.scale),
+            format!("transform = {}", m.transform),
+        ];
+        fields.extend(extras(m, icc.get(&m.name)));
+        s.push_str("hl.monitor({\n");
+        for f in fields {
+            let _ = writeln!(s, "    {f},");
+        }
+        s.push_str("})\n");
+    }
+    if !rules.is_empty() {
+        s.push_str("\n-- Workspaces bound to a monitor.\n");
+    }
+    for r in rules {
         let _ = writeln!(
             s,
-            "hl.monitor({{\n    output = {},\n    mode = \"{}x{}@{:.2}\",\n    position = \"{}x{}\",\n    scale = \
-             {},\n    transform = {},\n}})",
-            lua_str(&m.name),
-            m.width,
-            m.height,
-            m.refresh_rate,
-            m.x,
-            m.y,
-            m.scale,
-            m.transform,
+            "hl.workspace_rule({{ workspace = {}, monitor = {}{} }})",
+            lua_str(&r.workspace_string),
+            lua_str(&r.monitor),
+            if r.default { ", default = true" } else { "" },
         );
     }
     s
@@ -89,21 +172,44 @@ mod tests {
 
     const HYPRCTL: &str = r#"[
         {"name": "eDP-1", "description": "BOE 0x0BCA", "width": 2880, "height": 1800, "refreshRate": 120.0,
-         "x": 0, "y": 0, "scale": 1.5, "transform": 0, "disabled": false},
+         "x": 0, "y": 0, "scale": 1.5, "transform": 0, "disabled": false,
+         "vrr": true, "currentFormat": "XRGB2101010", "mirrorOf": "none", "colorManagementPreset": "hdr",
+         "sdrBrightness": 1.2, "sdrSaturation": 1, "sdrMinLuminance": 0.2, "sdrMaxLuminance": 80},
         {"name": "DP-3", "description": "", "width": 3440, "height": 1440, "refreshRate": 99.98,
-         "x": 1920, "y": 0, "scale": 1.0, "transform": 1, "disabled": false},
+         "x": 1920, "y": 0, "scale": 1.0, "transform": 1, "disabled": false,
+         "vrr": false, "currentFormat": "XRGB8888", "mirrorOf": "eDP-1", "colorManagementPreset": "srgb"},
         {"name": "HDMI-A-1", "width": 0, "height": 0, "refreshRate": 0.0,
          "x": 0, "y": 0, "scale": 1.0, "transform": 0, "disabled": true}
+    ]"#;
+
+    const RULES: &str = r#"[
+        {"workspaceString": "3", "enabled": true, "monitor": "DP-3", "default": true},
+        {"workspaceString": "special:scratch", "enabled": true, "gapsOut": [0, 0, 0, 0]}
     ]"#;
 
     fn fragment(s: &Sandbox) -> Option<String> {
         s.read(&s.home().join(".local/state/othala/generated/hypr-monitors.lua"))
     }
 
+    fn primary(s: &Sandbox) -> Option<String> {
+        s.read(&s.home().join(".local/state/othala/display.json"))
+    }
+
+    fn hyprland(s: &Sandbox) {
+        s.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, HYPRCTL));
+        s.fake.on("hyprctl workspacerules -j", FakeRunner::stdout(0, RULES));
+    }
+
+    fn rendered() -> String {
+        let monitors: Vec<Monitor> = serde_json::from_str(HYPRCTL).unwrap();
+        let rules: Vec<WorkspaceRule> = serde_json::from_str(RULES).unwrap();
+        let rules: Vec<_> = rules.into_iter().filter(|r| !r.monitor.is_empty()).collect();
+        render(&monitors, &rules, &BTreeMap::from([("DP-3".into(), "/icc/wide.icm".into())]))
+    }
+
     #[test]
     fn every_monitor_becomes_a_rule() {
-        let monitors: Vec<Monitor> = serde_json::from_str(HYPRCTL).unwrap();
-        let text = render(&monitors);
+        let text = rendered();
         assert!(text.starts_with("-- Generated by othala"), "{text}");
         assert!(text.contains("-- BOE 0x0BCA\n"), "{text}");
         assert!(text.contains("output = \"eDP-1\",\n    mode = \"2880x1800@120.00\""), "{text}");
@@ -113,21 +219,94 @@ mod tests {
     }
 
     #[test]
+    fn only_settings_off_their_default_are_written() {
+        let text = rendered();
+        let (edp, dp) = text.split_once("-- DP-3").unwrap();
+        for line in ["vrr = 1,", "bitdepth = 10,", "cm = \"hdr\",", "sdrbrightness = 1.2,"] {
+            assert!(edp.contains(line), "{line} in {edp}");
+        }
+        for line in ["mirror", "sdrsaturation", "sdr_min_luminance", "sdr_max_luminance"] {
+            assert!(!edp.contains(line), "{line} in {edp}");
+        }
+        assert!(dp.contains("mirror = \"eDP-1\","), "{dp}");
+        assert!(dp.contains("icc = \"/icc/wide.icm\","), "{dp}");
+        for line in ["vrr", "bitdepth", "cm ="] {
+            assert!(!dp.contains(line), "{line} in {dp}");
+        }
+    }
+
+    #[test]
+    fn workspaces_bound_to_a_monitor_are_kept() {
+        let text = rendered();
+        assert!(
+            text.contains("hl.workspace_rule({ workspace = \"3\", monitor = \"DP-3\", default = true })"),
+            "{text}"
+        );
+        assert!(!text.contains("special:scratch"), "{text}");
+    }
+
+    #[test]
     fn save_writes_and_reset_removes() {
         let s = Sandbox::new();
-        s.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, HYPRCTL));
-        run(&s.ctx("othala display save"), DisplayCmd::Save).unwrap();
-        assert!(fragment(&s).is_some_and(|t| t.contains("\"DP-3\"")));
+        hyprland(&s);
+        run(&s.ctx("othala display save"), DisplayCmd::Save { icc: vec!["eDP-1=/a.icm".into()], unbind: vec![] })
+            .unwrap();
+        assert!(fragment(&s).is_some_and(|t| t.contains("\"DP-3\"") && t.contains("icc = \"/a.icm\"")));
+        run(&s.ctx("othala display primary"), DisplayCmd::Primary { output: "DP-3".into() }).unwrap();
+        assert!(primary(&s).is_some());
 
         run(&s.ctx("othala display reset"), DisplayCmd::Reset).unwrap();
         assert!(fragment(&s).is_none());
+        assert!(primary(&s).is_none());
+    }
+
+    #[test]
+    fn unbind_leaves_a_workspace_out() {
+        let s = Sandbox::new();
+        hyprland(&s);
+        run(&s.ctx("othala display save"), DisplayCmd::Save { icc: vec![], unbind: vec!["3".into()] }).unwrap();
+        assert!(fragment(&s).is_some_and(|t| !t.contains("workspace_rule")));
+    }
+
+    #[test]
+    fn icc_needs_an_output() {
+        let s = Sandbox::new();
+        hyprland(&s);
+        let err = run(&s.ctx("othala display save"), DisplayCmd::Save { icc: vec!["/a.icm".into()], unbind: vec![] })
+            .unwrap_err();
+        assert!(format!("{err:#}").contains("OUTPUT=PATH"), "{err:#}");
+        assert!(fragment(&s).is_none());
+    }
+
+    #[test]
+    fn primary_is_stored_and_comes_first() {
+        let s = Sandbox::new();
+        hyprland(&s);
+        run(&s.ctx("othala display primary"), DisplayCmd::Primary { output: "DP-3".into() }).unwrap();
+        let ctx = s.ctx("othala display primary");
+        assert_eq!(screens::primary(&ctx.sys).as_deref(), Some("DP-3"));
+
+        let monitors: Vec<Monitor> = serde_json::from_str(HYPRCTL).unwrap();
+        let names = |p| screens::enabled(monitors.clone(), p).into_iter().map(|m| m.name).collect::<Vec<_>>();
+        assert_eq!(names(Some("DP-3")), ["DP-3", "eDP-1"]);
+        assert_eq!(names(None), ["eDP-1", "DP-3"], "else the one at 0,0");
+        assert_eq!(names(Some("HDMI-A-1")), ["eDP-1", "DP-3"], "a disabled primary falls back");
+    }
+
+    #[test]
+    fn primary_must_be_an_output() {
+        let s = Sandbox::new();
+        hyprland(&s);
+        let err = run(&s.ctx("othala display primary"), DisplayCmd::Primary { output: "DP-9".into() }).unwrap_err();
+        assert!(format!("{err:#}").contains("no output named DP-9"), "{err:#}");
+        assert!(primary(&s).is_none());
     }
 
     #[test]
     fn save_fails_without_hyprland() {
         let s = Sandbox::new();
         s.fake.on("hyprctl monitors all -j", FakeRunner::fail(1, "HYPRLAND_INSTANCE_SIGNATURE not set"));
-        assert!(run(&s.ctx("othala display save"), DisplayCmd::Save).is_err());
+        assert!(run(&s.ctx("othala display save"), DisplayCmd::Save { icc: vec![], unbind: vec![] }).is_err());
         assert!(fragment(&s).is_none());
     }
 }
