@@ -24,6 +24,7 @@ impl Env {
             .env("HOME", &home)
             .env("PATH", std::env::var_os("PATH").unwrap_or_default())
             .env("OTHALA_ROOT", self.t.path().join("repo"))
+            .env("OTHALA_SHELL_ROOT", self.t.path().join("shell"))
             .env("LANG", "C")
             .env("NO_COLOR", "1");
         c
@@ -134,4 +135,16 @@ fn link_diff_and_unlink_end_to_end() {
 
     e.othala().args(["unlink", "--all"]).assert().success().stderr(predicate::str::contains("info: unlinked: zsh"));
     assert!(!e.t.path().join("home/.zshenv").exists());
+}
+
+#[test]
+fn shell_backends_come_from_the_shell_root() {
+    let e = Env::new();
+    e.put("repo/shells/wrong/profile.json", r#"{"name": "wrong"}"#);
+    e.put("shell/shells/right/profile.json", r#"{"name": "right", "description": "d"}"#);
+    e.othala()
+        .args(["shell", "list"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("right").and(predicate::str::contains("wrong").not()));
 }

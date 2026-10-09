@@ -94,12 +94,22 @@ impl Plan {
 struct Frame<'a> {
     sys: &'a Sys,
     home: PathBuf,
-    root: PathBuf,
+    /// The config and shell checkouts.
+    roots: [PathBuf; 2],
 }
 
 impl<'a> Frame<'a> {
     fn new(sys: &'a Sys) -> Self {
-        Self { sys, home: normalize(&sys.paths.home), root: normalize(&sys.paths.root) }
+        Self {
+            sys,
+            home: normalize(&sys.paths.home),
+            roots: [normalize(&sys.paths.root), normalize(&sys.paths.shell_root)],
+        }
+    }
+
+    /// Whether `to` is inside a checkout.
+    fn ours(&self, to: &Path) -> bool {
+        self.roots.iter().any(|r| to.starts_with(r))
     }
 
     fn abs(&self, loc: &Loc) -> PathBuf {
@@ -133,7 +143,7 @@ impl<'a> Frame<'a> {
             }
             if let Some((contents, to)) = self.points_at(&dir)? {
                 let shown = self.sys.show(&dir);
-                if to.starts_with(&self.root) {
+                if self.ours(&to) {
                     return Err(hinted(
                         format!("{shown} is a link into the checkout (a folded stow directory)"),
                         format!("remove the link (rm {shown}) and run othala link again"),
@@ -166,14 +176,15 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
         let top = dir.loc.join(pkg.as_str())?;
-        dirs.extend(tree.dirs);
-        for rel in tree.files {
+        dirs.extend(tree.dirs.iter().map(|d| dir.home_rel(d)));
+        for src in tree.files {
+            let rel = dir.home_rel(&src);
             if let Some(other) = owner.insert(rel.clone(), pkg) {
                 bail!("~/{rel} is in two stow packages: {other} and {pkg}");
             }
             let link = Loc::new(Root::Home, &rel)?;
             f.check_parents(&link, &mut seen)?;
-            let source = f.abs(&top.join(&rel)?);
+            let source = f.abs(&top.join(&src)?);
             let target = stow_target(&f.home, &rel, &source);
             let change = match sys.fs.lstat(&link)? {
                 None => Change::Create { link, target },
@@ -181,7 +192,7 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
                     let (was, to) = f.points_at(&link)?.unwrap_or_default();
                     if to == source {
                         Change::InPlace { link, target: was }
-                    } else if to.starts_with(&f.root) {
+                    } else if f.ours(&to) {
                         Change::Relink { link, target, was }
                     } else {
                         let backup = Loc::new(Root::State, &format!("backup/{stamp}/{rel}"))?;
@@ -230,9 +241,10 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
         let top = dir.loc.join(pkg.as_str())?;
         let pkg_abs = f.abs(&top);
         let mut files = BTreeSet::new();
-        for rel in tree.files {
+        for src in tree.files {
+            let rel = dir.home_rel(&src);
             let link = Loc::new(Root::Home, &rel)?;
-            let source = f.abs(&top.join(&rel)?);
+            let source = f.abs(&top.join(&src)?);
             match f.points_at(&link)? {
                 Some((was, to)) if to == source => plan.changes.push(Change::Unlink { link, was }),
                 Some(_) => tracing::debug!("{} is not a link of {pkg}; leaving it", sys.show(&link)),
@@ -241,7 +253,7 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
             files.insert(rel);
         }
         for d in tree.dirs {
-            let here = Loc::new(Root::Home, &d)?;
+            let here = Loc::new(Root::Home, &dir.home_rel(&d))?;
             if !sys.fs.lstat(&here)?.is_some_and(|m| m.kind == Kind::Dir) {
                 continue;
             }

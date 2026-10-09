@@ -30,7 +30,7 @@ pub const ASSET: &str = "othala-x86_64-linux-musl";
 const SUMS: &str = "SHA256SUMS";
 
 /// Where releases are published when `OTHALA_RELEASES` does not say.
-pub const DEFAULT_RELEASES: &str = "https://gitlab.com/brewcoua/othala";
+pub const DEFAULT_RELEASES: &str = "https://gitlab.com/futharkd/othala/cli";
 
 const BINARY_CAP: u64 = 64 * 1024 * 1024;
 const SMALL_CAP: u64 = 64 * 1024;
@@ -54,7 +54,7 @@ pub trait Releases {
 }
 
 pub struct GitLab {
-    /// `https://gitlab.com/brewcoua/othala`.
+    /// `https://gitlab.com/futharkd/othala/cli`.
     project_url: String,
 }
 

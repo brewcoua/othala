@@ -8,7 +8,8 @@ use crate::cli::SyncTarget;
 use crate::context::Ctx;
 use crate::error::UsageError;
 use crate::names::SetName;
-use crate::pkg;
+use crate::pkg::{self, PackageSet};
+use crate::shell;
 
 pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode> {
     let _span = tracing::info_span!("sync").entered();
@@ -17,7 +18,7 @@ pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode
     }
     let _lock = ctx.mutating()?;
     if target != SyncTarget::Plugins {
-        packages(ctx, sets)?;
+        packages(ctx, sets, &[])?;
     }
     if target != SyncTarget::Pkg {
         plugins(ctx)?;
@@ -25,11 +26,26 @@ pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode
     Ok(ExitCode::SUCCESS)
 }
 
-/// Install what `sets` declare, or the default sets. Used by `shell use` too.
-pub fn packages(ctx: &Ctx, sets: Vec<SetName>) -> Result<()> {
+/// Install what `sets` and `inline` declare. Given neither, every set and
+/// the active shell backend's own packages: `othala shell use` installs a
+/// backend's, and installing every backend's would defeat having backends.
+/// Used by `shell use` too.
+pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[PackageSet]) -> Result<()> {
     let sys = &ctx.sys;
-    let sets = if sets.is_empty() { pkg::default_sets(sys)? } else { sets };
-    let plan = pkg::plan(sys, &sets, pkg::noconfirm(ctx.prompt.assume_yes()))?;
+    let active;
+    let (sets, inline) = if sets.is_empty() && inline.is_empty() {
+        let mut own = Vec::new();
+        if let Some(name) = shell::active(sys)?
+            && let Some(p) = shell::try_read(sys, &name)?
+        {
+            own.push(p.packages);
+        }
+        active = own;
+        (pkg::set_names(sys)?, active.as_slice())
+    } else {
+        (sets, inline)
+    };
+    let plan = pkg::plan(sys, &sets, inline, pkg::noconfirm(ctx.prompt.assume_yes()))?;
     for line in &plan.info {
         tracing::info!("{line}");
     }

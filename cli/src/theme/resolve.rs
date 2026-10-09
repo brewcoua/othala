@@ -7,7 +7,7 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
-use super::model::{Colors, Fonts, Layout, ROLES, Shape, State, ThemeSpec, Wallpaper, is_hex};
+use super::model::{Colors, Fonts, Layout, ROLES, SCHEMA, Shape, State, ThemeSpec, Wallpaper, is_hex};
 use super::stretch::Stretch;
 use super::{matugen, read_json, read_manifest, read_scheme, scheme, scheme_loc, theme_loc, wallpaper_file};
 use crate::error::hinted;
@@ -145,6 +145,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     let fonts: Fonts = serde_json::from_value(fonts).map_err(|e| missing().context(e))?;
 
     let state = State {
+        schema: SCHEMA,
         theme: name.clone(),
         name: spec.name.unwrap_or_else(|| name.to_string()),
         scheme: scheme_name,

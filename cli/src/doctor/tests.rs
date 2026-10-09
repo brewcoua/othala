@@ -85,8 +85,8 @@ fn the_binary_should_be_ours_and_not_a_link_into_the_checkout() {
 fn a_replaced_daemon_still_running_is_a_problem() {
     let s = Sandbox::new();
     s.put(&s.sys.paths.state.join("shell"), "astral\n");
-    s.put(&s.repo().join("shells/astral/profile.json"), r#"{"name": "astral", "replaces": ["mako"]}"#);
-    s.put(&s.repo().join("shells/astral/stow/.keep"), "");
+    s.put(&s.shell().join("shells/astral/profile.json"), r#"{"name": "astral", "replaces": ["mako"]}"#);
+    s.put(&s.shell().join("shells/astral/stow/.keep"), "");
     s.fake.on("pgrep -x mako", FakeRunner::stdout(0, "123\n"));
     let got = section(&s.sys, checks::shell);
     assert!(got.contains(&(Level::Problem, "mako is running, and astral replaces it; stop and disable it".to_owned())));

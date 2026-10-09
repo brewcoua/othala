@@ -1,19 +1,29 @@
-//! Whether this binary and this checkout belong together.
+//! Whether this binary and the checkouts belong together.
 //!
-//! The binary updates from releases and the checkout from git, so either
-//! can be ahead of the other. `othala.toml` at the root of the checkout says
-//! which binaries it needs (`cli`, a semver requirement) and which layout
-//! its data has (`schema`); a binary knows the one schema it reads.
+//! The binary updates from releases and the checkouts from git, so either
+//! can be ahead of the other. `othala.toml` at the root of each checkout
+//! (config and shell) says which binaries it needs (`cli`, a semver
+//! requirement) and which layout its data has (`schema`); a binary knows the
+//! one schema it reads for each kind of checkout.
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::error::hinted;
-use crate::sys::{Loc, Root, Sys};
+use crate::repo::Checkout;
+use crate::sys::{Loc, Sys};
 
-/// The data layout this binary reads. Raise it with a change to the
-/// checkout's formats that an older binary would misread.
-pub const SCHEMA: u32 = 2;
+/// The layouts this binary reads, one per kind of checkout. Raise one with a
+/// change to that checkout's formats that an older binary would misread.
+pub const CONFIG_SCHEMA: u32 = 2;
+pub const SHELL_SCHEMA: u32 = 1;
+
+fn schema(c: Checkout) -> u32 {
+    match c {
+        Checkout::Config => CONFIG_SCHEMA,
+        Checkout::Shell => SHELL_SCHEMA,
+    }
+}
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -24,13 +34,13 @@ pub struct Manifest {
     pub schema: u32,
 }
 
-pub fn loc() -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, "othala.toml")?)
+pub fn loc(c: Checkout) -> Result<Loc> {
+    Ok(Loc::new(c.root(), "othala.toml")?)
 }
 
 /// The checkout's `othala.toml`, or `None` for a checkout from before it.
-pub fn read(sys: &Sys) -> Result<Option<Manifest>> {
-    let loc = loc()?;
+pub fn read(sys: &Sys, c: Checkout) -> Result<Option<Manifest>> {
+    let loc = loc(c)?;
     let Some(text) = sys.fs.read_string(&loc)? else { return Ok(None) };
     toml_edit::de::from_str(&text).map(Some).with_context(|| format!("reading {}", sys.show(&loc)))
 }
@@ -39,18 +49,22 @@ pub fn read(sys: &Sys) -> Result<Option<Manifest>> {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Mismatch {
     /// This binary is older than the checkout needs.
-    CliTooOld { need: String },
+    CliTooOld { checkout: Checkout, need: String },
     /// The checkout's data is older than this binary reads.
-    RepoTooOld { schema: u32 },
+    RepoTooOld { checkout: Checkout, schema: u32 },
 }
 
 impl Mismatch {
     pub fn message(&self) -> String {
         match self {
-            Self::CliTooOld { need } => format!("the checkout needs othala {need}; this is {VERSION}"),
-            Self::RepoTooOld { schema } => {
-                format!("the checkout is at schema {schema}, and othala {VERSION} reads schema {SCHEMA}")
+            Self::CliTooOld { checkout, need } => {
+                format!("the {} checkout needs othala {need}; this is {VERSION}", checkout.label())
             }
+            Self::RepoTooOld { checkout, schema: found } => format!(
+                "the {} checkout is at schema {found}, and othala {VERSION} reads schema {}",
+                checkout.label(),
+                schema(*checkout)
+            ),
         }
     }
 
@@ -62,13 +76,13 @@ impl Mismatch {
     }
 }
 
-pub fn check_manifest(m: &Manifest) -> Option<Mismatch> {
+pub fn check_manifest(c: Checkout, m: &Manifest) -> Option<Mismatch> {
     let ours = semver::Version::parse(VERSION).ok()?;
-    if !m.cli.matches(&ours) || m.schema > SCHEMA {
-        return Some(Mismatch::CliTooOld { need: m.cli.to_string() });
+    if !m.cli.matches(&ours) || m.schema > schema(c) {
+        return Some(Mismatch::CliTooOld { checkout: c, need: m.cli.to_string() });
     }
-    if m.schema < SCHEMA {
-        return Some(Mismatch::RepoTooOld { schema: m.schema });
+    if m.schema < schema(c) {
+        return Some(Mismatch::RepoTooOld { checkout: c, schema: m.schema });
     }
     None
 }
@@ -76,14 +90,16 @@ pub fn check_manifest(m: &Manifest) -> Option<Mismatch> {
 /// Refuse to act on a checkout this binary does not understand. A checkout
 /// with no `othala.toml` predates the check and is taken as it is.
 pub fn require(sys: &Sys) -> Result<()> {
-    let Some(m) = read(sys)? else {
-        tracing::debug!("no othala.toml in the checkout; not checking compatibility");
-        return Ok(());
-    };
-    match check_manifest(&m) {
-        None => Ok(()),
-        Some(mm) => Err(hinted(mm.message(), mm.hint())),
+    for c in Checkout::all(&sys.paths) {
+        let Some(m) = read(sys, c)? else {
+            tracing::debug!("no othala.toml in the {} checkout; not checking compatibility", c.label());
+            continue;
+        };
+        if let Some(mm) = check_manifest(c, &m) {
+            return Err(hinted(mm.message(), mm.hint()));
+        }
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -97,13 +113,14 @@ mod tests {
 
     #[test]
     fn mismatches_name_the_side_to_update() {
-        assert_eq!(check_manifest(&manifest(&format!(">={VERSION}"), SCHEMA)), None);
-        assert!(matches!(check_manifest(&manifest(">=999.0.0", SCHEMA)), Some(Mismatch::CliTooOld { .. })));
-        assert!(matches!(check_manifest(&manifest(">=0.0.1", SCHEMA + 1)), Some(Mismatch::CliTooOld { .. })));
-        if SCHEMA > 0 {
+        for c in [Checkout::Config, Checkout::Shell] {
+            let schema = schema(c);
+            assert_eq!(check_manifest(c, &manifest(&format!(">={VERSION}"), schema)), None);
+            assert!(matches!(check_manifest(c, &manifest(">=999.0.0", schema)), Some(Mismatch::CliTooOld { .. })));
+            assert!(matches!(check_manifest(c, &manifest(">=0.0.1", schema + 1)), Some(Mismatch::CliTooOld { .. })));
             assert_eq!(
-                check_manifest(&manifest(">=0.0.1", SCHEMA - 1)),
-                Some(Mismatch::RepoTooOld { schema: SCHEMA - 1 })
+                check_manifest(c, &manifest(">=0.0.1", schema - 1)),
+                Some(Mismatch::RepoTooOld { checkout: c, schema: schema - 1 })
             );
         }
     }
@@ -117,6 +134,26 @@ mod tests {
         assert_eq!(crate::error::find_hint(&e).as_deref(), Some("run othala self update"));
         s.put(&s.repo().join("othala.toml"), "cli = 3\n");
         assert!(require(&s.sys).is_err());
+    }
+
+    #[test]
+    fn the_shell_checkout_is_checked_on_its_own() {
+        let s = Sandbox::new();
+        s.put(&s.repo().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {CONFIG_SCHEMA}\n"));
+        require(&s.sys).unwrap();
+        s.put(&s.shell().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {}\n", SHELL_SCHEMA + 1));
+        let e = require(&s.sys).unwrap_err();
+        assert!(e.to_string().starts_with("the shell checkout needs"), "{e}");
+        s.put(&s.shell().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {SHELL_SCHEMA}\n"));
+        require(&s.sys).unwrap();
+    }
+
+    #[test]
+    fn one_directory_for_both_is_checked_once() {
+        let mut s = Sandbox::new();
+        s.sys.paths.shell_root = s.sys.paths.root.clone();
+        s.put(&s.repo().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {CONFIG_SCHEMA}\n"));
+        require(&s.sys).unwrap();
     }
 
     #[test]

@@ -3,10 +3,10 @@
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::repo::{self, git, short};
+use crate::repo::{self, Checkout, git, short};
 use crate::sys::fs::ambient_stat;
 use crate::sys::proc::{Output, Stdin};
-use crate::sys::{Cmd, Root, Sys};
+use crate::sys::{Cmd, Sys};
 use crate::txn::op::{Action, Precheck, Reversibility, Stash, Undo};
 
 /// `git merge --ff-only` from one commit to a later one. Undone with
@@ -14,22 +14,28 @@ use crate::txn::op::{Action, Precheck, Reversibility, Stash, Undo};
 /// `--keep` refuses rather than lose a change made since.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FastForward {
+    #[serde(default)]
+    pub checkout: Checkout,
     pub from: String,
     pub to: String,
 }
 
 impl Action for FastForward {
     fn describe(&self, _: &Sys) -> String {
-        format!("fast-forward the checkout {} → {}", short(&self.from), short(&self.to))
+        format!("fast-forward the {} checkout {} → {}", self.checkout.label(), short(&self.from), short(&self.to))
     }
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        let head = repo::head(sys)?;
+        let head = repo::head(sys, self.checkout)?;
         if head == self.to {
             return Ok(Precheck::AlreadyDone);
         }
         if head != self.from {
-            return Ok(Precheck::blocked(format!("the checkout moved to {} meanwhile", short(&head))));
+            return Ok(Precheck::blocked(format!(
+                "the {} checkout moved to {} meanwhile",
+                self.checkout.label(),
+                short(&head)
+            )));
         }
         Ok(Precheck::Ready)
     }
@@ -39,21 +45,26 @@ impl Action for FastForward {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        sys.run.check(&git(sys).args(["merge", "--ff-only", "--quiet", &self.to]))?;
+        sys.run.check(&git(sys, self.checkout).args(["merge", "--ff-only", "--quiet", &self.to]))?;
         Ok(None)
     }
 
     fn verify(&self, sys: &Sys) -> Result<()> {
-        let head = repo::head(sys)?;
+        let head = repo::head(sys, self.checkout)?;
         if head != self.to {
-            bail!("the checkout is at {} after the fast-forward, not {}", short(&head), short(&self.to));
+            bail!(
+                "the {} checkout is at {} after the fast-forward, not {}",
+                self.checkout.label(),
+                short(&head),
+                short(&self.to)
+            );
         }
         Ok(())
     }
 
     fn revert(&self, sys: &Sys, _: &Undo) -> Result<()> {
-        if repo::head(sys)? != self.from {
-            sys.run.check(&git(sys).args(["reset", "--keep", "--quiet", &self.from]))?;
+        if repo::head(sys, self.checkout)? != self.from {
+            sys.run.check(&git(sys, self.checkout).args(["reset", "--keep", "--quiet", &self.from]))?;
         }
         Ok(())
     }
@@ -65,12 +76,14 @@ impl Action for FastForward {
 /// is what every later step needs, whatever happens to them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Clone {
+    #[serde(default)]
+    pub checkout: Checkout,
     pub url: String,
 }
 
 impl Action for Clone {
     fn describe(&self, sys: &Sys) -> String {
-        format!("clone {} into {}", self.url, sys.paths.tilde(sys.fs.root_path(Root::Repo)))
+        format!("clone {} into {}", self.url, sys.paths.tilde(sys.fs.root_path(self.checkout.root())))
     }
 
     fn reversibility(&self) -> Reversibility {
@@ -78,13 +91,16 @@ impl Action for Clone {
     }
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        if repo::is_checkout(sys) {
+        if repo::is_checkout(sys, self.checkout) {
             return Ok(Precheck::AlreadyDone);
         }
-        if ambient_stat(sys.fs.root_path(Root::Repo)).found().is_some() {
+        if ambient_stat(sys.fs.root_path(self.checkout.root())).found().is_some() {
             return Ok(Precheck::Blocked {
-                reason: format!("{} exists and is not a git checkout", sys.fs.root_path(Root::Repo).display()),
-                hint: Some("move it aside, or point OTHALA_ROOT elsewhere".to_owned()),
+                reason: format!(
+                    "{} exists and is not a git checkout",
+                    sys.fs.root_path(self.checkout.root()).display()
+                ),
+                hint: Some("move it aside, or point OTHALA_ROOT or OTHALA_SHELL_ROOT elsewhere".to_owned()),
             });
         }
         if !self.url.starts_with("https://") && !self.url.starts_with("git@") && !self.url.starts_with("ssh://") {
@@ -98,7 +114,7 @@ impl Action for Clone {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        let dest = sys.fs.root_path(Root::Repo);
+        let dest = sys.fs.root_path(self.checkout.root());
         sys.run.check(
             &Cmd::new("git")
                 .args(["-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--", &self.url])
@@ -110,7 +126,7 @@ impl Action for Clone {
     }
 
     fn verify(&self, sys: &Sys) -> Result<()> {
-        repo::head(sys).map(|_| ())
+        repo::head(sys, self.checkout).map(|_| ())
     }
 
     fn revert(&self, _: &Sys, _: &Undo) -> Result<()> {
@@ -121,14 +137,15 @@ impl Action for Clone {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sys::Root;
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;
 
     #[test]
     fn a_fast_forward_and_its_undo() {
         let s = Sandbox::new();
-        let g = git(&s.sys).display();
-        let ff = FastForward { from: "aaa".into(), to: "bbb".into() };
+        let g = git(&s.sys, Checkout::Config).display();
+        let ff = FastForward { checkout: Checkout::Config, from: "aaa".into(), to: "bbb".into() };
         s.fake.once(&format!("{g} rev-parse"), FakeRunner::stdout(0, "aaa\n"));
         assert_eq!(ff.precheck(&s.sys).unwrap(), Precheck::Ready);
         let undo = ff.prepare(&s.sys, &Stash { dir: crate::sys::Loc::root_of(Root::State), index: 0 }).unwrap();
@@ -158,7 +175,7 @@ mod tests {
     fn a_moved_head_blocks_it() {
         let s = Sandbox::new();
         s.fake.once("git", FakeRunner::stdout(0, "ccc\n"));
-        let ff = FastForward { from: "aaa".into(), to: "bbb".into() };
+        let ff = FastForward { checkout: Checkout::Config, from: "aaa".into(), to: "bbb".into() };
         assert!(matches!(ff.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }));
     }
 
@@ -166,20 +183,20 @@ mod tests {
     fn a_clone_needs_an_empty_place_and_a_safe_url() {
         let s = Sandbox::new();
         // The sandbox's checkout exists and is not a git work tree.
-        let c = Clone { url: "https://gitlab.com/brewcoua/othala.git".into() };
+        let c = Clone { checkout: Checkout::Config, url: "https://gitlab.com/futharkd/othala/config.git".into() };
         assert!(matches!(c.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }));
         s.put(&s.repo().join(".git/HEAD"), "ref: refs/heads/master\n");
         assert_eq!(c.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
-        let c = Clone { url: "file:///tmp/evil".into() };
+        let c = Clone { checkout: Checkout::Config, url: "file:///tmp/evil".into() };
         s.remove(s.repo());
         assert!(matches!(c.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }));
-        let c = Clone { url: "https://gitlab.com/brewcoua/othala.git".into() };
+        let c = Clone { checkout: Checkout::Config, url: "https://gitlab.com/futharkd/othala/config.git".into() };
         assert_eq!(c.precheck(&s.sys).unwrap(), Precheck::Ready);
         c.apply(&s.sys, &Undo::Nothing).unwrap();
         assert_eq!(
             s.commands(),
             [format!(
-                "git -c core.hooksPath=/dev/null clone --quiet -- https://gitlab.com/brewcoua/othala.git {}",
+                "git -c core.hooksPath=/dev/null clone --quiet -- https://gitlab.com/futharkd/othala/config.git {}",
                 s.repo().display()
             )]
         );

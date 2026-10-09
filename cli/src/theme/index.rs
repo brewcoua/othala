@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use anyhow::Result;
 use serde_json::{Value, json};
 
-use super::model::State;
+use super::model::{SCHEMA, State};
 use super::resolve::{now_utc, resolve};
 use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
 use super::{palette, preset, thumbs, wallpaper_file};
@@ -138,6 +138,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     }
 
     let doc = json!({
+        "schema": SCHEMA,
         "generated_at": now_utc(),
         "themes": themes,
         "presets": presets,
@@ -166,6 +167,7 @@ fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
     let mut v = serde_json::to_value(state)?;
     if let Value::Object(m) = &mut v {
         m.shift_remove("applied_at");
+        m.shift_remove("schema");
         if let Some(Value::Object(w)) = m.get_mut("wallpaper") {
             w.insert("thumb".into(), thumb.map_or(Value::Null, Value::String));
         }

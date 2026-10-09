@@ -14,9 +14,12 @@ use crate::error::hinted;
 #[derive(Clone, Debug)]
 pub struct Paths {
     pub home: PathBuf,
-    /// The repository checkout: `$OTHALA_ROOT`, by default
-    /// `$XDG_DATA_HOME/othala/repo`.
+    /// The config checkout: `$OTHALA_ROOT`, by default
+    /// `$XDG_DATA_HOME/othala/config`.
     pub root: PathBuf,
+    /// The shell checkout: `$OTHALA_SHELL_ROOT`, by default
+    /// `$XDG_DATA_HOME/othala/shell`.
+    pub shell_root: PathBuf,
     pub config: PathBuf,
     pub state: PathBuf,
     pub data: PathBuf,
@@ -73,8 +76,11 @@ impl Paths {
         };
         let data_home = xdg("XDG_DATA_HOME", ".local/share");
         let data = data_home.join("othala");
-        let root =
-            env::var_os("OTHALA_ROOT").filter(|r| !r.is_empty()).map_or_else(|| data.join("repo"), PathBuf::from);
+        let checkout = |var: &str, default: &str| {
+            env::var_os(var).filter(|r| !r.is_empty()).map_or_else(|| data.join(default), PathBuf::from)
+        };
+        let root = checkout("OTHALA_ROOT", "config");
+        let shell_root = checkout("OTHALA_SHELL_ROOT", "shell");
         let config_home = xdg("XDG_CONFIG_HOME", ".config");
         Ok(Self {
             config: config_home.join("othala"),
@@ -84,6 +90,7 @@ impl Paths {
             cache: xdg("XDG_CACHE_HOME", ".cache").join("othala"),
             bin_dir: home.join(".local/bin"),
             root: absolute(&root)?,
+            shell_root: absolute(&shell_root)?,
             data,
             home,
         })
@@ -105,6 +112,7 @@ impl Paths {
                 ..Session::default()
             },
             root: root.to_path_buf(),
+            shell_root: home.join(".local/share/othala/shell"),
             home: home.to_path_buf(),
         }
     }
@@ -126,6 +134,7 @@ impl Paths {
     pub fn exported(&self) -> Vec<(&'static str, OsString)> {
         vec![
             ("OTHALA_ROOT", self.root.clone().into_os_string()),
+            ("OTHALA_SHELL_ROOT", self.shell_root.clone().into_os_string()),
             ("OTHALA_STOW_DIR", self.stow().into_os_string()),
             ("OTHALA_CONFIG_DIR", self.config.clone().into_os_string()),
             ("OTHALA_STATE_DIR", self.state.clone().into_os_string()),

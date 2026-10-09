@@ -158,10 +158,10 @@ fn a_dry_run_only_checks() {
 
 #[test]
 fn gitlab_urls() {
-    let g = GitLab { project_url: "https://gitlab.com/brewcoua/othala".into() };
-    assert_eq!(g.api_latest(), "https://gitlab.com/api/v4/projects/brewcoua%2Fothala/releases/permalink/latest");
+    let g = GitLab { project_url: "https://gitlab.com/futharkd/othala/cli".into() };
+    assert_eq!(g.api_latest(), "https://gitlab.com/api/v4/projects/futharkd%2Fothala%2Fcli/releases/permalink/latest");
     assert_eq!(
         g.asset_url("v1.2.3", ASSET),
-        "https://gitlab.com/brewcoua/othala/-/releases/v1.2.3/downloads/othala-x86_64-linux-musl"
+        "https://gitlab.com/futharkd/othala/cli/-/releases/v1.2.3/downloads/othala-x86_64-linux-musl"
     );
 }

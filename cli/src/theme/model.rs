@@ -189,10 +189,18 @@ pub struct Wallpaper {
     pub screens: BTreeMap<String, String>,
 }
 
+/// The format of `theme.json` and `themes.json`, for the shell to compare
+/// against. Raise it with a change to either that the shell would misread.
+pub const SCHEMA: u32 = 1;
+
 /// `$XDG_STATE_HOME/othala/theme.json`: a theme resolved. Read by the shell
 /// (`Theme.qml`), Hyprland and the prompt, so its shape is a contract.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct State {
+    /// [`SCHEMA`] when written; 0 in a file from before it, which makes
+    /// `keep_stamp` see a change and write it once.
+    #[serde(default)]
+    pub schema: u32,
     pub theme: ThemeName,
     pub name: String,
     pub scheme: SchemeName,

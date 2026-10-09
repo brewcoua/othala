@@ -6,8 +6,10 @@ use std::process::ExitCode;
 use anyhow::Result;
 
 use crate::cli::RepoCmd;
+use crate::compat;
 use crate::context::Ctx;
-use crate::repo::{self, Pull, short};
+use crate::repo::{self, Checkout, Pull, short};
+use crate::sys::Sys;
 use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::git::FastForward;
 
@@ -18,29 +20,38 @@ pub fn run(ctx: &Ctx, cmd: RepoCmd) -> Result<ExitCode> {
     }
 }
 
-/// Fetch and fast-forward the checkout. Returns whether it moved.
+/// Fetch and fast-forward the checkouts. Returns whether one moved.
 pub fn pull(ctx: &Ctx) -> Result<bool> {
     let _span = tracing::info_span!("repo").entered();
-    let sys = &ctx.sys;
     let _lock = ctx.mutating()?;
-    tracing::info!("fetching {}", sys.paths.tilde(&sys.paths.root));
-    let (from, to) = match repo::plan_pull(sys, !ctx.dry_run)? {
+    let mut moved = false;
+    for c in Checkout::all(&ctx.sys.paths) {
+        moved |= pull_one(ctx, c)?;
+    }
+    Ok(moved)
+}
+
+fn pull_one(ctx: &Ctx, c: Checkout) -> Result<bool> {
+    let sys = &ctx.sys;
+    let label = c.label();
+    tracing::info!("fetching {}", sys.paths.tilde(c.path(&sys.paths)));
+    let (from, to) = match repo::plan_pull(sys, c, !ctx.dry_run)? {
         Pull::UpToDate => {
-            tracing::info!("the checkout is up to date");
+            tracing::info!("the {label} checkout is up to date");
             return Ok(false);
         }
         Pull::Ahead => {
-            tracing::info!("the checkout has commits its upstream does not; nothing to pull");
+            tracing::info!("the {label} checkout has commits its upstream does not; nothing to pull");
             return Ok(false);
         }
         Pull::FastForward { from, to } => (from, to),
     };
     if LocalToml::read(sys)?.require_signed() {
-        repo::verify_commit(sys, &to)?;
+        repo::verify_commit(sys, c, &to)?;
         tracing::info!("{} has a good signature", short(&to));
     }
     let mut txn = ctx.txn("repo");
-    txn.push(FastForward { from, to });
+    txn.push(FastForward { checkout: c, from, to });
     txn.run()?;
     Ok(!ctx.dry_run)
 }
@@ -48,22 +59,32 @@ pub fn pull(ctx: &Ctx) -> Result<bool> {
 fn status(ctx: &Ctx) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let mut out = std::io::stdout().lock();
-    writeln!(out, "checkout  {}", sys.paths.tilde(&sys.paths.root))?;
-    if !repo::is_checkout(sys) {
+    let mut code = ExitCode::SUCCESS;
+    for c in Checkout::all(&sys.paths) {
+        if status_one(sys, c, &mut out)? == ExitCode::FAILURE {
+            code = ExitCode::FAILURE;
+        }
+    }
+    Ok(code)
+}
+
+fn status_one(sys: &Sys, c: Checkout, out: &mut impl Write) -> Result<ExitCode> {
+    writeln!(out, "{:<9} {}", c.label(), sys.paths.tilde(c.path(&sys.paths)))?;
+    if !repo::is_checkout(sys, c) {
         writeln!(out, "          not a git checkout; run othala bootstrap")?;
         return Ok(ExitCode::FAILURE);
     }
-    let head = repo::head(sys)?;
-    let branch = repo::branch(sys).unwrap_or_else(|| "detached".to_owned());
+    let head = repo::head(sys, c)?;
+    let branch = repo::branch(sys, c).unwrap_or_else(|| "detached".to_owned());
     writeln!(out, "head      {} ({branch})", short(&head))?;
-    match repo::upstream(sys) {
+    match repo::upstream(sys, c) {
         Ok(up) => {
-            let (behind, ahead) = repo::behind_ahead(sys)?;
+            let (behind, ahead) = repo::behind_ahead(sys, c)?;
             writeln!(out, "upstream  {}: {behind} behind, {ahead} ahead (as of the last fetch)", short(&up))?;
         }
         Err(_) => writeln!(out, "upstream  none")?,
     }
-    let dirty = repo::dirty(sys, &[])?;
+    let dirty = repo::dirty(sys, c, &[])?;
     if dirty.is_empty() {
         writeln!(out, "changes   none")?;
     } else {
@@ -72,15 +93,9 @@ fn status(ctx: &Ctx) -> Result<ExitCode> {
             writeln!(out, "          {l}")?;
         }
     }
-    match crate::compat::read(sys) {
-        Ok(Some(m)) => match crate::compat::check_manifest(&m) {
-            None => writeln!(
-                out,
-                "compat    othala {} fits (needs {}, schema {})",
-                crate::compat::VERSION,
-                m.cli,
-                m.schema
-            )?,
+    match compat::read(sys, c) {
+        Ok(Some(m)) => match compat::check_manifest(c, &m) {
+            None => writeln!(out, "compat    othala {} fits (needs {}, schema {})", compat::VERSION, m.cli, m.schema)?,
             Some(mm) => writeln!(out, "compat    {}; {}", mm.message(), mm.hint())?,
         },
         Ok(None) => writeln!(out, "compat    no othala.toml")?,

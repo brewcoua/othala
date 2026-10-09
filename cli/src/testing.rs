@@ -28,13 +28,16 @@ impl Sandbox {
         let home = dir.path().join("home");
         let repo = dir.path().join("repo");
         let etc = dir.path().join("etc");
-        for d in [&home, &repo, &etc] {
+        let shell = dir.path().join("shell");
+        for d in [&home, &repo, &shell, &etc] {
             std::fs::create_dir_all(d).unwrap_or_else(|e| panic!("{e}"));
         }
-        let paths = Paths::under(&home, &repo);
+        let mut paths = Paths::under(&home, &repo);
+        paths.shell_root = shell;
         let fs = Fs::new(BTreeMap::from([
             (Root::Home, paths.home.clone()),
             (Root::Repo, paths.root.clone()),
+            (Root::Shell, paths.shell_root.clone()),
             (Root::State, paths.state.clone()),
             (Root::Cache, paths.cache.clone()),
             (Root::Config, paths.config.clone()),
@@ -56,6 +59,7 @@ impl Sandbox {
         BTreeMap::from([
             (Root::Home, p.home.clone()),
             (Root::Repo, p.root.clone()),
+            (Root::Shell, p.shell_root.clone()),
             (Root::State, p.state.clone()),
             (Root::Cache, p.cache.clone()),
             (Root::Config, p.config.clone()),
@@ -84,6 +88,10 @@ impl Sandbox {
         &self.sys.paths.root
     }
 
+    pub fn shell(&self) -> &Path {
+        &self.sys.paths.shell_root
+    }
+
     pub fn etc(&self) -> PathBuf {
         self.dir.path().join("etc")
     }
@@ -107,11 +115,13 @@ impl Sandbox {
     }
 
     /// Copy a file from the real checkout into the sandbox's, at the same
-    /// place: tests that the repository's own data parses.
+    /// place: tests that the repository's own data parses. `shells/` goes to
+    /// the shell root, the rest to the config root.
     pub fn from_checkout(&self, rel: &str) {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(rel);
         let text = std::fs::read_to_string(&source).unwrap_or_else(|e| panic!("{}: {e}", source.display()));
-        self.put(&self.repo().join(rel), &text);
+        let root = if rel.starts_with("shells/") { self.shell() } else { self.repo() };
+        self.put(&root.join(rel), &text);
     }
 
     /// Remove a file or a whole tree.

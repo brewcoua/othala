@@ -9,8 +9,8 @@ use crate::cli::ShellCmd;
 use crate::context::Ctx;
 use crate::error::{hinted, user};
 use crate::link;
-use crate::names::{BackendName, SetName};
-use crate::shell::{self, Hook, Profile};
+use crate::names::BackendName;
+use crate::shell::{self, Hook, Profile, Vars};
 use crate::txn::op::Op;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::reload::{Hook as Reload, Reload as ReloadOp};
@@ -54,10 +54,11 @@ fn show(ctx: &Ctx, name: Option<BackendName>) -> Result<ExitCode> {
 fn hooks(ctx: &Ctx, which: &[Hook], done: &str) -> Result<ExitCode> {
     let name = active_or_hint(ctx)?;
     let p = shell::read(&ctx.sys, &name)?;
+    let vars = Vars::from_sys(&ctx.sys)?;
     let _lock = ctx.mutating()?;
     let mut txn = ctx.txn("shell");
     for h in which {
-        txn.extend(shell::hook_ops(&name, &p, *h));
+        txn.extend(shell::hook_ops(&name, &p, *h, &vars));
     }
     txn.run()?;
     if !ctx.dry_run {
@@ -71,25 +72,21 @@ fn hooks(ctx: &Ctx, which: &[Hook], done: &str) -> Result<ExitCode> {
 /// it. It runs before the links and the start hook, because the hook calls
 /// a binary that has to exist by then.
 fn install_packages(ctx: &Ctx, name: &BackendName, p: &Profile) -> Result<()> {
-    if p.packages.is_empty() {
+    if p.packages.pacman.is_empty() && p.packages.aur.is_empty() {
         return Ok(());
-    }
-    for set in &p.packages {
-        if !crate::pkg::exists(&ctx.sys, set)? {
-            return Err(user(format!("{name} declares package manifest {set}, which does not exist")));
-        }
     }
     if !ctx.sys.run.has("pacman") {
-        let sets: Vec<&str> = p.packages.iter().map(SetName::as_str).collect();
-        tracing::warn!("no pacman on this machine; {name}'s packages ({}) are not installed", sets.join(" "));
+        let all: Vec<&str> = p.packages.pacman.iter().chain(&p.packages.aur).map(String::as_str).collect();
+        tracing::warn!("no pacman on this machine; {name}'s packages ({}) are not installed", all.join(" "));
         return Ok(());
     }
-    super::sync::packages(ctx, p.packages.clone())
+    super::sync::packages(ctx, Vec::new(), std::slice::from_ref(&p.packages))
 }
 
 fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let profile = shell::read(sys, name)?;
+    let vars = Vars::from_sys(sys)?;
     let _lock = ctx.mutating()?;
     install_packages(ctx, name, &profile)?;
 
@@ -104,10 +101,11 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
         // A backend deleted from the repository leaves its links behind. Say
         // so rather than failing: the switch asked for is still right.
         if let Some(old) = shell::try_read(sys, prev)? {
-            after.extend(shell::hook_ops(prev, &old, Hook::Stop));
-            let pkgs = shell::packages(sys, prev, &old)?;
-            if !pkgs.is_empty() {
-                files.extend(link::plan::unlink(sys, &shell::stow_dir(prev)?, &pkgs)?.ops());
+            after.extend(shell::hook_ops(prev, &old, Hook::Stop, &vars));
+            for (dir, pkgs) in shell::links(sys, prev, &old)? {
+                if !pkgs.is_empty() {
+                    files.extend(link::plan::unlink(sys, &dir, &pkgs)?.ops());
+                }
             }
         } else {
             tracing::warn!(
@@ -116,14 +114,16 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
         }
     }
 
-    let pkgs = shell::packages(sys, name, &profile)?;
-    if pkgs.is_empty() {
+    let links = shell::links(sys, name, &profile)?;
+    if links[0].1.is_empty() {
         return Err(user(format!("{name} declares no stow packages")));
     }
-    let dir = shell::stow_dir(name)?;
-    dir.require(sys, &pkgs)?;
-    files.extend(link::plan::link(sys, &dir, &pkgs, &super::link::stamp())?.ops());
-    files.push(shell::fragment(name, &profile)?.into());
+    let stamp = super::link::stamp();
+    for (dir, pkgs) in &links {
+        dir.require(sys, pkgs)?;
+        files.extend(link::plan::link(sys, dir, pkgs, &stamp)?.ops());
+    }
+    files.push(shell::fragment(name, &profile, &vars)?.into());
     files.push(shell::record(name)?.into());
 
     // Hyprland only reads the fragment on a config reload, and only reloads
@@ -136,7 +136,7 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
     let argv =
         Argv::new("sh", ["-c", "[ ! -d \"$1\" ] || update-desktop-database \"$1\"", "sh"]).arg(apps.to_string_lossy());
     after.push(Exec::hook("desktop entries", argv, false).into());
-    after.extend(shell::hook_ops(name, &profile, if switching { Hook::Start } else { Hook::Reload }));
+    after.extend(shell::hook_ops(name, &profile, if switching { Hook::Start } else { Hook::Reload }, &vars));
 
     let mut txn = ctx.txn("shell");
     txn.extend(files);

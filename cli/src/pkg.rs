@@ -23,7 +23,7 @@ use crate::txn::op::Op;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::pkg::{PackageInstall, Tool};
 
-#[derive(Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PackageSet {
     #[serde(default)]
@@ -80,7 +80,7 @@ pub fn read_set(sys: &Sys, name: &SetName) -> Result<PackageSet> {
 
 /// Arch's rule for package names. It also keeps a name from reaching
 /// pacman's command line as an option.
-fn check_package(name: &str) -> Result<()> {
+pub fn check_package(name: &str) -> Result<()> {
     let ok = name.bytes().enumerate().all(|(i, b)| {
         b.is_ascii_lowercase() || b.is_ascii_digit() || b"@_+".contains(&b) || (i > 0 && b"-.".contains(&b))
     });
@@ -141,20 +141,6 @@ pub fn hardware_packages(sets: &HardwareSets, hw: &Hardware) -> Vec<String> {
         out.extend(g.pacman.iter().cloned());
     }
     out.into_iter().collect()
-}
-
-/// The sets `sync` installs when given none: every one but the shell
-/// backends', except the active backend's. `othala shell use` installs a
-/// backend's own; installing every backend's would defeat having backends.
-pub fn default_sets(sys: &Sys) -> Result<Vec<SetName>> {
-    let active = crate::emit::active_backend(sys)?;
-    Ok(set_names(sys)?
-        .into_iter()
-        .filter(|s| match s.as_str().strip_prefix("shell-") {
-            None => true,
-            Some(b) => active.as_ref().is_some_and(|a| a.as_str() == b),
-        })
-        .collect())
 }
 
 /// `[packages] extra` in local.toml.
@@ -224,11 +210,14 @@ pub struct Plan {
     pub warnings: Vec<String>,
 }
 
-pub fn plan(sys: &Sys, sets: &[SetName], noconfirm: bool) -> Result<Plan> {
-    if sets.is_empty() {
+/// What `sets` and `inline` (a shell profile's own packages) declare, less
+/// what is installed.
+pub fn plan(sys: &Sys, sets: &[SetName], inline: &[PackageSet], noconfirm: bool) -> Result<Plan> {
+    if sets.is_empty() && inline.is_empty() {
         bail!("no package sets found in {}/packages", sys.paths.root.display());
     }
-    let declared: Vec<PackageSet> = sets.iter().map(|s| read_set(sys, s)).collect::<Result<_>>()?;
+    let mut declared: Vec<PackageSet> = sets.iter().map(|s| read_set(sys, s)).collect::<Result<_>>()?;
+    declared.extend_from_slice(inline);
     if !sys.run.has("pacman") {
         return Err(user("pacman is missing; package sets are Arch-only (SPECS.md §9)"));
     }
@@ -242,7 +231,12 @@ pub fn plan(sys: &Sys, sets: &[SetName], noconfirm: bool) -> Result<Plan> {
 
     let mut p = Plan::default();
     let names: Vec<&str> = sets.iter().map(SetName::as_str).collect();
-    p.info.push(format!("package sets: {}", names.join(" ")));
+    if !names.is_empty() {
+        p.info.push(format!("package sets: {}", names.join(" ")));
+    }
+    if !inline.is_empty() {
+        p.info.push("the shell's own packages".to_owned());
+    }
     let pacman = |packages: Vec<String>| PackageInstall { tool: Tool::Pacman, packages, noconfirm };
     if !repo.is_empty() {
         p.info.push(format!("installing {} package(s) from the repositories", repo.len()));
@@ -347,8 +341,6 @@ mod tests {
     fn sets(s: &Sandbox) {
         s.put(&s.repo().join("packages/base.json"), r#"{"description":"b","pacman":["git","zsh"],"aur":["paru-bin"]}"#);
         s.put(&s.repo().join("packages/dev.json"), r#"{"pacman":["git","rustup"],"aur":[]}"#);
-        s.put(&s.repo().join("packages/shell-astral.json"), r#"{"pacman":["quickshell"]}"#);
-        s.put(&s.repo().join("packages/shell-minimal.json"), r#"{"pacman":["waybar"]}"#);
     }
 
     fn names(v: &[&str]) -> Vec<SetName> {
@@ -376,24 +368,29 @@ mod tests {
     }
 
     #[test]
-    fn default_sets_leave_other_backends_out() {
-        let s = Sandbox::new();
-        sets(&s);
-        assert_eq!(default_sets(&s.sys).unwrap(), names(&["base", "dev"]));
-        s.put(&s.home().join(".local/state/othala/shell"), "astral\n");
-        assert_eq!(default_sets(&s.sys).unwrap(), names(&["base", "dev", "shell-astral"]));
-    }
-
-    #[test]
     fn installs_what_is_missing_split_by_source() {
         let s = Sandbox::new();
         sets(&s);
         s.put(&s.home().join(".config/othala/local.toml"), "[packages]\nextra = [\"btop\"]\n");
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\n"));
-        let p = plan(&s.sys, &names(&["base", "dev"]), false).unwrap();
+        let p = plan(&s.sys, &names(&["base", "dev"]), &[], false).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo pacman -S --needed rustup zsh", "paru -S --needed paru-bin btop"]);
         assert_eq!(p.info[0], "package sets: base dev");
+    }
+
+    #[test]
+    fn a_shells_inline_packages_install_with_the_sets() {
+        let s = Sandbox::new();
+        sets(&s);
+        let inline =
+            PackageSet { pacman: vec!["quickshell".into()], aur: vec!["qs-aur".into()], ..PackageSet::default() };
+        s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\n"));
+        let p = plan(&s.sys, &[], std::slice::from_ref(&inline), false).unwrap();
+        let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
+        assert_eq!(cmds, ["sudo pacman -S --needed quickshell", "paru -S --needed qs-aur"]);
+        assert_eq!(p.info[0], "the shell's own packages");
+        assert!(plan(&s.sys, &[], &[], false).is_err());
     }
 
     #[test]
@@ -402,7 +399,7 @@ mod tests {
         sets(&s);
         s.missing(&["paru", "yay"]);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\n"));
-        let p = plan(&s.sys, &names(&["base"]), true).unwrap();
+        let p = plan(&s.sys, &names(&["base"]), &[], true).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.warnings, ["no AUR helper found; paru-bin stay missing (install.sh installs paru)"]);
     }
@@ -412,7 +409,7 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\nparu-bin\n"));
-        let p = plan(&s.sys, &names(&["base", "dev"]), false).unwrap();
+        let p = plan(&s.sys, &names(&["base", "dev"]), &[], false).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.info.last().unwrap(), "every declared package is installed");
     }
@@ -421,10 +418,10 @@ mod tests {
     fn unknown_sets_and_bad_names_are_refused() {
         let s = Sandbox::new();
         sets(&s);
-        let e = plan(&s.sys, &names(&["nope"]), false).unwrap_err();
+        let e = plan(&s.sys, &names(&["nope"]), &[], false).unwrap_err();
         assert_eq!(e.to_string(), "unknown package set: nope (packages/nope.json does not exist)");
         s.put(&s.repo().join("packages/bad.json"), r#"{"pacman":["--overwrite=*"]}"#);
-        assert!(plan(&s.sys, &names(&["bad"]), false).is_err());
+        assert!(plan(&s.sys, &names(&["bad"]), &[], false).is_err());
     }
 
     #[test]
@@ -432,7 +429,7 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.missing(&["pacman"]);
-        let e = plan(&s.sys, &names(&["base"]), false).unwrap_err();
+        let e = plan(&s.sys, &names(&["base"]), &[], false).unwrap_err();
         assert!(e.to_string().contains("Arch-only"));
     }
 

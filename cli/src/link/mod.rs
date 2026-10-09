@@ -32,6 +32,9 @@ pub use plan::{Change, Plan};
 #[derive(Clone, Debug)]
 pub struct StowDir {
     pub loc: Loc,
+    /// Where under `$HOME` a package's files go: empty for a real stow
+    /// directory, whose packages mirror `$HOME` themselves.
+    pub home: String,
 }
 
 /// What a package holds, relative to the package (and so to `$HOME`).
@@ -46,11 +49,26 @@ pub struct Tree {
 impl StowDir {
     /// The machine's configuration: `stow/`.
     pub fn main() -> Self {
-        Self { loc: Loc::root_of(Root::Repo).join("stow").unwrap_or_else(|_| Loc::root_of(Root::Repo)) }
+        Self::at(Loc::root_of(Root::Repo).join("stow").unwrap_or_else(|_| Loc::root_of(Root::Repo)))
     }
 
     pub fn at(loc: Loc) -> Self {
-        Self { loc }
+        Self { loc, home: String::new() }
+    }
+
+    /// A directory whose packages are linked below `home` instead of at the
+    /// top of `$HOME`: a shell's `lib/`, as the package `lib`.
+    pub fn below(loc: Loc, home: &str) -> Self {
+        Self { loc, home: home.to_owned() }
+    }
+
+    /// The path under `$HOME` for `rel`, a path inside a package.
+    fn home_rel(&self, rel: &str) -> String {
+        match (self.home.as_str(), rel) {
+            ("", _) => rel.to_owned(),
+            (h, "") => h.to_owned(),
+            (h, _) => format!("{h}/{rel}"),
+        }
     }
 
     fn package(&self, pkg: &PackageName) -> Result<Loc> {
@@ -176,10 +194,11 @@ pub fn relative(from: &Path, to: &Path) -> PathBuf {
     out
 }
 
-/// Whether `loc` is a symlink that resolves into the checkout: one of ours.
+/// Whether `loc` is a symlink that resolves into a checkout: one of ours.
 pub fn is_repo_link(sys: &Sys, loc: &Loc) -> Result<bool> {
     let Some(contents) = sys.fs.read_link(loc)? else { return Ok(false) };
-    Ok(resolve(&normalize(&sys.fs.abs(loc)), &contents).starts_with(normalize(&sys.paths.root)))
+    let to = resolve(&normalize(&sys.fs.abs(loc)), &contents);
+    Ok([&sys.paths.root, &sys.paths.shell_root].into_iter().any(|r| to.starts_with(normalize(r))))
 }
 
 /// Where a link at `link` (absolute) with `contents` points, lexically.

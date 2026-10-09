@@ -1,7 +1,8 @@
 //! Shell backends: the anti-lock-in layer (SPECS.md §6).
 //!
-//! A backend is `shells/<name>/` holding `profile.json` and its own stow
-//! directory. Switching one out is three things, in this order:
+//! A backend is `shells/<name>/` in the shell checkout, holding `profile.json`
+//! and its own stow directory. Switching one out is three things, in this
+//! order:
 //!
 //! 1. unlink the old backend's packages, so no orphaned link survives;
 //! 2. link the new one's, through the same conflict handling as `othala link`;
@@ -20,7 +21,8 @@ use serde_json::Value;
 
 use crate::error::user;
 use crate::link::StowDir;
-use crate::names::{BackendName, PackageName, SetName};
+use crate::names::{BackendName, PackageName};
+use crate::pkg::PackageSet;
 use crate::sys::proc::quote;
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::op::Op;
@@ -52,9 +54,38 @@ impl Step {
         matches!(self, Self::Full { may_fail: true, .. })
     }
 
+    /// The step with its placeholders filled in.
+    fn expand(&self, vars: &Vars) -> Self {
+        let args = |a: &[String]| a.iter().map(|s| vars.expand(s)).collect();
+        match self {
+            Self::Bare(a) => Self::Bare(args(a)),
+            Self::Full { run, may_fail } => Self::Full { run: args(run), may_fail: *may_fail },
+        }
+    }
+
     /// How it reads in a shell, and in Hyprland's `exec_cmd`.
     pub fn display(&self) -> String {
         self.argv().iter().map(|a| quote(a)).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// What the placeholders in steps and programs stand for: `{bin}`, the
+/// running othala, and `{shell_root}`, the shell checkout.
+pub struct Vars {
+    pub bin: String,
+    pub shell_root: String,
+}
+
+impl Vars {
+    pub fn from_sys(sys: &Sys) -> Result<Self> {
+        Ok(Self {
+            bin: crate::sys::proc::current_exe()?.to_string_lossy().into_owned(),
+            shell_root: sys.paths.shell_root.to_string_lossy().into_owned(),
+        })
+    }
+
+    fn expand(&self, s: &str) -> String {
+        s.replace("{bin}", &self.bin).replace("{shell_root}", &self.shell_root)
     }
 }
 
@@ -77,10 +108,15 @@ pub struct Profile {
     pub description: Option<String>,
     #[serde(default)]
     pub components: Vec<String>,
+    /// Installed by `othala shell use`, in the shape of a set under
+    /// `packages/`.
     #[serde(default)]
-    pub packages: Vec<SetName>,
+    pub packages: PackageSet,
     #[serde(default)]
     pub stow: Vec<PackageName>,
+    /// Where under `$HOME` the shell checkout's `lib/` is linked, per file.
+    #[serde(default)]
+    pub lib: Option<String>,
     #[serde(default)]
     pub start: Vec<Step>,
     #[serde(default)]
@@ -123,16 +159,16 @@ pub fn fragment_loc() -> Result<Loc> {
 }
 
 fn profile_loc(name: &BackendName) -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, &format!("shells/{name}/profile.json"))?)
+    Ok(Loc::new(Root::Shell, &format!("shells/{name}/profile.json"))?)
 }
 
 pub fn stow_dir(name: &BackendName) -> Result<StowDir> {
-    Ok(StowDir::at(Loc::new(Root::Repo, &format!("shells/{name}/stow"))?))
+    Ok(StowDir::at(Loc::new(Root::Shell, &format!("shells/{name}/stow"))?))
 }
 
 /// Every backend: the directories under `shells/` holding a profile.
 pub fn names(sys: &Sys) -> Result<Vec<BackendName>> {
-    let dir = Loc::new(Root::Repo, "shells")?;
+    let dir = Loc::new(Root::Shell, "shells")?;
     let mut out = Vec::new();
     for n in sys.fs.list(&dir)? {
         let Ok(name) = BackendName::try_from(n.as_str()) else { continue };
@@ -156,14 +192,39 @@ pub fn read(sys: &Sys, name: &BackendName) -> Result<Profile> {
     try_read(sys, name)?.ok_or_else(|| user(format!("unknown shell backend: {name}")))
 }
 
+/// Fail on a `{name}` that is not a placeholder `Vars` fills in.
+fn check_placeholders(s: &str) -> Result<()> {
+    let mut rest = s;
+    while let Some((_, after)) = rest.split_once('{') {
+        let Some((name, tail)) = after.split_once('}') else { break };
+        if !name.is_empty()
+            && name.bytes().all(|b| b == b'_' || b.is_ascii_lowercase())
+            && !["bin", "shell_root"].contains(&name)
+        {
+            bail!("{{{name}}} is not a placeholder (use {{bin}} or {{shell_root}}): {s:?}");
+        }
+        rest = tail;
+    }
+    Ok(())
+}
+
 /// What the profile says has to be safe to put in Lua and to run.
 fn check(p: &Profile) -> Result<()> {
+    for name in p.packages.pacman.iter().chain(&p.packages.aur) {
+        crate::pkg::check_package(name).context("in packages")?;
+    }
+    if let Some(lib) = &p.lib {
+        Loc::new(Root::Home, lib).with_context(|| format!("lib {lib:?} is not a path under $HOME"))?;
+    }
     for key in p.programs.keys() {
         let ok =
             key.bytes().enumerate().all(|(i, b)| b == b'_' || b.is_ascii_lowercase() || (i > 0 && b.is_ascii_digit()));
         if key.is_empty() || !ok {
             bail!("programs.{key} is not a valid name (lowercase letters, digits and _)");
         }
+    }
+    for cmd in p.programs.values() {
+        check_placeholders(cmd)?;
     }
     for r in &p.layer_rules {
         for key in r.effects.keys() {
@@ -180,6 +241,9 @@ fn check(p: &Profile) -> Result<()> {
     for (hook, steps) in [("start", &p.start), ("stop", &p.stop), ("reload", &p.reload)] {
         if steps.iter().any(|s| s.argv().first().is_none_or(String::is_empty)) {
             bail!("{hook}: a step needs a program");
+        }
+        for arg in steps.iter().flat_map(Step::argv) {
+            check_placeholders(arg).with_context(|| format!("in {hook}"))?;
         }
     }
     Ok(())
@@ -199,10 +263,20 @@ pub fn packages(sys: &Sys, name: &BackendName, p: &Profile) -> Result<Vec<Packag
     stow_dir(name)?.packages(sys)
 }
 
+/// What a backend links into `$HOME`: its stow packages, then the checkout's
+/// `lib/` below the profile's `lib` directory.
+pub fn links(sys: &Sys, name: &BackendName, p: &Profile) -> Result<Vec<(StowDir, Vec<PackageName>)>> {
+    let mut out = vec![(stow_dir(name)?, packages(sys, name, p)?)];
+    if let Some(home) = &p.lib {
+        out.push((StowDir::below(Loc::root_of(Root::Shell), home), vec![PackageName::try_from("lib")?]));
+    }
+    Ok(out)
+}
+
 /// The hook's steps as ops. Start and stop are best-effort: a theme switch
 /// must not fail because nothing is running, and neither must a backend
 /// switch.
-pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook) -> Vec<Op> {
+pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook, vars: &Vars) -> Vec<Op> {
     let steps = match hook {
         Hook::Start => &p.start,
         Hook::Stop => &p.stop,
@@ -210,6 +284,7 @@ pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook) -> Vec<Op> {
     };
     steps
         .iter()
+        .map(|s| s.expand(vars))
         .map(|s| {
             let argv = Argv::new(&s.argv()[0], s.argv()[1..].iter().cloned());
             Exec::hook(format!("{name}: {} hook", hook.name()), argv, s.may_fail()).into()
@@ -227,7 +302,7 @@ fn lua_str(s: &str) -> String {
 /// run on every theme switch (SPECS.md §3.5). hyprland.lua pulls it in with
 /// `pcall(require, ...)` before conf.d, so the overrides are in place by the
 /// time `hl.bind` captures them.
-pub fn render(name: &BackendName, p: &Profile) -> String {
+pub fn render(name: &BackendName, p: &Profile, vars: &Vars) -> String {
     let mut s = String::new();
     s.push_str("-- Generated by othala. Do not edit: run othala shell use <name>.\n");
     let _ = writeln!(s, "-- backend: {name}\n");
@@ -238,7 +313,7 @@ pub fn render(name: &BackendName, p: &Profile) -> String {
         s.push_str("-- What the keybinds in conf.d/40-binds.lua run. Anything this table\n");
         s.push_str("-- does not name keeps the default from hyprland.lua.\n\n");
         for (k, v) in &p.programs {
-            let _ = writeln!(s, "othala.{k} = {}", lua_str(v));
+            let _ = writeln!(s, "othala.{k} = {}", lua_str(&vars.expand(v)));
         }
         s.push('\n');
     }
@@ -261,15 +336,15 @@ pub fn render(name: &BackendName, p: &Profile) -> String {
     if !p.start.is_empty() {
         s.push_str("hl.on(\"hyprland.start\", function()\n");
         for step in &p.start {
-            let _ = writeln!(s, "    hl.exec_cmd({})", lua_str(&step.display()));
+            let _ = writeln!(s, "    hl.exec_cmd({})", lua_str(&step.expand(vars).display()));
         }
         s.push_str("end)\n");
     }
     s
 }
 
-pub fn fragment(name: &BackendName, p: &Profile) -> Result<WriteFile> {
-    Ok(WriteFile::new(fragment_loc()?, render(name, p), 0o644))
+pub fn fragment(name: &BackendName, p: &Profile, vars: &Vars) -> Result<WriteFile> {
+    Ok(WriteFile::new(fragment_loc()?, render(name, p, vars), 0o644))
 }
 
 pub fn record(name: &BackendName) -> Result<WriteFile> {
@@ -284,13 +359,14 @@ pub fn show(p: &Profile) -> String {
     } else {
         p.start.iter().map(Step::display).collect::<Vec<_>>().join("; ")
     };
-    let sets: Vec<String> = p.packages.iter().map(ToString::to_string).collect();
+    let packages = [&p.packages.pacman, &p.packages.aur].map(|v| v.join(" "));
     let stow: Vec<String> = p.stow.iter().map(ToString::to_string).collect();
     format!(
-        "backend:    {}\ncomponents: {}\npackages:   {}\nstow:       {}\nstart:      {start}\nreplaces:   {}\n",
+        "backend:    {}\ncomponents: {}\npackages:   {}\naur:        {}\nstow:       {}\nstart:      {start}\nreplaces:   {}\n",
         p.name,
         join(&p.components),
-        join(&sets),
+        packages[0],
+        packages[1],
         join(&stow),
         join(&p.replaces)
     )
@@ -304,16 +380,21 @@ mod tests {
     const PROFILE: &str = r#"{
       "name": "astral",
       "description": "d",
-      "packages": ["shell-astral"],
+      "packages": {"pacman": ["quickshell"], "aur": ["qs-extra"]},
       "stow": ["astral"],
-      "start": [["qs", "-c", "astral", "-d", "-n"]],
+      "lib": ".config/quickshell/astral/lib",
+      "start": [["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]],
       "stop": [{"run": ["pkill", "-x", "waybar"], "may_fail": true}],
-      "programs": {"menu": "qs ipc -c astral call launcher toggle"},
+      "programs": {"menu": "qs ipc -c astral call launcher toggle", "tool": "{shell_root}/bin/tool"},
       "layer_rules": [{"name": "astral", "match": "^astral-", "effects": {"blur": true, "ignore_alpha": 0.4}}]
     }"#;
 
+    fn vars() -> Vars {
+        Vars { bin: "/opt/othala".into(), shell_root: "/srv/shell".into() }
+    }
+
     fn astral(s: &Sandbox) -> (BackendName, Profile) {
-        s.put(&s.repo().join("shells/astral/profile.json"), PROFILE);
+        s.put(&s.shell().join("shells/astral/profile.json"), PROFILE);
         let n = BackendName::try_from("astral").unwrap();
         let p = read(&s.sys, &n).unwrap();
         (n, p)
@@ -323,7 +404,7 @@ mod tests {
     fn renders_the_fragment() {
         let s = Sandbox::new();
         let (n, p) = astral(&s);
-        insta::assert_snapshot!(render(&n, &p), @r#"
+        insta::assert_snapshot!(render(&n, &p, &vars()), @r#"
         -- Generated by othala. Do not edit: run othala shell use <name>.
         -- backend: astral
 
@@ -331,6 +412,7 @@ mod tests {
         -- does not name keeps the default from hyprland.lua.
 
         othala.menu = "qs ipc -c astral call launcher toggle"
+        othala.tool = "/srv/shell/bin/tool"
 
         -- The backend's layer surfaces, matched on their layershell namespace.
         hl.layer_rule({
@@ -342,7 +424,7 @@ mod tests {
 
         -- Start the shell with the session.
         hl.on("hyprland.start", function()
-            hl.exec_cmd("qs -c astral -d -n")
+            hl.exec_cmd("env OTHALA_BIN=/opt/othala qs -c astral -d -n")
         end)
         "#);
     }
@@ -351,10 +433,16 @@ mod tests {
     fn hooks_are_argv_with_their_own_failure_policy() {
         let s = Sandbox::new();
         let (n, p) = astral(&s);
-        let stop = hook_ops(&n, &p, Hook::Stop);
+        let stop = hook_ops(&n, &p, Hook::Stop, &vars());
         assert_eq!(stop[0].action().describe(&s.sys), "astral: stop hook: pkill -x waybar");
-        assert!(hook_ops(&n, &p, Hook::Reload).is_empty());
-        assert!(show(&p).contains("start:      qs -c astral -d -n\n"));
+        assert!(hook_ops(&n, &p, Hook::Reload, &vars()).is_empty());
+        let start = hook_ops(&n, &p, Hook::Start, &vars());
+        assert_eq!(
+            start[0].action().describe(&s.sys),
+            "astral: start hook: env OTHALA_BIN=/opt/othala qs -c astral -d -n"
+        );
+        assert!(show(&p).contains("start:      env 'OTHALA_BIN={bin}' qs -c astral -d -n\n"));
+        assert!(show(&p).contains("packages:   quickshell\naur:        qs-extra\n"));
     }
 
     #[test]
@@ -362,18 +450,68 @@ mod tests {
         let s = Sandbox::new();
         let e = read(&s.sys, &BackendName::try_from("nope").unwrap()).unwrap_err();
         assert_eq!(e.to_string(), "unknown shell backend: nope");
-        s.put(&s.repo().join("shells/bad/profile.json"), r#"{"name": "bad", "programs": {"x = os.exit()": "y"}}"#);
+        s.put(&s.shell().join("shells/bad/profile.json"), r#"{"name": "bad", "programs": {"x = os.exit()": "y"}}"#);
         assert!(read(&s.sys, &BackendName::try_from("bad").unwrap()).is_err());
-        s.put(&s.repo().join("shells/old/profile.json"), r#"{"name": "old", "start": "qs -c old"}"#);
+        s.put(&s.shell().join("shells/old/profile.json"), r#"{"name": "old", "start": "qs -c old"}"#);
         assert!(read(&s.sys, &BackendName::try_from("old").unwrap()).is_err());
+    }
+
+    #[test]
+    fn placeholders_are_bin_and_shell_root_only() {
+        let s = Sandbox::new();
+        let bad = |body: &str| {
+            s.put(&s.shell().join("shells/x/profile.json"), &format!(r#"{{"name": "x", {body}}}"#));
+            read(&s.sys, &BackendName::try_from("x").unwrap()).unwrap_err()
+        };
+        let e = bad(r#""start": [["qs", "-p", "{home}/x"]]"#);
+        assert!(format!("{e:#}").contains("{home} is not a placeholder"), "{e:#}");
+        assert!(format!("{:#}", bad(r#""programs": {"a": "{nope} run"}"#)).contains("{nope}"));
+        assert!(format!("{:#}", bad(r#""lib": "/abs""#)).contains("lib"));
+        assert!(format!("{:#}", bad(r#""packages": {"pacman": ["--bad"]}"#)).contains("package name"));
+        // Braces that are not a name are shell syntax, not placeholders.
+        s.put(
+            &s.shell().join("shells/x/profile.json"),
+            r#"{"name": "x", "start": [["sh", "-c", "echo ${HOME} {1..3} {}"]]}"#,
+        );
+        read(&s.sys, &BackendName::try_from("x").unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_backend_links_its_stow_and_the_shared_lib() {
+        let s = Sandbox::new();
+        let (n, p) = astral(&s);
+        s.put(&s.shell().join("shells/astral/stow/astral/.config/quickshell/astral/shell.qml"), "x");
+        s.put(&s.shell().join("lib/Othala.qml"), "x");
+        s.put(&s.shell().join("lib/services/Theme.qml"), "x");
+        let mut ops = Vec::new();
+        for (dir, pkgs) in links(&s.sys, &n, &p).unwrap() {
+            dir.require(&s.sys, &pkgs).unwrap();
+            ops.extend(crate::link::plan::link(&s.sys, &dir, &pkgs, "t").unwrap().ops());
+        }
+        let mut t = crate::txn::Txn::new(&s.sys, "shell", "test", false);
+        t.extend(ops);
+        t.run().unwrap();
+        let linked = |rel: &str| s.sys.fs.read_link(&Loc::new(Root::Home, rel).unwrap()).unwrap().is_some();
+        let lib = ".config/quickshell/astral/lib";
+        assert!(linked(&format!("{lib}/Othala.qml")) && linked(&format!("{lib}/services/Theme.qml")));
+        assert!(!linked(lib) && s.home().join(lib).join("services").is_dir(), "per file, no folding");
+        assert_eq!(s.read(&s.home().join(lib).join("services/Theme.qml")).as_deref(), Some("x"));
+        assert!(linked(".config/quickshell/astral/shell.qml"));
+        // Unlinking takes the lib's links back out.
+        let mut off = Vec::new();
+        for (dir, pkgs) in links(&s.sys, &n, &p).unwrap() {
+            off.extend(crate::link::plan::unlink(&s.sys, &dir, &pkgs).unwrap().ops());
+        }
+        let mut t = crate::txn::Txn::new(&s.sys, "shell", "test", false);
+        t.extend(off);
+        t.run().unwrap();
+        assert!(!linked(&format!("{lib}/Othala.qml")));
     }
 
     #[test]
     fn the_repository_profiles_parse() {
         let s = Sandbox::new();
-        for name in ["astral", "minimal"] {
-            s.from_checkout(&format!("shells/{name}/profile.json"));
-            read(&s.sys, &BackendName::try_from(name).unwrap()).unwrap();
-        }
+        s.from_checkout("shells/astral/profile.json");
+        read(&s.sys, &BackendName::try_from("astral").unwrap()).unwrap();
     }
 }

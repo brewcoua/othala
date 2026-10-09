@@ -36,6 +36,7 @@ use crate::cli::{AssetsCmd, BootstrapStep as Step, ShellCmd, SyncTarget, ThemeCm
 use crate::context::Ctx;
 use crate::error::hinted;
 use crate::names::{BackendName, ThemeName};
+use crate::repo::Checkout;
 use crate::sys::fs::ambient_stat;
 use crate::sys::{Cmd, Loc, Root};
 use crate::theme::local_toml::LocalToml;
@@ -82,7 +83,6 @@ const DEFAULTS_SECTION: &str = "[Default Applications]";
 
 const BASE_PACKAGES: [&str; 2] = ["base-devel", "git"];
 const PARU: &str = "https://aur.archlinux.org/paru.git";
-const PUSH_URL: &str = "git@gitlab.com:brewcoua/othala.git";
 
 /// What the options ask for.
 pub struct Options {
@@ -199,7 +199,7 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Base => base(ctx),
         Step::Helper => helper(ctx),
         Step::Checkout => checkout(ctx),
-        Step::Packages => super::sync::packages(ctx, Vec::new()),
+        Step::Packages => super::sync::packages(ctx, Vec::new(), &[]),
         Step::Hardware => ok(super::hardware::hardware(ctx)),
         Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
         Step::Links => ok(super::link::link(ctx, Vec::new())),
@@ -288,28 +288,36 @@ fn helper(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-/// Clone the checkout, or bring an existing one up to date.
+/// Clone the checkouts, or bring existing ones up to date.
 fn checkout(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("repo").entered();
     let sys = &ctx.sys;
-    if repo::is_checkout(sys) {
+    let missing: Vec<Checkout> =
+        Checkout::all(&sys.paths).into_iter().filter(|c| !repo::is_checkout(sys, *c)).collect();
+    if missing.is_empty() {
         if let Err(e) = super::repo::pull(ctx) {
-            tracing::warn!("could not update the checkout ({e:#}); bootstrapping it as it is");
+            tracing::warn!("could not update the checkouts ({e:#}); bootstrapping them as they are");
         }
     } else {
-        let url = paths::var("OTHALA_REPO").unwrap_or_else(|| repo::DEFAULT_URL.to_owned());
         let mut txn = ctx.txn("repo");
-        txn.push(Clone { url });
+        for c in &missing {
+            let (var, default) = c.url();
+            txn.push(Clone { checkout: *c, url: paths::var(var).unwrap_or_else(|| default.to_owned()) });
+        }
         txn.run()?;
         if !ctx.dry_run {
             // Cloned over https so this works before any key exists.
-            tracing::info!(
-                "to push from this machine: git -C {} remote set-url origin {PUSH_URL}",
-                sys.paths.tilde(&sys.paths.root)
-            );
+            for c in &missing {
+                let ssh = c.url().1.replacen("https://gitlab.com/", "git@gitlab.com:", 1);
+                tracing::info!(
+                    "to push the {} checkout from this machine: git -C {} remote set-url origin {ssh}",
+                    c.label(),
+                    sys.paths.tilde(c.path(&sys.paths))
+                );
+            }
         }
     }
-    if ctx.dry_run && !repo::is_checkout(sys) {
+    if ctx.dry_run && !Checkout::all(&sys.paths).iter().all(|c| repo::is_checkout(sys, *c)) {
         return Ok(());
     }
     crate::compat::require(sys)

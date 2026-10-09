@@ -3,7 +3,7 @@
 # othala installer (SPECS.md §10, docs/01-bootstrap.md).
 #
 #   curl --proto '=https' --tlsv1.2 -fsSL \
-#     https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
+#     https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 #
 # It installs one file: the othala binary of the latest release, into
 # ~/.local/bin, after checking it against the release's SHA256SUMS and
@@ -19,7 +19,7 @@
 #   OTHALA_RELEASES=<url>   the GitLab project releases come from (https)
 set -eu
 
-OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/brewcoua/othala}"
+OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/futharkd/othala/cli}"
 ASSET=othala-x86_64-linux-musl
 BIN_DIR="$HOME/.local/bin"
 

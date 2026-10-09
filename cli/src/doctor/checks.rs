@@ -11,6 +11,7 @@ use super::Section;
 use crate::compat;
 use crate::link::plan::Change;
 use crate::link::{self, StowDir};
+use crate::repo::Checkout;
 use crate::sys::fs::{Ambient, ambient_list, ambient_stat};
 use crate::sys::{Cmd, Fs, Kind, Loc, Root, Sys};
 use crate::theme::apply::{self, Request, Wallpaper};
@@ -31,26 +32,35 @@ pub fn deps(sys: &Sys, s: &mut Section) -> Result<()> {
 }
 
 pub fn repo(sys: &Sys, s: &mut Section) -> Result<()> {
-    let root = sys.paths.tilde(&sys.paths.root);
-    if repo::is_checkout(sys) {
-        s.ok(format!("repository at {root}"));
-    } else {
-        s.problem(format!("{root} is not a git checkout of othala; run othala bootstrap"));
-    }
-    match compat::read(sys) {
-        Ok(Some(m)) => match compat::check_manifest(&m) {
-            None => {
-                s.ok(format!("othala {} fits the checkout (needs {}, schema {})", compat::VERSION, m.cli, m.schema));
-            }
-            Some(mm) => {
-                s.problem(format!("{}; {}", mm.message(), mm.hint()));
-            }
-        },
-        Ok(None) => {
-            s.warn("the checkout has no othala.toml, so compatibility is not checked; run othala repo pull");
+    for c in Checkout::all(&sys.paths) {
+        let (label, root) = (c.label(), sys.paths.tilde(c.path(&sys.paths)));
+        if repo::is_checkout(sys, c) {
+            s.ok(format!("{label} checkout at {root}"));
+        } else {
+            s.problem(format!("{root} is not a git checkout of othala's {label} repository; run othala bootstrap"));
         }
-        Err(e) => {
-            s.problem(format!("{e:#}"));
+        match compat::read(sys, c) {
+            Ok(Some(m)) => match compat::check_manifest(c, &m) {
+                None => {
+                    s.ok(format!(
+                        "othala {} fits the {label} checkout (needs {}, schema {})",
+                        compat::VERSION,
+                        m.cli,
+                        m.schema
+                    ));
+                }
+                Some(mm) => {
+                    s.problem(format!("{}; {}", mm.message(), mm.hint()));
+                }
+            },
+            Ok(None) => {
+                s.warn(format!(
+                    "the {label} checkout has no othala.toml, so compatibility is not checked; run othala repo pull"
+                ));
+            }
+            Err(e) => {
+                s.problem(format!("{e:#}"));
+            }
         }
     }
     match crate::sys::proc::current_exe() {
@@ -254,8 +264,8 @@ pub fn installer(sys: &Sys, s: &mut Section) -> Result<()> {
             }
         }
     }
-    if repo::is_checkout(sys) && sys.run.has("git") {
-        let changes = repo::changes(sys, &["stow"])?;
+    if repo::is_checkout(sys, Checkout::Config) && sys.run.has("git") {
+        let changes = repo::changes(sys, Checkout::Config, &["stow"])?;
         if !changes.is_empty() {
             s.warn("stow/ has uncommitted changes. If they are not yours, something wrote through a link:").details =
                 changes;
@@ -379,9 +389,10 @@ pub fn shell(sys: &Sys, s: &mut Section) -> Result<()> {
     };
     s.ok(format!("shell backend {name}"));
 
-    let dir = shell::stow_dir(&name)?;
-    let pkgs = shell::packages(sys, &name, &profile)?;
-    let unlinked = link::plan::link(sys, &dir, &pkgs, STAMP)?.pending().count();
+    let mut unlinked = 0;
+    for (dir, pkgs) in shell::links(sys, &name, &profile)? {
+        unlinked += link::plan::link(sys, &dir, &pkgs, STAMP)?.pending().count();
+    }
     if unlinked > 0 {
         s.problem(format!("{name}: {unlinked} file(s) not linked; run othala shell use {name}"));
     } else {
