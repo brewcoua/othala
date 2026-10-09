@@ -118,6 +118,12 @@ Singleton {
     // sets gaps, borders, rounding and opacity with no reload. Dropping the
     // preview evaluates the applied fragment again. One run at a time: a
     // change mid-run pushes whatever the preview is once it ends.
+    //
+    // Not Othala's queue, on purpose: that queue runs `othala` alone (these
+    // runs need a shell pipe and hyprctl), and its newest-replaces-queued rule
+    // would let a preview cancel a queued apply, or an apply drop a preview
+    // that must still be undone. A preview also is not an apply: it writes no
+    // fragment, so it neither sets Othala.error nor makes Othala.busy true.
     property bool hyprStale: false
 
     Connections {
