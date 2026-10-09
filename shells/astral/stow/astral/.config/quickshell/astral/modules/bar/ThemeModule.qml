@@ -1,4 +1,4 @@
-// The active theme, and the way into the switcher: the launcher's `>theme`.
+// The way into the Settings app's Appearance page.
 
 import QtQuick
 import qs.lib.services
@@ -8,7 +8,10 @@ import qs.lib.components
 BarPill {
     id: root
 
-    onClicked: Ui.prompt(">theme ")
+    onClicked: {
+        Ui.closeAll();
+        Ui.openSettings("appearance");
+    }
 
     Glyph {
         text: Icons.palette

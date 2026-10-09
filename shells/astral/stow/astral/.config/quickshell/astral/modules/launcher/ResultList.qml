@@ -11,13 +11,12 @@ ListView {
 
     required property var launcher
 
-    visible: !launcher.carousel && !launcher.tweaking
     height: Math.max(launcher.rowHeight, Math.min(launcher.results.length, launcher.rows) * launcher.rowHeight)
     clip: true
     verticalLayoutDirection: ListView.BottomToTop
     currentIndex: launcher.selected
     highlightMoveDuration: Style.anim.durations.small
-    model: launcher.carousel ? [] : launcher.results
+    model: launcher.results
 
     highlight: Rectangle {
         radius: Style.rounding.normal
@@ -54,26 +53,10 @@ ListView {
                 source: row.modelData.app !== undefined ? Quickshell.iconPath(row.modelData.app, "application-x-executable") : ""
             }
 
-            ClippingRectangle {
-                visible: row.modelData.image !== undefined
-                implicitHeight: launcher.rowHeight - 2 * Style.padding.small
-                implicitWidth: Math.round(implicitHeight * 16 / 9)
-                radius: Style.rounding.small
-                color: row.modelData.colors ? row.modelData.colors.surface : Theme.layer(2)
-
-                Image {
-                    anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    source: row.modelData.image ? "file://" + row.modelData.image : ""
-                    sourceSize.height: parent.height
-                }
-            }
-
             Glyph {
-                visible: row.modelData.icon !== undefined
+                visible: row.modelData.icon !== undefined || row.modelData.glyph !== undefined
                 Layout.preferredWidth: Style.iconSizes.larger
-                text: launcher.glyph(row.modelData.icon)
+                text: row.modelData.glyph ?? launcher.glyph(row.modelData.icon)
                 color: row.modelData.icon === "warning" ? Theme.c.warning : Theme.c.on_surface_dim
             }
 
@@ -93,17 +76,6 @@ ListView {
                     color: Theme.c.on_surface_dim
                     font.pixelSize: Style.fontSizes.small
                 }
-            }
-
-            Swatches {
-                visible: row.modelData.colors !== undefined
-                colors: row.modelData.colors ?? null
-            }
-
-            Glyph {
-                visible: row.modelData.current === true
-                text: Icons.check
-                color: Theme.c.primary
             }
         }
     }

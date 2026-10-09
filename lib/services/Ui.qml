@@ -59,16 +59,6 @@ Singleton {
         root.settings = false;
     }
 
-    // What the launcher's field holds when it next opens, read once.
-    property string launcherText: ""
-
-    // Opens the launcher on a command, such as `>theme `.
-    function prompt(text: string): void {
-        root.closeAll();
-        root.launcherText = text;
-        root.launcher = true;
-    }
-
     // The popout beside the bar (Popouts.qml). `popoutItem` is the bar item
     // it hangs from, which also says which monitor it is on; null when a key
     // opened it, and then it sits at the foot of the focused monitor's left

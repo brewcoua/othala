@@ -32,13 +32,11 @@ Singleton {
     // The committed state, as written by `othala preset use`.
     property var data: null
 
-    // What the switcher (the launcher's `>theme` and `>scheme`) has
-    // selected, if anything. Assigning a catalogue entry here repaints the
-    // entire shell in that theme without applying it, and clearing it snaps
-    // back to the committed state — which is all `Esc` in the switcher does
-    // (SPECS.md §4.2). The launcher is the only writer, and it
-    // is never persisted: a preview that outlived the shell would be a theme
-    // nobody could find in a file.
+    // What a settings control is previewing, if anything. Assigning a
+    // resolved state here repaints the entire shell in it without applying
+    // it, and clearing it snaps back to the committed state (SPECS.md §4.2).
+    // It is never persisted: a preview that outlived the shell would be a
+    // look nobody could find in a file.
     property var preview: null
 
     readonly property var d: root.preview !== null ? root.preview : root.data

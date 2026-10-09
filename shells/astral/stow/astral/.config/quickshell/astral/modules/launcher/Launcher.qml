@@ -6,16 +6,13 @@
 // hundred entries and means a freshly installed application is findable
 // immediately. Best match sits nearest the search field, at the bottom.
 //
-// Applications and commands share one row shape (Commands.qml says which
-// fields), so the list, the keys and Enter treat them alike. The selected
-// row's theme, if it has one, is what Theme.preview shows. `>tweak` is the
-// exception: a panel of settings rather than rows to pick (TweakPanel.qml).
+// Applications, Settings pages and commands share one row shape (Commands.qml
+// says which fields), so the list, the keys and Enter treat them alike.
 
 import QtQuick
-import QtQuick.Layouts
-import qs.lib
 import qs.lib.services
 import qs.lib.launcher
+import qs.lib.settings
 import qs.services
 import qs.lib.components
 
@@ -26,42 +23,13 @@ FocusScope {
     // Rows visible at once; more scroll.
     readonly property int rows: 7
     readonly property bool command: query.text.startsWith(">")
-    // How the rows of the command showing are drawn (Commands.qml), or ""
-    // for applications and the command list.
-    readonly property string view: root.command ? commands.view : ""
-    readonly property bool carousel: root.view === "strip"
-    readonly property bool tweaking: root.view === "panel"
-    // `>wallpaper` as a grid rather than a strip; each opening starts as a
-    // strip.
-    property bool grid: false
-    // Themes and presets are told apart by their wallpapers, so their rows
-    // are tall enough to show them.
-    readonly property bool looks: root.view === "looks"
-    readonly property int rowHeight: root.looks ? Style.iconSize * 4 : Style.iconSize * 2 + Style.padding.small
+    readonly property int rowHeight: Style.iconSize * 2 + Style.padding.small
 
-    readonly property var results: root.command ? commands.results : Apps.search(query.text).map(entry => ({
-                "app": entry.icon,
-                "title": entry.name,
-                "subtitle": entry.genericName || entry.comment || "",
-                "run": () => entry.execute()
-            }))
+    readonly property var results: root.command ? commands.results : root.search(query.text)
     property int selected: 0
 
-    readonly property var previewed: {
-        if (root.tweaking)
-            return root.shown ? tweaks.preview : null;
-        const row = root.results[root.selected];
-        return root.shown && row !== undefined && row.preview ? row.preview : null;
-    }
-
-    implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.looks || root.tweaking ? 56 : 44))
-    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : root.tweaking ? panel.height : list.height) + (status.visible ? status.height + Style.spacing.small : 0) + Style.spacing.small + 2 * Style.padding.large
-
-    Behavior on implicitWidth {
-        Anim {
-            duration: Style.anim.durations.small
-        }
-    }
+    implicitWidth: Math.round(Theme.fontSize * 44)
+    implicitHeight: search.height + list.height + Style.spacing.small + 2 * Style.padding.large
 
     Behavior on implicitHeight {
         Anim {
@@ -69,43 +37,36 @@ FocusScope {
         }
     }
 
-    // Ui.prompt opens on a command, which is how Mod+O lands on `>theme `.
-    // Closing drops a tweak draft, as Esc promises.
     onShownChanged: {
-        tweaks.clear();
         if (root.shown) {
-            root.grid = false;
-            query.text = Ui.launcherText;
-            Ui.launcherText = "";
-            root.pick();
+            query.text = "";
+            root.selected = 0;
         }
     }
 
-    // A command opens on what is applied, so opening it previews nothing
-    // new; a filter starts from the best match.
-    function pick(): void {
-        root.selected = commands.needle === "" ? Math.max(0, root.results.findIndex(row => row.current === true)) : 0;
+    // Applications first, best match nearest the field. A Settings page
+    // whose title or keyword the query starts is a strong hit and takes the
+    // second place, so "wifi" finds Network without pushing the application
+    // that matched best off the top; any other page matching follows the
+    // applications. Settings are searched from two characters, since one
+    // letter would match half the pages.
+    function search(text: string): var {
+        const apps = Apps.search(text).map(entry => ({
+                    "app": entry.icon,
+                    "title": entry.name,
+                    "subtitle": entry.genericName || entry.comment || "",
+                    "run": () => entry.execute()
+                }));
+        const needle = text.trim().toLowerCase();
+        if (needle.length < 2)
+            return apps;
+        const pages = Pages.search(needle);
+        const strong = page => [page.title].concat(page.keywords).some(w => w.toLowerCase().startsWith(needle));
+        const rows = page => commands.settingsRow(page);
+        return apps.slice(0, 1).concat(pages.filter(strong).map(rows), apps.slice(1), pages.filter(page => !strong(page)).map(rows));
     }
 
-    // A rebuild under the same query (an apply rewrote theme.json) keeps the
-    // selection, and with it the preview.
     onResultsChanged: root.selected = Math.min(root.selected, Math.max(0, root.results.length - 1))
-
-    // While an apply runs the preview stays put, even past closing: dropping
-    // back to the old theme until theme.json catches up is a flicker.
-    onPreviewedChanged: {
-        if (root.previewed !== null || !Othala.busy)
-            Theme.preview = root.previewed;
-    }
-
-    Connections {
-        target: Othala
-
-        function onBusyChanged(): void {
-            if (!Othala.busy)
-                Theme.preview = root.previewed;
-        }
-    }
 
     Commands {
         id: commands
@@ -113,27 +74,11 @@ FocusScope {
         text: query.text
     }
 
-    Tweaks {
-        id: tweaks
-
-        needle: commands.needle
-    }
-
     function move(delta: int): void {
         const count = root.results.length;
         if (count === 0)
             return;
         root.selected = (root.selected + delta + count) % count;
-    }
-
-    // A row up or down the grid, stopping at its edges; down from the last
-    // row goes back to the strip.
-    function step(rows: int): void {
-        const last = Math.floor((root.results.length - 1) / gallery.columns);
-        if (rows > 0 && Math.floor(root.selected / gallery.columns) >= last)
-            root.grid = false;
-        else
-            root.selected = Math.max(0, Math.min(root.results.length - 1, root.selected + rows * gallery.columns));
     }
 
     // A row's icon is the name of a glyph in Icons.
@@ -159,77 +104,11 @@ FocusScope {
 
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Style.padding.large
-        anchors.bottomMargin: Style.spacing.small
-
-        launcher: root
-    }
-
-    WallpaperStrip {
-        id: wallpapers
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Style.padding.large
-        anchors.bottomMargin: Style.spacing.small
-
-        launcher: root
-    }
-
-    WallpaperGrid {
-        id: gallery
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Style.padding.large
-        anchors.bottomMargin: Style.spacing.small
-
-        launcher: root
-    }
-
-    TweakPanel {
-        id: panel
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Style.padding.large
-        anchors.bottomMargin: Style.spacing.small
-
-        visible: root.tweaking
-        height: panel.implicitHeight
-        tweaks: tweaks
-    }
-
-    // What the CLI is doing with the last command, or why it failed.
-    RowLayout {
-        id: status
-
-        anchors.left: parent.left
-        anchors.right: parent.right
         anchors.bottom: search.top
-        anchors.leftMargin: Style.padding.large + Style.padding.normal
-        anchors.rightMargin: Style.padding.large + Style.padding.normal
+        anchors.margins: Style.padding.large
         anchors.bottomMargin: Style.spacing.small
 
-        visible: root.command && (Othala.error !== "" || Othala.busy)
-        spacing: Style.spacing.small
-
-        Glyph {
-            text: Othala.error !== "" ? Icons.warning : Icons.refresh
-            color: Othala.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
-            font.pixelSize: Style.fontSizes.larger
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            text: Othala.error !== "" ? Othala.error : "applying…"
-            color: Othala.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
-            font.pixelSize: Style.fontSizes.small
-        }
+        launcher: root
     }
 
     Rectangle {
@@ -271,64 +150,21 @@ FocusScope {
             focus: true
             selectByMouse: true
 
-            onTextChanged: root.pick()
+            onTextChanged: root.selected = 0
 
-            // The list grows upwards, so up is the next result; the
-            // wallpaper strip runs left to right, and Up opens it as a grid.
-            // The tweak panel reads downwards, and Left and Right change
-            // its values.
+            // The list grows upwards, so up is the next result.
             Keys.onEscapePressed: Ui.closeAll()
-            Keys.onReturnPressed: root.tweaking ? tweaks.commit() : root.launch()
-            Keys.onEnterPressed: root.tweaking ? tweaks.commit() : root.launch()
-            Keys.onUpPressed: {
-                if (root.tweaking)
-                    tweaks.move(-1);
-                else if (root.carousel && root.grid)
-                    root.step(-1);
-                else if (root.carousel)
-                    root.grid = true;
-                else
-                    root.move(1);
-            }
-            Keys.onDownPressed: {
-                if (root.tweaking)
-                    tweaks.move(1);
-                else if (root.carousel && root.grid)
-                    root.step(1);
-                else
-                    root.move(-1);
-            }
-            Keys.onTabPressed: root.tweaking ? tweaks.move(1) : root.move(1)
-            Keys.onBacktabPressed: root.tweaking ? tweaks.move(-1) : root.move(-1)
-            Keys.onDeletePressed: event => {
-                if (root.tweaking)
-                    tweaks.reset();
-                else if (root.results[root.selected]?.remove)
-                    root.results[root.selected].remove();
-                else
-                    event.accepted = false;
-            }
-            Keys.onLeftPressed: event => {
-                if (root.tweaking)
-                    tweaks.adjust(-1);
-                else if (root.carousel)
-                    root.move(-1);
-                else
-                    event.accepted = false;
-            }
-            Keys.onRightPressed: event => {
-                if (root.tweaking)
-                    tweaks.adjust(1);
-                else if (root.carousel)
-                    root.move(1);
-                else
-                    event.accepted = false;
-            }
+            Keys.onReturnPressed: root.launch()
+            Keys.onEnterPressed: root.launch()
+            Keys.onUpPressed: root.move(1)
+            Keys.onDownPressed: root.move(-1)
+            Keys.onTabPressed: root.move(1)
+            Keys.onBacktabPressed: root.move(-1)
 
             StyledText {
                 anchors.fill: parent
                 visible: query.text.length === 0
-                text: "Search applications, > for commands"
+                text: "Search applications and settings, > for commands"
                 color: Theme.c.on_surface_dim
                 font.pixelSize: query.font.pixelSize
             }

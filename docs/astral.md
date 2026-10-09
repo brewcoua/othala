@@ -1,6 +1,6 @@
 # astral
 
-The Quickshell desktop shell, and the switcher inside it: what it draws, how a click becomes a theme change, and how Hyprland talks to it. Read this before changing a service, a module or a launcher command.
+The Quickshell desktop shell: what it draws, how a click becomes a theme change, and how Hyprland talks to it. Read this before changing a service, a module or a launcher command.
 
 Related documents:
 
@@ -84,9 +84,9 @@ Singletons, and the only things that talk to the outside world. No module reache
 - `clipboard/`: the clipboard history, at the pointer on the monitor under it. Pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting.
 - `capture/`: on `Print`, every monitor frozen and dimmed, and a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video. A photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does.
 - `viewer/`: the image viewer, a window of its own, tiled like any other, opened by the `astral-images` desktop entry. It zooms, pans and rotates, with an overview of the whole picture in the corner while zoomed in, walks the other pictures in the folder, and shows the file's properties and EXIF tags in a side panel.
-- `launcher/`: applications, and the `>` commands that are the switcher.
+- `launcher/`: applications, Settings pages, and the `>` commands.
 - `notifications/`: toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key. A click on a notification's body invokes its `default` action.
-- `wallpaper/`: the switcher's wallpaper preview.
+- `wallpaper/`: the wallpaper preview.
 - `osd/`: volume, microphone and brightness sliders for a moment after a change, and a meter over the lock screen.
 - `lock/`.
 
@@ -118,46 +118,32 @@ Hyprland reaches the shell over Quickshell's IPC:
 ```sh
 qs ipc -c astral show                     # what it can call
 qs ipc -c astral call launcher toggle
-qs ipc -c astral call launcher themes     # the launcher on `>theme `
 qs ipc -c astral call audio raise
 ```
 
-Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `viewer`, `session`, `lock`, `audio` and `brightness`. The commands Hyprland binds come from `programs` in `profile.json`. `launcher themes` is the switcher's key. The media keys route through `audio` and `brightness` rather than straight to `wpctl`, so the OSD sees the change. Locking is exposed; unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
+Targets are `launcher`, `notifications`, `dashboard`, `utilities`, `clipboard`, `capture`, `viewer`, `session`, `lock`, `audio` and `brightness`. The commands Hyprland binds come from `programs` in `profile.json`. The media keys route through `audio` and `brightness` rather than straight to `wpctl`, so the OSD sees the change. Locking is exposed; unlocking deliberately is not, since the only way out of the lock screen is the PAM stack.
 
-Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock), `astral-capture` (the capture overlay, one per monitor, above everything) and `astral-wallpaper` (the switcher's wallpaper preview, on the bottom layer). The `layer_rules` in `profile.json` match on these. Layer blur is still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
+Layer surfaces are namespaced `astral-drawers` (the frame, the bar, and everything that slides out of it: panels, launcher, toasts, popouts, sliders), `astral-border` (the frame's exclusive zones), `astral-osd` (the lock-screen meter, its own window so it can show above the lock), `astral-capture` (the capture overlay, one per monitor, above everything) and `astral-wallpaper` (the wallpaper preview, on the bottom layer). The `layer_rules` in `profile.json` match on these. Layer blur is still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it.
 
 astral replaces `mako`, `fuzzel` and `hyprlock` (the profile's `replaces`), and `othala doctor` reports any of them found running. Two notification daemons is the case worth naming: neither can detect the other, the second to ask for the D-Bus name simply never receives anything, and the only symptom is notifications going somewhere nobody is looking.
 
 No `caelestia-cli`, no caelestia IPC, no vendored QML.
 
-## The switcher
+## The launcher
 
-The switcher is the launcher, not a CLI chore. It is the primary way a theme changes, and the seamlessness of that switch is the point of the project. Open it with `SUPER + o`, which opens the launcher on `>theme `, or from the bar's `theme` module.
+Applications, the Settings pages and a few `>` commands. It does not change the look: themes, wallpapers, schemes and tweaks are the Settings app's Appearance page. Open it with the profile's `menu` program or from the bar's logo.
+
+Typing searches installed applications, best match nearest the field. From two characters it also searches the Settings pages (`lib/settings/Pages.qml`, by title and keyword), so `wifi` finds Network. A page whose title or keyword the query starts takes the second place, behind the best application; any other page matching follows the applications. Enter opens the page in the Settings window (`Ui.openSettings`) and closes the launcher.
 
 ### Commands
 
 Typed after `>`. `>` alone lists them, and the rest of the line filters what a command offers.
 
-- **`>theme`**: a row per shipped preset with its wallpaper thumbnail, its name, the scheme it resolves to and a row of swatches. Presets the engine could not resolve are listed with the reason it gave under `>preset`, rather than quietly dropped.
-- **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes, searched by id, tag and colour name, the selected one showing its main colours. Up opens them as a grid, five across; Down past its last row goes back to the strip. The six whose colourful swatches sit closest in hue to the applied scheme's primary and secondary colours, and whose lightness is nearest its ground, carry a palette badge and, while nothing is typed, lead; every other wallpaper follows by the same measure, filtered or not, and the ones the CLI found no colours in come last. For a theme that matches its wallpaper the scheme is redone on apply, so there the badge means close to the colours now on screen. Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts its own wallpaper back. The mode (duplicate, split, stretch) is `>tweak`'s. Under one per screen a pick changes the screen the launcher is on (`--screen`), and the check marks that screen's picture.
-- **`>scheme`**: a swatch list. A theme names its own scheme in the config repository, so choosing one here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until it is dropped again. A first row says so and drops it, because a setting that silently outlives the theme it was chosen for is the kind of thing one spends an evening hunting. Under a theme that matches its wallpaper, matugen redoes every colour but the terminal's on apply, so the schemes get no preview; a row says so, and Enter on it sets `match_wallpaper` to false, after which they preview and apply in full.
-- **`>tweak`** (or `>tweaks`): a panel rather than a list, one row per setting with its value as a stepper, a switch or a row of chips, grouped: shape (radius, gap, border width, blur, opacity), type (font size), colours (from the wallpaper or the scheme), and the wallpaper mode with the stretch options, which show only while the mode, as applied or as drafted, is across the screens. A row overridden now carries an undo button. Each setting is an `[overrides…]` key in `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset. "Reset these tweaks" drops the panel's own keys only; an override set elsewhere, such as a scheme pinned with `>scheme`, stays.
-- **`>preset`**: the presets, previewed like themes, each row with its wallpaper thumbnail, name, theme and swatches. Enter is `othala preset use`, Delete is `othala preset rm`. A valid name typed after the command adds a first row that saves the look as it is now under that name (`othala preset save`), or replaces the preset of that name.
-- **`>index`** rebuilds the catalogue. The launcher also carries `>calc` (qalc, from `libqalculate`; Enter copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and `>shutdown`.
+- **`>settings [page]`**: every Settings page, filtered by title and keyword.
+- **`>calc <expression>`**: qalc, from `libqalculate`; Enter copies the result.
+- **`>lock`, `>sleep`, `>logout`, `>reboot`, `>shutdown`**: the session actions.
 
-### Interaction
-
-The selected row, under the keyboard or the pointer, assigns its resolved catalogue entry to `Theme.preview`, and every colour, radius, gap and font in the shell is a binding over the preview when there is one and the applied state otherwise. So the whole shell repaints as the selection moves, having written nothing. A selected scheme previews the colour swap alone, and a theme that derives its colours from its wallpaper gets no scheme preview rather than a wrong one: what a scheme means for a theme is the engine's decision, not the shell's.
-
-Hyprland follows a theme preview too, without a reload: the shell pipes the previewed state to `othala emit hypr --stdout --stdin` and runs the result with `hyprctl eval`, so window gaps, borders, rounding and opacity change with the selection. Dropping the preview evaluates the applied `generated/hypr-theme.lua` again.
-
-The wallpaper follows a preview as well, from `>theme` and from `>wallpaper`. hyprpaper is not asked: setting a wallpaper there takes the keyboard from the launcher, and decodes a full image per keypress. The shell draws the previewed picture on the bottom layer instead, above hyprpaper's and under every window, and fades it out once the preview is dropped or the apply has caught up. A `>wallpaper` preview keeps the applied colours; for a theme that matches its wallpaper, the new ones are matugen's to work out on apply. Under one per screen only the launcher's screen previews the pick. Under across the screens the picture is drawn over the screens' bounding box, without the bezels or panel sizes the applied pieces account for.
-
-`>tweak` edits a draft instead of moving a selection. Up and Down choose a setting; Left and Right step its value (a number off the panel's grid, such as a radius of 25, steps onto it); Delete marks it to go back to the theme's own. The draft previews as it grows, as a patch of the applied `theme.json`. Colours, the stretch options and a reset wait for Enter, since their result is the engine's to work out; their rows say so. Enter applies the whole draft at once: `othala theme unset` for the resets, then one `othala theme set` with every other pair.
-
-Enter or a click commits, and the launcher stays open for the next try. The preview outlives the apply: an apply takes a moment, and falling back to the old theme for the length of it is the flicker the switcher exists to avoid. It follows the selection again once the CLI exits, by which time `theme.json` has caught up. `Esc` closes and clears the preview, which is the same thing as reverting; it drops a `>tweak` draft too.
-
-### Apply path
+## Applying a look
 
 The shell resolves nothing and writes nothing. A click spawns the CLI, and the CLI's own write of `theme.json` is what repaints the shell.
 
@@ -176,8 +162,8 @@ click
 
 The shell never writes application fragments itself, and never resolves a theme. That logic lives once, in the CLI, for two reasons: themes must work headlessly over SSH with no Wayland session, and they must survive swapping the shell backend for one that is not QML.
 
-One command runs at a time. A click that lands mid-apply replaces whatever was queued rather than interrupting the run, because an apply is half a dozen emitters and a reload hook each, and killing it halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit surfaces the CLI's last `error:` line above the launcher's field.
+One command runs at a time. A click that lands mid-apply replaces whatever was queued rather than interrupting the run, because an apply is half a dozen emitters and a reload hook each, and killing it halfway leaves the fragments disagreeing with `theme.json`. A non-zero exit surfaces the CLI's last `error:` line (`Othala.error`).
 
-### Locality
+## Locality
 
-The switcher lists only what is already installed: a wallpaper appears only if the file is present under `~/.local/share/othala/wallpapers`. No network call, no install step, no spinner.
+The Appearance page lists only what is already installed: a wallpaper appears only if the file is present under `~/.local/share/othala/wallpapers`. No network call, no install step, no spinner.

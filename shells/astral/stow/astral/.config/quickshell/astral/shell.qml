@@ -203,14 +203,6 @@ ShellRoot {
         function close(): void {
             Ui.closeAll();
         }
-
-        // The theme switcher: the launcher, open on `>theme `.
-        function themes(): void {
-            if (Ui.launcher)
-                Ui.closeAll();
-            else
-                Ui.prompt(">theme ");
-        }
     }
 
     // The control centre with the keyboard on its session actions.

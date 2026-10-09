@@ -42,19 +42,11 @@ Singleton {
     // nobody that its wallpaper is missing.
     readonly property var broken: root.ready ? (root.data.broken || []) : []
 
-    // The [overrides] sections of local.toml, which is what `>tweak`
-    // edits and the only part of that file othala writes.
+    // The [overrides] sections of local.toml, the only part of that file
+    // othala writes.
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
 
     property bool rebuilt: false
-
-    function shippedFor(id: string): var {
-        for (let i = 0; i < root.presets.length; i++) {
-            if (root.presets[i].shipped && root.presets[i].preset === id)
-                return root.presets[i];
-        }
-        return null;
-    }
 
     function wallpaperFor(id: string): var {
         for (let i = 0; i < root.wallpapers.length; i++) {
@@ -78,21 +70,6 @@ Singleton {
     // `done(error)` as Othala.request gives it.
     function set(key: string, value: var, done: var): void {
         Othala.request(["theme", "set", key, String(value)], done);
-    }
-
-    function unset(key: string): void {
-        Othala.request(["theme", "unset", key]);
-    }
-
-    // `>tweak`'s draft: the unsets first, then every set in one run.
-    function apply(sets: var, unsets: var): void {
-        const steps = [];
-        if (unsets.length > 0)
-            steps.push(["theme", "unset"].concat(unsets));
-        if (sets.length > 0)
-            steps.push(["theme", "set"].concat(sets));
-        if (steps.length > 0)
-            Othala.run(steps);
     }
 
     function usePreset(name: string): void {
@@ -170,10 +147,6 @@ Singleton {
 
     function removeScheme(name: string): void {
         Othala.request(["scheme", "rm", name]);
-    }
-
-    function refresh(): void {
-        Othala.request(["theme", "index"]);
     }
 
     // Hyprland follows a preview too. The CLI renders the previewed state's

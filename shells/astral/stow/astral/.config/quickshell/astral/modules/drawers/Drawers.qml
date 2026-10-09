@@ -14,7 +14,6 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
-import qs.lib
 import qs.lib.services
 import qs.services
 import qs.lib.components
@@ -177,26 +176,6 @@ Variants {
                     return;
                 clipboard.at = Qt.point(Ui.clipboardAt.x - win.screen.x, Ui.clipboardAt.y - win.screen.y);
                 clipboardPanel.forceActiveFocus();
-            }
-
-            // Setting a wallpaper in hyprpaper takes the keyboard from this
-            // layer, and an apply from the launcher sets one. A moment at
-            // None and back to OnDemand is how it was granted in the first
-            // place, so that is how it comes back.
-            Timer {
-                id: refocus
-
-                interval: 100
-                onTriggered: launcherPanel.forceActiveFocus()
-            }
-
-            Connections {
-                target: Othala
-
-                function onBusyChanged(): void {
-                    if (!Othala.busy && win.launcherOpen)
-                        refocus.restart();
-                }
             }
 
             // A click anywhere outside this window closes what it has open.
