@@ -1,4 +1,4 @@
-//! Root-owned files and units: `othala system` (SPECS.md §2.4).
+//! Root-owned files and units: `othala system` (config repo SPECS.md §2.4).
 //!
 //! Everything else othala manages lives in `$HOME` and links into the
 //! checkout. `system/` is the exception: the greeter, the boot loader and

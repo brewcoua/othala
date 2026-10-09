@@ -1,4 +1,4 @@
-//! What a theme is made of, and what resolving one produces (SPECS.md §3).
+//! What a theme is made of, and what resolving one produces (config repo SPECS.md §3).
 
 use std::collections::BTreeMap;
 
@@ -8,7 +8,7 @@ use serde_json::{Number, Value};
 
 use crate::names::{SchemeName, ThemeName};
 
-/// The role vocabulary (SPECS.md §3.2). Every scheme defines all of it and
+/// The role vocabulary (config repo SPECS.md §3.2). Every scheme defines all of it and
 /// every emitter may rely on all of it; a scheme missing one fails here
 /// rather than producing an unreadable widget somewhere nobody looks.
 pub const ROLES: [&str; 34] = [
@@ -158,7 +158,7 @@ pub struct WallpaperMeta {
 
 pub type Manifest = IndexMap<String, WallpaperMeta>;
 
-/// How the wallpaper covers several monitors (SPECS.md §5.1).
+/// How the wallpaper covers several monitors (config repo SPECS.md §5.1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {

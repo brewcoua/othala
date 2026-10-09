@@ -1,4 +1,4 @@
-//! Presets (SPECS.md §9): the look of this machine, saved under a name in
+//! Presets (config repo SPECS.md §9): the look of this machine, saved under a name in
 //! `~/.config/othala/presets/<name>.toml` and applied again in one go. A
 //! preset holds the theme, local.toml's `[overrides]`, the wallpaper set with
 //! `othala theme wallpaper`, and each monitor's pick under split. It names
@@ -20,7 +20,7 @@ use crate::names::{PresetName, ThemeName};
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Loc, Root, Sys};
 
-const HEADER: &str = "# othala preset (SPECS.md §9), written by \"othala preset save\".\n";
+const HEADER: &str = "# othala preset (config repo SPECS.md §9), written by \"othala preset save\".\n";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preset {

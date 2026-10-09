@@ -1,4 +1,4 @@
-//! One wallpaper across every monitor (SPECS.md §5.1). hyprpaper shows a
+//! One wallpaper across every monitor (config repo SPECS.md §5.1). hyprpaper shows a
 //! picture per monitor, so the picture is cut into a piece per monitor,
 //! each at that monitor's resolution, kept in the cache.
 

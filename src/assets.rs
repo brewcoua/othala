@@ -1,8 +1,8 @@
-//! Wallpapers and fonts (SPECS.md §5).
+//! Wallpapers and fonts (config repo SPECS.md §5).
 //!
 //! Every theme a machine can switch to has to be installed before the
 //! switcher opens, because switching provisions nothing: no download, no
-//! spinner, no install step (SPECS.md §1, §4.5). That makes this the one
+//! spinner, no install step (docs/cli.md#assets). That makes this the one
 //! place allowed to reach the network, and it does so only from
 //! `assets fetch` and `wallpaper add` and `tag`.
 
@@ -61,7 +61,7 @@ pub fn fetch_op(id: &str, meta: &WallpaperMeta) -> Result<Fetch> {
 
 /// What `assets fetch` does: the downloads, and how many are already there.
 /// A corrupt file stops it before anything is fetched: repairing it is a
-/// decision about whether the file or the manifest is right (SPECS.md §5.1).
+/// decision about whether the file or the manifest is right (config repo SPECS.md §5.1).
 pub fn plan_fetch(sys: &Sys, manifest: &Manifest, ids: &[String]) -> Result<(Vec<Fetch>, usize)> {
     let mut ops = Vec::new();
     let mut present = 0;

@@ -1,5 +1,5 @@
 //! `othala bootstrap`: from an installed binary to a working desktop
-//! (SPECS.md §10, docs/01-bootstrap.md).
+//! (docs/cli.md#bootstrap-installer-and-releases).
 //!
 //! Composition only. Every step is a command that exists on its own, so a
 //! bootstrap that stops halfway can be finished by hand, and any step can be
@@ -154,7 +154,7 @@ pub fn bootstrap(ctx: &Ctx, opts: &Options) -> Result<ExitCode> {
     let sys = &ctx.sys;
     if !platform::is_arch(sys) {
         return Err(hinted(
-            format!("othala bootstrap provisions Arch (this is {}); SPECS.md §1", platform::os_id(sys)),
+            format!("othala bootstrap provisions Arch (this is {})", platform::os_id(sys)),
             "see docs/00-arch-install.md",
         ));
     }

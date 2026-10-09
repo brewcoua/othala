@@ -1,5 +1,5 @@
 //! The `[overrides]` sections of local.toml: the switcher's Tweaks pane
-//! (SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
+//! (config repo SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
 //!
 //! Keys are paths under `[overrides]`: `scheme`, `match_wallpaper`,
 //! `shape.radius`, `layout.bar`, `colors.primary`. A value that parses as
@@ -19,7 +19,7 @@ fn check_key(key: &str) -> Result<()> {
         && !key.starts_with('.')
         && !key.ends_with('.')
         && !key.contains("..");
-    if ok { Ok(()) } else { Err(user(format!("not an override key: {key} (see SPECS.md §9)"))) }
+    if ok { Ok(()) } else { Err(user(format!("not an override key: {key} (see config repo SPECS.md §9)"))) }
 }
 
 fn parse_value(v: &str) -> Value {
@@ -93,7 +93,7 @@ pub fn check(overrides: &Map<String, Value>) -> Result<()> {
         Ok(())
     } else {
         Err(hinted(
-            "overrides must be scalars, flat arrays or one level of tables (SPECS.md §9)",
+            "overrides must be scalars, flat arrays or one level of tables (config repo SPECS.md §9)",
             "run othala theme unset <key> for the one just set",
         ))
     }
@@ -136,7 +136,7 @@ mod tests {
     fn bad_keys_and_shapes_are_refused() {
         for k in ["", ".a", "a.", "a..b", "A", "a-b", "a/b"] {
             let e = set(&mut Map::new(), &strings(&[k, "1"])).unwrap_err();
-            assert_eq!(e.to_string(), format!("not an override key: {k} (see SPECS.md §9)"));
+            assert_eq!(e.to_string(), format!("not an override key: {k} (see config repo SPECS.md §9)"));
         }
         assert!(set(&mut Map::new(), &strings(&["a"])).is_err());
         assert!(set(&mut Map::new(), &strings(&["a.b.c", "1"])).is_err());

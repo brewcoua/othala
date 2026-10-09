@@ -1,4 +1,4 @@
-# foot's colours, font and padding; foot.ini includes it. SPECS.md §3.5.
+# foot's colours, font and padding; foot.ini includes it. config repo SPECS.md §3.5.
 # foot reads colours at start; running terminals keep theirs.
 
 [[output]]

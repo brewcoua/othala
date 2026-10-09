@@ -1,8 +1,8 @@
-//! The theme engine (SPECS.md §3): resolve a theme into
+//! The theme engine (config repo SPECS.md §3): resolve a theme into
 //! `~/.local/state/othala/theme.json`, render every emitter against it, and
 //! reload what is running.
 //!
-//! Resolution order (SPECS.md §3.4):
+//! Resolution order (config repo SPECS.md §3.4):
 //!
 //! ```text
 //! themes/<name>/theme.json

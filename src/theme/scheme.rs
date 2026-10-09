@@ -1,4 +1,4 @@
-//! A scheme's palette and roles, resolved into colours (SPECS.md §3.2).
+//! A scheme's palette and roles, resolved into colours (config repo SPECS.md §3.2).
 
 use anyhow::{Result, bail};
 

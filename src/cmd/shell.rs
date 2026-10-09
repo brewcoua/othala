@@ -67,7 +67,7 @@ fn hooks(ctx: &Ctx, which: &[Hook], done: &str) -> Result<ExitCode> {
 }
 
 /// The backend's packages are its own: sync leaves the other backends' sets
-/// alone (SPECS.md §6), so installing this one's is part of switching to
+/// alone (docs/contract.md), so installing this one's is part of switching to
 /// it. It runs before the links and the start hook, because the hook calls
 /// a binary that has to exist by then.
 fn install_packages(ctx: &Ctx, name: &BackendName, p: &Profile) -> Result<()> {

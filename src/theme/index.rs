@@ -1,5 +1,5 @@
-//! The switcher catalogue, `~/.local/state/othala/themes.json` (SPECS.md
-//! §4.6): every theme and every preset resolved as though it had been
+//! The switcher catalogue, `~/.local/state/othala/themes.json` (docs/cli.md#the-catalogue):
+//! every theme and every preset resolved as though it had been
 //! applied, every scheme's colours, every wallpaper on this machine, and the
 //! overrides in force.
 //!
@@ -115,7 +115,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     }
 
     // Only wallpapers on this machine: the switcher offers nothing it
-    // cannot apply at once (SPECS.md §4.5).
+    // cannot apply at once (docs/cli.md#the-catalogue).
     let manifest = read_manifest(sys)?;
     let mut ids: Vec<&String> = manifest.keys().collect();
     ids.sort();

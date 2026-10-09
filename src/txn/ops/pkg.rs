@@ -76,7 +76,7 @@ impl Action for PackageInstall {
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
         if !sys.run.has("pacman") {
-            return Ok(Precheck::blocked("pacman is missing; package sets are Arch-only (SPECS.md §9)"));
+            return Ok(Precheck::blocked("pacman is missing; package sets are Arch-only (config repo SPECS.md §9)"));
         }
         if !sys.run.has(self.tool.name()) {
             return Ok(Precheck::blocked(format!("{} is not installed", self.tool.name())));
@@ -150,7 +150,9 @@ impl Action for SystemUpgrade {
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
         if !sys.run.has("pacman") {
-            return Ok(Precheck::blocked("pacman is missing; the system upgrade is Arch-only (SPECS.md §9)"));
+            return Ok(Precheck::blocked(
+                "pacman is missing; the system upgrade is Arch-only (config repo SPECS.md §9)",
+            ));
         }
         if !sys.run.has(self.tool.name()) {
             return Ok(Precheck::blocked(format!("{} is not installed", self.tool.name())));

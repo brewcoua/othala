@@ -1,4 +1,4 @@
-//! Where everything lives (SPECS.md §7).
+//! Where everything lives (docs/contract.md section 1).
 //!
 //! The environment is read here, once, and nowhere else. Every other module
 //! gets a [`Paths`] and asks it.
@@ -130,7 +130,7 @@ impl Paths {
         self.config.join("local.toml")
     }
 
-    /// The variables emitters, hooks and child processes see (SPECS.md §3.5).
+    /// The variables emitters, hooks and child processes see (config repo SPECS.md §3.5).
     pub fn exported(&self) -> Vec<(&'static str, OsString)> {
         vec![
             ("OTHALA_ROOT", self.root.clone().into_os_string()),

@@ -1,5 +1,5 @@
 //! A wallpaper's colours, so the switcher can be searched by feel
-//! (SPECS.md §4.6): `>wallpaper orange dark`.
+//! (docs/cli.md#the-catalogue): `>wallpaper orange dark`.
 //!
 //! Every pixel of the thumbnail falls into one of a dozen named families, by
 //! hue for a colourful pixel and by lightness for a neutral one. The families

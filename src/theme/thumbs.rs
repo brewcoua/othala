@@ -1,4 +1,4 @@
-//! Wallpaper thumbnails for the switcher (SPECS.md §4.4).
+//! Wallpaper thumbnails for the switcher (docs/cli.md#thumbnails).
 //!
 //! They live in the cache, keyed by wallpaper id: the switcher opens over the
 //! whole collection at once, and decoding the originals would make the

@@ -1,5 +1,5 @@
 //! A theme, its scheme, its wallpaper and the overrides, resolved into the
-//! state every emitter renders from (SPECS.md §3.4).
+//! state every emitter renders from (config repo SPECS.md §3.4).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -60,15 +60,15 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     let mut merged = read_json(sys, &theme_loc(name)?)?
         .ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
     if !merged.is_object() {
-        bail!("theme {name} is not a JSON object (SPECS.md §3.1)");
+        bail!("theme {name} is not a JSON object (config repo SPECS.md §3.1)");
     }
     let mut ov = overrides.clone();
     if let Value::Object(m) = &mut ov {
         m.shift_remove("colors");
     }
     deep_merge(&mut merged, &ov);
-    let spec: ThemeSpec =
-        serde_json::from_value(merged).with_context(|| format!("theme {name} does not follow SPECS.md §3.1"))?;
+    let spec: ThemeSpec = serde_json::from_value(merged)
+        .with_context(|| format!("theme {name} does not follow config repo SPECS.md §3.1"))?;
 
     // The scheme.
     let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("theme {name} names no scheme"))?;
@@ -79,7 +79,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
             sys.fs.root_path(sloc.root()).join("schemes").display()
         );
     }
-    let invalid = || format!("scheme {} is invalid (SPECS.md §3.2)", sys.fs.abs(&sloc).display());
+    let invalid = || format!("scheme {} is invalid (config repo SPECS.md §3.2)", sys.fs.abs(&sloc).display());
     let sch = read_scheme(sys, &sloc).with_context(invalid)?;
     let variant = sch.variant().to_owned();
     let mut colors = scheme::colors(&sch).with_context(invalid)?;
@@ -136,7 +136,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
         merge_colors(&mut colors, c).with_context(|| format!("theme {name} resolved to invalid colours"))?;
     }
 
-    let missing = || anyhow!("theme {name} is missing shape, fonts or layout fields (SPECS.md §3.1)");
+    let missing = || anyhow!("theme {name} is missing shape, fonts or layout fields (config repo SPECS.md §3.1)");
     let (Some(shape), Some(layout), Some(fonts)) = (spec.shape, spec.layout, spec.fonts) else {
         return Err(missing());
     };
@@ -165,7 +165,7 @@ fn merge_colors(colors: &mut Colors, over: &Map<String, Value>) -> Result<()> {
     let mut bad = Vec::new();
     for (k, v) in over {
         if !ROLES.contains(&k.as_str()) {
-            bail!("{k} is not a colour role (SPECS.md §3.2)");
+            bail!("{k} is not a colour role (config repo SPECS.md §3.2)");
         }
         match v.as_str() {
             Some(s) if is_hex(s) => {

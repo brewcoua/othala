@@ -1,5 +1,5 @@
 //! What hardware this machine has, and the configuration that follows from
-//! it (SPECS.md §2.4, §9).
+//! it (config repo SPECS.md §2.4, §9).
 //!
 //! Detection reads sysfs and `/proc/cpuinfo` rather than calling `lspci`:
 //! pciutils is not a declared package, and this has to work on a machine
@@ -218,7 +218,7 @@ pub fn grub_dropin(hw: &Hardware) -> String {
 /// `generated/hypr-hardware.lua`, required by `hyprland.lua` before
 /// `local.lua` so that the machine's own file still wins. Not an emitter:
 /// an emitter renders from the resolved theme and re-renders on every theme
-/// switch (SPECS.md §3.5), and hardware is neither.
+/// switch (config repo SPECS.md §3.5), and hardware is neither.
 pub fn hypr_fragment(hw: &Hardware) -> String {
     let mut s = format!("-- {BANNER}\n--\n-- Session environment for {hw}.\n");
     if hw.has(Vendor::Nvidia) {

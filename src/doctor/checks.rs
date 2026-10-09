@@ -156,7 +156,7 @@ fn count_links(sys: &Sys, dir: &StowDir, pkg: &crate::names::PackageName) -> Res
 pub fn hardware(sys: &Sys, s: &mut Section) -> Result<()> {
     let hw = crate::hardware::detect();
     if hw.cpu.is_none() && hw.gpus.is_empty() {
-        s.warn("no CPU or GPU vendor detected; OTHALA_HARDWARE overrides detection (SPECS.md §9)");
+        s.warn("no CPU or GPU vendor detected; OTHALA_HARDWARE overrides detection (config repo SPECS.md §9)");
         return Ok(());
     }
     s.ok(hw.to_string());
@@ -562,7 +562,7 @@ pub fn state(sys: &Sys, s: &mut Section) -> Result<()> {
     if sys.fs.exists(&loc)? {
         s.ok(format!("machine config at {}", sys.show(&loc)));
     } else {
-        s.warn(format!("no {} yet (SPECS.md §9)", sys.show(&loc)));
+        s.warn(format!("no {} yet (config repo SPECS.md §9)", sys.show(&loc)));
     }
     for j in Journal::pending(sys)? {
         s.problem(format!(

@@ -1,4 +1,4 @@
-//! Shell backends: the anti-lock-in layer (SPECS.md §6).
+//! Shell backends: the anti-lock-in layer (docs/contract.md).
 //!
 //! A backend is `shells/<name>/` in the shell checkout, holding `profile.json`
 //! and its own stow directory. Switching one out is three things, in this
@@ -305,7 +305,7 @@ pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook, vars: &Vars) -> Vec
 
 /// `generated/hypr-shell.lua`. Written here rather than by an emitter: it
 /// changes when the backend changes, not when the theme does, and emitters
-/// run on every theme switch (SPECS.md §3.5). hyprland.lua pulls it in with
+/// run on every theme switch (config repo SPECS.md §3.5). hyprland.lua pulls it in with
 /// `pcall(require, ...)` before conf.d, so the overrides are in place by the
 /// time `hl.bind` captures them.
 pub fn render(name: &BackendName, p: &Profile, vars: &Vars) -> String {

@@ -1,4 +1,4 @@
-//! Package reconciliation and plugins: `othala sync` (SPECS.md §7, §9).
+//! Package reconciliation and plugins: `othala sync` (config repo SPECS.md §9).
 //!
 //! What is declared lives in `packages/<set>.json`, each splitting `pacman`
 //! from `aur`, plus `[packages] extra` in local.toml for what one machine
@@ -219,7 +219,7 @@ pub fn plan(sys: &Sys, sets: &[SetName], inline: &[PackageSet], noconfirm: bool)
     let mut declared: Vec<PackageSet> = sets.iter().map(|s| read_set(sys, s)).collect::<Result<_>>()?;
     declared.extend_from_slice(inline);
     if !sys.run.has("pacman") {
-        return Err(user("pacman is missing; package sets are Arch-only (SPECS.md §9)"));
+        return Err(user("pacman is missing; package sets are Arch-only (config repo SPECS.md §9)"));
     }
     let have = installed(sys)?;
     let missing = |names: &mut dyn Iterator<Item = &String>| -> Vec<String> {

@@ -1,5 +1,5 @@
 //! The monitors Hyprland runs now, for `othala display` and the wallpaper
-//! modes (SPECS.md §5.1).
+//! modes (config repo SPECS.md §5.1).
 
 use anyhow::{Context, Result};
 use serde::Deserialize;

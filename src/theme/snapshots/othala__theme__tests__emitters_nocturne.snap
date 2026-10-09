@@ -794,7 +794,7 @@ disabled_colors=#ff94a0bd,#ff1d2333,#ff28304a,#ff1d2333,#ff0e1119,#ff262c3d,#ff9
 
 # starship prompt: two lines, sparse, with a dotted connection to the right
 # side. Shape lives here; colour comes from the palette at the bottom of the
-# file, which the theme engine replaces (SPECS.md §2.2, §3.5).
+# file, which the theme engine replaces (config repo SPECS.md §2.2, §3.5).
 #
 # Style strings may only name roles from the §3.2 vocabulary, never a hex
 # value, so that replacing the palette is enough to retheme the prompt.

@@ -196,7 +196,7 @@ fn upgrade(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("pkg").entered();
     let sys = &ctx.sys;
     if !sys.run.has("pacman") {
-        tracing::warn!("pacman is missing; skipping the system upgrade (SPECS.md §9)");
+        tracing::warn!("pacman is missing; skipping the system upgrade (config repo SPECS.md §9)");
         return Ok(());
     }
     let tool = if let Some(name) = pkg::helper(sys) {

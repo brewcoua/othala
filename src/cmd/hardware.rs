@@ -1,4 +1,4 @@
-//! `othala hardware`: what this machine's CPU and GPU need (SPECS.md §2.4,
+//! `othala hardware`: what this machine's CPU and GPU need (config repo SPECS.md §2.4,
 //! §9).
 //!
 //! Three things follow from detection, and each is re-runnable on its own:

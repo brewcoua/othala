@@ -1,4 +1,4 @@
-//! `~/.config/othala/local.toml`, this machine's configuration (SPECS.md §9).
+//! `~/.config/othala/local.toml`, this machine's configuration (config repo SPECS.md §9).
 //!
 //! Parsed with `toml_edit`, so writing the `[overrides]` sections back keeps
 //! everything else in the file as it was, comments included, and the
@@ -10,7 +10,7 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table};
 
 use crate::sys::{Loc, Root, Sys};
 
-pub const HEADER: &str = "# othala machine configuration (SPECS.md §9).\n# The [overrides] sections below are written by \"othala theme set\".\n";
+pub const HEADER: &str = "# othala machine configuration (config repo SPECS.md §9).\n# The [overrides] sections below are written by \"othala theme set\".\n";
 
 pub fn loc() -> Result<Loc> {
     Ok(Loc::new(Root::Config, "local.toml")?)
@@ -30,7 +30,10 @@ impl LocalToml {
             return Ok(Self { doc: DocumentMut::new(), exists: false });
         };
         let doc = text.parse::<DocumentMut>().with_context(|| {
-            format!("could not read {}; see SPECS.md §9 for the supported syntax", sys.fs.abs(&loc).display())
+            format!(
+                "could not read {}; see config repo SPECS.md §9 for the supported syntax",
+                sys.fs.abs(&loc).display()
+            )
         })?;
         Ok(Self { doc, exists: true })
     }

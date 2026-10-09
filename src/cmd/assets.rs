@@ -69,7 +69,7 @@ fn verify(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
 
 /// Pruning deletes a wallpaper that may exist nowhere else: the manifest
 /// only promises a URL for files it lists. So this asks, every time, and
-/// refuses rather than guessing when there is nobody to ask (SPECS.md §5.3).
+/// refuses rather than guessing when there is nobody to ask (docs/cli.md#assets).
 fn prune(ctx: &Ctx) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let manifest = theme::read_manifest(sys)?;

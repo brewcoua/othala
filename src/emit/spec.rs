@@ -1,5 +1,5 @@
 //! `emit/<app>/emit.toml`: what an emitter writes, from which templates,
-//! and how the running application is told (SPECS.md §3.5).
+//! and how the running application is told (config repo SPECS.md §3.5).
 //!
 //! ```toml
 //! [[input]]                      # optional: a repository file the templates read

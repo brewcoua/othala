@@ -18,7 +18,7 @@ fn has_all(v: &Value, key: &str, fields: &[&str]) -> bool {
     v.get(key).and_then(Value::as_object).is_some_and(|o| fields.iter().all(|f| o.contains_key(*f)))
 }
 
-/// The shape SPECS.md §3.1 asks of a theme file.
+/// The shape the config repo's SPECS.md §3.1 asks of a theme file.
 fn well_formed(v: &Value) -> bool {
     v.get("name").is_some_and(Value::is_string)
         && v.get("scheme").is_some_and(Value::is_string)
@@ -51,7 +51,7 @@ fn check_themes(sys: &Sys, manifest: &Value, out: &mut Vec<String>) -> Result<()
     for name in names(sys)? {
         let Some(v) = read_json(sys, &theme_loc(&name)?).ok().flatten().filter(well_formed) else {
             out.push(format!(
-                "theme {name}: missing or malformed name, scheme, shape, fonts or layout (SPECS.md §3.1)"
+                "theme {name}: missing or malformed name, scheme, shape, fonts or layout (config repo SPECS.md §3.1)"
             ));
             continue;
         };

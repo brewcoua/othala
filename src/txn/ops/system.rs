@@ -134,7 +134,7 @@ impl Action for InstallSystemFile {
 /// gpg launches its own agent, and the socket is activated by the path it
 /// listens on. `indirect`, `alias`, `generated` and `enabled-runtime` are
 /// each already as enabled as they can get (greetd reaches `enabled`
-/// through its `display-manager.service` alias, SPECS.md §2.4).
+/// through its `display-manager.service` alias, config repo SPECS.md §2.4).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EnableUnit {
     pub unit: String,

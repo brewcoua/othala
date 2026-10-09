@@ -1,4 +1,4 @@
-//! Emitters (SPECS.md §3.5): one per application, each a spec and the
+//! Emitters (config repo SPECS.md §3.5): one per application, each a spec and the
 //! templates it renders from the resolved theme into that application's
 //! configuration.
 //!
@@ -35,7 +35,7 @@ fn load(sys: &Sys, name: EmitterName, dir: Loc) -> Result<Emitter> {
     let file = dir.join("emit.toml")?;
     let text = sys.fs.read_string(&file)?.with_context(|| format!("{} is missing", sys.show(&file)))?;
     let spec: Spec = toml_edit::de::from_str(&text)
-        .with_context(|| format!("{} is not an emitter spec (SPECS.md §3.5)", sys.show(&file)))?;
+        .with_context(|| format!("{} is not an emitter spec (config repo SPECS.md §3.5)", sys.show(&file)))?;
     Ok(Emitter { name, dir, spec })
 }
 
