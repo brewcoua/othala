@@ -8,6 +8,7 @@ import qs.lib
 import qs.lib.services
 import qs.lib.settings
 import qs.lib.components
+import qs.services
 
 ColumnLayout {
     id: menu
