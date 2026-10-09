@@ -85,6 +85,11 @@ Variants {
                 const at = item ? item.mapToItem(null, item.width / 2, item.height / 2) : null;
                 popout.centre = Style.vertical ? (at ? at.y : win.height) : (at ? at.x : win.width);
             }
+            // The side the centre, toasts and sliders hang from: the right,
+            // unless the bar is there, where they would grow out of the same
+            // edge as its popouts and cover them.
+            readonly property string side: Style.edge === "right" ? "left" : "right"
+
             // Toasts make way for the centre, which hangs where they do.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre
             // The sliders are not one of Ui's panels: they show for a moment
@@ -333,14 +338,16 @@ Variants {
             Drawer {
                 id: centre
 
-                edge: "right"
+                edge: win.side
                 flushStart: true
                 open: win.centreOpen
                 contentWidth: Math.min(centrePanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: centrePanel.implicitHeight
 
-                anchors.right: parent.right
+                anchors.right: win.side === "right" ? parent.right : undefined
                 anchors.rightMargin: Style.inset("right", scope.modelData)
+                anchors.left: win.side === "left" ? parent.left : undefined
+                anchors.leftMargin: Style.inset("left", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -349,20 +356,23 @@ Variants {
 
                     anchors.fill: parent
                     maxHeight: Math.round(win.inner.height * 0.7)
+                    side: win.side
                 }
             }
 
             Drawer {
                 id: toasts
 
-                edge: "right"
+                edge: win.side
                 flushStart: true
                 open: win.toastsOpen
                 contentWidth: Math.min(toastsPanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: toastsPanel.implicitHeight
 
-                anchors.right: parent.right
+                anchors.right: win.side === "right" ? parent.right : undefined
                 anchors.rightMargin: Style.inset("right", scope.modelData)
+                anchors.left: win.side === "left" ? parent.left : undefined
+                anchors.leftMargin: Style.inset("left", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -370,19 +380,22 @@ Variants {
                     id: toastsPanel
 
                     anchors.fill: parent
+                    side: win.side
                 }
             }
 
             Drawer {
                 id: osd
 
-                edge: "right"
+                edge: win.side
                 open: win.osdOpen
                 contentWidth: osdPanel.implicitWidth
                 contentHeight: osdPanel.implicitHeight
 
-                anchors.right: parent.right
+                anchors.right: win.side === "right" ? parent.right : undefined
                 anchors.rightMargin: Style.inset("right", scope.modelData)
+                anchors.left: win.side === "left" ? parent.left : undefined
+                anchors.leftMargin: Style.inset("left", scope.modelData)
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: (Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData)) / 2
 

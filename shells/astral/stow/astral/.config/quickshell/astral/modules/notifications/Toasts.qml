@@ -1,7 +1,7 @@
 // Notification toasts.
 //
-// A stack hanging from the frame's right edge, where the centre opens
-// (modules/drawers/Drawers.qml), which hides them while the centre is open.
+// A stack hanging from the frame's right edge (the left one when the bar is
+// on the right), where the centre opens (modules/drawers/Drawers.qml), which hides them while the centre is open.
 // The window takes no keyboard focus for them, so a toast never steals a
 // keystroke; it draws over whatever is there and goes away again.
 //
@@ -20,6 +20,9 @@ import qs.lib.components
 
 Item {
     id: root
+
+    // The edge it hangs from, which toasts slide in from.
+    property string side: "right"
 
     implicitWidth: Math.round(Theme.fontSize * 30)
     implicitHeight: list.contentHeight + 2 * Style.padding.normal
@@ -45,7 +48,7 @@ Item {
         add: Transition {
             Anim {
                 property: "x"
-                from: list.width
+                from: root.side === "right" ? list.width : -list.width
                 to: 0
             }
         }

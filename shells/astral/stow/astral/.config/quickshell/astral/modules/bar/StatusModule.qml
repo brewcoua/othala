@@ -16,8 +16,11 @@ import qs.lib.components
 Rectangle {
     id: root
 
-    implicitWidth: icons.implicitWidth
-    implicitHeight: icons.implicitHeight
+    // From what the icons want, not from whether they are visible: hiding
+    // the pill hides them too, and it would never come back.
+    visible: icons.children.some(icon => icon.wanted)
+    implicitWidth: root.visible ? icons.implicitWidth : 0
+    implicitHeight: root.visible ? icons.implicitHeight : 0
     radius: Math.min(root.width, root.height) / 2
     color: Theme.layer(2)
 
@@ -29,8 +32,9 @@ Rectangle {
         // The BarItems id the context menu names; the icon hides with it.
         property string itemId: ""
         property bool shown: true
+        readonly property bool wanted: icon.shown && !Settings.isHidden(icon.itemId)
 
-        visible: icon.shown && !Settings.isHidden(icon.itemId)
+        visible: icon.wanted
 
         onRightClicked: root.openMenu(icon, icon.itemId)
         implicitWidth: Style.vertical ? thickness : Style.iconSize + Style.padding.smaller
@@ -78,8 +82,9 @@ Rectangle {
             id: recording
 
             property int seconds: 0
+            readonly property bool wanted: Capture.recording && !Settings.isHidden("status.recording")
 
-            visible: Capture.recording && !Settings.isHidden("status.recording")
+            visible: recording.wanted
             hpad: Style.padding.smaller
 
             onRightClicked: root.openMenu(recording, "status.recording")

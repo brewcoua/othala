@@ -1,8 +1,7 @@
 // The notification centre: everything still tracked, one group per
 // application, the one heard from last on top.
 //
-// Opened from the bell, by hovering the top of the right edge, or with its
-// key; closed with Escape or by clicking away. A group shows its newest three
+// Opened from the bell or with its key; closed with Escape or by clicking away. A group shows its newest three
 // until expanded. Dismissing here closes the notification for good, which is
 // what the sender is told: a notification area that silently drops them
 // leaves applications believing they are still on screen.
@@ -15,12 +14,14 @@ import qs.lib.services
 import qs.services
 import qs.lib.components
 
-// Hangs from the frame's right edge (modules/drawers/Drawers.qml), which
-// sizes it from these implicit sizes and draws its background.
+// Hangs from the frame's right edge, or the left one when the bar is on the
+// right (modules/drawers/Drawers.qml), which sizes it from these implicit sizes and draws its background.
 Item {
     id: root
 
     property real maxHeight: 0
+    // The edge it hangs from, which cleared groups leave by.
+    property string side: "right"
     // Notifications a group shows before it is expanded.
     readonly property int preview: 3
     // Clear all sweeps the groups out one after another, top first, and
@@ -154,7 +155,7 @@ Item {
                 Anim {
                     target: column
                     property: "x"
-                    to: list.width + Style.padding.large
+                    to: (list.width + Style.padding.large) * (root.side === "right" ? 1 : -1)
                     curve: "emphasizedAccel"
                     duration: Style.anim.durations.small
                 }

@@ -1,4 +1,4 @@
-// The right edge's hover panel: volume, microphone and brightness as tall
+// The right edge's hover panel (the left one when the bar is on the right): volume, microphone and brightness as tall
 // filled sliders, side by side. Clicking an icon mutes; scrolling over a
 // slider steps it by 5%.
 
