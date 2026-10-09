@@ -16,15 +16,28 @@
     "capture"
   ],
 
-  "packages": [
-    "shell-astral"
-  ],
+  "packages": {
+    "pacman": [
+      "adwaita-icon-theme",
+      "cava",
+      "gpu-screen-recorder",
+      "hyprsunset",
+      "kimageformats",
+      "libqalculate",
+      "nwg-displays",
+      "qt6-imageformats",
+      "quickshell",
+      "ttf-material-symbols-variable",
+      "xorg-xrandr"
+    ],
+    "aur": []
+  },
 
   "stow": [
     "astral"
   ],
 
-  "start": [["qs", "-c", "astral", "-d", "-n"]],
+  "start": [["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]],
   "stop": [
     ["qs", "kill", "-c", "astral"],
     ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"]
@@ -32,7 +45,7 @@
   "reload": [
     { "run": ["qs", "kill", "-c", "astral"], "may_fail": true },
     ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"],
-    ["qs", "-c", "astral", "-d", "-n"]
+    ["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]
   ],
 
   "programs": {
