@@ -23,7 +23,7 @@ othala = {
 
     session = "",
     notifications = "",
-    switcher = "",
+    settings = "",
     utilities = "",
     clipboard = "",
     capture = "",
