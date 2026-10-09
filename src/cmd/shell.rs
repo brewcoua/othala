@@ -7,11 +7,13 @@ use anyhow::Result;
 
 use crate::cli::ShellCmd;
 use crate::context::Ctx;
+use crate::desktop::{self, Fragments};
 use crate::error::{hinted, user};
 use crate::link;
 use crate::names::BackendName;
 use crate::pkg::Package;
 use crate::shell::{self, Hook, Profile, Vars};
+use crate::theme::local_toml::LocalToml;
 use crate::txn::op::Op;
 use crate::txn::ops::reload::{Hook as Reload, Reload as ReloadOp};
 
@@ -125,11 +127,16 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
     }
     files.push(shell::fragment(name, &profile, &vars)?.into());
     files.push(shell::record(name)?.into());
+    // hypridle locks with the backend's lock program, so its config follows
+    // the backend; the input fragment is written along so that it exists.
+    let fragments = Fragments::render(&LocalToml::read(sys)?, &desktop::lock_cmd(Some(&profile), &vars))?;
+    files.extend(fragments.files());
 
     // Hyprland only reads the fragment on a config reload, and only reloads
     // a bind by registering it again, so new keybinds need a reload.
     after.push(ReloadOp::new(Reload::HyprctlReload).into());
     after.extend(shell::hook_ops(name, &profile, if switching { Hook::Start } else { Hook::Reload }, &vars));
+    after.extend(fragments.reloads(sys, false)?);
 
     let mut txn = ctx.txn("shell");
     txn.extend(files);
@@ -139,4 +146,28 @@ fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {
         tracing::info!("shell backend {name} installed");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Sandbox;
+
+    #[test]
+    fn use_writes_the_idle_config_with_the_backends_lock_program() {
+        let mut s = Sandbox::new();
+        s.put(
+            &s.shell().join("shells/astral/profile.json"),
+            r#"{"name": "astral", "stow": ["astral"], "programs": {"lock": "qs ipc -c astral call lock lock"}}"#,
+        );
+        s.put(&s.shell().join("shells/astral/stow/astral/.config/astral/x"), "x");
+        s.sys.paths.session.hyprland = true;
+        use_backend(&s.ctx("othala shell use astral"), &BackendName::try_from("astral").unwrap()).unwrap();
+
+        let generated = s.home().join(".local/state/othala/generated");
+        let idle = s.read(&generated.join("hypridle.conf")).unwrap();
+        assert!(idle.contains("lock_cmd = qs ipc -c astral call lock lock\n"), "{idle}");
+        assert!(s.read(&generated.join("hypr-input.lua")).is_some());
+        assert!(s.commands().iter().any(|c| c.starts_with("setsid -f hypridle -c ")), "{:?}", s.commands());
+    }
 }

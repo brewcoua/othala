@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! presets/defaults.json, under presets/<name>/preset.json
-//!   → schemes/<scheme>.json, optionally overlaid with matugen
+//!   → schemes/<scheme>.json (~/.config/othala/schemes/ first), optionally overlaid with matugen
 //!     → [overrides] in ~/.config/othala/local.toml
 //!       → ~/.local/state/othala/theme.json
 //! ```
@@ -66,8 +66,23 @@ pub fn defaults_loc() -> Result<Loc> {
     Ok(Loc::new(Root::Repo, "presets/defaults.json")?)
 }
 
-pub fn scheme_loc(name: &SchemeName) -> Result<Loc> {
+pub fn shipped_scheme_loc(name: &SchemeName) -> Result<Loc> {
     Ok(Loc::new(Root::Repo, &format!("schemes/{name}.json"))?)
+}
+
+pub fn user_scheme_dir() -> Result<Loc> {
+    Ok(Loc::new(Root::Config, "schemes")?)
+}
+
+pub fn user_scheme_loc(name: &SchemeName) -> Result<Loc> {
+    Ok(Loc::new(Root::Config, &format!("schemes/{name}.json"))?)
+}
+
+/// Where a scheme is read from: the user's own when there is one, else the
+/// repository's (which is also where a missing one is looked for).
+pub fn scheme_loc(sys: &Sys, name: &SchemeName) -> Result<Loc> {
+    let user = user_scheme_loc(name)?;
+    if sys.fs.exists(&user)? { Ok(user) } else { shipped_scheme_loc(name) }
 }
 
 /// Every shipped preset in the repository, sorted: the directories under
@@ -88,15 +103,32 @@ pub fn shipped_names(sys: &Sys) -> Result<Vec<PresetName>> {
     Ok(out)
 }
 
-/// Every scheme in the repository, sorted, as `(name, file)`.
-pub fn scheme_names(sys: &Sys) -> Result<Vec<SchemeName>> {
-    let dir = Loc::new(Root::Repo, "schemes")?;
+fn scheme_names_in(sys: &Sys, dir: &Loc) -> Result<Vec<SchemeName>> {
     Ok(sys
         .fs
-        .list(&dir)?
+        .list(dir)?
         .into_iter()
         .filter_map(|n| n.strip_suffix(".json").and_then(|s| SchemeName::try_from(s).ok()))
         .collect())
+}
+
+/// Every scheme in the repository, sorted.
+pub fn shipped_scheme_names(sys: &Sys) -> Result<Vec<SchemeName>> {
+    scheme_names_in(sys, &Loc::new(Root::Repo, "schemes")?)
+}
+
+/// Every scheme the user has made, sorted.
+pub fn user_scheme_names(sys: &Sys) -> Result<Vec<SchemeName>> {
+    scheme_names_in(sys, &user_scheme_dir()?)
+}
+
+/// Every scheme, shipped and the user's, sorted, with whether it is the
+/// user's. A user file that reuses a shipped name stands in for it.
+pub fn scheme_names(sys: &Sys) -> Result<Vec<(SchemeName, bool)>> {
+    let mut all: std::collections::BTreeMap<SchemeName, bool> =
+        shipped_scheme_names(sys)?.into_iter().map(|n| (n, false)).collect();
+    all.extend(user_scheme_names(sys)?.into_iter().map(|n| (n, true)));
+    Ok(all.into_iter().collect())
 }
 
 /// A JSON file from the repository. `None` when absent.

@@ -59,10 +59,17 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala preset save <name>` | Save the base preset, the `[overrides]` and the wallpapers as they are now as a user preset, replacing one of that name. Refuses the name of a shipped preset. |
 | `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. This is what the switcher calls. |
 | `othala preset rm <name>` | Delete a user preset. Refuses the name of a shipped preset. |
+| `othala scheme list [--json]` | Every scheme: the shipped ones (`schemes/` in the config repository, read-only) and the user's (`~/.config/othala/schemes/<name>.json`, the same shape). `*` marks the one in use; `--json` is an array of `{scheme, name, variant, description, active, user}`. A user file is read before a shipped one of the same name. |
+| `othala scheme copy <src> <new>` | Copy a shipped or user scheme to a user scheme, with `name` set to `<new>`. Refuses a name that is already a scheme, shipped or the user's. |
+| `othala scheme set <name> <role> <value>…` | Edit a user scheme: `<role>` is one of the 34 roles, `<value>` a `#rrggbb` or a key of the scheme's own palette. Nothing is written unless every pair is good. Reapplies the look when it is the scheme in use. Refuses a shipped scheme. |
+| `othala scheme rm <name>` | Delete a user scheme. Refuses a shipped scheme and the one in use. |
+| `othala desktop show [--json]` | The `[input]` and `[idle]` settings that are set in `local.toml`; `--json` is `{"input": {…}, "idle": {…}}` with touchpad's keys under `input.touchpad`. |
+| `othala desktop set <key> <value>…` | Write `[input]`/`[idle]` keys into `local.toml`, then regenerate `generated/hypr-input.lua` and `generated/hypridle.conf`. See Desktop settings. |
+| `othala desktop unset <key>…` | Drop keys from `local.toml`, back to Hyprland's default or, for a timeout, to never; regenerate the same two files. |
 | `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the current look, or with `--stdin` against a state read from stdin, which is how the shell previews Hyprland. |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the presets' fonts. See Assets. |
 | `othala wallpaper add <url>\|rm <id>…\|tag\|list [word…]` | Grow, shrink and search the wallpaper collection. See Assets. |
-| `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
+| `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, `hypr-input.lua` and `hypridle.conf` (the idle config locks with the backend's `lock` program), reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
 | `othala system` | Copy the config checkout's `system/` into `/` with sudo, backing up anything that differs, and enable the system units. The files and units are specified in the config repository's SPECS.md section 2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. |
 | `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `save` reapplies the theme under a `split` or `stretch` wallpaper. |
@@ -121,6 +128,28 @@ Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`,
 
 The backup directory is never pruned automatically. To restore a file, copy it back and run `othala link` again, which backs it up again.
 
+## Desktop settings
+
+`desktop set` keeps keyboard, pointer, touchpad and idle settings in `local.toml`, under `[input]`, `[input.touchpad]` and `[idle]`, edited in place with the rest of the file and its comments left alone. Keys are dotted on the command line (`desktop set input.kb_layout fr idle.lock 5`) and nothing outside this list is accepted:
+
+| Key | Value |
+|---|---|
+| `input.kb_layout`, `input.kb_variant`, `input.kb_options` | text |
+| `input.repeat_rate`, `input.repeat_delay` | whole number, 0 or more |
+| `input.sensitivity` | number, -1 to 1 |
+| `input.accel_profile` | `flat` or `adaptive` |
+| `input.natural_scroll` | `true` or `false` |
+| `input.touchpad.natural_scroll`, `.tap_to_click`, `.disable_while_typing` | `true` or `false` |
+| `input.touchpad.scroll_factor` | number above 0 |
+| `idle.lock`, `idle.screen_off`, `idle.suspend` | minutes, whole number; 0 is never |
+
+Two files are rendered from them in the same transaction as `local.toml`:
+
+- `generated/hypr-input.lua`, an `hl.config({ input = … })` of only the keys that are set, required after `conf.d/30-input.lua` and before `local.lua`. It is written even when empty, so the require never fails. `hyprctl reload` runs when it changed.
+- `generated/hypridle.conf`, always written: `general` with `lock_cmd` set to the active backend's `lock` program (`hyprlock` when there is none), `before_sleep_cmd = loginctl lock-session` and `after_sleep_cmd = hyprctl dispatch dpms on`, then one `listener` per non-zero timeout: `lock` runs `loginctl lock-session`, `screen_off` turns the screens off and back on, `suspend` runs `systemctl suspend`. When it changed, hypridle is restarted (`pkill -x hypridle; setsid -f hypridle -c <path>`).
+
+Both reloads are skipped outside a Hyprland session. `shell use` writes the two files too, because `lock_cmd` follows the backend, and restarts hypridle if its config changed.
+
 ## The catalogue
 
 The shell must not resolve a preset, yet it shows what every preset would look like before any is applied. The reconciliation is a file. `othala theme index` resolves every preset, shipped and the user's, and writes `~/.local/state/othala/themes.json`, which the shell watches the way it watches `theme.json`, so a hover preview is a binding rather than a subprocess. The file's top-level shape is in [contract.md](contract.md) section 4; the entries are these:
@@ -129,7 +158,9 @@ The shell must not resolve a preset, yet it shows what every preset would look l
 {
   "schema": 2,
   "generated_at": "2026-09-23T11:04:12Z",
-  "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
+  "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "user": false,
+                    "palette": { "night": "#0e1119" },     // key -> #rrggbb, for a role editor
+                    "colors": { } } ],                       // role -> #rrggbb, resolved
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
                     "themes": ["nocturne"], "attribution": "…",
                     "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
@@ -144,7 +175,7 @@ The shell must not resolve a preset, yet it shows what every preset would look l
 }
 ```
 
-A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the switcher the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
+A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the switcher the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
 
 `colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `>wallpaper orange dark` searches, along with the id and the tags.
 

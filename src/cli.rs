@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, PackageName, PresetName, SetName, WallpaperId};
+use crate::names::{BackendName, EmitterName, PackageName, PresetName, SchemeName, SetName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -129,6 +129,12 @@ pub enum Command {
         #[command(subcommand)]
         cmd: DisplayCmd,
     },
+    /// Keyboard, pointer, touchpad and idle timeouts, kept in local.toml
+    /// (default: show).
+    Desktop {
+        #[command(subcommand)]
+        cmd: Option<DesktopCmd>,
+    },
     /// Run a command between a snapper pre/post pair; exits with its status.
     /// Global options go before `snapshot`: everything after is the command's.
     Snapshot {
@@ -149,6 +155,11 @@ pub enum Command {
     Preset {
         #[command(subcommand)]
         cmd: Option<PresetCmd>,
+    },
+    /// Colour schemes: the ones that ship, and your copies of them (default: list).
+    Scheme {
+        #[command(subcommand)]
+        cmd: Option<SchemeCmd>,
     },
     /// Render one emitter against the current look.
     Emit {
@@ -240,6 +251,26 @@ pub enum PresetCmd {
     Rm { name: PresetName },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum SchemeCmd {
+    /// Every scheme, shipped and yours; the one in use is starred.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Copy a scheme, shipped or yours, to a new name of yours.
+    Copy { src: SchemeName, new: SchemeName },
+    /// Point roles of one of your schemes at a palette key or a #rrggbb,
+    /// and apply it if it is the one in use: `scheme set mine primary '#ff0066'`.
+    Set {
+        name: SchemeName,
+        #[arg(required = true, num_args = 2.., allow_hyphen_values = true, value_name = "ROLE VALUE")]
+        pairs: Vec<String>,
+    },
+    /// Delete one of your schemes. Refuses the one in use.
+    Rm { name: SchemeName },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum SyncTarget {
     /// Packages only.
@@ -307,6 +338,26 @@ pub enum DisplayCmd {
     /// Remove the saved layout and the primary, back to the fallback in
     /// 20-monitors.lua and local.lua.
     Reset,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum DesktopCmd {
+    /// The settings that are set.
+    Show {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Set `input.*` and `idle.*` keys, then write the Hyprland and hypridle
+    /// configs: `desktop set input.kb_layout fr idle.lock 5`.
+    Set {
+        #[arg(required = true, num_args = 2.., allow_hyphen_values = true, value_name = "KEY VALUE")]
+        pairs: Vec<String>,
+    },
+    /// Drop keys back to Hyprland's defaults, or to never for a timeout.
+    Unset {
+        #[arg(required = true)]
+        keys: Vec<String>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -437,6 +488,7 @@ impl Command {
                 | Self::Completions { .. }
                 | Self::Snapshot { .. }
                 | Self::Display { .. }
+                | Self::Desktop { .. }
                 | Self::Repo(_)
                 | Self::Bootstrap { .. }
                 | Self::Update

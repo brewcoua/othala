@@ -62,6 +62,34 @@ impl LocalToml {
         }
     }
 
+    /// A table of the file (`[input]`, `[idle]`), subtables included, as
+    /// JSON; empty when there is none.
+    pub fn section(&self, name: &str) -> Value {
+        match self.doc.get(name) {
+            Some(item) => item_to_json(item),
+            None => Value::Object(Map::new()),
+        }
+    }
+
+    /// Put a scalar at a path of tables (`["input", "touchpad", "tap_to_click"]`),
+    /// making the tables as needed. The rest of the file, comments included,
+    /// stays as it is.
+    pub fn set_path(&mut self, path: &[&str], v: &Value) -> Result<()> {
+        put(self.doc.as_table_mut(), path, json_to_value(v)?);
+        Ok(())
+    }
+
+    /// Remove the key at a path of tables, and the tables it leaves empty.
+    pub fn unset_path(&mut self, path: &[&str]) {
+        remove(self.doc.as_table_mut(), path);
+    }
+
+    /// The file as it will be written: a new one starts with [`HEADER`].
+    pub fn render(&self) -> String {
+        let doc = self.doc.to_string();
+        if self.exists { doc } else { HEADER.to_owned() + &doc }
+    }
+
     /// The file with its overrides replaced by `new`, and `preset` pointed at
     /// `base` when given. Keys that stay keep their place and comments; new
     /// ones are appended; emptied tables go. A legacy `theme` key is written
@@ -101,6 +129,58 @@ impl LocalToml {
         s.truncate(trimmed);
         s.push('\n');
         Ok(s)
+    }
+}
+
+/// A table with values prints its own header; one with only subtables does not.
+fn tidy(t: &mut Table) {
+    let values = t.iter().any(|(_, i)| !i.is_table());
+    t.set_implicit(!values);
+}
+
+fn put(t: &mut Table, path: &[&str], new: toml_edit::Value) {
+    match path {
+        [] => {}
+        [last] => match t.get_mut(last).and_then(Item::as_value_mut) {
+            // Keep the comment after the old value.
+            Some(old) => {
+                let decor = old.decor().clone();
+                *old = new;
+                *old.decor_mut() = decor;
+            }
+            None => {
+                t.insert(last, Item::Value(new));
+            }
+        },
+        [first, rest @ ..] => {
+            if !t.get(first).is_some_and(Item::is_table) {
+                let mut sub = Table::new();
+                sub.decor_mut().set_prefix("\n");
+                t.insert(first, Item::Table(sub));
+            }
+            if let Some(sub) = t.get_mut(first).and_then(Item::as_table_mut) {
+                put(sub, rest, new);
+                tidy(sub);
+            }
+        }
+    }
+}
+
+fn remove(t: &mut Table, path: &[&str]) {
+    match path {
+        [] => {}
+        [last] => {
+            t.remove(last);
+        }
+        [first, rest @ ..] => {
+            let Some(sub) = t.get_mut(first).and_then(Item::as_table_mut) else { return };
+            remove(sub, rest);
+            if sub.is_empty() {
+                t.remove(first);
+            } else {
+                tidy(sub);
+            }
+        }
     }
 }
 

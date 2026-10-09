@@ -9,6 +9,7 @@ pub mod cli;
 pub mod cmd;
 pub mod compat;
 pub mod context;
+pub mod desktop;
 pub mod doctor;
 pub mod emit;
 pub mod error;

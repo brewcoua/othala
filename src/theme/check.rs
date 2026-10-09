@@ -12,7 +12,9 @@ use anyhow::{Context, Result};
 use serde_json::Value;
 
 use super::shipped_names;
-use super::{fonts_loc, manifest_loc, read_json, read_scheme, read_shipped, scheme, scheme_loc, scheme_names};
+use super::{
+    fonts_loc, manifest_loc, read_json, read_scheme, read_shipped, scheme, shipped_scheme_loc, shipped_scheme_names,
+};
 use crate::sys::{Loc, Root, Sys};
 
 fn has_all(v: &Value, key: &str, fields: &[&str]) -> bool {
@@ -29,8 +31,8 @@ fn well_formed(v: &Value) -> bool {
 }
 
 fn check_schemes(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
-    for name in scheme_names(sys)? {
-        let loc = scheme_loc(&name)?;
+    for name in shipped_scheme_names(sys)? {
+        let loc = shipped_scheme_loc(&name)?;
         let raw = read_json(sys, &loc).ok().flatten();
         if !raw
             .as_ref()

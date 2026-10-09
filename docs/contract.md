@@ -9,7 +9,7 @@ Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT
 | `OTHALA_ROOT` | config repo; default `$XDG_DATA_HOME/othala/config` | `Paths::from_env`, `src/paths.rs` |
 | `OTHALA_SHELL_ROOT` | shell repo; default `$XDG_DATA_HOME/othala/shell` (`Paths.shell_root`) | `Paths::from_env` |
 | data dir | `$XDG_DATA_HOME/othala` (`~/.local/share/othala`) | `Paths::from_env` |
-| config dir | `$XDG_CONFIG_HOME/othala`, holds `local.toml` and `presets/` | `Paths::from_env`, `Paths::local_toml` |
+| config dir | `$XDG_CONFIG_HOME/othala`, holds `local.toml`, `presets/` and `schemes/` | `Paths::from_env`, `Paths::local_toml` |
 | state dir | `$XDG_STATE_HOME/othala` (`~/.local/state/othala`) | `Paths::from_env` |
 | cache dir | `$XDG_CACHE_HOME/othala` | `Paths::from_env` |
 | bin dir | `~/.local/bin` | `Paths::from_env` |
@@ -94,7 +94,7 @@ Top level: `schema` (same const as theme.json), `generated_at`, `presets[]`, `sc
 | Array | Entry |
 |---|---|
 | `presets[]` | a `State` without `applied_at` and `schema`; `wallpaper.thumb` (path or null) added (`index::entry`); `shipped: bool`. `preset` is the entry's own name: for a user preset its name, not its base's. Shipped ones first, sorted, then the user's |
-| `schemes[]` | `{scheme, variant, colors}` |
+| `schemes[]` | `{scheme, variant, user, palette, colors}`: `user` is true for a scheme in `~/.config/othala/schemes/`, `palette` is key -> `#rrggbb`, `colors` is role -> `#rrggbb` resolved. Shipped ones and the user's are in one list, sorted by name |
 | `wallpapers[]` | `{id, path, thumb, themes[], attribution, tags[], colors, color_names}` (`index::build`) |
 | `broken[]` | `{preset, error}` |
 | `overrides` | merged `local.toml` overrides (tweak keys live here) |
@@ -105,7 +105,7 @@ Rebuilt by `othala theme index` and after every preset/override change. Read by 
 `{"primary": "<output name>"}`; written by `display primary`, read by the CLI (`screens::primary`) and the shell's `Monitors` service. OPEN: any other keys (only `primary` read by CLI; shell side not checked for others).
 
 ### generated/hypr-theme.lua
-Output of emitter `emit/hypr` (`emit/hypr/emit.toml` in the config repository, template `hypr-theme.lua.j2`) at `<generated>/hypr-theme.lua`. Shell runs it with `hyprctl eval "do\n<file>\nend"` (the `Themes` service); the `do ... end` wrap is required because hyprctl reads a leading `--` as a flag. Other generated files the shell does not read: `hypr-shell.lua` (`shell::fragment_loc`), `hypr-monitors.lua` (`display::fragment_loc`), `hypr-hardware.lua`.
+Output of emitter `emit/hypr` (`emit/hypr/emit.toml` in the config repository, template `hypr-theme.lua.j2`) at `<generated>/hypr-theme.lua`. Shell runs it with `hyprctl eval "do\n<file>\nend"` (the `Themes` service); the `do ... end` wrap is required because hyprctl reads a leading `--` as a flag. Other generated files the shell does not read: `hypr-shell.lua` (`shell::fragment_loc`), `hypr-monitors.lua` (`display::fragment_loc`), `hypr-hardware.lua`, `hypr-input.lua` and `hypridle.conf` (`desktop::input_loc`, `desktop::idle_loc`; written by `desktop set|unset` and `shell use`).
 
 ### `<state>/shell`
 Plain text: active backend name (`shell::active`, `shell::record`). CLI-owned; the shell should not read it. Only the `shell` module touches it.
@@ -122,6 +122,10 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 | batch tweak apply | `theme unset <k>...` then `theme set <k> <v>...` (sequential steps) | `Themes` |
 | Themes.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Themes` |
 | preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Themes` |
+| list schemes | `scheme list --json`: array of `{scheme, name, variant, description, active, user}` | `Themes` |
+| copy / edit / delete a scheme | `scheme copy <src> <new>`, `scheme set <n> <role> <hex\|palette-key>...`, `scheme rm <n>`; user schemes only, `set` reapplies when `<n>` is in use, `rm` refuses the one in use | `Themes` |
+| read input/idle | `desktop show --json`: `{"input": {kb_layout?, kb_variant?, kb_options?, repeat_rate?, repeat_delay?, sensitivity?, accel_profile?, natural_scroll?, touchpad: {natural_scroll?, tap_to_click?, disable_while_typing?, scroll_factor?}}, "idle": {lock?, screen_off?, suspend?}}`; only keys that are set | Settings pages |
+| set / unset input and idle | `desktop set <key> <value>...`, `desktop unset <key>...`; keys dotted and whitelisted (`docs/cli.md#desktop-settings`); regenerates `generated/hypr-input.lua` and `generated/hypridle.conf` and reloads what changed | Settings pages |
 | rebuild catalogue | `theme index` (also when `themes.json` is missing) | `Themes` |
 | Hypr preview | `emit hypr --stdout --stdin` with theme-shaped JSON on stdin; stdout is Lua | `Themes`; `Command::Emit`, `src/cli.rs` |
 | set primary | `display primary <output>` | `Monitors` |
@@ -132,7 +136,7 @@ Rules
 - Argv only, no shell interpolation of user values.
 - One CLI process at a time (the shell's exec queue); the lib `Othala` singleton keeps this.
 - Errors: exit code != 0, and CLI logs to stderr as `level: message`; the shell shows the last stderr line starting with `error: ` (the `Themes` service), falling back to `othala exited <code>`. The format is byte-stable by design (module docs of `src/ui/log.rs`); with a TTY the glyph form differs, but QML pipes are not TTYs. `Mark::Error|Failed|Blocked|RevertFailed` all render as `error` (`Mark::plain`, `src/ui/style.rs`).
-- `--json` exists on: `theme show` (state file as written), `preset list`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell uses none; it reads state files. Frozen list: the table above plus these.
+- `--json` exists on: `theme show` (state file as written), `preset list`, `scheme list`, `desktop show`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell uses none; it reads state files. Frozen list: the table above plus these.
 - Hyprland is driven by the shell with `hyprctl`, not through the CLI (not part of the contract).
 
 ## 6. Shell-owned state (CLI never touches)

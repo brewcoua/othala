@@ -18,6 +18,7 @@ use super::model::{SCHEMA, State};
 use super::resolve::{now_utc, resolve};
 use super::{
     index_loc, local_toml, manifest_loc, read_manifest, read_scheme, scheme, scheme_loc, scheme_names, shipped_names,
+    user_scheme_dir,
 };
 use super::{palette, preset, thumbs, wallpaper_dir, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
@@ -110,11 +111,13 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     }
 
     let mut schemes = Vec::new();
-    for name in scheme_names(sys)? {
-        let resolved =
-            read_scheme(sys, &scheme_loc(&name)?).and_then(|s| Ok((s.variant().to_owned(), scheme::colors(&s)?)));
-        if let Ok((variant, colors)) = resolved {
-            schemes.push(json!({ "scheme": name, "variant": variant, "colors": colors }));
+    for (name, user) in scheme_names(sys)? {
+        let resolved = read_scheme(sys, &scheme_loc(sys, &name)?)
+            .and_then(|s| Ok((s.variant().to_owned(), scheme::colors(&s)?, s.palette)));
+        if let Ok((variant, colors, palette)) = resolved {
+            schemes.push(
+                json!({ "scheme": name, "variant": variant, "user": user, "palette": palette, "colors": colors }),
+            );
         } else {
             tracing::warn!("scheme {name} does not resolve; leaving it out of the catalogue");
         }
@@ -189,6 +192,7 @@ pub fn stale(sys: &Sys) -> Result<bool> {
     let sources = [
         Loc::new(Root::Repo, "presets")?,
         Loc::new(Root::Repo, "schemes")?,
+        user_scheme_dir()?,
         manifest_loc()?,
         local_toml::loc()?,
         preset::dir()?,

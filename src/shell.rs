@@ -85,7 +85,7 @@ impl Vars {
         })
     }
 
-    fn expand(&self, s: &str) -> String {
+    pub fn expand(&self, s: &str) -> String {
         s.replace("{bin}", &self.bin).replace("{shell_root}", &self.shell_root)
     }
 }

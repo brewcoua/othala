@@ -77,7 +77,7 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
 
     // The scheme.
     let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("preset {name} names no scheme"))?;
-    let sloc = scheme_loc(&scheme_name)?;
+    let sloc = scheme_loc(sys, &scheme_name)?;
     if !sys.fs.exists(&sloc)? {
         bail!(
             "preset {name} names scheme {scheme_name}, which is not in {}",
