@@ -35,6 +35,25 @@ SettingsPage {
 
     property bool saving: false
 
+    // How the wallpapers are ordered: "fit" (closest to the scheme first),
+    // "name", or "preset" (the applied preset's first, then by preset).
+    property string order: "fit"
+
+    // The closest to the scheme, badged whatever the order.
+    readonly property var fits: root.now === null ? [] : Appearance.ranked.filter(w => (w.colors ?? []).length > 0).slice(0, 6).map(w => w.id)
+
+    // Sorted from the ranked list, so ties keep the fit order.
+    readonly property var ordered: {
+        const list = Appearance.ranked.slice();
+        if (root.order === "name")
+            return list.sort((a, b) => a.id.localeCompare(b.id));
+        if (root.order === "preset") {
+            const key = w => w.themes?.includes(root.now?.preset) ? "" : (w.themes?.[0] ?? "\uffff");
+            return list.sort((a, b) => key(a).localeCompare(key(b)));
+        }
+        return list;
+    }
+
     function applied(path: string, fallback: var): var {
         return Util.get(root.now, path) ?? fallback;
     }
@@ -345,11 +364,29 @@ SettingsPage {
             suffix: root.stretchOf("stretch.physical", false) ? " mm" : " px"
         }
 
+        ListItem {
+            Layout.fillWidth: true
+            icon: Icons.palette
+            title: "Order"
+
+            Repeater {
+                model: [["Best match", "fit"], ["Name", "name"], ["Preset", "preset"]]
+
+                Chip {
+                    required property var modelData
+
+                    text: modelData[0]
+                    selected: modelData[1] === root.order
+                    onClicked: root.order = modelData[1]
+                }
+            }
+        }
+
         Cards {
             id: wallpapers
 
             Repeater {
-                model: Appearance.ranked
+                model: root.ordered
 
                 Rectangle {
                     id: tile
@@ -384,6 +421,27 @@ SettingsPage {
                         id: pick
 
                         onClicked: Appearance.setWallpaper(tile.modelData.path, root.split ? root.screen : "")
+                    }
+
+                    // Among the closest to the scheme.
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.margins: Style.padding.small
+                        visible: root.fits.includes(tile.modelData.id)
+                        width: badge.implicitWidth + Style.padding.small * 2
+                        height: width
+                        radius: width / 2
+                        color: Theme.fade(Theme.c.base, 0.75)
+
+                        Glyph {
+                            id: badge
+
+                            anchors.centerIn: parent
+                            text: Icons.palette
+                            color: Theme.c.primary
+                            font.pixelSize: Style.iconSize
+                        }
                     }
 
                     Tooltip {
