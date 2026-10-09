@@ -6,7 +6,7 @@ pragma Singleton
 // Open-Meteo's models update.
 //
 // Weather codes are WMO 4677, as Open-Meteo returns them; `describe` names
-// them and components/Icons.qml draws them.
+// them and lib/components/Icons.qml draws them.
 
 import QtQuick
 import Quickshell

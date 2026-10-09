@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell.Services.Notifications
 import qs.lib.services
 import qs.components
+import qs.lib.components
 
 BarPill {
     id: root

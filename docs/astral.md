@@ -19,9 +19,9 @@ shells/astral/
 └── stow/astral/.config/quickshell/astral/
     ├── shell.qml
     ├── services/                # astral's own singletons (Style)
-    ├── components/              # shared widgets
+    ├── components/              # the bar's own widgets (BarPill, Tool*)
     └── modules/                 # one directory per surface
-lib/                             # the common QML library: Othala, StateFile, Util, services/, launcher/
+lib/                             # the common QML library: Othala, StateFile, Util, services/, launcher/, components/
 ```
 
 The singletons that talk to the outside world are in `lib/services/`, and `lib/Othala.qml` owns the state directory and the one queue through which the shell runs the `othala` binary. The library is being extracted from astral; if a path below does not exist, look in `lib/`.
@@ -61,7 +61,16 @@ Singletons, and the only things that talk to the outside world. No module reache
 
 ## Components and modules
 
-`components/` holds `StyledText`, `Glyph` and `Icons` (Material Symbols ligatures), `Surface`, `BarPill`, `Chip`, `Slider`, `StateLayer`, `ToolBar`, `ToolButton`, `ToolDivider`, `Anim` and `CAnim`, among others.
+`components/` holds the bar's own widgets: `BarPill`, `ToolBar`, `ToolButton`, `ToolDivider`. The shared widgets (`StyledText`, `Glyph` and `Icons` with its Material Symbols ligatures, `Surface`, `Chip`, `Slider`, `Switch`, `StateLayer`, `Anim`, `CAnim` and the rest) are in `lib/components/`, imported as `qs.lib.components`.
+
+### The Style contract
+
+`lib/components/` styles itself through `Style` (`import qs.services`) and the lib `Theme`, so every shell that uses it provides `services/Style.qml` with:
+
+- `iconFont`, `iconSize`, `iconSizes.normal`, `ink(size)`, `innerRadius()`
+- `padding.{small,normal,larger}`, `spacing.{small,normal}`, `rounding.{small,normal}`, `fontSizes.small`
+- `anim.durations.{small,normal,expressiveFast,expressiveDefault,expressiveSlow}`
+- `anim.curves.{standard,expressiveFastSpatial,expressiveDefaultSpatial,expressiveSlowSpatial}`, each a bezier control-point list for `easing.bezierCurve`
 
 `modules/`, one directory per surface:
 

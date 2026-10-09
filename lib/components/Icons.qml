@@ -1,6 +1,6 @@
 pragma Singleton
 
-// Icons, by name: Material Symbols ligatures, drawn by components/Glyph.qml.
+// Icons, by name: Material Symbols ligatures, drawn by Glyph.qml.
 //
 // A ligature is the icon's name typed in the icon font, which the font itself
 // turns into the symbol. Naming one here is not naming a colour, a radius or

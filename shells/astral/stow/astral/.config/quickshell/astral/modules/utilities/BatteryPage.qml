@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import Quickshell.Services.UPower
 import qs.lib.services
 import qs.services
-import qs.components
+import qs.lib.components
 
 ColumnLayout {
     id: root

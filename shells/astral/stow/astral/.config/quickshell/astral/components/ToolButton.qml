@@ -1,6 +1,7 @@
 // An icon button in a ToolBar, named in a tooltip.
 
 import QtQuick
+import qs.lib.components
 
 IconButton {
     id: root

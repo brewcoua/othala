@@ -1,4 +1,4 @@
-// An icon: a Material Symbols Rounded ligature, named in components/Icons.qml.
+// An icon: a Material Symbols Rounded ligature, named in Icons.qml.
 //
 // The font is drawn on a square em box, so centring the Text centres the ink —
 // the Nerd Font glyphs it replaces sat high or low next to UI text. `fill`

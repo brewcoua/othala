@@ -75,7 +75,7 @@ QtObject {
         })
 
     // Material 3 motion: durations in ms and cubic bezier control points, for
-    // easing.bezierCurve (components/Anim.qml, components/CAnim.qml).
+    // easing.bezierCurve (lib/components/Anim.qml, lib/components/CAnim.qml).
     readonly property var anim: ({
             "durations": {
                 "small": 200,
@@ -101,7 +101,7 @@ QtObject {
         })
 
     // The icon font belongs to the shell, not to the theme: icons are named by
-    // Material Symbols ligature (components/Icons.qml), so no other family
+    // Material Symbols ligature (lib/components/Icons.qml), so no other family
     // could draw them. Packaged with the shell in packages/shell-astral.json.
     readonly property string iconFont: "Material Symbols Rounded"
 

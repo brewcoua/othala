@@ -15,7 +15,7 @@ import Quickshell.Widgets
 import Quickshell.Services.Notifications
 import qs.lib.services
 import qs.services
-import qs.components
+import qs.lib.components
 
 Item {
     id: root

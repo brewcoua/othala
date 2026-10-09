@@ -13,7 +13,7 @@ import Quickshell
 import Quickshell.Widgets
 import qs.lib.services
 import qs.services
-import qs.components
+import qs.lib.components
 
 // Hangs from the frame's right edge (modules/drawers/Drawers.qml), which
 // sizes it from these implicit sizes and draws its background.

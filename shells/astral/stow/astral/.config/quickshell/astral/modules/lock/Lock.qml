@@ -19,7 +19,7 @@ import Quickshell.Wayland
 import Quickshell.Services.Pam
 import qs.lib.services
 import qs.services
-import qs.components
+import qs.lib.components
 
 Scope {
     id: scope

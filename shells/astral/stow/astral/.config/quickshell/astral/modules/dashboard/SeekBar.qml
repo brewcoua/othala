@@ -6,7 +6,7 @@
 import QtQuick
 import qs.lib.services
 import qs.services
-import qs.components
+import qs.lib.components
 
 Item {
     id: seek
