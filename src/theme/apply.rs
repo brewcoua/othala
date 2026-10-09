@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use super::local_toml::{self, LocalToml};
 use super::model::{Mode, State};
 use super::resolve::{keep_stamp, resolve};
-use super::{index, read_state_value, screens, state_loc, stretch, wallpaper_override};
+use super::{index, read_state, screens, state_loc, stretch, wallpaper_override};
 use crate::emit;
 use crate::names::ThemeName;
 use crate::sys::fs::ambient_file;
@@ -87,7 +87,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     let (overrides, local_changed) = match &req.overrides {
         Some(new) => {
             let text = local.render_with(new)?;
-            let w = WriteFile::new(local_toml::loc(), text.clone(), MODE);
+            let w = WriteFile::new(local_toml::loc()?, text.clone(), MODE);
             let changed = changed(sys, &w)?;
             if changed {
                 ops.push(w.into());
@@ -97,12 +97,8 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
         }
         None => (local.overrides(), false),
     };
-    if req.overrides.is_none() && local.migrated {
-        ops.push(WriteFile::new(local_toml::loc(), local.doc.to_string(), MODE).into());
-    }
-    ops.extend(super::migrate::stale(sys)?);
 
-    let prev: Option<State> = read_state_value(sys).and_then(|v| serde_json::from_value(v).ok());
+    let prev = read_state(sys);
     // Resolving checks the value; a bad one fails there.
     let mode: Mode =
         overrides.get("wallpaper_mode").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
@@ -139,7 +135,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     ops.extend(lay_out(sys, &mut r.state, &r.stretch, &monitors, picks, &mut r.warnings)?);
     keep_stamp(&mut r.state, prev.as_ref());
     let mut drift = Vec::new();
-    let state = WriteFile::new(state_loc(), r.state.to_bytes()?, MODE);
+    let state = WriteFile::new(state_loc()?, r.state.to_bytes()?, MODE);
     drift.extend(pending(sys, &state)?);
     ops.push(state.into());
 

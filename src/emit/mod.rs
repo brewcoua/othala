@@ -14,7 +14,7 @@ use anyhow::{Context, Result};
 
 use self::spec::Spec;
 use crate::error::hinted;
-use crate::names::{BackendName, EmitterName};
+use crate::names::EmitterName;
 use crate::sys::{Loc, Root, Sys};
 
 pub use render::{Rendered, render};
@@ -25,15 +25,10 @@ pub struct Emitter {
     pub spec: Spec,
 }
 
-/// The active shell backend, from `$XDG_STATE_HOME/othala/shell`.
-pub fn active_backend(sys: &Sys) -> Result<Option<BackendName>> {
-    let loc = Loc::new(Root::State, "shell")?;
-    let Some(text) = sys.fs.read_string(&loc)? else { return Ok(None) };
-    let name: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    if name.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(BackendName::try_from(name).with_context(|| format!("{} names no valid backend", sys.show(&loc)))?))
+/// `s` as a Lua string literal.
+pub fn lua_str(s: &str) -> String {
+    // JSON string escapes are valid Lua escapes for everything JSON emits.
+    serde_json::Value::from(s).to_string()
 }
 
 fn load(sys: &Sys, name: EmitterName, dir: Loc) -> Result<Emitter> {

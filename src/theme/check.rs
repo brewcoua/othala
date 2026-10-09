@@ -11,12 +11,8 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use super::{manifest_loc, names, read_json, read_scheme, scheme, scheme_loc, scheme_names, theme_loc};
+use super::{fonts_loc, manifest_loc, names, read_json, read_scheme, scheme, scheme_loc, scheme_names, theme_loc};
 use crate::sys::{Loc, Root, Sys};
-
-fn fonts_loc() -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, "assets/fonts.json")?)
-}
 
 fn has_all(v: &Value, key: &str, fields: &[&str]) -> bool {
     v.get(key).and_then(Value::as_object).is_some_and(|o| fields.iter().all(|f| o.contains_key(*f)))
@@ -34,7 +30,7 @@ fn well_formed(v: &Value) -> bool {
 
 fn check_schemes(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
     for name in scheme_names(sys)? {
-        let loc = scheme_loc(&name);
+        let loc = scheme_loc(&name)?;
         let raw = read_json(sys, &loc).ok().flatten();
         if !raw
             .as_ref()
@@ -53,7 +49,7 @@ fn check_schemes(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
 
 fn check_themes(sys: &Sys, manifest: &Value, out: &mut Vec<String>) -> Result<()> {
     for name in names(sys)? {
-        let Some(v) = read_json(sys, &theme_loc(&name)).ok().flatten().filter(well_formed) else {
+        let Some(v) = read_json(sys, &theme_loc(&name)?).ok().flatten().filter(well_formed) else {
             out.push(format!(
                 "theme {name}: missing or malformed name, scheme, shape, fonts or layout (SPECS.md §3.1)"
             ));
@@ -129,7 +125,7 @@ fn check_fonts(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
     let known = read_json(sys, &loc)?.with_context(|| format!("{} is missing", sys.show(&loc)))?;
     let mut used = BTreeSet::new();
     for name in names(sys)? {
-        let Some(v) = read_json(sys, &theme_loc(&name)).ok().flatten() else { continue };
+        let Some(v) = read_json(sys, &theme_loc(&name)?).ok().flatten() else { continue };
         for slot in ["ui", "mono"] {
             if let Some(font) = v.get("fonts").and_then(|f| f.get(slot)).and_then(Value::as_str) {
                 used.insert((font.to_owned(), slot));
@@ -149,7 +145,7 @@ fn check_fonts(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
 /// Every problem found, in the order the bash check reported them.
 pub fn check(sys: &Sys) -> Result<Vec<String>> {
     let mut out = Vec::new();
-    let mloc = manifest_loc();
+    let mloc = manifest_loc()?;
     let manifest = read_json(sys, &mloc)?.with_context(|| format!("{} is missing", sys.show(&mloc)))?;
     check_schemes(sys, &mut out)?;
     check_themes(sys, &manifest, &mut out)?;

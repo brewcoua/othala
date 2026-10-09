@@ -57,7 +57,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     let mut warnings = Vec::new();
     let mut cache = Vec::new();
 
-    let mut merged = read_json(sys, &theme_loc(name))?
+    let mut merged = read_json(sys, &theme_loc(name)?)?
         .ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
     if !merged.is_object() {
         bail!("theme {name} is not a JSON object (SPECS.md §3.1)");
@@ -72,7 +72,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
 
     // The scheme.
     let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("theme {name} names no scheme"))?;
-    let sloc = scheme_loc(&scheme_name);
+    let sloc = scheme_loc(&scheme_name)?;
     if !sys.fs.exists(&sloc)? {
         bail!(
             "theme {name} names scheme {scheme_name}, which is not in {}",

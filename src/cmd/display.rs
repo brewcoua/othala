@@ -10,16 +10,18 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::cli::{DisplayCmd, ThemeCmd};
 use crate::cmd;
 use crate::context::Ctx;
-use crate::sys::{Cmd, Loc, Root, Sys};
+use crate::emit::lua_str;
+use crate::sys::{Loc, Root, Sys};
 use crate::theme::{
     self,
+    model::Mode,
     screens::{self, Monitor},
 };
 use crate::txn::ops::fs::{Remove, WriteFile};
@@ -48,20 +50,17 @@ pub fn run(ctx: &Ctx, cmd: DisplayCmd) -> Result<ExitCode> {
                 bail!("no output named {output}; Hyprland has {}", names.join(", "));
             }
             let text = serde_json::to_string_pretty(&json!({ "primary": output }))? + "\n";
-            txn.push(WriteFile::new(screens::display_loc(), text, 0o644));
+            txn.push(WriteFile::new(screens::display_loc()?, text, 0o644));
         }
         DisplayCmd::Reset => {
             txn.push(Remove { loc: fragment_loc()?, prune_up_to: None });
-            txn.push(Remove { loc: screens::display_loc(), prune_up_to: None });
+            txn.push(Remove { loc: screens::display_loc()?, prune_up_to: None });
         }
     }
     txn.run()?;
     // A split or stretched wallpaper is laid out on the monitors, and split
     // takes its colours from the primary; follow the new layout.
-    let laid_out = theme::read_state_value(&ctx.sys)
-        .and_then(|v| v.pointer("/wallpaper/mode")?.as_str().map(|m| m != "duplicate"))
-        .unwrap_or(false);
-    if laid_out {
+    if theme::read_state(&ctx.sys).is_some_and(|s| s.wallpaper.mode != Mode::Duplicate) {
         return cmd::theme::run(ctx, Some(ThemeCmd::Reapply));
     }
     Ok(ExitCode::SUCCESS)
@@ -84,15 +83,9 @@ struct WorkspaceRule {
 
 /// The rules that bind a workspace to a monitor; the rest are not layout.
 fn workspace_rules(sys: &Sys) -> Result<Vec<WorkspaceRule>> {
-    let json = sys.run.stdout(&Cmd::new("hyprctl").args(["workspacerules", "-j"]))?;
-    let mut rules: Vec<WorkspaceRule> = serde_json::from_str(&json).context("reading hyprctl workspacerules")?;
+    let mut rules: Vec<WorkspaceRule> = screens::hyprctl(sys, &["workspacerules"])?;
     rules.retain(|r| !r.monitor.is_empty());
     Ok(rules)
-}
-
-fn lua_str(s: &str) -> String {
-    // JSON string escapes are valid Lua escapes for everything JSON emits.
-    Value::from(s).to_string()
 }
 
 /// The fields Hyprland would otherwise default, each only when it differs:

@@ -35,7 +35,7 @@ pub fn run(ctx: &Ctx, cmd: Option<WallpaperCmd>) -> Result<ExitCode> {
 
 fn write_manifest(ctx: &Ctx, manifest: &Manifest, extra: Vec<Op>) -> Result<()> {
     let mut txn = ctx.txn("wallpaper");
-    txn.push(WriteFile::new(theme::manifest_loc(), assets::manifest_text(manifest)?, 0o644));
+    txn.push(WriteFile::new(theme::manifest_loc()?, assets::manifest_text(manifest)?, 0o644));
     txn.extend(extra);
     txn.run()?;
     Ok(())
@@ -80,8 +80,7 @@ fn add(ctx: &Ctx, url: &str, id: Option<WallpaperId>) -> Result<ExitCode> {
 fn rm(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let mut manifest = theme::read_manifest(sys)?;
-    let current = theme::read_state_value(sys)
-        .and_then(|s| s.pointer("/wallpaper/id").and_then(Value::as_str).map(str::to_owned));
+    let current = theme::read_state(sys).and_then(|s| s.wallpaper.id);
     let mut ops = Vec::new();
     for id in ids {
         let id = id.as_str();
@@ -170,7 +169,7 @@ fn list(ctx: &Ctx, words: &[String], json: bool) -> Result<ExitCode> {
     if index::stale(sys)? && !ctx.dry_run {
         write_index(ctx)?;
     }
-    let catalogue = theme::read_json(sys, &theme::index_loc())?.context("no catalogue; run othala theme index")?;
+    let catalogue = theme::read_json(sys, &theme::index_loc()?)?.context("no catalogue; run othala theme index")?;
     let rows: Vec<&Value> = catalogue
         .get("wallpapers")
         .and_then(Value::as_array)
@@ -244,7 +243,17 @@ mod tests {
         setup(&s);
         let e = rm(&s.ctx("wallpaper"), &[id("w-a")]).unwrap_err();
         assert_eq!(e.to_string(), "w-a is the wallpaper of dusk; point the theme at another first");
-        s.put(&s.home().join(".local/state/othala/theme.json"), r#"{"wallpaper": {"id": "w-c"}}"#);
+        let colors: serde_json::Map<_, _> =
+            crate::theme::model::ROLES.iter().map(|r| ((*r).to_owned(), json!("#000000"))).collect();
+        let state = json!({
+            "theme": "dusk", "name": "Dusk", "scheme": "dusk", "variant": "dark", "match_wallpaper": false,
+            "wallpaper": {"id": "w-c", "path": null, "override": false},
+            "colors": colors,
+            "shape": {"radius": 1, "gap": 1, "border": 1, "blur": false, "opacity": 1.0},
+            "layout": {"bar": "top"},
+            "fonts": {"ui": "a", "mono": "b", "size": 10.0},
+        });
+        s.put(&s.home().join(".local/state/othala/theme.json"), &state.to_string());
         let e = rm(&s.ctx("wallpaper"), &[id("w-c")]).unwrap_err();
         assert_eq!(e.to_string(), "w-c is the current wallpaper; pick another first");
         assert_eq!(theme::read_manifest(&s.sys).unwrap_or_else(|e| panic!("{e}")).len(), 3);

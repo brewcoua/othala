@@ -105,15 +105,15 @@ pub fn new_id() -> String {
     format!("{}-{salt:04x}", now.strftime("%Y%m%d-%H%M%S"))
 }
 
-pub fn txn_dir() -> Loc {
-    Loc::new(Root::State, "txn").unwrap_or_else(|_| Loc::root_of(Root::State))
+fn txn_dir() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "txn")?)
 }
 
 fn dir_of(id: &str) -> Result<Loc> {
     if !is_id(id) {
         bail!(hinted(format!("{id:?} is not a transaction id"), "run othala txn list"));
     }
-    Ok(txn_dir().join(id)?)
+    Ok(txn_dir()?.join(id)?)
 }
 
 impl Journal {
@@ -159,7 +159,7 @@ impl Journal {
 
     /// Every journal, oldest first. Unreadable ones are reported and skipped.
     pub fn all(sys: &Sys) -> Result<Vec<Self>> {
-        let dir = txn_dir();
+        let dir = txn_dir()?;
         if sys.fs.lstat(&dir)?.is_none_or(|m| m.kind != Kind::Dir) {
             return Ok(Vec::new());
         }
@@ -186,7 +186,7 @@ impl Journal {
     /// Remove all but the newest [`KEEP`] settled journals, with their saved
     /// files. Unfinished ones are never pruned.
     pub fn prune(sys: &Sys) -> Result<()> {
-        let dir = txn_dir();
+        let dir = txn_dir()?;
         if sys.fs.lstat(&dir)?.is_none() {
             return Ok(());
         }

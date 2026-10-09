@@ -32,7 +32,7 @@ pub fn run(ctx: &Ctx, cmd: Option<PresetCmd>) -> Result<ExitCode> {
 
 fn save(ctx: &Ctx, name: &PresetName) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
-    let loc = preset::loc(name);
+    let loc = preset::loc(name)?;
     let replaced = ctx.sys.fs.exists(&loc)?;
     let mut txn = ctx.txn("preset");
     txn.push(WriteFile::new(loc, preset::capture(&ctx.sys)?.render(), 0o644));
@@ -48,7 +48,7 @@ fn rm(ctx: &Ctx, name: &PresetName) -> Result<ExitCode> {
     // Read first, so a name that is not a preset fails here.
     preset::read(&ctx.sys, name)?;
     let mut txn = ctx.txn("preset");
-    txn.push(Remove { loc: preset::loc(name), prune_up_to: None });
+    txn.push(Remove { loc: preset::loc(name)?, prune_up_to: None });
     txn.run()?;
     if !ctx.dry_run {
         tracing::info!("removed preset {name}");

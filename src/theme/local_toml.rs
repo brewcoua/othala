@@ -12,9 +12,8 @@ use crate::sys::{Loc, Root, Sys};
 
 pub const HEADER: &str = "# othala machine configuration (SPECS.md §9).\n# The [overrides] sections below are written by \"othala theme set\".\n";
 
-pub fn loc() -> Loc {
-    // A constant, valid relative path.
-    Loc::new(Root::Config, "local.toml").unwrap_or_else(|_| unreachable!())
+pub fn loc() -> Result<Loc> {
+    Ok(Loc::new(Root::Config, "local.toml")?)
 }
 
 /// The file, parsed. An absent file is an empty document.
@@ -22,25 +21,22 @@ pub struct LocalToml {
     pub doc: DocumentMut,
     /// Whether the file exists: a new one starts with [`HEADER`].
     pub exists: bool,
-    /// Whether reading renamed the old `look` key, so the file needs writing.
-    pub migrated: bool,
 }
 
 impl LocalToml {
     pub fn read(sys: &Sys) -> Result<Self> {
-        let loc = loc();
+        let loc = loc()?;
         let Some(text) = sys.fs.read_string(&loc)? else {
-            return Ok(Self { doc: DocumentMut::new(), exists: false, migrated: false });
+            return Ok(Self { doc: DocumentMut::new(), exists: false });
         };
-        let mut doc = text.parse::<DocumentMut>().with_context(|| {
+        let doc = text.parse::<DocumentMut>().with_context(|| {
             format!("could not read {}; see SPECS.md §9 for the supported syntax", sys.fs.abs(&loc).display())
         })?;
-        let migrated = super::migrate::rename_key(&mut doc);
-        Ok(Self { doc, exists: true, migrated })
+        Ok(Self { doc, exists: true })
     }
 
     pub fn parse(text: &str) -> Result<Self> {
-        Ok(Self { doc: text.parse()?, exists: true, migrated: false })
+        Ok(Self { doc: text.parse()?, exists: true })
     }
 
     /// The machine's default theme, `theme = "…"`.
@@ -293,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_new_file_is_written_as_the_bash_wrote_it() {
-        let t = LocalToml { doc: DocumentMut::new(), exists: false, migrated: false };
+        let t = LocalToml { doc: DocumentMut::new(), exists: false };
         let s = t
             .render_with(&obj(
                 json!({ "shape": { "radius": 4 }, "match_wallpaper": false, "colors": { "primary": "#ff0066" } }),

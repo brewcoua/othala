@@ -284,7 +284,7 @@ pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
     let applied = recorded.get("applied_at").and_then(|v| v.as_str()).unwrap_or("?");
     let exists = crate::names::ThemeName::try_from(active.as_str())
         .ok()
-        .map(|n| sys.fs.exists(&theme::theme_loc(&n)))
+        .map(|n| sys.fs.exists(&theme::theme_loc(&n)?))
         .transpose()?
         .unwrap_or(false);
     if !exists {
@@ -330,7 +330,7 @@ pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
 
 fn any_theme_matches_wallpaper(sys: &Sys) -> Result<bool> {
     for name in theme::names(sys)? {
-        let Some(v) = theme::read_json(sys, &theme::theme_loc(&name))? else { continue };
+        let Some(v) = theme::read_json(sys, &theme::theme_loc(&name)?)? else { continue };
         if v.get("match_wallpaper").and_then(serde_json::Value::as_bool) == Some(true) {
             return Ok(true);
         }
@@ -558,7 +558,7 @@ fn grub(sys: &Sys, s: &mut Section) {
 }
 
 pub fn state(sys: &Sys, s: &mut Section) -> Result<()> {
-    let loc = local_toml::loc();
+    let loc = local_toml::loc()?;
     if sys.fs.exists(&loc)? {
         s.ok(format!("machine config at {}", sys.show(&loc)));
     } else {

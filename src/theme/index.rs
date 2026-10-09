@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use super::model::{SCHEMA, State};
 use super::resolve::{now_utc, resolve};
 use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
-use super::{palette, preset, thumbs, wallpaper_file};
+use super::{palette, preset, thumbs, wallpaper_dir, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::ops::fs::WriteFile;
 
@@ -106,7 +106,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut schemes = Vec::new();
     for name in scheme_names(sys)? {
         let resolved =
-            read_scheme(sys, &scheme_loc(&name)).and_then(|s| Ok((s.variant().to_owned(), scheme::colors(&s)?)));
+            read_scheme(sys, &scheme_loc(&name)?).and_then(|s| Ok((s.variant().to_owned(), scheme::colors(&s)?)));
         if let Ok((variant, colors)) = resolved {
             schemes.push(json!({ "scheme": name, "variant": variant, "colors": colors }));
         } else {
@@ -153,7 +153,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     cache.extend(thumbs.1);
     let mut seen = std::collections::BTreeSet::new();
     cache.retain(|w| seen.insert(w.loc.clone()));
-    Ok(Index { file: WriteFile::new(index_loc(), text, 0o644), cache })
+    Ok(Index { file: WriteFile::new(index_loc()?, text, 0o644), cache })
 }
 
 /// A resolved state as the catalogue lists it: without its stamp, and with
@@ -179,15 +179,15 @@ fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
 /// newer. A stale one offers themes that no longer exist, which the switcher
 /// can only find out by failing to apply one.
 pub fn stale(sys: &Sys) -> Result<bool> {
-    let Some(index) = sys.fs.stat(&index_loc())? else { return Ok(true) };
+    let Some(index) = sys.fs.stat(&index_loc()?)? else { return Ok(true) };
     let at = (index.mtime.secs, index.mtime.nanos);
     let sources = [
         Loc::new(Root::Repo, "themes")?,
         Loc::new(Root::Repo, "schemes")?,
-        manifest_loc(),
-        local_toml::loc(),
-        preset::dir(),
-        Loc::new(Root::Data, "wallpapers")?,
+        manifest_loc()?,
+        local_toml::loc()?,
+        preset::dir()?,
+        wallpaper_dir()?,
     ];
     for src in sources {
         let Some(m) = sys.fs.stat(&src)? else { continue };

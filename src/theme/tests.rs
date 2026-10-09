@@ -237,7 +237,7 @@ fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
     assert_eq!(preset::Preset::parse(&saved.render()).unwrap(), saved, "{}", saved.render());
     let name = crate::names::PresetName::try_from("mine").unwrap();
     std::fs::create_dir_all(f.t.path().join("home/.config/othala/presets")).unwrap();
-    std::fs::write(f.sys.fs.abs(&preset::loc(&name)), saved.render()).unwrap();
+    std::fs::write(f.sys.fs.abs(&preset::loc(&name).unwrap()), saved.render()).unwrap();
 
     // Away from it: another theme, no overrides.
     let req = Request { theme: theme("nocturne"), wallpaper: Wallpaper::Own, overrides: Some(serde_json::Map::new()) };

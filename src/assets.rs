@@ -20,10 +20,6 @@ use crate::theme::model::{Manifest, WallpaperMeta};
 use crate::theme::{self, read_json, thumbs};
 use crate::txn::ops::net::{Fetch, Local, local};
 
-pub fn wallpaper_dir() -> Loc {
-    Loc::root_of(Root::Data).join("wallpapers").unwrap_or_else(|_| Loc::root_of(Root::Data))
-}
-
 /// The manifest records the extension in `source_url`, because a wallhaven
 /// id says nothing about whether the file is a png or a jpg.
 fn ext(url: &str) -> &str {
@@ -57,7 +53,7 @@ pub fn fetch_op(id: &str, meta: &WallpaperMeta) -> Result<Fetch> {
     Ok(Fetch {
         id: id.to_owned(),
         url: meta.source_url.clone(),
-        dest: wallpaper_dir().join(&name).with_context(|| format!("{id}: {name} is not a file name"))?,
+        dest: theme::wallpaper_dir()?.join(&name).with_context(|| format!("{id}: {name} is not a file name"))?,
         sha256: meta.sha256.clone(),
         bytes: meta.bytes,
     })
@@ -88,7 +84,7 @@ pub fn plan_fetch(sys: &Sys, manifest: &Manifest, ids: &[String]) -> Result<(Vec
 /// describe, plus thumbnails of wallpapers that are no longer installed.
 pub fn orphans(sys: &Sys, manifest: &Manifest) -> Result<Vec<Loc>> {
     let mut out = Vec::new();
-    let dir = wallpaper_dir();
+    let dir = theme::wallpaper_dir()?;
     for name in sys.fs.list(&dir)? {
         let loc = dir.join(&name)?;
         if sys.fs.lstat(&loc)?.is_none_or(|m| m.kind != Kind::File) {
@@ -235,7 +231,7 @@ pub struct FontMeta {
 }
 
 pub fn read_fonts(sys: &Sys) -> Result<IndexMap<String, FontMeta>> {
-    let loc = Loc::new(Root::Repo, "assets/fonts.json")?;
+    let loc = theme::fonts_loc()?;
     let v = read_json(sys, &loc)?.with_context(|| format!("{} is missing", sys.show(&loc)))?;
     serde_json::from_value(v).with_context(|| format!("{} is not a font manifest", sys.show(&loc)))
 }

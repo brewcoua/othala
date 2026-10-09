@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::sys::{Cmd, Loc, Root, Sys};
 
@@ -75,21 +76,26 @@ impl Monitor {
     }
 }
 
+/// What `hyprctl <query> -j` prints, parsed.
+pub fn hyprctl<T: DeserializeOwned>(sys: &Sys, query: &[&str]) -> Result<T> {
+    let json = sys.run.stdout(&Cmd::new("hyprctl").args(query).arg("-j"))?;
+    serde_json::from_str(&json).with_context(|| format!("reading hyprctl {}", query[0]))
+}
+
 /// Every monitor, the disabled ones included.
 pub fn all(sys: &Sys) -> Result<Vec<Monitor>> {
-    let json = sys.run.stdout(&Cmd::new("hyprctl").args(["monitors", "all", "-j"]))?;
-    serde_json::from_str(&json).context("reading hyprctl monitors")
+    hyprctl(sys, &["monitors", "all"])
 }
 
 /// `display.json`: what othala keeps about the monitors that Hyprland does
 /// not, which is which one is the primary.
-pub fn display_loc() -> Loc {
-    super::fixed(Root::State, "display.json")
+pub fn display_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "display.json")?)
 }
 
 /// The primary set with `othala display primary`, by output name.
 pub fn primary(sys: &Sys) -> Option<String> {
-    super::read_json(sys, &display_loc()).ok().flatten()?.get("primary")?.as_str().map(str::to_owned)
+    super::read_json(sys, &display_loc().ok()?).ok().flatten()?.get("primary")?.as_str().map(str::to_owned)
 }
 
 /// The monitors showing a picture, the primary first: `primary` when it is

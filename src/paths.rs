@@ -142,7 +142,6 @@ impl Paths {
             ("OTHALA_CACHE_DIR", self.cache.clone().into_os_string()),
             ("OTHALA_GENERATED_DIR", self.generated().into_os_string()),
             ("OTHALA_BACKUP_DIR", self.backup().into_os_string()),
-            ("OTHALA_SHELL_STATE", self.state.join("shell").into_os_string()),
         ]
     }
 

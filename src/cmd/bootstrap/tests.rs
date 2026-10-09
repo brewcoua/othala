@@ -125,6 +125,11 @@ fn default_applications_are_set_and_the_rest_of_mimeapps_kept() {
         &file,
         "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=feh.desktop;\ntext/html=librewolf.desktop;\n",
     );
+    s.put(
+        &s.shell().join("shells/astral/profile.json"),
+        r#"{"name": "astral", "image_apps": ["astral-images.desktop"]}"#,
+    );
+    s.put(&s.sys.paths.state.join("shell"), "astral\n");
     bootstrap(&s.ctx("othala bootstrap"), &opts(Some(Step::Defaults))).unwrap();
     let once = s.read(&file).unwrap();
     assert!(once.starts_with("[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\n"), "{once}");
@@ -132,13 +137,13 @@ fn default_applications_are_set_and_the_rest_of_mimeapps_kept() {
     assert!(once.contains("video/mp4=mpv.desktop;\n"), "{once}");
     assert!(once.contains("text/html=librewolf.desktop;\n"), "{once}");
     assert!(!once.contains("feh"), "{once}");
-    assert_eq!(with_defaults(&once), once);
+    assert_eq!(with_defaults(&once, &["astral-images.desktop".to_owned()]), once);
 }
 
 #[test]
 fn a_missing_mimeapps_gets_the_section() {
-    let fresh = with_defaults("");
+    let fresh = with_defaults("", &[]);
     assert!(fresh.starts_with("[Default Applications]\nimage/png="), "{fresh}");
     assert_eq!(fresh.lines().count(), 1 + IMAGE_TYPES.len() + VIDEO_TYPES.len());
-    assert_eq!(with_defaults(&fresh), fresh);
+    assert_eq!(with_defaults(&fresh, &[]), fresh);
 }

@@ -16,7 +16,6 @@ pub mod check;
 pub mod index;
 pub mod local_toml;
 pub mod matugen;
-pub mod migrate;
 pub mod model;
 pub mod overrides;
 pub mod palette;
@@ -33,48 +32,52 @@ use anyhow::{Context, Result};
 use serde_json::Value;
 
 use self::local_toml::LocalToml;
-use self::model::{Manifest, Scheme};
+use self::model::{Manifest, Scheme, State};
 use crate::error::hinted;
 use crate::names::{SchemeName, ThemeName};
 use crate::sys::{Kind, Loc, Root, Sys};
 
-/// A constant relative path, valid by construction.
-fn fixed(root: Root, rel: &str) -> Loc {
-    Loc::new(root, rel).unwrap_or_else(|e| unreachable!("{rel}: {e}"))
+pub fn state_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "theme.json")?)
 }
 
-pub fn state_loc() -> Loc {
-    fixed(Root::State, "theme.json")
+pub fn index_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "themes.json")?)
 }
 
-pub fn index_loc() -> Loc {
-    fixed(Root::State, "themes.json")
+pub fn manifest_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, "assets/wallpapers.json")?)
 }
 
-pub fn manifest_loc() -> Loc {
-    fixed(Root::Repo, "assets/wallpapers.json")
+pub fn fonts_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, "assets/fonts.json")?)
 }
 
-pub fn theme_loc(name: &ThemeName) -> Loc {
-    fixed(Root::Repo, &format!("themes/{name}/theme.json"))
+/// Where fetched wallpapers live.
+pub fn wallpaper_dir() -> Result<Loc> {
+    Ok(Loc::new(Root::Data, "wallpapers")?)
 }
 
-pub fn scheme_loc(name: &SchemeName) -> Loc {
-    fixed(Root::Repo, &format!("schemes/{name}.json"))
+pub fn theme_loc(name: &ThemeName) -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, &format!("themes/{name}/theme.json"))?)
+}
+
+pub fn scheme_loc(name: &SchemeName) -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, &format!("schemes/{name}.json"))?)
 }
 
 /// Every theme in the repository, sorted: the directories under `themes/`
 /// holding a `theme.json`. A directory whose name is not a valid theme name
 /// is not a theme.
 pub fn names(sys: &Sys) -> Result<Vec<ThemeName>> {
-    let dir = fixed(Root::Repo, "themes");
+    let dir = Loc::new(Root::Repo, "themes")?;
     let mut out = Vec::new();
     for n in sys.fs.list(&dir)? {
         let Ok(name) = ThemeName::try_from(n.as_str()) else {
             tracing::debug!("skipping themes/{n}: not a theme name");
             continue;
         };
-        if sys.fs.exists(&theme_loc(&name))? {
+        if sys.fs.exists(&theme_loc(&name)?)? {
             out.push(name);
         }
     }
@@ -83,7 +86,7 @@ pub fn names(sys: &Sys) -> Result<Vec<ThemeName>> {
 
 /// Every scheme in the repository, sorted, as `(name, file)`.
 pub fn scheme_names(sys: &Sys) -> Result<Vec<SchemeName>> {
-    let dir = fixed(Root::Repo, "schemes");
+    let dir = Loc::new(Root::Repo, "schemes")?;
     Ok(sys
         .fs
         .list(&dir)?
@@ -105,7 +108,7 @@ pub fn read_scheme(sys: &Sys, loc: &Loc) -> Result<Scheme> {
 }
 
 pub fn read_manifest(sys: &Sys) -> Result<Manifest> {
-    let loc = manifest_loc();
+    let loc = manifest_loc()?;
     let v = read_json(sys, &loc)?.with_context(|| format!("{} is missing", sys.fs.abs(&loc).display()))?;
     serde_json::from_value(v).with_context(|| format!("{} is not a wallpaper manifest", sys.fs.abs(&loc).display()))
 }
@@ -113,7 +116,7 @@ pub fn read_manifest(sys: &Sys) -> Result<Manifest> {
 /// Where a wallpaper lives once assets have been fetched: the first
 /// `<id>.*` under the data directory's `wallpapers/` that is a file.
 pub fn wallpaper_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
-    let dir = fixed(Root::Data, "wallpapers");
+    let dir = wallpaper_dir()?;
     let prefix = format!("{id}.");
     for n in sys.fs.list(&dir)? {
         if !n.starts_with(&prefix) {
@@ -130,7 +133,12 @@ pub fn wallpaper_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
 /// The state file as written, loosely: a damaged one must not stop a theme
 /// from being applied over it.
 pub fn read_state_value(sys: &Sys) -> Option<Value> {
-    read_json(sys, &state_loc()).ok().flatten()
+    read_json(sys, &state_loc().ok()?).ok().flatten()
+}
+
+/// The state file as a [`State`]; `None` when absent or not one.
+pub fn read_state(sys: &Sys) -> Option<State> {
+    read_state_value(sys).and_then(|v| serde_json::from_value(v).ok())
 }
 
 /// The active theme's name.
@@ -143,7 +151,6 @@ pub fn active(sys: &Sys) -> Option<String> {
 pub fn default_theme(sys: &Sys, local: &LocalToml) -> Result<ThemeName> {
     let name = active(sys)
         .or_else(|| local.theme())
-        .or_else(|| migrate::active(sys))
         .ok_or_else(|| hinted("no theme is active and local.toml names none", "run othala theme use <name>"))?;
     Ok(ThemeName::try_from(name)?)
 }

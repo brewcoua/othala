@@ -89,14 +89,14 @@ pub fn apply(
 pub fn write_index(ctx: &Ctx) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
     let overrides = LocalToml::read(&ctx.sys)?.overrides();
-    let idx = index::build(&ctx.sys, &overrides)
-        .with_context(|| format!("could not build {}", ctx.sys.show(&theme::index_loc())))?;
+    let loc = theme::index_loc()?;
+    let idx = index::build(&ctx.sys, &overrides).with_context(|| format!("could not build {}", ctx.sys.show(&loc)))?;
     let mut txn = ctx.txn("theme");
     txn.extend(idx.cache.into_iter().map(Op::from));
     txn.push(idx.file);
     txn.run()?;
     if !ctx.dry_run {
-        tracing::info!("wrote {}", ctx.sys.show(&theme::index_loc()));
+        tracing::info!("wrote {}", ctx.sys.show(&loc));
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -106,7 +106,7 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let active = theme::active(sys);
     let mut rows = Vec::new();
     for name in theme::names(sys)? {
-        let v = theme::read_json(sys, &theme::theme_loc(&name))?.unwrap_or(Value::Null);
+        let v = theme::read_json(sys, &theme::theme_loc(&name)?)?.unwrap_or(Value::Null);
         rows.push((name, v));
     }
     let mut out = std::io::stdout().lock();
@@ -129,9 +129,9 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     }
     for (name, v) in rows {
         let marker = if active.as_deref() == Some(name.as_str()) { "* " } else { "  " };
-        let field = |k: &str| jq_str(v.get(k));
-        let wallpaper = if v.get("match_wallpaper").is_some_and(truthy) {
-            format!("{} (matched)", jq_interp(v.get("wallpaper")))
+        let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("-").to_owned();
+        let wallpaper = if v.get("match_wallpaper").and_then(Value::as_bool) == Some(true) {
+            format!("{} (matched)", field("wallpaper"))
         } else {
             field("wallpaper")
         };
@@ -140,31 +140,9 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// jq's truthiness: everything but `null` and `false`.
-fn truthy(v: &Value) -> bool {
-    !matches!(v, Value::Null | Value::Bool(false))
-}
-
-/// `jq -r '.k // "-"'`.
-fn jq_str(v: Option<&Value>) -> String {
-    match v.filter(|v| truthy(v)) {
-        None => "-".into(),
-        Some(v) => jq_interp(Some(v)),
-    }
-}
-
-/// How jq writes a value inside a string or with `-r`.
-fn jq_interp(v: Option<&Value>) -> String {
-    match v {
-        None | Some(Value::Null) => "null".into(),
-        Some(Value::String(s)) => s.clone(),
-        Some(v) => v.to_string(),
-    }
-}
-
 fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let sys = &ctx.sys;
-    let loc = theme::state_loc();
+    let loc = theme::state_loc()?;
     let Some(text) = sys.fs.read_string(&loc)? else {
         return Err(user("no theme is active; run othala theme use <name>"));
     };
@@ -215,7 +193,7 @@ pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<E
     let state: State = if stdin {
         serde_json::from_str(&std::io::read_to_string(std::io::stdin())?).context("stdin is not a theme state")?
     } else {
-        let loc = theme::state_loc();
+        let loc = theme::state_loc()?;
         let text = sys.fs.read_string(&loc)?.ok_or_else(|| {
             hinted("no theme is active, so there is nothing to render", "run othala theme use <name>")
         })?;

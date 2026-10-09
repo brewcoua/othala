@@ -74,9 +74,10 @@ const USER_UNITS: [&str; 5] =
 
 /// The default applications for these types, in `mimeapps.list`. Each is a
 /// list, and xdg-open and GIO take the first whose desktop file exists: the
-/// astral viewer's is only linked while astral is the shell backend.
+/// shell backend's viewers come first, and are only linked while it is the
+/// backend.
 const IMAGE_TYPES: [&str; 10] = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "svg+xml", "avif", "heif", "jxl"];
-const IMAGE_APPS: &str = "astral-images.desktop;swayimg.desktop;";
+const IMAGE_FALLBACK: &str = "swayimg.desktop";
 const VIDEO_TYPES: [&str; 8] = ["mp4", "webm", "x-matroska", "quicktime", "x-msvideo", "mpeg", "ogg", "3gpp"];
 const VIDEO_APPS: &str = "mpv.desktop;";
 const DEFAULTS_SECTION: &str = "[Default Applications]";
@@ -350,20 +351,25 @@ fn choose_theme(ctx: &Ctx, asked: Option<ThemeName>) -> Result<ThemeName> {
 }
 
 /// The shell backend: asked for (or `OTHALA_SHELL_BACKEND`), the active
-/// one, a choice, or astral.
+/// one, the only one there is, or a choice.
 fn choose_backend(ctx: &Ctx, asked: Option<BackendName>) -> Result<BackendName> {
     let sys = &ctx.sys;
     let name = if let Some(n) = asked {
         n
     } else if let Some(n) = shell::active(sys)? {
         n
-    } else if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
-        let names = shell::names(sys)?;
-        let default = names.iter().position(|n| n.as_str() == "astral").unwrap_or(0);
-        let options = names.iter().map(|n| n.as_str().to_owned()).collect();
-        BackendName::try_from(ctx.prompt.select("which shell backend?", options, default)?)?
     } else {
-        BackendName::try_from("astral")?
+        let mut names = shell::names(sys)?;
+        if names.len() == 1 {
+            names.remove(0)
+        } else if names.is_empty() {
+            bail!("no shell backends in {}", sys.paths.tilde(&sys.paths.shell_root));
+        } else if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
+            let options = names.iter().map(|n| n.as_str().to_owned()).collect();
+            BackendName::try_from(ctx.prompt.select("which shell backend?", options, 0)?)?
+        } else {
+            return Err(hinted("several shell backends and none chosen", "pass --shell <name>"));
+        }
     };
     if shell::try_read(sys, &name)?.is_none() {
         return Err(hinted(format!("unknown shell backend: {}", name.as_str()), "see othala shell list"));
@@ -398,18 +404,25 @@ fn defaults(ctx: &Ctx) -> Result<()> {
     let sys = &ctx.sys;
     let loc = Loc::under(Root::Home, &sys.paths.home, &sys.paths.config_home.join("mimeapps.list"))?;
     let old = sys.fs.read_string(&loc)?.unwrap_or_default();
+    let viewers = match shell::active(sys)? {
+        Some(name) => shell::try_read(sys, &name)?.map(|p| p.image_apps).unwrap_or_default(),
+        None => Vec::new(),
+    };
     let mut txn = ctx.txn("defaults");
-    txn.push(WriteFile::new(loc, with_defaults(&old), 0o644));
+    txn.push(WriteFile::new(loc, with_defaults(&old, &viewers), 0o644));
     txn.run()?;
     Ok(())
 }
 
 /// `mimeapps` with ours first in its `[Default Applications]`, replacing any
-/// earlier choice for the same types.
-fn with_defaults(mimeapps: &str) -> String {
+/// earlier choice for the same types. `viewers` are tried before the
+/// fallback for pictures.
+fn with_defaults(mimeapps: &str, viewers: &[String]) -> String {
+    let image_apps: String =
+        viewers.iter().map(String::as_str).chain([IMAGE_FALLBACK]).flat_map(|a| [a, ";"]).collect();
     let ours: Vec<String> = IMAGE_TYPES
         .iter()
-        .map(|t| format!("image/{t}={IMAGE_APPS}"))
+        .map(|t| format!("image/{t}={image_apps}"))
         .chain(VIDEO_TYPES.iter().map(|t| format!("video/{t}={VIDEO_APPS}")))
         .collect();
     let key = |line: &str| line.split_once('=').map(|(k, _)| k.trim().to_owned());

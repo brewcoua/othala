@@ -105,7 +105,7 @@ pub enum Command {
         /// The theme to apply (default: local.toml's, or a choice).
         #[arg(long, env = "OTHALA_THEME")]
         theme: Option<ThemeName>,
-        /// The shell backend (default: the active one, or astral).
+        /// The shell backend (default: the active one, or the only one).
         #[arg(long, env = "OTHALA_SHELL_BACKEND")]
         shell: Option<BackendName>,
         /// Run from this step on.

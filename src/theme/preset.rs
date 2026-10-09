@@ -13,8 +13,8 @@ use serde_json::{Map, Value};
 use toml_edit::{DocumentMut, Item, Table, value};
 
 use super::local_toml::{self, LocalToml};
-use super::model::{Mode, State};
-use super::{default_theme, fixed, read_state_value, wallpaper_override};
+use super::model::Mode;
+use super::{default_theme, read_state, wallpaper_override};
 use crate::error::hinted;
 use crate::names::{PresetName, ThemeName};
 use crate::sys::fs::ambient_file;
@@ -33,12 +33,12 @@ pub struct Preset {
     pub overrides: Map<String, Value>,
 }
 
-pub fn dir() -> Loc {
-    fixed(Root::Config, "presets")
+pub fn dir() -> Result<Loc> {
+    Ok(Loc::new(Root::Config, "presets")?)
 }
 
-pub fn loc(name: &PresetName) -> Loc {
-    fixed(Root::Config, &format!("presets/{name}.toml"))
+pub fn loc(name: &PresetName) -> Result<Loc> {
+    Ok(Loc::new(Root::Config, &format!("presets/{name}.toml"))?)
 }
 
 /// Every preset, sorted. A file whose name is not a valid preset name is not
@@ -46,14 +46,14 @@ pub fn loc(name: &PresetName) -> Loc {
 pub fn names(sys: &Sys) -> Result<Vec<PresetName>> {
     Ok(sys
         .fs
-        .list(&dir())?
+        .list(&dir()?)?
         .into_iter()
         .filter_map(|n| n.strip_suffix(".toml").and_then(|s| PresetName::try_from(s).ok()))
         .collect())
 }
 
 pub fn read(sys: &Sys, name: &PresetName) -> Result<Preset> {
-    let loc = loc(name);
+    let loc = loc(name)?;
     let text = sys
         .fs
         .read_string(&loc)?
@@ -64,8 +64,8 @@ pub fn read(sys: &Sys, name: &PresetName) -> Result<Preset> {
 /// The look as it is now.
 pub fn capture(sys: &Sys) -> Result<Preset> {
     let local = LocalToml::read(sys)?;
-    let state: Option<State> = read_state_value(sys).and_then(|v| serde_json::from_value(v).ok());
-    let screens = state.map(|s| s.wallpaper).filter(|w| w.mode == Mode::Split).map(|w| w.screens).unwrap_or_default();
+    let screens =
+        read_state(sys).map(|s| s.wallpaper).filter(|w| w.mode == Mode::Split).map(|w| w.screens).unwrap_or_default();
     let overrides = match local.overrides() {
         Value::Object(m) => m,
         _ => Map::new(),

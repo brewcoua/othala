@@ -19,6 +19,7 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::emit::lua_str;
 use crate::error::user;
 use crate::link::StowDir;
 use crate::names::{BackendName, PackageName};
@@ -114,6 +115,10 @@ pub struct Profile {
     pub packages: PackageSet,
     #[serde(default)]
     pub stow: Vec<PackageName>,
+    /// Desktop entries of the shell's own image viewers, tried before the
+    /// fallback when `bootstrap` sets the default picture viewer.
+    #[serde(default)]
+    pub image_apps: Vec<String>,
     /// Where under `$HOME` the shell checkout's `lib/` is linked, per file.
     #[serde(default)]
     pub lib: Option<String>,
@@ -150,7 +155,7 @@ impl Hook {
     }
 }
 
-pub fn state_loc() -> Result<Loc> {
+fn state_loc() -> Result<Loc> {
     Ok(Loc::new(Root::State, "shell")?)
 }
 
@@ -249,9 +254,15 @@ fn check(p: &Profile) -> Result<()> {
     Ok(())
 }
 
-/// The backend installed now, if any.
+/// The backend installed now, from `<state>/shell`.
 pub fn active(sys: &Sys) -> Result<Option<BackendName>> {
-    crate::emit::active_backend(sys)
+    let loc = state_loc()?;
+    let Some(text) = sys.fs.read_string(&loc)? else { return Ok(None) };
+    let name: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    if name.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(BackendName::try_from(name).with_context(|| format!("{} names no valid backend", sys.show(&loc)))?))
 }
 
 /// The stow packages a backend declares. Defaults to every directory in its
@@ -290,11 +301,6 @@ pub fn hook_ops(name: &BackendName, p: &Profile, hook: Hook, vars: &Vars) -> Vec
             Exec::hook(format!("{name}: {} hook", hook.name()), argv, s.may_fail()).into()
         })
         .collect()
-}
-
-fn lua_str(s: &str) -> String {
-    // JSON string escapes are valid Lua escapes for everything JSON emits.
-    Value::from(s).to_string()
 }
 
 /// `generated/hypr-shell.lua`. Written here rather than by an emitter: it

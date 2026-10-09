@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# othala installer (SPECS.md §10, docs/01-bootstrap.md).
+# othala installer (docs/01-bootstrap.md in the config repository).
 #
 #   curl --proto '=https' --tlsv1.2 -fsSL \
 #     https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
