@@ -23,6 +23,10 @@ Flickable {
         return root.tabs.some(entry => entry[0] === asked) ? asked : (root.tabs[0]?.[0] ?? "");
     }
 
+    // The content column's width. Set from the page, not by a layout, so
+    // something sized from it cannot feed back into it.
+    readonly property real span: column.width
+
     default property alias content: column.data
 
     contentWidth: width

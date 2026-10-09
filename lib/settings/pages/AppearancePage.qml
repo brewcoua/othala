@@ -66,14 +66,14 @@ SettingsPage {
         color: Theme.c.on_surface_dim
     }
 
+    // Tiles sized from the page, not from the grid's own width: the layout
+    // sizes the grid from its tiles, and a grid that starts hidden would
+    // settle at no width at all.
     component Cards: GridLayout {
-        readonly property real tile: (width - (columns - 1) * columnSpacing) / columns
+        readonly property real tile: (root.span - (columns - 1) * columnSpacing) / columns
 
         Layout.fillWidth: true
-        // The tiles' widths add up to the width they were sized from, which
-        // would otherwise hold the grid at it when the window narrows.
-        Layout.minimumWidth: 0
-        columns: Math.max(1, Math.floor((width + columnSpacing) / (root.cell + columnSpacing)))
+        columns: Math.max(1, Math.floor((root.span + columnSpacing) / (root.cell + columnSpacing)))
         columnSpacing: Style.spacing.normal
         rowSpacing: Style.spacing.normal
     }
