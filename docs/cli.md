@@ -62,7 +62,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala scheme list [--json]` | Every scheme: the shipped ones (`schemes/` in the config repository, read-only) and the user's (`~/.config/othala/schemes/<name>.json`, the same shape). `*` marks the one in use; `--json` is an array of `{scheme, name, variant, description, active, user}`. A user file is read before a shipped one of the same name. |
 | `othala scheme copy <src> <new>` | Copy a shipped or user scheme to a user scheme, with `name` set to `<new>`. Refuses a name that is already a scheme, shipped or the user's. |
 | `othala scheme set <name> <role> <value>…` | Edit a user scheme: `<role>` is one of the 34 roles, `<value>` a `#rrggbb` or a key of the scheme's own palette. Nothing is written unless every pair is good. Reapplies the look when it is the scheme in use. Refuses a shipped scheme. |
-| `othala scheme rm <name>` | Delete a user scheme. Refuses a shipped scheme and the one in use. |
+| `othala scheme rm <name>` | Delete a user scheme. Refuses a shipped scheme, the one in use, and one a saved preset uses. |
 | `othala desktop show [--json]` | The `[input]` and `[idle]` settings that are set in `local.toml`; `--json` is `{"input": {…}, "idle": {…}}` with touchpad's keys under `input.touchpad`. |
 | `othala desktop set <key> <value>…` | Write `[input]`/`[idle]` keys into `local.toml`, then regenerate `generated/hypr-input.lua` and `generated/hypridle.conf`. See Desktop settings. |
 | `othala desktop unset <key>…` | Drop keys from `local.toml`, back to Hyprland's default or, for a timeout, to never; regenerate the same two files. |

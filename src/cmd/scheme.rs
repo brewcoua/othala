@@ -15,7 +15,7 @@ use crate::sys::Loc;
 use crate::theme::apply::Wallpaper;
 use crate::theme::local_toml::LocalToml;
 use crate::theme::model::Scheme;
-use crate::theme::{self, scheme};
+use crate::theme::{self, preset, scheme};
 use crate::txn::ops::fs::{Remove, WriteFile};
 
 pub fn run(ctx: &Ctx, cmd: Option<SchemeCmd>) -> Result<ExitCode> {
@@ -98,6 +98,19 @@ fn rm(ctx: &Ctx, name: &SchemeName) -> Result<ExitCode> {
     let (loc, _) = read_user(ctx, name)?;
     if active(ctx).as_ref() == Some(name) {
         return Err(hinted(format!("{name} is the scheme in use"), "switch first: othala theme set scheme <other>"));
+    }
+    // Shipped presets name shipped schemes only, so the user's are the ones to check.
+    let mut users = Vec::new();
+    for preset in preset::names(&ctx.sys)? {
+        if preset::read(&ctx.sys, &preset)?.overrides.get("scheme").and_then(|v| v.as_str()) == Some(name.as_str()) {
+            users.push(preset.to_string());
+        }
+    }
+    if !users.is_empty() {
+        return Err(hinted(
+            format!("{name} is used by preset {}", users.join(", ")),
+            "remove those first: othala preset rm <name>",
+        ));
     }
     let _lock = ctx.mutating()?;
     let mut txn = ctx.txn("scheme");

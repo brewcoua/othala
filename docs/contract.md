@@ -120,7 +120,7 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 | Appearance.set | `theme set <key> <value>` | `Appearance` |
 | Appearance.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Appearance` |
 | preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Appearance` |
-| copy / edit / delete a scheme | `scheme copy <src> <new>`, `scheme set <n> <role> <hex\|palette-key>...`, `scheme rm <n>`; user schemes only, `set` reapplies when `<n>` is in use, `rm` refuses the one in use | `Appearance` |
+| copy / edit / delete a scheme | `scheme copy <src> <new>`, `scheme set <n> <role> <hex\|palette-key>...`, `scheme rm <n>`; user schemes only, `set` reapplies when `<n>` is in use, `rm` refuses the one in use and one a saved preset uses | `Appearance` |
 | read input/idle | `desktop show --json`: `{"input": {kb_layout?, kb_variant?, kb_options?, repeat_rate?, repeat_delay?, sensitivity?, accel_profile?, natural_scroll?, touchpad: {natural_scroll?, tap_to_click?, disable_while_typing?, scroll_factor?}}, "idle": {lock?, screen_off?, suspend?}}`; only keys that are set | `Desktop` |
 | set / unset input and idle | `desktop set <key> <value>...`, `desktop unset <key>...`; keys dotted and whitelisted (`docs/cli.md#desktop-settings`); regenerates `generated/hypr-input.lua` and `generated/hypridle.conf` and reloads what changed | `Desktop` |
 | rebuild catalogue | `theme index` (also when `themes.json` is missing) | `Appearance` |

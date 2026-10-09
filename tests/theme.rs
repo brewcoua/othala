@@ -274,7 +274,15 @@ fn a_copied_scheme_is_edited_and_used() {
     assert_eq!(row("nocturne-dark")["variant"], "dark");
 
     e.othala().args(["scheme", "rm", "mine"]).assert().code(1).stderr(predicate::str::contains("is the scheme in use"));
+    e.othala().args(["preset", "save", "cosy"]).assert().success();
     e.othala().args(["theme", "unset", "scheme"]).assert().success();
+    // A saved preset would no longer resolve without it.
+    e.othala()
+        .args(["scheme", "rm", "mine"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("mine is used by preset cosy"));
+    e.othala().args(["preset", "rm", "cosy"]).assert().success();
     e.othala().args(["scheme", "rm", "mine"]).assert().success();
     assert!(!file.exists());
     let catalogue = std::fs::read_to_string(e.state("themes.json")).unwrap();
