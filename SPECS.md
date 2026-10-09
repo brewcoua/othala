@@ -1032,7 +1032,7 @@ the latest release with `install.sh`, which has to satisfy the `cli` requirement
 | `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every theme names a scheme, a wallpaper and fonts that exist; the manifest and the themes agree about each other |
 | `.ci/render-themes.sh` | Every emitter renders every theme, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
 | `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a theme switch clobbering tracked content |
-| `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
+| `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists, and so does every link to the cli and shell docs when those checkouts sit next to this one. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
 `.ci/render-themes.sh` is the smoke test. It checks that every
 fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
