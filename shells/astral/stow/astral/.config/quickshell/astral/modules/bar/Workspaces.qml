@@ -2,8 +2,8 @@
 //
 // Slots run from 1 to at least 5, or to the highest workspace that exists.
 // A slot whose workspace lives on another monitor is left out, so each bar
-// shows its own. Under each number, a symbol per window (Icons.app), up to
-// four. Named workspaces carry a negative id and are not slots: the special
+// shows its own. Under each number (beside it on a horizontal bar), a symbol
+// per window (Icons.app), up to four. Named workspaces carry a negative id and are not slots: the special
 // one shown on this monitor, if any, sits on top and dims the rest.
 //
 // The active workspace is marked by one pill that travels between slots.
@@ -51,8 +51,10 @@ Item {
         return i >= 0 && i < slotItems.count ? slotItems.itemAt(i) : null;
     }
 
-    implicitWidth: Style.iconSize + 2 * Style.padding.small
-    implicitHeight: column.implicitHeight
+    readonly property real thickness: Style.iconSize + 2 * Style.padding.small
+
+    implicitWidth: Style.vertical ? root.thickness : strip.implicitWidth
+    implicitHeight: Style.vertical ? strip.implicitHeight : root.thickness
 
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -66,41 +68,45 @@ Item {
     Rectangle {
         id: indicator
 
-        readonly property real goalTop: root.current ? column.y + list.y + root.current.y : 0
-        readonly property real goalBottom: root.current ? indicator.goalTop + root.current.height : 0
-        property real shownTop: indicator.goalTop
-        property real shownBottom: indicator.goalBottom
+        // Along the bar: the pill's two ends, `start` the one nearer the
+        // bar's start (top, or left).
+        readonly property real goalStart: root.current ? (Style.vertical ? strip.y + list.y + root.current.y : strip.x + list.x + root.current.x) : 0
+        readonly property real goalEnd: root.current ? indicator.goalStart + (Style.vertical ? root.current.height : root.current.width) : 0
+        property real shownStart: indicator.goalStart
+        property real shownEnd: indicator.goalEnd
 
-        Behavior on shownTop {
+        Behavior on shownStart {
             Anim {
-                duration: indicator.goalTop < indicator.shownTop ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
+                duration: indicator.goalStart < indicator.shownStart ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
             }
         }
 
-        Behavior on shownBottom {
+        Behavior on shownEnd {
             Anim {
-                duration: indicator.goalBottom > indicator.shownBottom ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
+                duration: indicator.goalEnd > indicator.shownEnd ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
             }
         }
 
         visible: root.current !== null
-        width: root.width
-        y: indicator.shownTop
-        height: indicator.shownBottom - indicator.shownTop
-        radius: Math.min(width / 2, Style.rounding.normal)
+        x: Style.vertical ? 0 : indicator.shownStart
+        y: Style.vertical ? indicator.shownStart : 0
+        width: Style.vertical ? root.width : indicator.shownEnd - indicator.shownStart
+        height: Style.vertical ? indicator.shownEnd - indicator.shownStart : root.height
+        radius: Math.min(width / 2, height / 2, Style.rounding.normal)
         color: root.monitorFocused ? Theme.c.primary : Theme.layer(3)
         opacity: root.special === "" ? 1 : 0.5
     }
 
-    Column {
-        id: column
+    Grid {
+        id: strip
 
-        width: root.width
+        columns: Style.vertical ? 1 : 1000
         spacing: Math.round(Style.pad / 2)
 
         BarPill {
             visible: root.special !== ""
-            width: root.width
+            width: Style.vertical ? root.width : implicitWidth
+            height: Style.vertical ? implicitHeight : root.height
             highlight: true
             color: Theme.c.tertiary
 
@@ -113,10 +119,10 @@ Item {
             }
         }
 
-        Column {
+        Grid {
             id: list
 
-            width: root.width
+            columns: Style.vertical ? 1 : 1000
             spacing: Math.round(Style.pad / 2)
             opacity: root.special === "" ? 1 : 0.5
 
@@ -139,7 +145,8 @@ Item {
                     readonly property bool marked: slot.active && root.monitorFocused
                     readonly property var windows: slot.workspace ? slot.workspace.toplevels.values.slice(0, 4) : []
 
-                    width: root.width
+                    width: Style.vertical ? root.width : implicitWidth
+                    height: Style.vertical ? implicitHeight : root.height
                     hpad: Style.padding.small
 
                     onClicked: {

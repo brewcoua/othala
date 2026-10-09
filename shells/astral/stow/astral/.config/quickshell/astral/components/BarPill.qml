@@ -1,7 +1,8 @@
 // A bar module's clickable body.
 //
-// Children stack down the bar and the pill sizes itself to them, so a module
-// never has to state its length. Across the bar it is one icon thick, so a
+// Children follow the bar's direction (down a vertical bar, along a horizontal
+// one) and the pill sizes itself to them, so a module never has to state its
+// length. Across the bar it is one icon thick, so a
 // pill holding only text lines up with one holding an icon, and the layout
 // centres each child, which a plain Column does not. Hover, click,
 // right-click and scroll are all the bar ever needs from a pointer. Hovering
@@ -34,27 +35,29 @@ Rectangle {
     readonly property real thickness: Style.iconSize + 2 * Style.padding.small
 
     // Never shorter than it is thick, so an icon alone sits in a circle.
-    implicitWidth: root.thickness
-    implicitHeight: Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad)
+    implicitWidth: Style.vertical ? root.thickness : Math.max(root.thickness, layout.implicitWidth + 2 * root.hpad)
+    implicitHeight: Style.vertical ? Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad) : root.thickness
 
-    radius: Math.min(root.height / 2, Style.rounding.normal)
+    radius: Math.min(root.width / 2, root.height / 2, Style.rounding.normal)
     color: root.highlight ? Theme.c.primary : "transparent"
 
     Behavior on color {
         CAnim {}
     }
 
-    // A layout's items sit on its left by default, so a number above a
+    // A layout's items sit at its start by default, so a number above a
     // wider icon would lean left.
-    ColumnLayout {
+    GridLayout {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Style.spacing.small
+        columns: Style.vertical ? 1 : 1000
+        rowSpacing: Style.spacing.small
+        columnSpacing: Style.spacing.small
 
         onChildrenChanged: {
             for (const child of layout.children)
-                child.Layout.alignment = Qt.AlignHCenter;
+                child.Layout.alignment = Qt.AlignCenter;
         }
     }
 

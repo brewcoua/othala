@@ -1,6 +1,6 @@
 // The machine's state at a glance: notifications, any setting left on,
 // network, Bluetooth, volume and battery, one icon each, together in one
-// long pill. The bell opens the notification centre; every other icon opens
+// long pill (a row on a horizontal bar). The bell opens the notification centre; every other icon opens
 // just its own page of the control centre beside the bar, or the control
 // centre itself for a setting that has no page.
 
@@ -17,24 +17,30 @@ Rectangle {
 
     implicitWidth: icons.implicitWidth
     implicitHeight: icons.implicitHeight
-    radius: root.width / 2
+    radius: Math.min(root.width, root.height) / 2
     color: Theme.layer(2)
 
     // Icons in a group sit closer than separate pills would, and the
     // group's ends keep the same margin as its sides.
     component Icon: BarPill {
-        implicitHeight: Style.iconSize + Style.padding.smaller
+        implicitWidth: Style.vertical ? thickness : Style.iconSize + Style.padding.smaller
+        implicitHeight: Style.vertical ? Style.iconSize + Style.padding.smaller : thickness
     }
 
     component Page: Icon {
         readonly property color tint: highlight ? Theme.c.on_primary : Theme.c.secondary
     }
 
-    Column {
+    Grid {
         id: icons
 
-        topPadding: Style.padding.small - Style.padding.smaller / 2
-        bottomPadding: Style.padding.small - Style.padding.smaller / 2
+        readonly property real end: Style.padding.small - Style.padding.smaller / 2
+
+        columns: Style.vertical ? 1 : 1000
+        topPadding: Style.vertical ? icons.end : 0
+        bottomPadding: Style.vertical ? icons.end : 0
+        leftPadding: Style.vertical ? 0 : icons.end
+        rightPadding: Style.vertical ? 0 : icons.end
 
         // Lit by the most urgent notification the centre has not shown yet.
         Icon {

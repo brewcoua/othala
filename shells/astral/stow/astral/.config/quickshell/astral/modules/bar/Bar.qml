@@ -1,5 +1,7 @@
 // The bar: one per monitor, drawn as the frame's widest side (Drawers.qml
-// places it and paints its background).
+// places it on the edge Style.edge names and paints its background). Its
+// modules run down it on the left and right edges, along it on the top and
+// bottom.
 //
 // Which modules appear and in what order comes from `bar.modules` in the
 // shell's settings (lib Settings). A "spacer" entry expands to fill, which is how one flat
@@ -24,10 +26,14 @@ Item {
         color: Theme.c.warning
     }
 
-    ColumnLayout {
+    GridLayout {
         anchors.fill: parent
         anchors.margins: Style.pad
-        spacing: Style.pad
+        // One column down a vertical bar; on a horizontal one every module
+        // takes a column of its own, in a single row.
+        columns: Style.vertical ? 1 : 1000
+        rowSpacing: Style.pad
+        columnSpacing: Style.pad
         visible: Theme.ready
 
         Repeater {
@@ -39,8 +45,10 @@ Item {
                 required property string modelData
 
                 readonly property bool spacer: slot.modelData === "spacer"
+                readonly property bool fill: slot.spacer || slot.modelData === "activeWindow"
 
-                Layout.fillHeight: slot.spacer || slot.modelData === "activeWindow"
+                Layout.fillHeight: Style.vertical && slot.fill
+                Layout.fillWidth: !Style.vertical && slot.fill
                 Layout.alignment: Qt.AlignCenter
 
                 sourceComponent: {

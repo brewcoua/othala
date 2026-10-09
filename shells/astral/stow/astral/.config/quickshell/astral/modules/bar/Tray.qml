@@ -18,7 +18,7 @@ Rectangle {
     visible: root.items.length > 0
     implicitWidth: icons.implicitWidth
     implicitHeight: icons.implicitHeight
-    radius: root.width / 2
+    radius: Math.min(root.width, root.height) / 2
     color: Theme.layer(2)
 
     readonly property var items: {
@@ -30,11 +30,14 @@ Rectangle {
         return out;
     }
 
-    Column {
+    Grid {
         id: icons
 
-        topPadding: Style.padding.small / 2
-        bottomPadding: Style.padding.small / 2
+        columns: Style.vertical ? 1 : 1000
+        topPadding: Style.vertical ? Style.padding.small / 2 : 0
+        bottomPadding: Style.vertical ? Style.padding.small / 2 : 0
+        leftPadding: Style.vertical ? 0 : Style.padding.small / 2
+        rightPadding: Style.vertical ? 0 : Style.padding.small / 2
 
         Repeater {
             model: root.items
@@ -44,7 +47,8 @@ Rectangle {
 
                 required property var modelData
 
-                implicitHeight: Style.iconSize + Style.padding.small
+                implicitWidth: Style.vertical ? thickness : Style.iconSize + Style.padding.small
+                implicitHeight: Style.vertical ? Style.iconSize + Style.padding.small : thickness
 
                 onClicked: {
                     if (pill.modelData.onlyMenu)

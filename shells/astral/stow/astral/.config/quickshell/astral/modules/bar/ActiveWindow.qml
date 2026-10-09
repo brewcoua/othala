@@ -1,5 +1,6 @@
 // The focused window: its application's symbol, and its title running down
-// the bar, cut to whatever height the other modules leave. With nothing
+// the bar (along it on a horizontal bar, unrotated), cut to whatever length
+// the other modules leave. With nothing
 // focused, the desktop. A click shows a live preview beside the bar.
 
 import QtQuick
@@ -14,7 +15,8 @@ Item {
     readonly property var toplevel: Hypr.activeToplevel
     readonly property string title: root.toplevel ? root.toplevel.title : "Desktop"
 
-    implicitWidth: pill.implicitWidth
+    implicitWidth: Style.vertical ? pill.implicitWidth : 0
+    implicitHeight: Style.vertical ? 0 : pill.implicitHeight
 
     BarPill {
         id: pill
@@ -28,20 +30,20 @@ Item {
             color: pill.highlight ? Theme.c.on_primary : Theme.c.primary
         }
 
-        // A rotated label is still laid out unrotated, so the holder swaps
-        // the text's width and height.
+        // A rotated label is still laid out unrotated, so on a vertical bar
+        // the holder swaps the text's width and height.
         Item {
-            implicitWidth: label.height
-            implicitHeight: label.width
+            implicitWidth: Style.vertical ? label.height : label.width
+            implicitHeight: Style.vertical ? label.width : label.height
 
             StyledText {
                 id: label
 
                 anchors.centerIn: parent
-                width: Math.min(label.implicitWidth, Math.max(0, root.height - pill.thickness - 2 * Style.spacing.small))
+                width: Math.min(label.implicitWidth, Math.max(0, (Style.vertical ? root.height : root.width) - pill.thickness - 2 * Style.spacing.small))
                 text: root.title
                 elide: Text.ElideRight
-                rotation: 90
+                rotation: Style.vertical ? 90 : 0
                 color: pill.highlight ? Theme.c.on_primary : Theme.c.primary
             }
         }

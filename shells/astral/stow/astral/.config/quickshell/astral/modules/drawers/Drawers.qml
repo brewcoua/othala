@@ -66,8 +66,7 @@ Variants {
             readonly property bool popoutOpen: Ui.popout !== "" && (Ui.popoutItem ? Ui.popoutItem.QsWindow.window === win : win.focused)
             // The clipboard history, on the monitor under the pointer.
             readonly property bool clipboardOpen: Ui.clipboard && Ui.clipboardAt.x >= win.screen.x && Ui.clipboardAt.x < win.screen.x + win.screen.width && Ui.clipboardAt.y >= win.screen.y && Ui.clipboardAt.y < win.screen.y + win.screen.height
-            readonly property bool displaysOpen: Ui.displays && win.focused
-            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen || win.clipboardOpen || win.displaysOpen
+            readonly property bool anyOpen: win.centreOpen || win.dashboardOpen || win.launcherOpen || win.popoutOpen || win.clipboardOpen
 
             onPopoutOpenChanged: {
                 win.followPopout();
@@ -77,14 +76,15 @@ Variants {
 
             // Takes on what Ui says only while open, so the popout keeps its
             // content and place as it slides shut. Without a bar item it sits
-            // at the foot of the edge.
+            // at the far end of the edge.
             function followPopout(): void {
                 if (!win.popoutOpen)
                     return;
                 const item = Ui.popoutItem;
                 popoutPanel.name = Ui.popout;
                 popoutPanel.about = Ui.popoutData;
-                popout.centre = item ? item.mapToItem(null, 0, item.height / 2).y : win.height;
+                const at = item ? item.mapToItem(null, item.width / 2, item.height / 2) : null;
+                popout.centre = Style.vertical ? (at ? at.y : win.height) : (at ? at.x : win.width);
             }
             // Toasts make way for the centre, which hangs where they do.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre
@@ -154,16 +154,6 @@ Variants {
                     item: clipboard
                     intersection: Intersection.Subtract
                 }
-
-                Region {
-                    item: displaysModal.scrim
-                    intersection: Intersection.Subtract
-                }
-
-                Region {
-                    item: displaysModal.cardHit
-                    intersection: Intersection.Subtract
-                }
             }
 
             onCentreOpenChanged: {
@@ -174,11 +164,6 @@ Variants {
             onDashboardOpenChanged: {
                 if (win.dashboardOpen)
                     dashboardPanel.forceActiveFocus();
-            }
-
-            onDisplaysOpenChanged: {
-                if (win.displaysOpen)
-                    displaysModal.panel.forceActiveFocus();
             }
 
             onLauncherOpenChanged: {
@@ -293,14 +278,15 @@ Variants {
             }
 
             // Pushing the pointer to the middle of the top edge opens the
-            // dashboard, the one panel that opens without a click. Declared
-            // before the bar, so the bar's modules, drawn above, keep their
-            // clicks.
+            // dashboard, the one panel that opens without a click. Only the
+            // screen's outermost pixels count, so a bar along the top does not
+            // open it from anywhere on the bar. Declared before the bar, so
+            // the bar's modules, drawn above, keep their clicks.
             HoverZone {
                 x: win.inner.x + win.inner.width / 3
                 y: 0
                 width: win.inner.width / 3
-                height: win.inner.y
+                height: Style.frame
                 panel: "dashboard"
             }
 
@@ -338,8 +324,10 @@ Variants {
             // keep only the frame; their popout, opened by a key, still hangs there.
             Bar {
                 visible: Theme.hasBar(scope.modelData)
-                width: Style.barSize
-                height: win.height
+                x: Style.edge === "right" ? win.width - Style.barSize : 0
+                y: Style.edge === "bottom" ? win.height - Style.barSize : 0
+                width: Style.vertical ? Style.barSize : win.width
+                height: Style.vertical ? win.height : Style.barSize
             }
 
             Drawer {
@@ -425,36 +413,49 @@ Variants {
             }
 
             // Level with the bar item it belongs to, kept inside the frame;
-            // within a radius of the top or bottom it sits in that corner
-            // instead, flaring into the frame there. Placed by the content's
-            // final height, not the animated one, so position and size move
-            // together instead of y chasing a target.
+            // within a radius of either end of the edge it sits in that
+            // corner instead, flaring into the frame there. Placed by the
+            // content's final length, not the animated one, so position and
+            // size move together instead of the position chasing a target.
             Drawer {
                 id: popout
 
                 property real centre: 0
-                readonly property real first: win.inner.y
-                readonly property real last: win.inner.y + win.inner.height - popoutPanel.implicitHeight
-                readonly property real wanted: popout.centre - popoutPanel.implicitHeight / 2
+                // Along the bar: from the start of the inner area to where the
+                // popout's far end would meet its end.
+                readonly property real length: Style.vertical ? popoutPanel.implicitHeight : popoutPanel.implicitWidth
+                readonly property real first: Style.vertical ? win.inner.y : win.inner.x
+                readonly property real last: first + (Style.vertical ? win.inner.height : win.inner.width) - popout.length
+                readonly property real wanted: popout.centre - popout.length / 2
+                property real along: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
-                edge: "left"
+                edge: Style.edge
                 flushStart: popout.wanted < popout.first + Style.rounding.large
                 flushEnd: !popout.flushStart && popout.wanted > popout.last - Style.rounding.large
                 open: win.popoutOpen
                 contentWidth: popoutPanel.implicitWidth
                 contentHeight: popoutPanel.implicitHeight
 
-                anchors.left: parent.left
-                anchors.leftMargin: Style.inset("left", scope.modelData)
-                y: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
+                // Against the bar's side of the inner area; the drawer grows
+                // away from it, so the far sides move as it opens.
+                x: Style.vertical ? (Style.edge === "left" ? win.inner.x : win.inner.x + win.inner.width - popout.width) : popout.along
+                y: Style.vertical ? popout.along : (Style.edge === "top" ? win.inner.y : win.inner.y + win.inner.height - popout.height)
 
-                Behavior on y {
+                Behavior on along {
                     enabled: popout.visible
 
                     Anim {}
                 }
 
                 Behavior on contentHeight {
+                    enabled: Style.vertical
+
+                    Anim {}
+                }
+
+                Behavior on contentWidth {
+                    enabled: !Style.vertical
+
                     Anim {}
                 }
 
@@ -517,12 +518,6 @@ Variants {
                     anchors.fill: parent
                     shown: win.launcherOpen
                 }
-            }
-
-            DisplaysModal {
-                id: displaysModal
-
-                win: win
             }
         }
     }
