@@ -1,8 +1,8 @@
 // The Settings app: a window of its own, floated and centred by Hyprland's
 // rule on its class and title (config's 50-rules.lua), so the title must stay
-// exactly `Settings`. A sidebar of the pages in Pages.qml, a search field
-// that narrows it, and the current page beside it. Only the current page is
-// instantiated: switching pages replaces it.
+// exactly `Settings`. A sidebar of the pages in Pages.qml by group, a search
+// field that narrows it, and the current page beside it. Only the current
+// page is instantiated: switching pages replaces it.
 //
 // Ui.settings owns whether it is open and Ui.settingsPage which page; closing
 // the window by any route ends in Ui.closeSettings().
@@ -91,22 +91,52 @@ FloatingWindow {
                         }
                     }
 
-                    ListView {
+                    Flickable {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        model: root.shown
-                        spacing: Style.spacing.small / 2
+                        contentHeight: sidebar.implicitHeight
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
 
-                        delegate: ListItem {
-                            required property var modelData
+                        ColumnLayout {
+                            id: sidebar
 
-                            width: ListView.view.width
-                            icon: modelData.icon
-                            title: modelData.title
-                            active: modelData.id === root.current.id
-                            onClicked: Ui.settingsPage = modelData.id
+                            width: parent.width
+                            spacing: Style.spacing.small / 2
+
+                            Repeater {
+                                model: Pages.groups
+
+                                ColumnLayout {
+                                    id: group
+
+                                    required property string modelData
+
+                                    readonly property var pages: root.shown.filter(page => page.group === group.modelData)
+
+                                    Layout.fillWidth: true
+                                    visible: group.pages.length > 0
+                                    spacing: Style.spacing.small / 2
+
+                                    SectionHeader {
+                                        text: group.modelData
+                                    }
+
+                                    Repeater {
+                                        model: group.pages
+
+                                        ListItem {
+                                            required property var modelData
+
+                                            Layout.fillWidth: true
+                                            icon: modelData.icon
+                                            title: modelData.title
+                                            active: modelData.id === root.current.id
+                                            onClicked: Ui.settingsPage = modelData.id
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

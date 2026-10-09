@@ -13,6 +13,7 @@ SettingsPage {
     id: root
 
     title: "Appearance"
+    tabs: [["presets", "Presets"], ["colours", "Colours"], ["wallpaper", "Wallpaper"], ["shape", "Fonts & shape"]]
 
     // The applied state, not the previewed one: what the controls show must
     // not move while a slider is dragged.
@@ -108,370 +109,394 @@ SettingsPage {
         color: Theme.c.error
     }
 
-    SectionHeader {
-        text: "Presets"
-
-        Chip {
-            glyph: Icons.save
-            text: "Save current look as…"
-            selected: root.saving
-            onClicked: root.saving = !root.saving
-        }
-    }
-
-    NamePrompt {
+    ColumnLayout {
         Layout.fillWidth: true
-        Layout.leftMargin: Style.padding.normal
-        visible: root.saving
-        verb: "Save"
-        placeholder: "preset name"
-        replaces: true
-        taken: root.own.map(p => p.preset)
-        onSubmitted: name => {
-            Appearance.savePreset(name);
-            root.saving = false;
-        }
-        onCancelled: root.saving = false
-    }
+        visible: root.tab === "presets"
+        spacing: Style.spacing.normal
 
-    Cards {
-        id: shippedGrid
-
-        Repeater {
-            model: root.shipped
-
-            PresetCard {
-                required property var modelData
-
-                Layout.preferredWidth: shippedGrid.tile
-                preset: modelData
-                active: root.now?.preset === modelData.preset
-                onClicked: Appearance.usePreset(modelData.preset)
-            }
-        }
-    }
-
-    Sub {
-        visible: root.own.length > 0
-        text: "Yours"
-    }
-
-    Cards {
-        id: ownGrid
-
-        visible: root.own.length > 0
-
-        Repeater {
-            model: root.own
-
-            PresetCard {
-                required property var modelData
-
-                Layout.preferredWidth: ownGrid.tile
-                preset: modelData
-                active: root.now?.preset === modelData.preset
-                removable: true
-                onClicked: Appearance.usePreset(modelData.preset)
-                onRemoved: Appearance.removePreset(modelData.preset)
-            }
-        }
-    }
-
-    Repeater {
-        model: Appearance.broken
-
-        ListItem {
-            required property var modelData
-
-            Layout.fillWidth: true
-            icon: Icons.warning
-            title: modelData.preset ?? "Unreadable preset"
-            subtitle: modelData.error
-
-            IconButton {
-                visible: modelData.preset !== undefined && !modelData.shipped
-                icon: Icons.forget
-                onClicked: Appearance.removePreset(modelData.preset)
-            }
-        }
-    }
-
-    SectionHeader {
-        text: "Colours"
-    }
-
-    ListItem {
-        Layout.fillWidth: true
-        icon: Icons.wallpaper
-        title: "Match wallpaper"
-        subtitle: root.matching ? "Colours follow the wallpaper; a scheme sets the terminal's only" : "Colours come from the scheme"
-        onClicked: Appearance.set("match_wallpaper", !root.matching)
-
-        Switch {
-            checked: root.matching
-            onToggled: on => Appearance.set("match_wallpaper", on)
-        }
-    }
-
-    Repeater {
-        model: [["Dark", "dark"], ["Light", "light"]]
-
-        ColumnLayout {
-            id: group
-
-            required property var modelData
-
-            readonly property var schemes: Appearance.schemes.filter(s => s.variant === group.modelData[1])
-
-            Layout.fillWidth: true
-            visible: group.schemes.length > 0
-            spacing: Style.spacing.small
-
-            Sub {
-                text: group.modelData[0]
-            }
-
-            Repeater {
-                model: group.schemes
-
-                SchemeRow {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    scheme: modelData
-                    active: root.now?.scheme === modelData.scheme
-                }
-            }
-        }
-    }
-
-    SectionHeader {
-        text: "Wallpaper"
-
-        Chip {
-            visible: root.wallpaper?.override ?? false
-            glyph: Icons.undo
-            text: "The preset's own"
-            onClicked: Appearance.usePreset(root.now.preset)
-        }
-    }
-
-    Choice {
-        icon: Icons.display
-        title: "Screens"
-        key: "wallpaper_mode"
-        value: root.mode
-        options: [["Same", "duplicate"], ["One each", "split"], ["Across", "stretch"]]
-    }
-
-    ListItem {
-        Layout.fillWidth: true
-        visible: root.split && root.monitors.length > 1
-        icon: Icons.display
-        title: "Set wallpaper on"
-
-        Repeater {
-            model: root.monitors
+        SectionHeader {
+            text: "Presets"
 
             Chip {
-                required property string modelData
+                glyph: Icons.save
+                text: "Save current look as…"
+                selected: root.saving
+                onClicked: root.saving = !root.saving
+            }
+        }
 
-                text: modelData
-                selected: modelData === root.screen
-                onClicked: root.target = modelData
+        NamePrompt {
+            Layout.fillWidth: true
+            Layout.leftMargin: Style.padding.normal
+            visible: root.saving
+            verb: "Save"
+            placeholder: "preset name"
+            replaces: true
+            taken: root.own.map(p => p.preset)
+            onSubmitted: name => {
+                Appearance.savePreset(name);
+                root.saving = false;
+            }
+            onCancelled: root.saving = false
+        }
+
+        Cards {
+            id: shippedGrid
+
+            Repeater {
+                model: root.shipped
+
+                PresetCard {
+                    required property var modelData
+
+                    Layout.preferredWidth: shippedGrid.tile
+                    preset: modelData
+                    active: root.now?.preset === modelData.preset
+                    onClicked: Appearance.usePreset(modelData.preset)
+                }
+            }
+        }
+
+        Sub {
+            visible: root.own.length > 0
+            text: "Yours"
+        }
+
+        Cards {
+            id: ownGrid
+
+            visible: root.own.length > 0
+
+            Repeater {
+                model: root.own
+
+                PresetCard {
+                    required property var modelData
+
+                    Layout.preferredWidth: ownGrid.tile
+                    preset: modelData
+                    active: root.now?.preset === modelData.preset
+                    removable: true
+                    onClicked: Appearance.usePreset(modelData.preset)
+                    onRemoved: Appearance.removePreset(modelData.preset)
+                }
+            }
+        }
+
+        Repeater {
+            model: Appearance.broken
+
+            ListItem {
+                required property var modelData
+
+                Layout.fillWidth: true
+                icon: Icons.warning
+                title: modelData.preset ?? "Unreadable preset"
+                subtitle: modelData.error
+
+                IconButton {
+                    visible: modelData.preset !== undefined && !modelData.shipped
+                    icon: Icons.forget
+                    onClicked: Appearance.removePreset(modelData.preset)
+                }
             }
         }
     }
 
-    Choice {
-        visible: root.stretch
-        icon: Icons.fit
-        title: "Stretch fit"
-        key: "stretch.fit"
-        value: root.stretchOf("stretch.fit", "cover")
-        options: [["Cover", "cover"], ["Contain", "contain"]]
-    }
-
-    Choice {
-        visible: root.stretch
-        icon: Icons.fit
-        title: "Stretch anchor"
-        key: "stretch.anchor"
-        value: root.stretchOf("stretch.anchor", "center")
-        options: [["Top", "top"], ["Centre", "center"], ["Bottom", "bottom"]]
-    }
-
-    ListItem {
+    ColumnLayout {
         Layout.fillWidth: true
-        visible: root.stretch
-        icon: Icons.fit
-        title: "Stretch by panel size"
-        subtitle: "Measure monitors in millimetres, not pixels"
-        onClicked: Appearance.set("stretch.physical", !root.stretchOf("stretch.physical", false))
+        visible: root.tab === "colours"
+        spacing: Style.spacing.normal
 
-        Switch {
-            checked: root.stretchOf("stretch.physical", false)
-            onToggled: on => Appearance.set("stretch.physical", on)
+        SectionHeader {
+            text: "Colours"
         }
-    }
 
-    TweakSlider {
-        Layout.fillWidth: true
-        visible: root.stretch
-        icon: Icons.fit
-        title: "Stretch bezel"
-        key: "stretch.bezel"
-        applied: root.stretchOf("stretch.bezel", 0)
-        to: 60
-        step: 5
-        suffix: root.stretchOf("stretch.physical", false) ? " mm" : " px"
-    }
+        ListItem {
+            Layout.fillWidth: true
+            icon: Icons.wallpaper
+            title: "Match wallpaper"
+            subtitle: root.matching ? "Colours follow the wallpaper; a scheme sets the terminal's only" : "Colours come from the scheme"
+            onClicked: Appearance.set("match_wallpaper", !root.matching)
 
-    Cards {
-        id: wallpapers
+            Switch {
+                checked: root.matching
+                onToggled: on => Appearance.set("match_wallpaper", on)
+            }
+        }
 
         Repeater {
-            model: Appearance.ranked
+            model: [["Dark", "dark"], ["Light", "light"]]
 
-            Rectangle {
-                id: tile
+            ColumnLayout {
+                id: group
 
                 required property var modelData
 
-                readonly property bool current: root.showing(tile.modelData)
+                readonly property var schemes: Appearance.schemes.filter(s => s.variant === group.modelData[1])
 
-                Layout.preferredWidth: wallpapers.tile
-                Layout.preferredHeight: wallpapers.tile * 9 / 16
-                radius: Style.rounding.normal
-                color: Theme.layer(1)
-                border.width: tile.current ? 2 : Theme.border
-                border.color: tile.current ? Theme.c.primary : Theme.c.border
+                Layout.fillWidth: true
+                visible: group.schemes.length > 0
+                spacing: Style.spacing.small
 
-                ClippingRectangle {
-                    anchors.fill: parent
-                    anchors.margins: tile.border.width
-                    radius: Style.rounding.small
-                    color: "transparent"
+                Sub {
+                    text: group.modelData[0]
+                }
 
-                    Image {
-                        anchors.fill: parent
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        source: "file://" + (tile.modelData.thumb || tile.modelData.path)
-                        sourceSize.width: wallpapers.tile
+                Repeater {
+                    model: group.schemes
+
+                    SchemeRow {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        scheme: modelData
+                        active: root.now?.scheme === modelData.scheme
                     }
-                }
-
-                StateLayer {
-                    id: pick
-
-                    onClicked: Appearance.setWallpaper(tile.modelData.path, root.split ? root.screen : "")
-                }
-
-                Tooltip {
-                    text: tile.modelData.id
-                    visible: pick.containsMouse
                 }
             }
         }
     }
 
-    StyledText {
-        Layout.leftMargin: Style.padding.normal
-        visible: Appearance.ready && Appearance.wallpapers.length === 0
-        text: "No wallpaper installed"
-        color: Theme.c.on_surface_dim
-    }
-
-    SectionHeader {
-        text: "Fonts"
-    }
-
-    FontPicker {
+    ColumnLayout {
         Layout.fillWidth: true
-        icon: Icons.palette
-        title: "Interface font"
-        key: "fonts.ui"
-        current: root.applied("fonts.ui", "")
+        visible: root.tab === "wallpaper"
+        spacing: Style.spacing.normal
+
+        SectionHeader {
+            text: "Wallpaper"
+
+            Chip {
+                visible: root.wallpaper?.override ?? false
+                glyph: Icons.undo
+                text: "The preset's own"
+                onClicked: Appearance.usePreset(root.now.preset)
+            }
+        }
+
+        Choice {
+            icon: Icons.display
+            title: "Screens"
+            key: "wallpaper_mode"
+            value: root.mode
+            options: [["Same", "duplicate"], ["One each", "split"], ["Across", "stretch"]]
+        }
+
+        ListItem {
+            Layout.fillWidth: true
+            visible: root.split && root.monitors.length > 1
+            icon: Icons.display
+            title: "Set wallpaper on"
+
+            Repeater {
+                model: root.monitors
+
+                Chip {
+                    required property string modelData
+
+                    text: modelData
+                    selected: modelData === root.screen
+                    onClicked: root.target = modelData
+                }
+            }
+        }
+
+        Choice {
+            visible: root.stretch
+            icon: Icons.fit
+            title: "Stretch fit"
+            key: "stretch.fit"
+            value: root.stretchOf("stretch.fit", "cover")
+            options: [["Cover", "cover"], ["Contain", "contain"]]
+        }
+
+        Choice {
+            visible: root.stretch
+            icon: Icons.fit
+            title: "Stretch anchor"
+            key: "stretch.anchor"
+            value: root.stretchOf("stretch.anchor", "center")
+            options: [["Top", "top"], ["Centre", "center"], ["Bottom", "bottom"]]
+        }
+
+        ListItem {
+            Layout.fillWidth: true
+            visible: root.stretch
+            icon: Icons.fit
+            title: "Stretch by panel size"
+            subtitle: "Measure monitors in millimetres, not pixels"
+            onClicked: Appearance.set("stretch.physical", !root.stretchOf("stretch.physical", false))
+
+            Switch {
+                checked: root.stretchOf("stretch.physical", false)
+                onToggled: on => Appearance.set("stretch.physical", on)
+            }
+        }
+
+        TweakSlider {
+            Layout.fillWidth: true
+            visible: root.stretch
+            icon: Icons.fit
+            title: "Stretch bezel"
+            key: "stretch.bezel"
+            applied: root.stretchOf("stretch.bezel", 0)
+            to: 60
+            step: 5
+            suffix: root.stretchOf("stretch.physical", false) ? " mm" : " px"
+        }
+
+        Cards {
+            id: wallpapers
+
+            Repeater {
+                model: Appearance.ranked
+
+                Rectangle {
+                    id: tile
+
+                    required property var modelData
+
+                    readonly property bool current: root.showing(tile.modelData)
+
+                    Layout.preferredWidth: wallpapers.tile
+                    Layout.preferredHeight: wallpapers.tile * 9 / 16
+                    radius: Style.rounding.normal
+                    color: Theme.layer(1)
+                    border.width: tile.current ? 2 : Theme.border
+                    border.color: tile.current ? Theme.c.primary : Theme.c.border
+
+                    ClippingRectangle {
+                        anchors.fill: parent
+                        anchors.margins: tile.border.width
+                        radius: Style.rounding.small
+                        color: "transparent"
+
+                        Image {
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            source: "file://" + (tile.modelData.thumb || tile.modelData.path)
+                            sourceSize.width: wallpapers.tile
+                        }
+                    }
+
+                    StateLayer {
+                        id: pick
+
+                        onClicked: Appearance.setWallpaper(tile.modelData.path, root.split ? root.screen : "")
+                    }
+
+                    Tooltip {
+                        text: tile.modelData.id
+                        visible: pick.containsMouse
+                    }
+                }
+            }
+        }
+
+        StyledText {
+            Layout.leftMargin: Style.padding.normal
+            visible: Appearance.ready && Appearance.wallpapers.length === 0
+            text: "No wallpaper installed"
+            color: Theme.c.on_surface_dim
+        }
     }
 
-    FontPicker {
+    ColumnLayout {
         Layout.fillWidth: true
-        icon: Icons.keyboard
-        title: "Monospace font"
-        key: "fonts.mono"
-        current: root.applied("fonts.mono", "")
-    }
+        visible: root.tab === "shape"
+        spacing: Style.spacing.normal
 
-    TweakSlider {
-        Layout.fillWidth: true
-        icon: Icons.zoomIn
-        title: "Font size"
-        key: "fonts.size"
-        path: key
-        applied: root.applied(path, 12)
-        from: 9
-        to: 18
-    }
+        SectionHeader {
+            text: "Fonts"
+        }
 
-    SectionHeader {
-        text: "Shape"
-    }
+        FontPicker {
+            Layout.fillWidth: true
+            icon: Icons.palette
+            title: "Interface font"
+            key: "fonts.ui"
+            current: root.applied("fonts.ui", "")
+        }
 
-    TweakSlider {
-        Layout.fillWidth: true
-        icon: Icons.region
-        title: "Corner radius"
-        key: "shape.radius"
-        path: key
-        applied: root.applied(path, 0)
-        to: 32
-        step: 2
-    }
+        FontPicker {
+            Layout.fillWidth: true
+            icon: Icons.keyboard
+            title: "Monospace font"
+            key: "fonts.mono"
+            current: root.applied("fonts.mono", "")
+        }
 
-    TweakSlider {
-        Layout.fillWidth: true
-        icon: Icons.region
-        title: "Gap"
-        key: "shape.gap"
-        path: key
-        applied: root.applied(path, 6)
-        to: 24
-        step: 2
-    }
+        TweakSlider {
+            Layout.fillWidth: true
+            icon: Icons.zoomIn
+            title: "Font size"
+            key: "fonts.size"
+            path: key
+            applied: root.applied(path, 12)
+            from: 9
+            to: 18
+        }
 
-    TweakSlider {
-        Layout.fillWidth: true
-        icon: Icons.region
-        title: "Border"
-        key: "shape.border"
-        path: key
-        applied: root.applied(path, 1)
-        to: 4
-    }
+        SectionHeader {
+            text: "Shape"
+        }
 
-    TweakSlider {
-        Layout.fillWidth: true
-        icon: Icons.region
-        title: "Opacity"
-        key: "shape.opacity"
-        path: key
-        applied: root.applied(path, 1)
-        from: 0.6
-        to: 1
-        step: 0.05
-    }
+        TweakSlider {
+            Layout.fillWidth: true
+            icon: Icons.region
+            title: "Corner radius"
+            key: "shape.radius"
+            path: key
+            applied: root.applied(path, 0)
+            to: 32
+            step: 2
+        }
 
-    ListItem {
-        Layout.fillWidth: true
-        icon: Icons.region
-        title: "Blur"
-        subtitle: "Blur what is behind translucent surfaces"
-        onClicked: Appearance.set("shape.blur", !root.applied("shape.blur", false))
+        TweakSlider {
+            Layout.fillWidth: true
+            icon: Icons.region
+            title: "Gap"
+            key: "shape.gap"
+            path: key
+            applied: root.applied(path, 6)
+            to: 24
+            step: 2
+        }
 
-        Switch {
-            checked: root.applied("shape.blur", false)
-            onToggled: on => Appearance.set("shape.blur", on)
+        TweakSlider {
+            Layout.fillWidth: true
+            icon: Icons.region
+            title: "Border"
+            key: "shape.border"
+            path: key
+            applied: root.applied(path, 1)
+            to: 4
+        }
+
+        TweakSlider {
+            Layout.fillWidth: true
+            icon: Icons.region
+            title: "Opacity"
+            key: "shape.opacity"
+            path: key
+            applied: root.applied(path, 1)
+            from: 0.6
+            to: 1
+            step: 0.05
+        }
+
+        ListItem {
+            Layout.fillWidth: true
+            icon: Icons.region
+            title: "Blur"
+            subtitle: "Blur what is behind translucent surfaces"
+            onClicked: Appearance.set("shape.blur", !root.applied("shape.blur", false))
+
+            Switch {
+                checked: root.applied("shape.blur", false)
+                onToggled: on => Appearance.set("shape.blur", on)
+            }
         }
     }
 }

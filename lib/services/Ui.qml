@@ -44,8 +44,8 @@ Singleton {
     // one click outside or Escape dismisses, and opening a drawer or the
     // launcher must not close the window behind it.
     property bool settings: false
-    // Id of the page shown (Pages.qml); empty until one is asked for, and the
-    // window then shows the first.
+    // Id of the page shown (Pages.qml), "<page>/<tab>" for one of its tabs;
+    // empty until one is asked for, and the window then shows the first.
     property string settingsPage: ""
 
     // Opens the window, on `page` unless that is empty.
