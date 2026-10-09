@@ -1,5 +1,4 @@
-// The displays settings, a modal centred on the focused monitor
-// (modules/drawers/Drawers.qml).
+// The displays page's arrangement and per-output controls.
 //
 // Edits collect in `pending`, one config per output in the shape
 // Monitors.applyAll takes, and reach Hyprland on Apply, which puts the old
@@ -17,10 +16,6 @@ import qs.lib.components
 FocusScope {
     id: root
 
-    property bool shown: false
-    // Set by the host: the panel scrolls its right column to fit.
-    property real maxHeight: 0
-
     // Output name -> config, starting as what runs.
     property var pending: ({})
     property bool dirty: false
@@ -34,23 +29,12 @@ FocusScope {
     readonly property var selInfo: Monitors.list.find(m => m.name === root.selected) ?? null
     readonly property string host: Hypr.focusedMonitor?.name ?? ""
 
-    implicitWidth: Math.round(Theme.fontSize * 66)
-    implicitHeight: column.implicitHeight + 2 * Style.padding.large
+    Layout.fillWidth: true
+    implicitHeight: column.implicitHeight
 
-    Keys.onEscapePressed: Ui.closeAll()
-
-    onShownChanged: {
-        Monitors.selected = root.shown ? root.selected : "";
-        if (!root.shown)
-            return;
-        root.advanced = false;
+    Component.onCompleted: {
         Monitors.refresh();
         root.reset();
-    }
-
-    onSelectedChanged: {
-        if (root.shown)
-            Monitors.selected = root.selected;
     }
 
     Connections {
@@ -159,32 +143,8 @@ FocusScope {
     ColumnLayout {
         id: column
 
-        anchors.fill: parent
-        anchors.margins: Style.padding.large
+        width: parent.width
         spacing: Style.spacing.normal
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Style.spacing.small
-
-            StyledText {
-                Layout.fillWidth: true
-                text: "Displays"
-                font.pixelSize: Style.fontSizes.large
-                font.bold: true
-            }
-
-            Chip {
-                glyph: Icons.display
-                text: "Identify"
-                onClicked: Monitors.showIdentify()
-            }
-
-            IconButton {
-                icon: Icons.close
-                onClicked: Ui.closeAll()
-            }
-        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -209,91 +169,89 @@ FocusScope {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Style.spacing.large
+        SectionHeader {
+            text: "Arrangement"
 
-            // The arrangement, then the workspaces.
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 3
-                Layout.alignment: Qt.AlignTop
-                spacing: Style.spacing.normal
-
-                DisplayCanvas {
-                    id: canvas
-
-                    panel: root
-                }
-
-                // Outputs off or mirroring have no place on the canvas.
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: Style.spacing.small
-                    visible: children.length > 1
-
-                    Repeater {
-                        model: Object.values(root.pending).filter(c => c.disabled || c.mirror !== "")
-
-                        Chip {
-                            required property var modelData
-
-                            text: modelData.name + (modelData.disabled ? " (off)" : " (mirrors " + modelData.mirror + ")")
-                            selected: modelData.name === root.selected
-                            onClicked: root.selected = modelData.name
-                        }
-                    }
-                }
-
-                SectionHeader {
-                    text: "Workspaces"
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    columnSpacing: Style.spacing.large
-                    rowSpacing: 0
-
-                    Repeater {
-                        model: 10
-
-                        Stepper {
-                            required property int index
-                            readonly property string ws: String(index + 1)
-                            readonly property string bound: Monitors.rules.find(r => r.workspaceString === ws && (r.monitor ?? "") !== "")?.monitor ?? ""
-                            readonly property var choices: [""].concat(Monitors.list.filter(m => !m.disabled).map(m => m.name))
-
-                            label: ws
-                            value: bound === "" ? "any" : bound
-                            onStep: delta => {
-                                const to = root.stepIn(choices, bound, delta);
-                                if (to === bound)
-                                    return;
-                                if (to === "")
-                                    Monitors.unbindWorkspace(ws);
-                                else
-                                    Monitors.bindWorkspace(ws, to);
-                            }
-                        }
-                    }
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: "Back to \"any\" saves the layout and reloads Hyprland: a binding cannot be dropped live."
-                    font.pixelSize: Style.fontSizes.small
-                    color: Theme.c.on_surface_dim
-                    wrapMode: Text.Wrap
-                }
-            }
-
-            // The selected output.
-            OutputControls {
-                panel: root
-                arrangement: canvas
+            Chip {
+                glyph: Icons.display
+                text: "Identify"
+                onClicked: Monitors.showIdentify()
             }
         }
+
+        DisplayCanvas {
+            id: canvas
+
+            panel: root
+        }
+
+        // Outputs off or mirroring have no place on the canvas.
+        Flow {
+            Layout.fillWidth: true
+            spacing: Style.spacing.small
+            visible: children.length > 1
+
+            Repeater {
+                model: Object.values(root.pending).filter(c => c.disabled || c.mirror !== "")
+
+                Chip {
+                    required property var modelData
+
+                    text: modelData.name + (modelData.disabled ? " (off)" : " (mirrors " + modelData.mirror + ")")
+                    selected: modelData.name === root.selected
+                    onClicked: root.selected = modelData.name
+                }
+            }
+        }
+
+        // The selected output.
+        OutputControls {
+            panel: root
+            arrangement: canvas
+        }
+
+        SectionHeader {
+            text: "Workspaces"
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: Style.spacing.large
+            rowSpacing: 0
+
+            Repeater {
+                model: 10
+
+                Stepper {
+                    required property int index
+                    readonly property string ws: String(index + 1)
+                    readonly property string bound: Monitors.rules.find(r => r.workspaceString === ws && (r.monitor ?? "") !== "")?.monitor ?? ""
+                    readonly property var choices: [""].concat(Monitors.list.filter(m => !m.disabled).map(m => m.name))
+
+                    label: ws
+                    value: bound === "" ? "any" : bound
+                    onStep: delta => {
+                        const to = root.stepIn(choices, bound, delta);
+                        if (to === bound)
+                            return;
+                        if (to === "")
+                            Monitors.unbindWorkspace(ws);
+                        else
+                            Monitors.bindWorkspace(ws, to);
+                    }
+                }
+            }
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: "Back to \"any\" saves the layout and reloads Hyprland: a binding cannot be dropped live."
+            font.pixelSize: Style.fontSizes.small
+            color: Theme.c.on_surface_dim
+            wrapMode: Text.Wrap
+        }
+    }
 
         StyledText {
             Layout.fillWidth: true
@@ -310,10 +268,7 @@ FocusScope {
             Chip {
                 glyph: Icons.external
                 text: "nwg-displays"
-                onClicked: {
-                    Ui.closeAll();
-                    Monitors.advanced();
-                }
+                onClicked: Monitors.advanced()
             }
 
             StyledText {

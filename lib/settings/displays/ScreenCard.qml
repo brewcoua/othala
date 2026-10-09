@@ -1,7 +1,6 @@
 // One monitor's name, large, in its middle, while Identify lasts, and with
 // Keep and Revert while an apply waits to be kept, so a screen gone black
-// does not leave the choice out of reach. Never on the monitor showing the
-// displays settings, which say all of this themselves.
+// does not leave the choice out of reach.
 
 import QtQuick
 import QtQuick.Layouts
@@ -13,17 +12,14 @@ Rectangle {
     id: root
 
     required property string output
-    property bool hostsSettings: false
 
     readonly property var info: Monitors.list.find(m => m.name === root.output) ?? null
-    readonly property bool wanted: (Monitors.identify || Monitors.confirming) && !root.hostsSettings
+    readonly property bool wanted: Monitors.identify || Monitors.confirming
 
     implicitWidth: Math.max(layout.implicitWidth, Theme.fontSize * 18) + 2 * Style.padding.large * 2
     implicitHeight: layout.implicitHeight + 2 * Style.padding.large * 2
     radius: Style.rounding.large
     color: Theme.c.surface
-    border.width: Monitors.selected === root.output ? 3 : 0
-    border.color: Theme.c.primary
     opacity: root.wanted ? 1 : 0
     visible: root.opacity > 0
 

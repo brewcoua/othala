@@ -1,7 +1,7 @@
 pragma Singleton
 
 // Pure helpers over Hyprland's mode strings ("1920x1080@60.00"), which the
-// displays panel and its output controls pick resolutions, rates and scales
+// displays page and its output controls pick resolutions, rates and scales
 // from.
 
 import QtQuick

@@ -16,17 +16,14 @@ Singleton {
     property bool launcher: false
     property bool centre: false
     property bool dashboard: false
-    // The displays settings, centred on the focused monitor.
-    property bool displays: false
 
-    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.displays || root.clipboard || root.capture || root.popout !== ""
+    readonly property bool anyOpen: root.launcher || root.centre || root.dashboard || root.clipboard || root.capture || root.popout !== ""
 
     function closeAll(): void {
         root.closePopout();
         root.launcher = false;
         root.centre = false;
         root.dashboard = false;
-        root.displays = false;
         root.clipboard = false;
         root.capture = false;
     }

@@ -25,10 +25,6 @@ Singleton {
     property var rules: []
     property string error: ""
 
-    // The output the displays settings have selected, whose frame they
-    // light up; "" while they are shut.
-    property string selected: ""
-
     readonly property string primary: {
         try {
             return JSON.parse(display.text()).primary ?? "";

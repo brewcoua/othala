@@ -16,8 +16,9 @@ pragma Singleton
 //   VCP 10 C 50 100
 //
 // ddcutil takes a good fraction of a second per monitor, so a slider drag
-// sets the value at once and sends only where it settles; every monitor
-// gets the same value, and the first one's is the one read back.
+// sets the value at once and sends only where it settles. `set` gives every
+// DDC monitor the same value and reads back the first one's; the displays
+// page lists them in `ddc` (after `scan()`) and sets each with `setDisplay`.
 
 import QtQuick
 import Quickshell
@@ -28,15 +29,24 @@ Singleton {
 
     property bool available: false
     property int percent: 0
-    // ddcutil display numbers; empty while the backlight is used.
-    property var displays: []
+    property bool backlight: false
+    // { num, name, percent } per monitor ddcutil answers for, once scanned.
+    // Used by `set` only when there is no backlight.
+    property var ddc: []
+    // Display numbers with a value waiting to be sent.
+    property var unsent: []
+    property int readAt: 0
 
     signal changed
 
     function set(value: int): void {
         const clamped = Math.max(1, Math.min(100, Math.round(value)));
-        if (root.displays.length > 0) {
+        if (!root.backlight && root.ddc.length > 0) {
             root.percent = clamped;
+            root.ddc = root.ddc.map(d => Object.assign({}, d, {
+                "percent": clamped
+            }));
+            root.unsent = root.ddc.map(d => d.num);
             root.changed();
             settle.restart();
         } else {
@@ -49,8 +59,30 @@ Singleton {
         root.set(root.percent + delta);
     }
 
+    // One monitor of `ddc`, by its display number.
+    function setDisplay(num: string, value: int): void {
+        const clamped = Math.max(1, Math.min(100, Math.round(value)));
+        root.ddc = root.ddc.map(d => d.num === num ? Object.assign({}, d, {
+                "percent": clamped
+            }) : d);
+        if (!root.backlight && num === root.ddc[0]?.num) {
+            root.percent = clamped;
+            root.changed();
+        }
+        if (!root.unsent.includes(num))
+            root.unsent = root.unsent.concat([num]);
+        settle.restart();
+    }
+
     function refresh(): void {
         query.running = true;
+    }
+
+    // Looks for DDC monitors even where there is a backlight.
+    function scan(): void {
+        root.refresh();
+        if (!detect.running)
+            detect.running = true;
     }
 
     Process {
@@ -65,13 +97,17 @@ Singleton {
                 if (fields.length < 4)
                     return;
                 root.available = true;
+                root.backlight = true;
                 root.percent = parseInt(fields[3].replace("%", ""), 10) || 0;
             }
         }
 
         onExited: (code, status) => {
-            if (code !== 0)
-                detect.running = true;
+            if (code !== 0) {
+                root.backlight = false;
+                if (!detect.running)
+                    detect.running = true;
+            }
         }
     }
 
@@ -91,8 +127,15 @@ Singleton {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                root.displays = (this.text.match(/^Display \d+/gm) ?? []).map(m => m.split(" ")[1]);
-                if (root.displays.length > 0)
+                // "Display 1", then indented lines, among them
+                // "   Monitor:   DEL:DELL U2720Q:ABC123".
+                root.ddc = this.text.split(/^(?=Display \d+)/m).filter(b => /^Display \d+/.test(b)).map(b => ({
+                            "num": b.match(/^Display (\d+)/)[1],
+                            "name": b.match(/^\s*Monitor:\s*[^:\n]*:([^:\n]*)/m)?.[1].trim() || "Display " + b.match(/^Display (\d+)/)[1],
+                            "percent": 0
+                        }));
+                root.readAt = 0;
+                if (root.ddc.length > 0)
                     read.running = true;
             }
         }
@@ -101,15 +144,29 @@ Singleton {
     Process {
         id: read
 
-        command: ["ddcutil", "-d", root.displays[0] ?? "1", "getvcp", "10", "--brief"]
+        command: ["ddcutil", "-d", root.ddc[root.readAt]?.num ?? "1", "getvcp", "10", "--brief"]
 
         stdout: StdioCollector {
             onStreamFinished: {
                 const m = this.text.match(/VCP 10 C (\d+) (\d+)/);
                 if (m === null)
                     return;
-                root.percent = Math.round(100 * Number(m[1]) / Math.max(1, Number(m[2])));
-                root.available = true;
+                const percent = Math.round(100 * Number(m[1]) / Math.max(1, Number(m[2])));
+                root.ddc = root.ddc.map((d, i) => i === root.readAt ? Object.assign({}, d, {
+                        "percent": percent
+                    }) : d);
+                if (!root.backlight && root.readAt === 0) {
+                    root.percent = percent;
+                    root.available = true;
+                }
+            }
+        }
+
+        onExited: {
+            // Next monitor; the bus takes one request at a time anyway.
+            if (root.readAt + 1 < root.ddc.length) {
+                root.readAt += 1;
+                read.running = true;
             }
         }
     }
@@ -119,18 +176,9 @@ Singleton {
 
         interval: 200
         onTriggered: {
-            if (send.running) {
-                settle.restart();
-                return;
-            }
-            // Display numbers are digits and the value an int, so the
-            // script is safe to build by hand.
-            send.command = ["sh", "-c", root.displays.map(d => "ddcutil -d " + d + " setvcp 10 " + root.percent + " --noverify &").join(" ") + " wait"];
-            send.running = true;
+            for (const num of root.unsent)
+                Quickshell.execDetached(["ddcutil", "-d", num, "setvcp", "10", String(root.ddc.find(d => d.num === num)?.percent ?? 0), "--noverify"]);
+            root.unsent = [];
         }
-    }
-
-    Process {
-        id: send
     }
 }

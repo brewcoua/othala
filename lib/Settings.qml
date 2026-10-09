@@ -1,8 +1,9 @@
 pragma Singleton
 
 // The shell's own settings, <Othala.configDir>/<shell>.json: where the bar
-// sits, what it shows, density, the clock and notification limits. The CLI
-// neither reads nor writes it; a preset does not carry any of it.
+// sits, what it shows, density, the clock, notification limits and night
+// light. The CLI neither reads nor writes it; a preset does not carry any of
+// it.
 //
 // <shell> is the name of the config directory this shell runs from (`qs -c
 // astral` runs ~/.config/quickshell/astral), so two shells installed side by
@@ -23,6 +24,17 @@ Singleton {
     property alias density: adapter.density
     property alias clock24h: adapter.clock24h
     property alias notifications: adapter.notifications
+    property alias nightLight: adapter.nightLight
+
+    // Bar modules and status icons share `bar.hidden`; their ids differ.
+    function isHidden(id: string): bool {
+        return adapter.bar.hidden.includes(id);
+    }
+
+    function setHidden(id: string, hidden: bool): void {
+        const rest = adapter.bar.hidden.filter(other => other !== id);
+        adapter.bar.hidden = hidden ? rest.concat([id]) : rest;
+    }
 
     FileView {
         path: Othala.configDir + "/" + root.shell + ".json"
@@ -60,6 +72,11 @@ Singleton {
                 // Application names whose toasts are suppressed; their
                 // notifications still reach the history
                 property list<string> muted: []
+            }
+            property JsonObject nightLight: JsonObject {
+                property bool enabled: false
+                // Kelvin
+                property int temperature: 4000
             }
         }
     }

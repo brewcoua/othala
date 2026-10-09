@@ -34,7 +34,9 @@ Rectangle {
     readonly property point origin: Qt.point((canvas.width - canvas.bounds.width * canvas.fit) / 2, (canvas.height - canvas.bounds.height * canvas.fit) / 2)
 
     Layout.fillWidth: true
-    Layout.preferredHeight: Math.round(width * 0.5)
+    // Fixed: the page scrolls, so a height following the width would grow
+    // with it.
+    Layout.preferredHeight: Math.round(Theme.fontSize * 22)
     radius: Style.rounding.normal
     color: Theme.layer(1)
 
