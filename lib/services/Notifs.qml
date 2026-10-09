@@ -29,6 +29,12 @@ Singleton {
     // pop up. It survives a restart, in the shell's own state file.
     property alias dnd: state.dnd
 
+    // Mutes an application's toasts, or lifts it.
+    function setMuted(app: string, muted: bool): void {
+        const rest = Settings.notifications.muted.filter(name => name !== app);
+        Settings.notifications.muted = muted ? rest.concat([app]) : rest;
+    }
+
     // One entry per application, most recently heard from first:
     // { app, icon, notifications (newest first) }.
     readonly property var groups: {
@@ -97,11 +103,12 @@ Singleton {
 
     // Most recent first, and never more than this many at once: a burst from
     // a misbehaving application must not paper over the screen.
-    readonly property int maxPopups: 4
+    readonly property int maxPopups: Settings.notifications.maxPopups
 
     // Seconds a toast stays up when the sender does not say. The
     // specification leaves this to the server, and critical notifications are
-    // conventionally left for the user to dismiss.
+    // conventionally left for the user to dismiss. Low urgency keeps the
+    // original 4:7 ratio to normal.
     function timeout(notification: var): real {
         if (notification.expireTimeout === 0)
             return 0;
@@ -109,7 +116,8 @@ Singleton {
             return notification.expireTimeout;
         if (notification.urgency === NotificationUrgency.Critical)
             return 0;
-        return notification.urgency === NotificationUrgency.Low ? 4 : 7;
+        const normal = Settings.notifications.timeout / 1000;
+        return notification.urgency === NotificationUrgency.Low ? normal * 4 / 7 : normal;
     }
 
     function dismissPopup(notification: var): void {
@@ -157,6 +165,8 @@ Singleton {
             if (!Ui.centre)
                 root.unseen = root.unseen.concat([notification.id]);
             if (root.dnd && notification.urgency !== NotificationUrgency.Critical)
+                return;
+            if (Settings.notifications.muted.includes(notification.appName || "Unknown"))
                 return;
 
             root.popups = [notification].concat(root.popups).slice(0, root.maxPopups);

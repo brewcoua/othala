@@ -53,10 +53,13 @@ Singleton {
             property string density: "comfortable"
             property bool clock24h: true
             property JsonObject notifications: JsonObject {
-                // Milliseconds a normal toast stays up; Notifs.qml
-                // decides the other urgencies
+                // Milliseconds a normal toast stays up; low urgency gets
+                // 4/7 of it and critical stays until dismissed
                 property int timeout: 7000
                 property int maxPopups: 4
+                // Application names whose toasts are suppressed; their
+                // notifications still reach the history
+                property list<string> muted: []
             }
         }
     }
