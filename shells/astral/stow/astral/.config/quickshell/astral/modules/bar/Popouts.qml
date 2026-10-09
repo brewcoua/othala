@@ -115,6 +115,15 @@ FocusScope {
                 onIconClicked: Audio.toggleMute()
             }
 
+            Slider {
+                Layout.fillWidth: true
+                visible: Audio.sourceReady
+                icon: Audio.sourceMuted ? Icons.micOff : Icons.mic
+                value: Audio.sourceMuted ? 0 : Audio.sourceVolume
+                onMoved: v => Audio.setSourceVolume(v)
+                onIconClicked: Audio.toggleSourceMute()
+            }
+
             AudioPage {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
