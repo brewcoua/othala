@@ -10,10 +10,6 @@
     "blur": true,
     "opacity": 0.9
   },
-  "layout": {
-    "bar": "left",
-    "density": "comfortable"
-  },
   "fonts": {
     "ui": "Rubik",
     "size": 13

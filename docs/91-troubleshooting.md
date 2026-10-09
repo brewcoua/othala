@@ -264,7 +264,7 @@ fragments, so `othala link` on a fresh machine leaves every hybrid config pointi
 does not exist yet.
 
 ```sh
-othala theme use nocturne
+othala preset use nocturne
 ```
 
 `othala link` is always expected to be followed by applying a theme. The same applies to tmux,
@@ -358,7 +358,7 @@ most common surprise:
 
 ```sh
 othala theme unset --all
-othala theme use <name>
+othala preset use <name>
 ```
 
 ### One application kept its old colours
@@ -727,7 +727,7 @@ sudo pacman -S qt6-declarative
 
 It renders every emitter against every theme, and fails on a missing role, a fragment that does not
 parse, or a wallpaper whose manifest entry has no local file. The output names the emitter and the
-theme. It applies each theme with `othala theme use` in a throwaway `$HOME`, so reproducing a failure
+theme. It applies each theme with `othala preset use` in a throwaway `$HOME`, so reproducing a failure
 never changes the theme you are looking at; to see one emitter's output against your own theme:
 
 ```sh

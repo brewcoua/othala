@@ -11,8 +11,17 @@ hl.on("hyprland.start", function()
     -- starts with whatever theme was applied last.
     hl.exec_cmd("hyprpaper")
 
-    -- Idle and lock
-    hl.exec_cmd("hypridle")
+    -- Idle and lock. The Settings app writes its timeouts to a generated
+    -- config; without one hypridle reads its own default.
+    local state = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/othala"
+    local idle = state .. "/generated/hypridle.conf"
+    local f = io.open(idle, "r")
+    if f then
+        f:close()
+        hl.exec_cmd("hypridle -c " .. idle)
+    else
+        hl.exec_cmd("hypridle")
+    end
 
     -- Authentication prompts for anything asking polkit for privileges
     hl.exec_cmd("systemctl --user start hyprpolkitagent.service")

@@ -383,20 +383,20 @@ that is a sign the value belongs in `local.toml` and the tracked file should rea
 ## Changing the theme, permanently
 
 `othala theme set` writes overrides into `local.toml` and applies them, so a tweak survives a
-reboot and a theme switch:
+reboot and a preset switch:
 
 ```sh
-othala theme set shape.radius 12 layout.bar bottom
+othala theme set shape.radius 12 fonts.size 14
 othala theme unset shape.radius
 othala theme unset --all
 ```
 
 This is the same mechanism the switcher's **Tweaks** pane uses ([11-switcher.md](11-switcher.md)).
-Overrides outlive the theme they were set under, which is deliberate and occasionally surprising —
-`othala theme show` prints the resolved state, and `othala theme unset --all` returns to the theme as
+Overrides outlive the preset they were set under, which is deliberate and occasionally surprising —
+`othala theme show` prints the resolved state, and `othala theme unset --all` returns to the preset as
 its author wrote it.
 
-To change a theme *for everyone*, edit `themes/<name>/theme.json` or `schemes/<name>.json` in the
+To change a shipped preset *for everyone*, edit `presets/<name>/preset.json` or `schemes/<name>.json` in the
 repository and run `othala theme reapply`. Commit it; that is the durable form.
 
 ## Housekeeping

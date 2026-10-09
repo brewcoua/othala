@@ -43,14 +43,14 @@ What replaced what:
 | `~/.local/share/chezmoi` | `~/.local/share/othala/config` — a plain git checkout, not a state store you drive through subcommands |
 | `home/dot_config/foo` | `stow/foo/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
 | `*.tmpl` with Go templates | hand-written file + generated fragment it includes ([02-stow.md](02-stow.md)) |
-| `.chezmoidata/20-themes.yaml` | `themes/<name>/theme.json` + `schemes/<name>.json` |
+| `.chezmoidata/20-themes.yaml` | `presets/<name>/preset.json` + `schemes/<name>.json` |
 | `.chezmoitemplates/theme_resolver.json.tmpl` | the theme engine in `cli/src/theme/`, resolving into `~/.local/state/othala/theme.json` |
 | `.chezmoitemplates/common.tmpl` | the CLI's logging: the same `info:`/`warn:`/`error:` lines, coloured on a terminal |
 | `.chezmoidata/10-packages.yaml` | `packages/*.json` |
 | `.chezmoi.yaml.tmpl` machine facts | `~/.config/othala/local.toml`, untracked |
 | `run_once_*` scripts | `othala bootstrap` steps ([01-bootstrap.md](01-bootstrap.md)) |
 | `run_onchange_*` scripts | emitters (`emit/<app>/`, templates) and `othala sync` |
-| `chezmoi apply` | `othala link` for files, `othala theme use` for appearance |
+| `chezmoi apply` | `othala link` for files, `othala preset use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
 | `chezmoi edit <file>` | just edit the file; it is a symlink |
 | `chezmoi cd` | `cd ~/.local/share/othala/config` |
@@ -231,7 +231,7 @@ Check the new machine end to end:
 ```sh
 othala doctor
 othala assets verify
-othala theme list
+othala preset list
 ```
 
 Then read [90-maintenance.md](90-maintenance.md) for the upkeep loop, and keep the old chezmoi

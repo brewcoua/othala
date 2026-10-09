@@ -1,48 +1,51 @@
-# Themes
+# Themes and presets
 
-A **theme** is a complete visual identity — colours, wallpaper, geometry and fonts together.
-Switching one is meant to read as a different rice, not a recolour.
+The look of the machine is one resolved state: a **scheme** (colours), a **wallpaper**, a
+**shape** (radius, gap, border, blur, opacity) and **fonts**, each set on its own. A **preset**
+is a named starting point for all four. Four ship in `presets/` and are read-only; your own are
+saved from the current state (below). Switching a preset is meant to read as a different rice,
+not a recolour.
 
-Four ship:
+Bar layout (edge, density, modules) is not part of this. The shell keeps it in its own settings.
 
-| Theme | Scheme | Colours from | Shape | Bar |
-|---|---|---|---|---|
-| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
-| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
-| `aurora` | `nocturne-dark` | **the wallpaper**, via matugen | radius 25, gap 10, no border, blurred | left, comfortable |
-| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
+| Preset | Scheme | Colours from | Shape |
+|---|---|---|---|
+| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred |
+| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque |
+| `aurora` | `nocturne-dark` | **the wallpaper**, via matugen | radius 25, gap 10, no border, blurred |
+| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred |
 
-They span both variants, both colour sources, three bar edges, both densities and radii from
-nearly square to fully rounded — so an engine change that breaks one of those paths breaks a
-theme somebody would notice. A fifth should earn its place the same way.
+They span both variants, both colour sources and radii from nearly square to fully rounded, so
+an engine change that breaks one of those paths breaks a preset somebody would notice. A fifth
+should earn its place the same way.
 
 ## Using them
 
 ```sh
-othala theme list                 # what is installed, marking the active one
-othala theme use ember
+othala preset list                 # shipped and yours, marking the active one
+othala preset use ember
 othala theme show                 # the resolved state, human-readable
 othala theme show --json          # the same file every consumer reads
-othala theme wallpaper ~/pic.png  # change the image, keep the theme
+othala theme wallpaper ~/pic.png  # change the image, keep the rest
 othala theme reapply              # re-render after editing a scheme
 ```
 
-Machine-local overrides, which survive theme switches until dropped:
+Machine-local overrides, which survive preset switches until dropped:
 
 ```sh
 othala theme set shape.radius 4
-othala theme set layout.bar bottom match_wallpaper true
+othala theme set scheme nocturne-dark match_wallpaper true
 othala theme set colors.primary '#ff0066'
 othala theme unset shape.radius
 othala theme unset --all
 ```
 
-Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.*`, `shape.*`, `layout.*`, `colors.*`. A value is read
+Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.*`, `shape.*`, `fonts.*`, `colors.*`. A value is read
 as JSON where it parses and as a string otherwise, so `4` is a number, `true` is a boolean and
 `#ff0066` is a string. They are written into `~/.config/othala/local.toml`, which othala never
-commits — the switcher's Tweaks pane writes the same keys.
+commits.
 
-To keep a look, save it as a preset. A preset holds the theme, every override, the wallpaper set
+To keep a look, save it as a preset. A user preset holds the base preset, every override, the wallpaper set
 with `othala theme wallpaper`, and under one per screen each monitor's pick:
 
 ```sh
@@ -53,14 +56,14 @@ othala preset rm evening
 ```
 
 Presets are files on this machine, `~/.config/othala/presets/<name>.toml`, outside the
-repository; the format is in SPECS.md §9. `othala theme unset --all` and switching themes leave
+repository; the format is in SPECS.md §9. `othala theme unset --all` and switching presets leave
 them alone, so `othala preset use` undoes both. A picture that is no longer on the machine is
-dropped with a warning, and the theme's own wallpaper stands in. In the launcher, `>preset`
+dropped with a warning, and the preset's own wallpaper stands in. In the launcher, `>preset`
 does the same.
 
 ## The schema
 
-`themes/<name>/theme.json`:
+`presets/<name>/preset.json`:
 
 ```jsonc
 {
@@ -69,39 +72,17 @@ does the same.
   "match_wallpaper": false,         // true also derives the accents from the wallpaper
   "wallpaper": "wallhaven-og3p6m",  // id in assets/wallpapers.json
   "shape":  { "radius": 14, "gap": 8, "border": 2, "blur": true, "opacity": 0.94 },
-  "layout": {
-    "bar": "top",                   // top | bottom | left | right; astral is always left
-    "density": "comfortable",       // compact | comfortable
-    "dock": false,
-    "bar_modules": ["logo", "workspaces", "activeWindow",
-                    "tray", "clock", "status", "power"],
-    "bar_screens": "all"            // all | primary; optional, all when absent
-  },
   "fonts":  { "ui": "Rubik", "mono": "JetBrainsMono Nerd Font Mono", "size": 13 }
 }
 ```
 
-`themes/defaults.json`, when present, is merged *under* every `theme.json` (objects key by key,
-the theme wins), and everything downstream sees the merged result. It holds what all four themes
-repeat: `layout.dock`, `layout.bar_modules` and `fonts.mono`. A theme that differs sets the key again.
-
-`bar_modules` is a flat list read left to right, or top to bottom when `bar` is `left` or
-`right`. astral ignores `bar` and always draws its bar on the left, where labels give way to
-icons; `bar` is for the other backends. `spacer` expands to fill what is left over,
-which is how one list produces a left, centre and right group without a second schema; a bar
-with no spacer is simply left-aligned. `activeWindow` fills what is left over too, with its
-title centred in it. `bar_screens` `primary` draws the bar on the primary monitor only, the
-one at 0,0, else the first Hyprland lists; the others keep a plain frame. The module names are `logo` (the way into the launcher), `workspaces`
-(with a symbol per window), `activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the
-active theme, and the way into the switcher), `notifications`, `clock` (the time; a click opens
-the dashboard), `status` (a bell lit by the most urgent notification the centre has not shown
-yet, which opens the centre; an icon for each setting left on (keep awake, a power profile other than balanced, night light, airplane mode, game mode, a VPN, a muted microphone); then network, Bluetooth, volume and battery icons, each opening only its own
-page of the control centre beside the bar) and `power` (the control centre, whose
-foot holds the session actions; the session key opens it with the keyboard on them). A backend warns about a name it does not implement and carries on.
+`presets/defaults.json`, when present, is merged *under* every `preset.json` (objects key by key,
+the preset wins), and everything downstream sees the merged result. It holds what all four
+presets repeat: `fonts.mono`. A preset that differs sets the key again.
 
 `shape` and `fonts` are not for the shell alone. They reach Hyprland (rounding, gaps, blur,
 border width), GTK and Qt (font, corner radius) and the terminal (family and size). An emitter
-that ignores them produces a theme that only half applies.
+that ignores them produces a look that only half applies.
 
 ## The role vocabulary
 
@@ -146,8 +127,8 @@ produces an unreadable widget somewhere nobody looks.
 
 ## Colours from the wallpaper
 
-`"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the theme's
-wallpaper and overlays the result onto the scheme the theme already names. It is an overlay, not
+`"match_wallpaper": true` runs [matugen](https://github.com/InioX/matugen) over the preset's
+wallpaper and overlays the result onto the scheme the preset already names. It is an overlay, not
 a replacement, because matugen does not produce the whole vocabulary: it supplies the fifteen
 Material 3 roles (`base` through `border_active`, minus `success` and `warning`), and the
 scheme underneath keeps `success`, `warning` and `ansi0`–`ansi15`.
@@ -163,44 +144,44 @@ choose between candidate source colours when it has no terminal to ask.
 Emitters never learn which source was used, and none of them branches on it.
 
 matugen is the only extra dependency in the theme path — `extra/matugen`, listed in
-`packages/desktop.json` — so `aurora` is the theme that fails first when it is missing. That is
+`packages/desktop.json` — so `aurora` is the preset that fails first when it is missing. That is
 deliberate: the other three are unaffected, and the switcher lists `aurora` as broken rather
 than refusing to open.
 
 ## Resolution
 
 ```
-themes/defaults.json, under themes/<name>/theme.json
-  → [overrides] from ~/.config/othala/local.toml, merged over the theme
+presets/defaults.json, under presets/<name>/preset.json
+  → [overrides] from ~/.config/othala/local.toml, merged over the preset
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
         → ~/.local/state/othala/theme.json      (canonical resolved state)
 ```
 
-Overrides merge into the theme *before* the scheme is read, so `[overrides] scheme = …` picks a
-different scheme and `[overrides.shape] radius = 4` reshapes every theme on this machine.
+Overrides merge into the preset *before* the scheme is read, so `[overrides] scheme = …` picks a
+different scheme and `[overrides.shape] radius = 4` reshapes every preset on this machine.
 `[overrides.colors]` applies afterwards, because it overrides the scheme's output rather than
-the theme's input.
+the preset's input.
 
 The resolved state is the only thing downstream consumers read:
 
 ```jsonc
 {
-  "theme": "nocturne", "name": "Nocturne",
+  "preset": "nocturne", "name": "Nocturne",
   "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
   "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false },
   "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },
-  "shape": { … }, "layout": { … }, "fonts": { … },
+  "shape": { … }, "fonts": { … },
   "applied_at": "2026-09-23T13:11:35Z"
 }
 ```
 
 `wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
-from the theme, so `reapply` keeps it instead of snapping back.
+from the preset, so `reapply` keeps it instead of snapping back.
 
 Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
 exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
-theme missing `shape`, `fonts` or `layout` each abort before anything is written.
+preset missing `shape` or `fonts` each abort before anything is written.
 
 ## Emitters
 
@@ -248,13 +229,13 @@ hook = "makoctl"
 ```jinja
 {{ header("#") }}
 
-anchor={{ "bottom-right" if layout.bar == "bottom" else "top-right" }}
+anchor=top-right
 margin={{ shape.gap * 2 }}
 font={{ fonts.ui }} {{ fonts.size }}
 background-color={{ c.surface }}{{ alpha }}
 ```
 
-A template sees the resolved state as it is in `theme.json` (`colors`, `shape`, `layout`,
+A template sees the resolved state as it is in `theme.json` (`colors`, `shape`,
 `fonts`, `wallpaper`, `variant`, …) plus:
 
 | Name | What it is |
@@ -299,11 +280,11 @@ radii and exposes no colour-like override. GTK 3 does take the radius, through `
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role.
 `.ci/check-themes.sh` to verify, then `othala theme reapply`.
 
-**Add a theme.** Create `themes/<name>/theme.json`; keys already in `themes/defaults.json` need
+**Add a preset.** Create `presets/<name>/preset.json`; keys already in `presets/defaults.json` need
 not be repeated. Reference an existing scheme; set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
-exists in `assets/wallpapers.json`, and add the theme to that entry's `themes` array. Every font
-it names must be in `assets/fonts.json`. Then `othala theme use <name>`.
+exists in `assets/wallpapers.json`, and add the preset to that entry's `themes` array. Every font
+it names must be in `assets/fonts.json`. Then `othala preset use <name>`.
 
 **Add an application.** Decide its category ([`02-stow.md`](02-stow.md)). If hybrid, add the
 include line to the stowed config and the package under `stow/`. Write `emit/<app>/emit.toml`
@@ -370,7 +351,7 @@ moving monitors, run `othala display save`: it records the layout and cuts the s
 again. SPECS.md §5.1 has the details.
 
 `add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
-wallpaper a theme names, and the one on screen. `themes` is the reverse index — the themes naming
+wallpaper a preset names, and the one on screen. `themes` is the reverse index — the presets naming
 this wallpaper — and is empty for one only ever picked from the switcher. `tags` are wallhaven's.
 The colour names (`orange`, `dark`, …) are not stored: they are worked out from the thumbnail
 whenever the catalogue is built, for every wallpaper, wallhaven's or not.
@@ -379,10 +360,10 @@ A wallpaper the manifest describes but the machine does not have is a warning: t
 resolves and its colours still apply. The switcher is narrower, and lists only what is present,
 because it must never offer something it cannot apply instantly.
 
-`assets/fonts.json` lists the union of every theme's font stack, keyed by family name as a theme
+`assets/fonts.json` lists the union of every preset's font stack, keyed by family name as a preset
 writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a typo that yields
 a valid config and an unreadable terminal. Fonts are installed as packages, not fetched.
 
 `othala assets fetch`, `othala wallpaper add` and `othala wallpaper tag` are the only commands
-in othala that reach the network. Resolving a theme, applying one and opening the switcher all
+in othala that reach the network. Resolving a preset, applying one and opening the switcher all
 work offline, by construction.

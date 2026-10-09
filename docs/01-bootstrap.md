@@ -44,7 +44,7 @@ Two details in it are not obvious:
 
 Composition only: every step is a command that exists on its own, so any of them can be re-run
 in isolation afterwards. On a terminal it asks for the theme and the shell backend, shows the
-steps it will run, and asks before starting; `--theme`, `--shell` and `--yes` answer for it.
+steps it will run, and asks before starting; `--preset`, `--shell` and `--yes` answer for it.
 
 | Step | Command underneath | Notes |
 |---|---|---|
@@ -56,8 +56,8 @@ steps it will run, and asks before starting; `--theme`, `--shell` and `--yes` an
 | Assets | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone |
 | Links | `othala link` | Every stow package, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
 | Plugins | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
-| Catalogue | `othala theme index` | Resolves every theme; builds thumbnails |
-| Theme | `othala theme use <local.toml `theme`>` | Renders fragments, fires reload hooks |
+| Catalogue | `othala theme index` | Resolves every preset; builds thumbnails |
+| Preset | `othala preset use <local.toml `preset`>` | Renders fragments, fires reload hooks |
 | Shell | `othala shell use astral` | Clones the shell checkout, installs the packages in its `profile.json`, stows its configs, writes `generated/hypr-shell.lua`, starts it |
 | System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the units they configure |
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
@@ -82,7 +82,7 @@ own. `chsh` comes last, for the reason in the table.
 
 Two of the steps decide something for themselves, and say so in the log:
 
-- **the theme.** `--theme` or `OTHALA_THEME` wins, then `local.toml`'s `theme` key, then a choice
+- **the preset.** `--preset` or `OTHALA_PRESET` wins, then `local.toml`'s `preset` key, then a choice
   on a terminal. A machine with no `local.toml` and no terminal — an unattended first boot — has
   none of those, so bootstrap warns and applies `nocturne` rather than stopping.
 - **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' package
@@ -177,7 +177,7 @@ Two ordering facts, because both bite quietly:
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides `/etc/os-release` detection. For testing the non-Arch refusal |
 | `OTHALA_REPO` `OTHALA_SHELL_REPO` | What bootstrap clones for the config and shell checkouts. Default to the https URLs, so no key is needed |
-| `OTHALA_THEME` | The theme bootstrap applies, over anything `local.toml` says. Same as `--theme` |
+| `OTHALA_PRESET` | The preset bootstrap applies, over anything `local.toml` says. Same as `--preset` |
 | `OTHALA_SHELL_BACKEND` | The backend bootstrap installs. Defaults to the active one, then `astral`. Same as `--shell` |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
@@ -223,7 +223,7 @@ followed by a `hint:` line naming the command to run next.
 | `paru` exits with a libalpm error after an upgrade | Nothing: the binary outlived the pacman it was built against | `othala bootstrap --only helper` rebuilds it |
 | No microcode, or a software-rendered desktop | The `hardware` step skipped | `othala hardware` |
 | Packages installed, nothing linked | Before `othala link` | `othala link` |
-| Links present, everything unstyled | Before `othala theme use` | `othala theme use nocturne` |
+| Links present, everything unstyled | Before `othala preset use` | `othala preset use nocturne` |
 | A theme fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
 | Hyprland starts with no bar | Shell step skipped | `othala shell use astral` |
 | Boot lands on a TTY, no login prompt | System files step skipped | `othala system`, then reboot |
@@ -253,7 +253,7 @@ othala assets fetch                # wallpapers, verified against assets/wallpap
 othala link                        # symlink every package in stow/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
 othala theme index                  # the switcher's catalogue and its thumbnails
-othala theme use nocturne           # render every fragment, fire every reload hook
+othala preset use nocturne           # render every fragment, fire every reload hook
 othala shell use astral            # install and start the desktop shell
 othala system                      # /etc/ files, and enable the system units
 othala doctor                      # confirm the result

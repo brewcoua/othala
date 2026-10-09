@@ -217,7 +217,7 @@ not code that sets highlights.
 - `M.setup()` registers the command and the autocommand, then calls `M.apply()` once.
 
 Because the file is read at startup and on command, a running Neovim picks up a theme switch
-without restarting: `othala theme use <name>` rewrites the generated file, and the reload hook in
+without restarting: `othala preset use <name>` rewrites the generated file, and the reload hook in
 The emitter sends `:OthalaTheme` to every listening instance through `--remote-expr`. A Neovim
 that was not listening on a socket picks the new theme up the next time it starts.
 

@@ -1,6 +1,8 @@
 -- Keyboard, pointer and touchpad, ported from the Sway configuration this
--- replaces. The keyboard layout is a machine fact: override kb_layout in
--- ~/.config/hypr/local.lua on a machine with a different keyboard.
+-- replaces. These are the defaults. Per-machine changes (keyboard layout and
+-- so on) come from the Settings app through generated/hypr-input.lua, which
+-- is loaded after this file and wins. ~/.config/hypr/local.lua is loaded
+-- last and wins over both.
 
 hl.config({
     input = {

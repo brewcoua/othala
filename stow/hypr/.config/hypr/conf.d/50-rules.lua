@@ -62,6 +62,15 @@ hl.window_rule({
     opaque = true,
 })
 
+-- The shell's Settings window is a dialog, not a tile.
+hl.window_rule({
+    name = "float-settings",
+    match = { class = "^(org\\.quickshell)$", title = "^Settings$" },
+    float = true,
+    center = true,
+    size = "1100 720",
+})
+
 hl.window_rule({
     name = "opaque-mpv",
     match = { class = "^mpv$" },

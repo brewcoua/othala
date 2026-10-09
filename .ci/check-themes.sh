@@ -2,7 +2,7 @@
 #
 # Validate the data the theme engine reads: every scheme resolves, every theme
 # names a scheme, a wallpaper and fonts that exist, and the wallpaper manifest
-# and the themes agree about each other.
+# and the presets agree about each other.
 #
 # This is `othala theme check`, so it cannot drift from what `othala theme use`
 # will accept: both call the same resolver.

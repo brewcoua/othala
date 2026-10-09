@@ -53,9 +53,9 @@ file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 **Idempotent.** Every command is safe to re-run. Re-running with nothing drifted changes
 nothing and exits zero.
 
-**Declarative data, dumb templates.** Behaviour lives in JSON under `themes/`, `schemes/`,
+**Declarative data, dumb templates.** Behaviour lives in JSON under `presets/`, `schemes/`,
 `assets/` and `packages/`, and what each application is told lives in a template under `emit/`.
-The binary only applies them: no theme, package or application is named in its code.
+The binary only applies them: no preset, package or application is named in its code.
 
 **Everything preinstalled.** Bootstrap installs every theme, scheme, wallpaper and font. A theme
 switch never downloads, installs, or waits.
@@ -80,9 +80,9 @@ config/                          # OTHALA_ROOT
 │   ├── zsh/{.zshenv,.config/zsh/…}
 │   ├── nvim/.config/nvim/…
 │   └── foot/ tmux/ git/ starship/ bat/ librewolf/ mpv/ task/ agents/
-├── themes/<name>/theme.json   # the switchable unit
-├── themes/defaults.json     # optional: keys every theme shares (§3.1)
-├── schemes/<name>.json      # colour schemes, shared between themes
+├── presets/<name>/preset.json   # the switchable unit
+├── presets/defaults.json     # optional: keys every preset shares (§3.1)
+├── schemes/<name>.json      # colour schemes, shared between presets
 ├── emit/<app>/              # one emitter per app: emit.toml plus its *.j2 templates
 ├── assets/
 │   ├── wallpapers.json
@@ -307,13 +307,16 @@ unfillable — a bucket can only hold a snapshot taken in that hour.
 
 ## 3. The theme model
 
-A **theme** is a complete visual identity: colours, wallpaper, geometry, and fonts together.
-Switching one is meant to read as a different rice, not a recolour.
+The look of the machine is one resolved state built from a **preset** plus individually set
+**scheme**, **wallpaper**, **shape** and **fonts**. Four presets ship in `presets/`, read-only;
+a user's own presets (§9) hold a look saved from the current state. Switching a preset is meant
+to read as a different rice, not a recolour. Bar layout is not part of the model: it lives in
+the shell's own settings.
 
-### 3.1 Theme schema
+### 3.1 Preset schema
 
 ```jsonc
-// themes/nocturne/theme.json
+// presets/nocturne/preset.json
 {
   "name": "Nocturne",
   "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
@@ -326,15 +329,6 @@ Switching one is meant to read as a different rice, not a recolour.
     "blur": true,
     "opacity": 0.92
   },
-  "layout": {
-    "bar": "top",                   // top | bottom | left | right; astral is always left
-    "density": "comfortable",       // compact | comfortable
-    "dock": false,
-    // "spacer" expands to fill; everything after one is pushed to the far end
-    "bar_modules": ["logo", "workspaces", "activeWindow",
-                    "tray", "clock", "status", "power"],
-    "bar_screens": "all"            // all | primary; optional, all when absent
-  },
   "fonts": {
     "ui": "Rubik",
     "mono": "JetBrainsMono Nerd Font Mono",
@@ -343,33 +337,19 @@ Switching one is meant to read as a different rice, not a recolour.
 }
 ```
 
-`themes/defaults.json`, when present, is a partial theme merged *under* every `theme.json`:
-objects merge key by key, the theme wins, and anything else is replaced. Everything downstream
-sees the merged result, so a key that every theme repeats lives there once (today `dock`,
-`bar_modules` and `fonts.mono`); a theme that differs sets it again. The file is not a theme, and
-`othala theme check` still requires each theme to be complete once merged.
+`presets/defaults.json`, when present, is a partial preset merged *under* every `preset.json`:
+objects merge key by key, the preset wins, and anything else is replaced. Everything downstream
+sees the merged result, so a key that every preset repeats lives there once (today
+`fonts.mono`); a preset that differs sets it again. The file is not a preset, and
+`othala theme check` still requires each preset to be complete once merged.
 
-`bar_modules` is a flat list, read left to right on a horizontal bar and top to bottom on a
-vertical one. astral ignores `bar` and always draws a vertical bar on the left, where labels
-give way to icons; `bar` is for the other backends. The entry `spacer`
-expands to fill the space left over, which is how one list produces a left group, a centre
-group and a right group without a second schema; a bar with no spacer is simply left-aligned.
-`activeWindow` fills the space left over too, with its title centred in it. `bar_screens`
-`primary` draws the bar on the primary monitor only (§5.1: the one `othala display primary`
-set, else the one at 0,0, else the first Hyprland lists); the others keep a plain frame. The other names
-are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
-`activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the active theme, and the way
-into the switcher), `notifications`, `clock` (the time; a click opens the dashboard), `status` (a bell
-lit by the most urgent notification the centre has not shown yet, which opens the centre; an icon for each setting left on (keep awake, a power profile other
-than balanced, night light, airplane mode, game mode, a VPN, a muted microphone); then network, Bluetooth, volume and battery icons, each opening only its own
-page of the control centre beside the bar) and `power` (the control centre, whose foot holds the session actions; the
-session key opens it with the keyboard on them). A backend warns on a
-name it does not implement and carries on, so a theme is never unusable because a bar module is
-missing.
+`layout` (bar edge, density, dock, modules, screens) is not in a preset or in the resolved
+state. The shell keeps it in its own settings; the `fuzzel` and `mako` emitters, the only
+templates that read it, use constants (14 launcher lines, notifications at the top right).
 
 `shape` and `fonts` are not decoration for the shell alone. They reach Hyprland (rounding,
 gaps, blur, border width), GTK and Qt (font, corner radius), and the terminal (font family and
-size). An emitter that ignores them produces a theme that only half applies.
+size). An emitter that ignores them produces a look that only half applies.
 
 ### 3.2 Colour schemes and the role vocabulary
 
@@ -426,29 +406,29 @@ between candidate source colours when it has no terminal to ask.
 ### 3.4 Resolution
 
 ```
-themes/defaults.json, under themes/<name>/theme.json
-  → [overrides] from ~/.config/othala/local.toml, merged over the theme
+presets/defaults.json, under presets/<name>/preset.json
+  → [overrides] from ~/.config/othala/local.toml, merged over the preset
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
         → ~/.local/state/othala/theme.json      (canonical resolved state)
 ```
 
-Overrides are merged into the theme *before* the scheme is read, so `[overrides] scheme = …`
-picks a different scheme and `[overrides.shape] radius = 4` reshapes every theme on this
+Overrides are merged into the preset *before* the scheme is read, so `[overrides] scheme = …`
+picks a different scheme and `[overrides.shape] radius = 4` reshapes every preset on this
 machine. `[overrides.colors]` is applied afterwards, since it overrides the scheme's output
-rather than the theme's input.
+rather than the preset's input.
 
 `theme.json` in the state directory is the only thing downstream consumers read:
 
 ```jsonc
 {
-  "schema": 1,
-  "theme": "nocturne", "name": "Nocturne",
+  "schema": 2,
+  "preset": "nocturne", "name": "Nocturne",
   "scheme": "nocturne-dark", "variant": "dark", "match_wallpaper": false,
   "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false,
                  "mode": "duplicate", "screens": {} },
   "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },   // every role, resolved to hex
-  "shape": { … }, "layout": { … }, "fonts": { … },
+  "shape": { … }, "fonts": { … },
   "applied_at": "2026-09-23T13:11:35Z"
 }
 ```
@@ -458,13 +438,13 @@ understand from one it does; `themes.json` carries the same field. It is not `sc
 `othala.toml`, which versions this repository's layout.
 
 `wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
-from the theme, so `othala theme reapply` keeps it instead of snapping back. `wallpaper.mode` and
+from the preset, so `othala theme reapply` keeps it instead of snapping back. `wallpaper.mode` and
 `wallpaper.screens` say what each monitor shows (§5.1); `path` stays the one picture colours are
 matched to.
 
 Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
 exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
-theme missing `shape`, `fonts` or `layout` each abort before anything is written.
+preset missing `shape` or `fonts` each abort before anything is written.
 
 ### 3.5 Emitters
 
@@ -575,11 +555,11 @@ it as broken rather than refusing to open (the [catalogue](https://gitlab.com/fu
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
 `othala theme reapply`. Run the CI role check locally.
 
-**Add a theme.** Create `themes/<name>/theme.json`; keys it shares with every other theme come from
-`themes/defaults.json` and need not be repeated. Reference an existing scheme, and set
+**Add a preset.** Create `presets/<name>/preset.json`; keys it shares with every other preset come from
+`presets/defaults.json` and need not be repeated. Reference an existing scheme, and set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
-exists in `assets/wallpapers.json`, and add the theme to that entry's `themes`. Every font it
-names must be in `assets/fonts.json`. Run `othala theme use <name>`.
+exists in `assets/wallpapers.json`, and add the preset to that entry's `themes`. Every font it
+names must be in `assets/fonts.json`. Run `othala preset use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
 stowed config and a package under `stow/`. Write `emit/<app>/emit.toml` with its outputs and, if
@@ -643,7 +623,7 @@ Monitors are read from `hyprctl monitors all -j`. The primary is the one `othala
 set (`~/.local/state/othala/display.json`), else the one at `0,0`, else the first listed. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
 and without `--screen` every monitor gets the picture. The primary's pick is `wallpaper.path`,
 so a theme that matches its wallpaper takes its colours from the primary. A monitor unplugged
-keeps its pick for when it returns. `othala theme use` starts every monitor on the theme's own
+keeps its pick for when it returns. `othala preset use` starts every monitor on the theme's own
 wallpaper again.
 
 Under `stretch` the CLI places the monitors by the edges they share in Hyprland's layout, fits
@@ -949,7 +929,7 @@ and tmux), `index` (render every theme), `theme` (the default or the chosen one)
 `services` (user units), `defaults` (the default applications for pictures and video, in
 `~/.config/mimeapps.list`) and `login-shell` (`chsh` to zsh, last, so a failure never leaves an
 account with an unusable shell). On a terminal it asks for the theme and the backend and shows the
-plan before starting; `--theme`, `--shell` and `--yes` answer for it.
+plan before starting; `--preset`, `--shell` and `--yes` answer for it.
 
 Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
 the first step that has not finished; `--from <step>` and `--only <step>` override that. Every
@@ -1055,7 +1035,7 @@ Each phase has an explicit completion condition.
 |---|---|---|
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
-| 2. Hyprland and theme engine | `othala theme use` changes colours across Hyprland, foot, tmux and Neovim | done |
+| 2. Hyprland and theme engine | `othala preset use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
 | 4. Switcher | A theme change from inside the shell repaints without a restart | done |
 | 5. Theme library | Three or four complete themes over the existing wallpaper collection | done |

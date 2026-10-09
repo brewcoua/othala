@@ -13,7 +13,7 @@ Type `>` in the launcher to list them. The rest of the line filters what a comma
 
 | Command | Lists | Enter |
 |---|---|---|
-| `>theme` | every theme: wallpaper thumbnail, name, scheme, swatches; then the themes the engine could not resolve, with its reason | `othala theme use <name>` |
+| `>theme` | every preset: wallpaper thumbnail, name, scheme, swatches; then the presets the engine could not resolve, with its reason | `othala preset use <name>` |
 | `>wallpaper` | a strip of every wallpaper installed on this machine, searched by id, tag and colour name (`>wallpaper orange sunset`), "The theme's own" while one is overridden, closest to the applied scheme first, filtered or not (the six closest in hue to its primary and secondary colours carry a palette badge); under one per screen a pick changes the launcher's screen only; Up opens it as a five-across grid, Down past the last row closes it. How the wallpaper covers several monitors is in `>tweak` | `othala theme wallpaper <path> [--screen <monitor>]`: the active theme stays active, only the image changes |
 | `>scheme` | every scheme as swatches, "Follow the theme" while one is pinned, and "Colours follow the wallpaper" under a theme that matches its wallpaper, whose Enter turns that off so the schemes preview | `othala theme set scheme <name>`, `othala theme unset scheme`, or `othala theme set match_wallpaper false` |
 | `>tweak` (or `>tweaks`) | a panel, not a list: one row per setting with its value (radius, gap, border width, blur, opacity, density, font size, colours from the wallpaper or the scheme, the wallpaper mode, and under across the screens the stretch options: fit, anchor, bezel, panel size), plus "Reset these tweaks"; see [Tweaks](#tweaks) | the whole draft: `othala theme unset <key>…` for the resets, then `othala theme set <key> <value>…`; on "Reset these tweaks", `othala theme unset` with every key the panel shows that is overridden |
@@ -74,7 +74,7 @@ draft.
 
 ## What one apply does
 
-An apply spawns `othala theme use` (or `theme wallpaper`, `theme set`, `theme unset`), and the
+An apply spawns `othala preset use` (or `theme wallpaper`, `theme set`, `theme unset`), and the
 binary's own write of `theme.json` is what repaints the shell. The shell resolves nothing and
 writes no application fragment: that logic lives once, in the binary, so themes work headlessly
 over SSH and survive swapping the shell backend for one that is not QML. The sequence is in the

@@ -11,7 +11,7 @@ packages/   package lists, AUR packages flagged
 system/     root-owned files
 emit/       emitters: one directory per application the theme is rendered into
 schemes/    colour schemes
-themes/     themes
+presets/    shipped presets
 assets/     wallpaper manifest (images are fetched, never committed)
 docs/       guides; SPECS.md is the contract
 ```
@@ -54,8 +54,8 @@ othala sync pkg             # install what packages/*.json declares and is missi
 othala hardware             # this machine's CPU and GPU: microcode, drivers, early KMS
 othala link                 # symlink every package in stow/ into $HOME
 othala diff                 # what link and the theme would change, changing nothing
-othala theme list            # themes on this machine, marking the active one
-othala theme use aurora
+othala preset list            # presets on this machine, shipped and yours, marking the active one
+othala preset use aurora
 othala theme set shape.radius 4  # machine override, kept across theme switches
 othala assets fetch         # download the wallpapers this machine is missing, checksummed
 othala wallpaper add https://wallhaven.cc/w/d8vg3g  # grow the collection, tags included
@@ -80,7 +80,7 @@ and `agents` (opencode and Claude Code).
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
-No tracked config holds a colour. `othala theme use <name>` resolves a theme into
+No tracked config holds a colour. `othala preset use <name>` resolves a theme into
 `~/.local/state/othala/theme.json` and renders it into `~/.local/state/othala/generated/`, where
 every config picks it up: Hyprland and tmux reload in place, a running Neovim repaints, foot
 applies to the next window. Until a theme is applied, everything falls back to the terminal's own
@@ -105,9 +105,9 @@ them reading the same `theme.json` as everything else, live, so a theme switch r
 without restarting it. The switcher resolves nothing itself: the CLI
 writes a catalogue of every resolved theme to `~/.local/state/othala/themes.json`, which is what
 makes selecting a theme a repaint rather than a subprocess, and applying one runs the same
-`othala theme use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
+`othala preset use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
 the old one, links the new one and rewrites the single generated file that tells Hyprland which
-shell is running — nothing in `stow/hypr/`, `themes/` or `emit/` changes. Hyprland drives it over
+shell is running — nothing in `stow/hypr/`, `presets/` or `emit/` changes. Hyprland drives it over
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
 caelestia IPC, no vendored QML.
 

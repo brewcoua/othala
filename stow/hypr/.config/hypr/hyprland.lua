@@ -61,6 +61,11 @@ pcall(require, generated .. "hypr-monitors.lua")
 -- Hyprland to reload on the file changing, which needs the file loaded here.
 pcall(require, "./monitors.lua")
 
+-- Keyboard, pointer and touchpad settings from the Settings app, written
+-- by `othala desktop set`. Loaded after conf.d, so it beats the defaults in
+-- 30-input.lua, and before local.lua, which beats it.
+pcall(require, generated .. "hypr-input.lua")
+
 -- This machine alone: monitor layout, keyboard layout, per-device tweaks.
 -- ~/.config/hypr/local.lua is yours and othala never writes it.
 pcall(require, "./local.lua")

@@ -97,15 +97,15 @@ repos:
         files: \.md$
 
       - id: themes-consistent
-        name: schemes, themes and wallpaper manifest agree
+        name: schemes, presets and wallpaper manifest agree
         entry: .ci/check-themes.sh
         language: script
         pass_filenames: false
-        files: ^(themes|schemes|assets)/
+        files: ^(presets|schemes|assets)/
 
       - id: render-themes
-        name: every emitter renders every theme
+        name: every emitter renders every preset
         entry: .ci/render-themes.sh
         language: script
         pass_filenames: false
-        files: ^(themes|schemes|assets|emit|stow/starship)/
+        files: ^(presets|schemes|assets|emit|stow/starship)/

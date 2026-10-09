@@ -76,7 +76,7 @@ keeps a vector of callbacks per event and runs all of them.
 It is written by `othala shell use`, not by an emitter, because it changes when the backend
 changes and emitters run on every theme switch.
 
-Nothing in `stow/hypr/`, `themes/`, `schemes/` or `emit/` changes when the backend does. If a
+Nothing in `stow/hypr/`, `presets/`, `schemes/` or `emit/` changes when the backend does. If a
 backend needs one of them edited, the abstraction has sprung a leak.
 
 ## Writing a new one

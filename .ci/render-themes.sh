@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Render every emitter against every theme (SPECS.md §12), into a throwaway
+# Render every emitter against every shipped preset (SPECS.md §12), into a throwaway
 # HOME so nothing on this machine changes. This is the check that catches an
-# emitter which only works for the theme its author had applied.
+# emitter which only works for the preset its author had applied.
 #
 # Every program a reload would reach (gsettings, hyprctl, makoctl, pkill,
 # pgrep, bat) is a stub earlier on PATH, so a running session, its dconf
@@ -43,10 +43,10 @@ Path=othala.default
 Default=1
 INI
 # Copies, not a link: othala refuses a path that leads out of its data
-# directory, and the themes need a handful of images at most.
+# directory, and the presets need a handful of images at most.
 mkdir -p "$sandbox/.local/share/othala/wallpapers"
 if [ -d "$real_wallpapers" ]; then
-    for id in $(jq -r '.wallpaper // empty' "$OTHALA_ROOT"/themes/*/theme.json | sort -u); do
+    for id in $(jq -r '.wallpaper // empty' "$OTHALA_ROOT"/presets/*/preset.json | sort -u); do
         for f in "$real_wallpapers/$id".*; do
             [ -f "$f" ] && cp "$f" "$sandbox/.local/share/othala/wallpapers/"
         done
@@ -86,7 +86,7 @@ sandboxed() {
 }
 
 render() {
-    sandboxed "$othala" theme use "$1" >/dev/null 2>"$sandbox/err"
+    sandboxed "$othala" preset use "$1" >/dev/null 2>"$sandbox/err"
 }
 
 check_output() {
@@ -98,7 +98,7 @@ check_output() {
     return 0
 }
 
-for theme_file in "$OTHALA_ROOT"/themes/*/theme.json; do
+for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     [ -e "$theme_file" ] || continue
     theme="$(basename "$(dirname "$theme_file")")"
 
@@ -113,7 +113,7 @@ for theme_file in "$OTHALA_ROOT"/themes/*/theme.json; do
     fi
 
     if ! render "$theme"; then
-        fail "$theme: othala theme use failed"
+        fail "$theme: othala preset use failed"
         sed 's/^/    /' "$sandbox/err" >&2
         continue
     fi

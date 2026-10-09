@@ -10,10 +10,6 @@
     "blur": true,
     "opacity": 0.86
   },
-  "layout": {
-    "bar": "bottom",
-    "density": "compact"
-  },
   "fonts": {
     "ui": "Inter",
     "size": 12

@@ -17,8 +17,9 @@ font — that is the theme's half ([`10-themes.md`](10-themes.md)).
    before the binds because `hl.bind` captures a command when the bind is registered, so a later
    change would not reach a bind already made;
 3. **`conf.d/*`**, then the saved monitor layouts (`generated/hypr-monitors.lua`, then
-   nwg-displays' `~/.config/hypr/monitors.lua`), then **`~/.config/hypr/local.lua`** for this
-   machine's monitors and keyboard, which othala never writes;
+   nwg-displays' `~/.config/hypr/monitors.lua`), then **`generated/hypr-input.lua`**, the input
+   settings from the Settings app, then **`~/.config/hypr/local.lua`** for this machine's
+   monitors and keyboard, which othala never writes and which wins over everything before it;
 4. **`generated/hypr-theme.lua`**, the appearance, last so that it wins.
 
 Both generated files load with `pcall(require, …)`, which makes their absence a no-op rather
@@ -166,7 +167,8 @@ a configuration choice, which is why it is the one thing deliberately left outsi
 repository — the same reasoning that keeps it out of `local.toml`.
 
 The keyboard layout is the other machine fact: `30-input.lua` sets `kb_layout = "us"`, and a
-machine with a different keyboard overrides it in `local.lua`.
+machine with a different keyboard sets it in the Settings app, which writes
+`generated/hypr-input.lua`, or overrides it in `local.lua`, which wins over both.
 
 ## Input
 

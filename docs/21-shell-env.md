@@ -136,7 +136,7 @@ fragment for font and colours. foot only accepts `include=` in the top-level sec
 above the first header.
 
 An absent include file is a hard error in foot, which is why `othala link` is expected to be
-followed by `othala theme use`. foot rereads on `SIGUSR1`, but colour changes only reach windows
+followed by `othala preset use`. foot rereads on `SIGUSR1`, but colour changes only reach windows
 opened afterwards, so othala fires no reload hook for it.
 
 Notable bindings: `Control+Shift+r` starts a search, `Control+Shift+y`/`o` launch and copy URLs
