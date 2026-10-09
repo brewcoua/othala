@@ -3,6 +3,8 @@
 
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
 // Qualified: unqualified, its Bluetooth singleton hides the service.
 import Quickshell.Bluetooth as Bluez
 import qs.lib.components
@@ -15,6 +17,58 @@ SettingsPage {
     id: root
 
     title: "Bluetooth"
+
+    // Each connected audio device's PipeWire card, by Bluetooth address:
+    // {card, active, headset, codecs: [[profile, codec]]}, codecs best first.
+    // Quickshell's PipeWire binding has no cards, hence pactl; WirePlumber
+    // changes the profile by itself when something records, which
+    // `pactl subscribe` reports.
+    property var cards: ({})
+
+    function codecOf(description: string): string {
+        return description.match(/codec ([^)]+)\)/)?.[1] ?? description;
+    }
+
+    Process {
+        id: cardList
+
+        command: ["pactl", "-f", "json", "list", "cards"]
+        running: true
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cards = {};
+                for (const card of JSON.parse(text || "[]")) {
+                    const address = card.properties["api.bluez5.address"];
+                    if (address === undefined)
+                        continue;
+                    const profiles = Object.entries(card.profiles).filter(([, p]) => p.available && p.sinks > 0);
+                    const playback = profiles.filter(([, p]) => p.sources === 0).sort(([, a], [, b]) => b.priority - a.priority);
+                    const active = card.profiles[card.active_profile];
+                    cards[address] = {
+                        "card": card.name,
+                        "active": card.active_profile,
+                        "headset": active !== undefined && active.sources > 0,
+                        "headsetCodec": active !== undefined ? root.codecOf(active.description) : "",
+                        "codecs": playback.map(([name, p]) => [name, root.codecOf(p.description)])
+                    };
+                }
+                root.cards = cards;
+            }
+        }
+    }
+
+    Process {
+        command: ["pactl", "subscribe"]
+        running: true
+
+        stdout: SplitParser {
+            onRead: line => {
+                if (line.includes(" on card "))
+                    cardList.running = true;
+            }
+        }
+    }
 
     Component.onCompleted: Bluetooth.setScanning(true)
     Component.onDestruction: Bluetooth.setScanning(false)
@@ -187,6 +241,56 @@ SettingsPage {
                 visible: !root.busy(modelData)
                 icon: Icons.forget
                 onClicked: Bluetooth.forget(modelData)
+            }
+        }
+    }
+
+    // Picking a codec only matters for playback: while the microphone is in
+    // use and unmuted, WirePlumber holds the headset profile, and goes back to
+    // the codec picked here when it stops or is muted (config's wireplumber
+    // package).
+    Repeater {
+        model: Bluetooth.enabled ? Bluetooth.connected.filter(d => (root.cards[d.address]?.codecs.length ?? 0) > 1) : []
+
+        ColumnLayout {
+            id: codecs
+
+            required property var modelData
+
+            readonly property var card: root.cards[modelData.address]
+
+            Layout.fillWidth: true
+            spacing: Style.spacing.small
+
+            SectionHeader {
+                text: "Codec: " + codecs.modelData.name
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: Style.padding.normal
+                wrapMode: Text.Wrap
+                color: Theme.c.on_surface_dim
+                text: codecs.card.headset ? "The microphone is in use, so it is on " + codecs.card.headsetCodec + ". Mute it or stop recording to go back to playback quality." : "Used while the microphone is muted or unused."
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                Layout.leftMargin: Style.padding.normal
+                spacing: Style.spacing.small
+
+                Repeater {
+                    model: codecs.card.codecs
+
+                    Chip {
+                        required property var modelData
+
+                        text: modelData[1]
+                        selected: modelData[0] === codecs.card.active
+                        enabled: !codecs.card.headset
+                        onClicked: Quickshell.execDetached(["pactl", "set-card-profile", codecs.card.card, modelData[0]])
+                    }
+                }
             }
         }
     }

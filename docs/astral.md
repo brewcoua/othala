@@ -153,7 +153,7 @@ A window of its own, `lib/settings/SettingsWindow.qml`: a `FloatingWindow` title
 | Page (`id`) | Group | Edits, through |
 |---|---|---|
 | Network (`network`) | Connections | Wi-Fi, wired and VPN connections, through `Network` (Quickshell.Networking; `nmcli` for VPN profiles and hidden networks) |
-| Bluetooth (`bluetooth`) | Connections | the adapter, pairing and known devices, through `Bluetooth` (BlueZ); scans only while open |
+| Bluetooth (`bluetooth`) | Connections | the adapter, pairing and known devices, through `Bluetooth` (BlueZ); scans only while open. The playback codec of a connected audio device, through `pactl` (the [config wireplumber package](https://gitlab.com/futharkd/othala/config/-/blob/master/docs/02-stow.md) keeps it while the microphone is muted) |
 | Sound (`sound`) | Devices | default output and input, per-application volume, through `Audio` (PipeWire) |
 | Displays (`displays`) | Devices | arrangement, mode, scale, rotation, mirror, VRR, workspace bindings and the primary, through `Monitors` (`hyprctl`, `othala display`); per-screen brightness through `Brightness`; night light through `NightLight` and `Settings.nightLight`. The pieces are in `lib/settings/displays/` |
 | Input (`input`) | Devices | tabs `keyboard`, `pointer`; `input.*` keys, through `Desktop` (`othala desktop set`) |
