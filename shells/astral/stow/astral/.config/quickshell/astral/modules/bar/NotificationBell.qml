@@ -13,7 +13,6 @@ BarPill {
     highlight: Ui.centre
 
     onClicked: Ui.toggle("centre")
-    onRightClicked: Notifs.clear()
 
     Glyph {
         text: Notifs.dnd ? Icons.bellOff : (Notifs.unreadUrgency >= 0 ? Icons.bellUnread : Icons.bell)

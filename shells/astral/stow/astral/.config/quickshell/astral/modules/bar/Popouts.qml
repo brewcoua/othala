@@ -1,6 +1,7 @@
 // What a click on a bar module opens beside the bar (Ui.popout): the control
 // centre, one of its pages on its own for a status icon, a live preview of
-// the focused window, the playing track, or a tray item's menu. It stays until a click outside, Escape or the same click
+// the focused window, the playing track, a tray item's menu, or the context menu of any other
+// bar item. It stays until a click outside, Escape or the same click
 // again closes it.
 //
 // Drawers.qml hangs it from the bar, level with the module, and holds
@@ -29,7 +30,7 @@ FocusScope {
             "battery": "Power"
         })
 
-    implicitWidth: Math.round(Theme.fontSize * (root.name === "control" ? 30 : 24))
+    implicitWidth: Math.round(Theme.fontSize * (root.name === "control" ? 30 : root.name === "context" ? 16 : 24))
     implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Style.padding.large)
 
     Keys.onEscapePressed: Ui.closeAll()
@@ -71,6 +72,8 @@ FocusScope {
                     return media;
                 case "traymenu":
                     return trayMenu;
+                case "context":
+                    return context;
                 default:
                     return null;
                 }
@@ -175,6 +178,14 @@ FocusScope {
         id: trayMenu
 
         TrayMenu {
+            about: root.about
+        }
+    }
+
+    Component {
+        id: context
+
+        ContextMenu {
             about: root.about
         }
     }

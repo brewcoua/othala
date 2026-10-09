@@ -1,8 +1,8 @@
 // Output volume.
 //
-// Click mutes, right-click mutes the microphone, scroll changes the volume in
-// the same 5% steps the media keys use (conf.d/40-binds.lua), so the bar and
-// the keyboard never disagree about where the volume is.
+// Click mutes, scroll changes the volume in the same 5% steps the media keys
+// use (conf.d/40-binds.lua), so the bar and the keyboard never disagree about
+// where the volume is. Muting the microphone is in the context menu (Bar.qml).
 
 import QtQuick
 import qs.lib.services
@@ -15,7 +15,6 @@ BarPill {
     visible: Audio.ready
 
     onClicked: Audio.toggleMute()
-    onRightClicked: Audio.toggleSourceMute()
     onScrolled: delta => Audio.addVolume(delta * 0.05)
 
     Glyph {

@@ -51,6 +51,46 @@ Item {
                 Layout.fillWidth: !Style.vertical && slot.fill
                 Layout.alignment: Qt.AlignCenter
 
+                // Right click opens the context menu. The tray keeps its own, the
+                // status module has one per icon, and a spacer has nothing to name.
+                readonly property bool menu: !slot.spacer && slot.modelData !== "tray" && slot.modelData !== "status"
+                // What the right click did before the menu: the first entry.
+                readonly property var extras: {
+                    switch (slot.modelData) {
+                    case "audio":
+                        return [
+                            {
+                                "icon": Audio.sourceMuted ? Icons.mic : Icons.micOff,
+                                "title": Audio.sourceMuted ? "Unmute microphone" : "Mute microphone",
+                                "run": () => Audio.toggleSourceMute()
+                            }
+                        ];
+                    case "notifications":
+                        return [
+                            {
+                                "icon": Icons.clearAll,
+                                "title": "Clear notifications",
+                                "run": () => Notifs.clear()
+                            }
+                        ];
+                    default:
+                        return [];
+                    }
+                }
+
+                // Over the module but for the right button only, so its own
+                // clicks, hover and scroll still reach it.
+                MouseArea {
+                    anchors.fill: parent
+                    z: 1
+                    enabled: slot.menu
+                    acceptedButtons: Qt.RightButton
+                    onClicked: Ui.showPopout("context", slot, {
+                        "id": slot.modelData,
+                        "extras": slot.extras
+                    }, false)
+                }
+
                 sourceComponent: {
                     switch (slot.modelData) {
                     case "logo":

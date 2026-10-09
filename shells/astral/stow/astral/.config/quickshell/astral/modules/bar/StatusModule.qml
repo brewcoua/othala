@@ -7,6 +7,7 @@
 import QtQuick
 import Quickshell.Services.Notifications
 import Quickshell.Services.UPower
+import qs.lib
 import qs.lib.services
 import qs.services
 import qs.components
@@ -23,12 +24,28 @@ Rectangle {
     // Icons in a group sit closer than separate pills would, and the
     // group's ends keep the same margin as its sides.
     component Icon: BarPill {
+        id: icon
+
+        // The BarItems id the context menu names; the icon hides with it.
+        property string itemId: ""
+        property bool shown: true
+
+        visible: icon.shown && !Settings.isHidden(icon.itemId)
+
+        onRightClicked: root.openMenu(icon, icon.itemId)
         implicitWidth: Style.vertical ? thickness : Style.iconSize + Style.padding.smaller
         implicitHeight: Style.vertical ? Style.iconSize + Style.padding.smaller : thickness
     }
 
     component Page: Icon {
         readonly property color tint: highlight ? Theme.c.on_primary : Theme.c.secondary
+    }
+
+    function openMenu(pill: Item, id: string): void {
+        Ui.showPopout("context", pill, {
+            "id": id,
+            "extras": []
+        }, false);
     }
 
     Grid {
@@ -44,6 +61,7 @@ Rectangle {
 
         // Lit by the most urgent notification the centre has not shown yet.
         Icon {
+            itemId: "status.notifications"
             highlight: Ui.centre
 
             onClicked: Ui.toggle("centre")
@@ -61,8 +79,10 @@ Rectangle {
 
             property int seconds: 0
 
-            visible: Capture.recording
+            visible: Capture.recording && !Settings.isHidden("status.recording")
             hpad: Style.padding.smaller
+
+            onRightClicked: root.openMenu(recording, "status.recording")
 
             onClicked: Capture.stop()
 
@@ -94,7 +114,8 @@ Rectangle {
         Page {
             id: awake
 
-            visible: Power.inhibitIdle
+            itemId: "status.keepAwake"
+            shown: Power.inhibitIdle
 
             onClicked: Ui.togglePopout("control", awake, "", false)
 
@@ -107,7 +128,8 @@ Rectangle {
         Page {
             id: profile
 
-            visible: Power.profile !== PowerProfile.Balanced
+            itemId: "status.powerProfile"
+            shown: Power.profile !== PowerProfile.Balanced
             popout: "battery"
 
             Glyph {
@@ -119,7 +141,8 @@ Rectangle {
         Page {
             id: nightLight
 
-            visible: NightLight.enabled
+            itemId: "status.nightLight"
+            shown: NightLight.enabled
 
             onClicked: Ui.togglePopout("control", nightLight, "", false)
 
@@ -132,7 +155,8 @@ Rectangle {
         Page {
             id: airplane
 
-            visible: Airplane.enabled
+            itemId: "status.airplane"
+            shown: Airplane.enabled
 
             onClicked: Ui.togglePopout("control", airplane, "", false)
 
@@ -145,7 +169,8 @@ Rectangle {
         Page {
             id: gameMode
 
-            visible: GameMode.enabled
+            itemId: "status.gameMode"
+            shown: GameMode.enabled
 
             onClicked: Ui.togglePopout("control", gameMode, "", false)
 
@@ -158,7 +183,8 @@ Rectangle {
         Page {
             id: vpn
 
-            visible: Network.vpnActive
+            itemId: "status.vpn"
+            shown: Network.vpnActive
             popout: "network"
 
             Glyph {
@@ -170,7 +196,8 @@ Rectangle {
         Page {
             id: mic
 
-            visible: Audio.sourceReady && Audio.sourceMuted
+            itemId: "status.micMuted"
+            shown: Audio.sourceReady && Audio.sourceMuted
             popout: "audio"
 
             Glyph {
@@ -182,6 +209,7 @@ Rectangle {
         Page {
             id: network
 
+            itemId: "status.network"
             popout: "network"
 
             Glyph {
@@ -193,6 +221,7 @@ Rectangle {
         Page {
             id: bluetooth
 
+            itemId: "status.bluetooth"
             popout: "bluetooth"
 
             Glyph {
@@ -206,7 +235,8 @@ Rectangle {
         Page {
             id: audio
 
-            visible: Audio.ready
+            itemId: "status.audio"
+            shown: Audio.ready
             popout: "audio"
 
             onMiddleClicked: Audio.toggleMute()
@@ -221,7 +251,8 @@ Rectangle {
         Page {
             id: battery
 
-            visible: Battery.present
+            itemId: "status.battery"
+            shown: Battery.present
             popout: "battery"
 
             Glyph {
