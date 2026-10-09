@@ -71,6 +71,7 @@ Singleton {
 
     // Fonts. The fallback is a generic family, not a choice of typeface: naming a
     // real font here would be the tracked-config rule breaking.
+    readonly property string fontUi: ready ? root.d.fonts.ui : "sans-serif"
     readonly property string fontMono: ready ? root.d.fonts.mono : "monospace"
     readonly property int fontSize: ready ? root.d.fonts.size : 12
 
