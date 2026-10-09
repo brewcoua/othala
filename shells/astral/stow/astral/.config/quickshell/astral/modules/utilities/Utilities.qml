@@ -303,7 +303,22 @@ FocusScope {
                 subtitle: Monitors.list.filter(m => !m.disabled).length + " active"
                 onClicked: {
                     Monitors.refresh();
-                    Ui.show("displays");
+                    Ui.closeAll();
+                    Ui.openSettings("displays");
+                }
+
+                Glyph {
+                    text: Icons.forward
+                }
+            }
+
+            ListItem {
+                Layout.fillWidth: true
+                icon: Icons.settings
+                title: "Settings"
+                onClicked: {
+                    Ui.closeAll();
+                    Ui.openSettings("");
                 }
 
                 Glyph {

@@ -42,6 +42,26 @@ Singleton {
         root[which] = !wasOpen;
     }
 
+    // The Settings app. A window of its own rather than a layer drawer, so it
+    // stays out of `anyOpen` and `closeAll`: those are about the overlays that
+    // one click outside or Escape dismisses, and opening a drawer or the
+    // launcher must not close the window behind it.
+    property bool settings: false
+    // Id of the page shown (Pages.qml); empty until one is asked for, and the
+    // window then shows the first.
+    property string settingsPage: ""
+
+    // Opens the window, on `page` unless that is empty.
+    function openSettings(page: string): void {
+        if (page !== "")
+            root.settingsPage = page;
+        root.settings = true;
+    }
+
+    function closeSettings(): void {
+        root.settings = false;
+    }
+
     // What the launcher's field holds when it next opens, read once.
     property string launcherText: ""
 

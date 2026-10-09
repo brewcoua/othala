@@ -70,6 +70,8 @@ QtObject {
     readonly property string mic: "mic"
     readonly property string headphones: "headphones"
     readonly property string display: "monitor"
+    readonly property string settings: "settings"
+    readonly property string keyboard: "keyboard"
     readonly property string tune: "tune"
     readonly property string forward: "chevron_right"
     readonly property string expand: "expand_more"

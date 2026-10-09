@@ -21,6 +21,7 @@
 import Quickshell
 import Quickshell.Io
 import qs.lib.services
+import qs.lib.settings
 import qs.modules.capture
 import qs.modules.drawers
 import qs.modules.lock
@@ -49,6 +50,13 @@ ShellRoot {
     Osd {}
     Lock {}
     WallpaperPreview {}
+
+    // The Settings app, built when first opened and freed when closed.
+    LazyLoader {
+        active: Ui.settings
+
+        SettingsWindow {}
+    }
 
     IpcHandler {
         target: "notifications"
@@ -92,15 +100,34 @@ ShellRoot {
         target: "displays"
 
         function toggle(): void {
-            Ui.toggle("displays");
+            Ui.openSettings("displays");
         }
 
         function open(): void {
-            Ui.show("displays");
+            Ui.openSettings("displays");
         }
 
         function close(): void {
             Ui.closeAll();
+        }
+    }
+
+    IpcHandler {
+        target: "settings"
+
+        function toggle(): void {
+            if (Ui.settings)
+                Ui.closeSettings();
+            else
+                Ui.openSettings("");
+        }
+
+        function open(page: string): void {
+            Ui.openSettings(page);
+        }
+
+        function close(): void {
+            Ui.closeSettings();
         }
     }
 
