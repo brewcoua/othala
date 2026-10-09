@@ -9,7 +9,6 @@ import qs.lib.components
 import qs.lib.services
 import qs.lib.settings
 import qs.lib.settings.displays
-import qs.services
 
 SettingsPage {
     title: "Displays"

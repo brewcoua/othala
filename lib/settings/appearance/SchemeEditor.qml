@@ -123,10 +123,11 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.small
 
-        Field {
+        TextField {
             id: hexField
 
             Layout.fillWidth: true
+            monospace: true
             placeholder: "#rrggbb"
             onAccepted: if (root.hexValid)
                 root.apply(root.hex)

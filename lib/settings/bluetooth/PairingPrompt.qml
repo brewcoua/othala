@@ -56,28 +56,16 @@ Rectangle {
             color: Theme.c.primary
         }
 
-        Rectangle {
+        TextField {
+            id: code
+
             Layout.fillWidth: true
             visible: root.typed
-            implicitHeight: Style.iconSize + 2 * Style.padding.small
-            radius: Math.min(height / 2, Style.rounding.normal)
-            color: Theme.layer(2)
-
-            TextInput {
-                id: code
-
-                anchors.fill: parent
-                anchors.leftMargin: Style.padding.larger
-                anchors.rightMargin: Style.padding.larger
-                verticalAlignment: TextInput.AlignVCenter
-                color: Theme.c.on_surface
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fontSize
-                focus: parent.visible
-                onAccepted: {
-                    Bluetooth.answer(code.text);
-                    code.text = "";
-                }
+            monospace: true
+            focus: visible
+            onAccepted: {
+                Bluetooth.answer(code.text);
+                code.text = "";
             }
         }
 

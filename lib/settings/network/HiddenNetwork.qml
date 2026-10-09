@@ -27,10 +27,11 @@ ColumnLayout {
         visible: root.open
         spacing: Style.spacing.small
 
-        Field {
+        TextField {
             id: ssid
 
             Layout.fillWidth: true
+            monospace: true
             placeholder: "Network name"
         }
 
@@ -38,10 +39,11 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Style.spacing.small
 
-            Field {
+            TextField {
                 id: password
 
                 Layout.fillWidth: true
+                monospace: true
                 password: true
                 placeholder: "Password, or empty for an open network"
                 onAccepted: connect.clicked()

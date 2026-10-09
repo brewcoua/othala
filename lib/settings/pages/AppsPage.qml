@@ -24,18 +24,22 @@ SettingsPage {
     readonly property var rows: [
         {
             "title": "Web browser",
+            "icon": Icons.browser,
             "mimes": ["x-scheme-handler/http", "x-scheme-handler/https"]
         },
         {
             "title": "Email",
+            "icon": Icons.mail,
             "mimes": ["x-scheme-handler/mailto"]
         },
         {
             "title": "File manager",
+            "icon": Icons.folder,
             "mimes": ["inode/directory"]
         },
         {
             "title": "Text editor",
+            "icon": Icons.textEditor,
             "mimes": ["text/plain"]
         },
         {
@@ -55,6 +59,7 @@ SettingsPage {
         },
         {
             "title": "PDF",
+            "icon": Icons.pdf,
             "mimes": ["application/pdf"]
         }
     ]

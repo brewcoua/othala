@@ -172,32 +172,12 @@ ColumnLayout {
         spacing: Style.spacing.small
         visible: root.adding
 
-        Rectangle {
+        TextField {
+            id: search
+
             Layout.fillWidth: true
-            implicitHeight: Style.iconSize + 2 * Style.padding.small
-            radius: Math.min(height / 2, Style.rounding.normal)
-            color: Theme.layer(2)
-
-            TextInput {
-                id: search
-
-                anchors.fill: parent
-                anchors.leftMargin: Style.padding.larger
-                anchors.rightMargin: Style.padding.larger
-                verticalAlignment: TextInput.AlignVCenter
-                color: Theme.c.on_surface
-                font.family: Theme.fontUi
-                font.pixelSize: Theme.fontSize
-                clip: true
-                focus: root.adding
-            }
-
-            StyledText {
-                anchors.fill: search
-                visible: search.text === "" && !search.activeFocus
-                text: "Search layouts"
-                color: Theme.c.on_surface_dim
-            }
+            placeholder: "Search layouts"
+            focus: root.adding
         }
 
         Repeater {
@@ -261,30 +241,8 @@ ColumnLayout {
             })
     }
 
-    Rectangle {
+    TextField {
         Layout.fillWidth: true
-        implicitHeight: Style.iconSize + 2 * Style.padding.small
-        radius: Math.min(height / 2, Style.rounding.normal)
-        color: Theme.layer(2)
-
-        TextInput {
-            id: test
-
-            anchors.fill: parent
-            anchors.leftMargin: Style.padding.larger
-            anchors.rightMargin: Style.padding.larger
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.c.on_surface
-            font.family: Theme.fontUi
-            font.pixelSize: Theme.fontSize
-            clip: true
-        }
-
-        StyledText {
-            anchors.fill: test
-            visible: test.text === "" && !test.activeFocus
-            text: "Type here to try the keyboard"
-            color: Theme.c.on_surface_dim
-        }
+        placeholder: "Type here to try the keyboard"
     }
 }

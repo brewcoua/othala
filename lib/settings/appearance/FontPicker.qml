@@ -35,12 +35,13 @@ ColumnLayout {
         }
     }
 
-    Field {
+    TextField {
         id: filter
 
         Layout.fillWidth: true
         Layout.leftMargin: Style.padding.normal
         visible: root.open
+        monospace: true
         placeholder: "Filter the " + root.families.length + " families"
     }
 

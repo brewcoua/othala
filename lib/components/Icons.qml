@@ -109,6 +109,18 @@ QtObject {
     readonly property string trash: "delete"
     readonly property string info: "info"
 
+    // Default apps, and what a Bluetooth device is.
+    readonly property string browser: "language"
+    readonly property string mail: "mail"
+    readonly property string textEditor: "edit_note"
+    readonly property string terminal: "terminal"
+    readonly property string pdf: "picture_as_pdf"
+    readonly property string speaker: "speaker"
+    readonly property string mouse: "mouse"
+    readonly property string phone: "smartphone"
+    readonly property string computer: "computer"
+    readonly property string visibility: "visibility"
+
     readonly property string lock: "lock"
     readonly property string logout: "logout"
     readonly property string suspend: "bedtime"
@@ -146,7 +158,7 @@ QtObject {
 
     // A desktop entry's categories as one symbol, first match wins, so the
     // specific categories come before the broad ones they usually sit with.
-    readonly property var categoryIcons: [["WebBrowser", "language"], ["TerminalEmulator", "terminal"], ["IDE", "code"], ["TextEditor", "edit_note"], ["Development", "code"], ["InstantMessaging", "forum"], ["Chat", "forum"], ["Email", "mail"], ["Game", "sports_esports"], ["Music", "music_note"], ["Video", "movie"], ["AudioVideo", "play_circle"], ["Graphics", "photo_library"], ["FileManager", "folder"], ["Office", "description"], ["Settings", "settings"], ["System", "settings_applications"]]
+    readonly property var categoryIcons: [["WebBrowser", root.browser], ["TerminalEmulator", root.terminal], ["IDE", "code"], ["TextEditor", root.textEditor], ["Development", "code"], ["InstantMessaging", "forum"], ["Chat", "forum"], ["Email", root.mail], ["Game", root.gameMode], ["Music", "music_note"], ["Video", "movie"], ["AudioVideo", "play_circle"], ["Graphics", "photo_library"], ["FileManager", root.folder], ["Office", "description"], ["Settings", "settings"], ["System", "settings_applications"]]
 
     // A window's application as a symbol, from its desktop entry.
     function app(appId: string): string {

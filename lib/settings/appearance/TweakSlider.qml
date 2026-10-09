@@ -7,7 +7,6 @@
 import QtQuick
 import qs.lib.components
 import qs.lib.services
-import qs.services
 
 ListItem {
     id: root

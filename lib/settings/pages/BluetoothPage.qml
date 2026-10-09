@@ -34,17 +34,17 @@ SettingsPage {
         if (icon.startsWith("audio-headset") || icon.startsWith("audio-headphones"))
             return Icons.headphones;
         if (icon.startsWith("audio"))
-            return "speaker";
+            return Icons.speaker;
         if (icon === "input-keyboard")
             return Icons.keyboard;
         if (icon === "input-mouse" || icon === "input-tablet")
-            return "mouse";
+            return Icons.mouse;
         if (icon === "input-gaming")
-            return "sports_esports";
+            return Icons.gameMode;
         if (icon === "phone")
-            return "smartphone";
+            return Icons.phone;
         if (icon === "computer")
-            return "computer";
+            return Icons.computer;
         return device.connected ? Icons.bluetoothConnected : Icons.bluetooth;
     }
 
@@ -127,7 +127,7 @@ SettingsPage {
     ListItem {
         Layout.fillWidth: true
         visible: Bluetooth.enabled
-        icon: "visibility"
+        icon: Icons.visibility
         title: "Discoverable"
         subtitle: "Let other devices find this computer"
         onClicked: Bluetooth.setDiscoverable(!Bluetooth.adapter.discoverable)

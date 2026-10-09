@@ -64,16 +64,12 @@ FloatingWindow {
                                 color: Theme.c.on_surface_dim
                             }
 
-                            TextInput {
+                            TextField {
                                 id: query
 
                                 Layout.fillWidth: true
-                                color: Theme.c.on_surface
-                                selectionColor: Theme.c.primary
-                                selectedTextColor: Theme.c.on_primary
-                                font.family: Theme.fontUi
-                                font.pixelSize: Theme.fontSize
-                                selectByMouse: true
+                                color: "transparent"
+                                placeholder: "Search"
                                 focus: true
 
                                 // First clears the search, then closes.
@@ -86,12 +82,6 @@ FloatingWindow {
                                 onAccepted: {
                                     if (root.shown.length > 0)
                                         Ui.settingsPage = root.shown[0].id;
-                                }
-
-                                StyledText {
-                                    visible: query.text === ""
-                                    text: "Search"
-                                    color: Theme.c.on_surface_dim
                                 }
                             }
                         }

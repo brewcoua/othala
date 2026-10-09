@@ -32,16 +32,17 @@ ColumnLayout {
 
     spacing: Style.spacing.small
 
-    Component.onCompleted: field.grab()
+    Component.onCompleted: field.forceActiveFocus()
 
     RowLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.small
 
-        Field {
+        TextField {
             id: field
 
             Layout.fillWidth: true
+            monospace: true
             placeholder: root.placeholder
             onAccepted: root.submit()
         }

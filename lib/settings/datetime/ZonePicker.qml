@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs.lib.components
 import qs.lib.services
-import qs.lib.settings.network
 import qs.services
 
 ColumnLayout {
@@ -23,10 +22,11 @@ ColumnLayout {
         return needle === "" ? root.zones : root.zones.filter(z => z.toLowerCase().includes(needle));
     }
 
-    Field {
+    TextField {
         id: search
 
         Layout.fillWidth: true
+        monospace: true
         placeholder: "Search timezones"
     }
 

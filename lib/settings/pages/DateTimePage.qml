@@ -11,7 +11,6 @@ import qs.lib.components
 import qs.lib.services
 import qs.lib.settings
 import qs.lib.settings.datetime
-import qs.services
 
 SettingsPage {
     id: root

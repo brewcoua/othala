@@ -64,10 +64,11 @@ ColumnLayout {
         visible: root.asking
         spacing: Style.spacing.small
 
-        Field {
+        TextField {
             id: password
 
             Layout.fillWidth: true
+            monospace: true
             password: true
             placeholder: "Password"
             onAccepted: connect.clicked()

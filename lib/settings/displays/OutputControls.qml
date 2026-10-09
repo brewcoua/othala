@@ -238,7 +238,9 @@ ColumnLayout {
             color: Theme.c.on_surface_dim
         }
 
-        Field {
+        TextField {
+            Layout.fillWidth: true
+            monospace: true
             placeholder: controls.c.mode
             onAccepted: {
                 const t = text.trim();
@@ -278,7 +280,9 @@ ColumnLayout {
             color: Theme.c.on_surface_dim
         }
 
-        Field {
+        TextField {
+            Layout.fillWidth: true
+            monospace: true
             placeholder: controls.c.icc === "" ? "/path/to/profile.icc" : controls.c.icc
             onAccepted: {
                 const t = text.trim();
