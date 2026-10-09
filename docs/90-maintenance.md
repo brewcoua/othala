@@ -111,8 +111,8 @@ Two plugin sets are not managed by `pacman`, and both are deliberately manual:
 **Neovim** — `:Lazy update` inside Neovim, then commit the lockfile:
 
 ```sh
-git -C ~/.local/share/othala/repo add stow/nvim/.config/nvim/lazy-lock.json
-git -C ~/.local/share/othala/repo commit -m 'chore: update nvim plugins'
+git -C ~/.local/share/othala/config add stow/nvim/.config/nvim/lazy-lock.json
+git -C ~/.local/share/othala/config commit -m 'chore: update nvim plugins'
 ```
 
 lazy.nvim's update checker is disabled ([22-neovim.md](22-neovim.md)), so plugins move only when
@@ -302,8 +302,8 @@ What it checks, in order:
 | Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `stow/` |
 | Theme | the active theme no longer exists; a fragment is missing; the theme does not render | no theme applied; `matugen` absent |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the themes name is missing |
-| Shell backend | recorded backend is gone; files not linked; `shell.conf` missing; a replaced daemon is running alongside | no backend installed |
-| System files | — | a file under `system/` is not installed or differs; one of the four units is absent or not enabled |
+| Shell backend | recorded backend is gone; files not linked; `generated/hypr-shell.lua` missing; a replaced daemon is running alongside | no backend installed |
+| System files | — | a file under `system/` is not installed or differs; one of the units is absent or not enabled |
 | Boot | `/boot` is a separate filesystem; `grub.cfg` is missing or older than a kernel | `/` is not btrfs; `/.snapshots` missing or unreadable; snapshots piling up |
 | State | a transaction did not finish | no `local.toml` yet |
 

@@ -1,5 +1,6 @@
 -- Started with the session. The bar, launcher and notification daemon are
--- the shell backend's business (SPECS.md §6), not this file's.
+-- the shell backend's business (its profile.json, in the shell
+-- repository), not this file's.
 
 hl.on("hyprland.start", function()
     -- Portals and anything started by systemd --user need the Wayland

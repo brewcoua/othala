@@ -7,7 +7,7 @@ they stop halfway.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
+  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
 `install.sh` is deliberately thin. It installs one file — the `othala` binary — and hands over:
@@ -58,8 +58,8 @@ steps it will run, and asks before starting; `--theme`, `--shell` and `--yes` an
 | Plugins | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
 | Catalogue | `othala theme index` | Resolves every theme; builds thumbnails |
 | Theme | `othala theme use <local.toml `theme`>` | Renders fragments, fires reload hooks |
-| Shell | `othala shell use astral` | Installs `packages/shell-astral.json`, stows the backend, writes `hypr-shell.lua`, starts it |
-| System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the four units they configure |
+| Shell | `othala shell use astral` | Clones the shell checkout, installs the packages in its `profile.json`, stows its configs, writes `generated/hypr-shell.lua`, starts it |
+| System files | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the units they configure |
 | Services | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
 | `defaults` | writes `~/.config/mimeapps.list` | Pictures open in astral's viewer, else `swayimg`; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept. Each value is a list, and xdg-open takes the first whose desktop file exists, so the same file works under either backend |
 | Login shell | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
@@ -170,12 +170,13 @@ Two ordering facts, because both bite quietly:
 
 | Variable | Effect |
 |---|---|
-| `OTHALA_ROOT` | Where the checkout lives and is cloned to. Defaults to `~/.local/share/othala/repo`, beside the wallpapers othala downloads |
+| `OTHALA_ROOT` | The config checkout. Defaults to `~/.local/share/othala/config` |
+| `OTHALA_SHELL_ROOT` | The shell checkout. Defaults to `~/.local/share/othala/shell` |
 | `XDG_CONFIG_HOME` `XDG_STATE_HOME` `XDG_DATA_HOME` `XDG_CACHE_HOME` | Respected everywhere; othala never hard-codes `~/.config` |
 | `OTHALA_VERSION` | The release `install.sh` installs, as `vX.Y.Z`. Defaults to the latest |
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides `/etc/os-release` detection. For testing the non-Arch refusal |
-| `OTHALA_REPO` | What bootstrap clones. Defaults to the https URL, so no key is needed |
+| `OTHALA_REPO` `OTHALA_SHELL_REPO` | What bootstrap clones for the config and shell checkouts. Default to the https URLs, so no key is needed |
 | `OTHALA_THEME` | The theme bootstrap applies, over anything `local.toml` says. Same as `--theme` |
 | `OTHALA_SHELL_BACKEND` | The backend bootstrap installs. Defaults to the active one, then `astral`. Same as `--shell` |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
@@ -254,7 +255,7 @@ othala sync plugins                # lazy.nvim from the lockfile, tmux plugins w
 othala theme index                  # the switcher's catalogue and its thumbnails
 othala theme use nocturne           # render every fragment, fire every reload hook
 othala shell use astral            # install and start the desktop shell
-othala system                      # /etc/ files, and enable the four system units
+othala system                      # /etc/ files, and enable the system units
 othala doctor                      # confirm the result
 
 chsh -s /bin/zsh

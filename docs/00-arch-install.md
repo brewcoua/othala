@@ -119,7 +119,7 @@ one: anyone with the header and the passphrase can open the disk.
 
 btrfs on the root, because snapshots are the whole reason for it: `snapper` takes a pre/post pair
 around every pacman transaction and `grub-btrfs` puts those snapshots in the boot menu, so a
-broken update is one reboot away from being undone ([SPECS.md](../SPECS.md) §2.5). With LUKS the
+broken update is one reboot away from being undone ([snapshots](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#snapshots)). With LUKS the
 filesystem goes on the mapper device rather than the partition; that is the only difference.
 
 ```sh
@@ -594,17 +594,18 @@ did not come up on its own.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
+  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
 That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
-offers to run `othala bootstrap`, which clones the repository to `~/.local/share/othala/repo` and
+offers to run `othala bootstrap`, which clones the config and shell repositories to `~/.local/share/othala/{config,shell}` and
 is documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
 Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper
 configuration and the `grub-mkconfig` pacman hook, and enables `greetd.service`,
-`grub-btrfsd.service`, `snapper-timeline.timer` and `snapper-cleanup.timer` — everything section
-11 and section 12 deliberately left to it. Regenerate the menu once afterwards, because the
+`grub-btrfsd.service`, `snapper-timeline.timer` and `snapper-cleanup.timer`, as well as the
+network, Bluetooth, power-profile and time-sync units — everything section 11 and section 12
+deliberately left to it. Regenerate the menu once afterwards, because the
 tracked `/etc/default/grub` is not the one the `grub-mkconfig` in section 11 read:
 
 ```sh

@@ -57,7 +57,7 @@ breaks theme switching or clobbers a tracked file.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `othala`, `git`, `zsh`, `agents` |
+| **Stowed** | Hand-written, symlinked, never rewritten by othala | `git`, `zsh`, `agents` |
 | **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
 | **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and stow owns no package | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 

@@ -40,7 +40,7 @@ What replaced what:
 
 | chezmoi | othala |
 |---|---|
-| `~/.local/share/chezmoi` | `~/.local/share/othala/repo` — a plain git checkout, not a state store you drive through subcommands |
+| `~/.local/share/chezmoi` | `~/.local/share/othala/config` — a plain git checkout, not a state store you drive through subcommands |
 | `home/dot_config/foo` | `stow/foo/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
 | `*.tmpl` with Go templates | hand-written file + generated fragment it includes ([02-stow.md](02-stow.md)) |
 | `.chezmoidata/20-themes.yaml` | `themes/<name>/theme.json` + `schemes/<name>.json` |
@@ -53,10 +53,8 @@ What replaced what:
 | `chezmoi apply` | `othala link` for files, `othala theme use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
 | `chezmoi edit <file>` | just edit the file; it is a symlink |
-| `chezmoi cd` | `cd ~/.local/share/othala/repo` |
+| `chezmoi cd` | `cd ~/.local/share/othala/config` |
 
-One of those is not yet written: `othala diff` is specified but unimplemented, and
-[90-maintenance.md](90-maintenance.md) gives the by-hand equivalent.
 
 **The theme model survived almost intact.** chezmoi's palette → semantic roles → per-app mapping
 was the best idea in the old repository, and othala keeps the indirection while widening the scope:

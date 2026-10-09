@@ -1,8 +1,9 @@
 # othala documentation
 
 How to install a machine, how the theme engine works, and what to do when something breaks. The
-architecture these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
-using it.
+data contract these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
+using it. The CLI is documented in `othala/cli` (`docs/cli.md`, `docs/contract.md`) and the shell in
+`othala/shell` (`docs/astral.md`).
 
 Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 [91-troubleshooting.md](91-troubleshooting.md) when something is already wrong.
@@ -25,7 +26,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 |---|---|
 | [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a theme, scheme or emitter, colours from the wallpaper, several monitors |
 | [11-switcher.md](11-switcher.md) | Using the switcher, and how one click reaches every application |
-| [12-shell-backends.md](12-shell-backends.md) | Backend anatomy, switching, writing a new one |
+| [12-shell-backends.md](12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |
 
 ## Per-component
 
@@ -44,9 +45,3 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [90-maintenance.md](90-maintenance.md) | Updating a machine, `doctor`, assets, plugins, the static checks |
 | [91-troubleshooting.md](91-troubleshooting.md) | Failure modes with symptoms and recovery |
 | [99-migration.md](99-migration.md) | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables |
-
-## Not written yet
-
-`othala diff` is specified in [`../SPECS.md`](../SPECS.md) §7 and not implemented.
-[90-maintenance.md](90-maintenance.md) says what it would report and which commands report it
-today. Everything else in the command contract exists.

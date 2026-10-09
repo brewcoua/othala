@@ -121,7 +121,7 @@ end)
 
 -- Audio, brightness and media, all of them usable while locked. The commands
 -- come from the othala table so that a shell backend can route them through
--- its own on-screen display (SPECS.md §6.2).
+-- its own on-screen display (`programs` in its profile.json).
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(othala.volume_up), { locked = true, repeating = true })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(othala.volume_down), { locked = true, repeating = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd(othala.mute), { locked = true })

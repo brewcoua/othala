@@ -19,7 +19,6 @@
     "hyprlock",
     "hyprpaper",
     "hyprpolkitagent",
-    "imagemagick",
     "inter-font",
     "libnotify",
     "librewolf",
@@ -46,7 +45,6 @@
     "upower",
     "uwsm",
     "wireplumber",
-    "wl-clipboard",
     "xdg-desktop-portal-gtk",
     "xdg-desktop-portal-hyprland",
     "xorg-xwayland"

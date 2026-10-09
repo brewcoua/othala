@@ -76,7 +76,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`
 and `agents` (opencode and Claude Code).
-`packages/{base,desktop,dev}.json` list what they need — 104 packages, two of them from the AUR —
+`packages/{base,desktop,dev}.json` list what they need — 112 packages, three of them from the AUR —
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
@@ -89,7 +89,7 @@ colours.
 Four themes ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (colours derived from
 its wallpaper with matugen) and `ember` (charcoal and firelight) — chosen to cover both
 variants, both colour sources, three bar edges and both densities, so nothing in the engine goes
-untested. `assets/wallpapers.json` describes all 23 wallpapers by checksum;
+untested. `assets/wallpapers.json` describes all 75 wallpapers by checksum;
 `othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
 does not match. `othala wallpaper add <url>` grows the collection from a wallhaven page or any
 image link, bringing wallhaven's tags; with the colours othala works out, those are what
@@ -140,7 +140,8 @@ in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 ## Documentation
 
-[`SPECS.md`](SPECS.md) is the architecture and the rules an implementation must satisfy.
+[`SPECS.md`](SPECS.md) is the data contract: layout, themes, packages, machine data. The CLI is
+documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/astral.md`).
 [`docs/`](docs/) is how to use it:
 
 | | |
@@ -150,7 +151,7 @@ in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 | [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
 | [10-themes.md](docs/10-themes.md) | The theme schema, the role vocabulary, adding a theme or an emitter |
 | [11-switcher.md](docs/11-switcher.md) | The in-shell switcher, and where a click lands |
-| [12-shell-backends.md](docs/12-shell-backends.md) | Backend anatomy, switching, writing a new one |
+| [12-shell-backends.md](docs/12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |
 | [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
 | [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables |

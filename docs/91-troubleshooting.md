@@ -167,7 +167,7 @@ sudo btrfs filesystem usage /
 sudo systemctl start snapper-cleanup.service   # apply the limits now
 ```
 
-Enable it with `othala system`, which enables all four units it manages. `othala doctor` reports a
+Enable it with `othala system`, which enables the units it manages. `othala doctor` reports a
 count over sixty for the same reason.
 
 Two things about the numbers. `df` cannot account for what snapshots pin, so it reports btrfs free
@@ -243,7 +243,7 @@ repository** rather than into `/etc`, and copy it out again:
 
 ```sh
 pacdiff                          # or: diff /etc/default/grub{,.pacnew}
-$EDITOR ~/.local/share/othala/repo/system/etc/default/grub
+$EDITOR ~/.local/share/othala/config/system/etc/default/grub
 othala system
 sudo grub-mkconfig -o /boot/grub/grub.cfg   # only for /etc/default/grub
 ```
@@ -291,7 +291,7 @@ permanent — the exact opposite of what a conflict should do. othala has no suc
 
 ### A whole directory became a symlink into the repository
 
-`~/.config/hypr` is a link to `~/.local/share/othala/repo/stow/hypr/.config/hypr`, and files
+`~/.config/hypr` is a link to `~/.local/share/othala/config/stow/hypr/.config/hypr`, and files
 written by applications are landing inside the checkout — `git status` shows files you never
 created.
 
@@ -302,7 +302,7 @@ link` reports the directory link as a path it does not own rather than linking t
 
 ```sh
 rm ~/.config/hypr          # the link, not the directory it points at — check with ls -l first
-git -C ~/.local/share/othala/repo status # rescue anything that was written into the repo
+git -C ~/.local/share/othala/config status # rescue anything that was written into the repo
 othala link hypr
 ```
 
@@ -315,8 +315,8 @@ config file edits tracked content. The usual culprits are vendor installers: `ru
 `deno`, `nvm`, and every `curl … | sh` that helpfully adds a line to your shell rc.
 
 ```sh
-git -C ~/.local/share/othala/repo diff -- stow    # see what was added
-git -C ~/.local/share/othala/repo checkout -- stow # discard it
+git -C ~/.local/share/othala/config diff -- stow    # see what was added
+git -C ~/.local/share/othala/config checkout -- stow # discard it
 ```
 
 Anything worth keeping goes in `~/.config/zsh/conf.d/99-local.zsh`, which is untracked and exists
@@ -330,7 +330,7 @@ ran the shell CLI, `othala` and `oth` may still be links into the checkout's old
 longer exists; `othala doctor` reports that as a problem. Either way, re-run the installer:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
+curl --proto '=https' --tlsv1.2 -fsSL https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
 ## Themes

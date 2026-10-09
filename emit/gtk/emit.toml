@@ -1,0 +1,22 @@
+# GTK 3 and 4: Adwaita recoloured through @define-color, the theme's icons and
+# font, and the dark preference. The settings are the same file for both; the
+# stylesheets differ because libadwaita names its colours differently.
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-3.0/settings.ini"
+template = "settings.ini.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-3.0/gtk.css"
+template = "gtk3.css.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-4.0/settings.ini"
+template = "settings.ini.j2"
+
+[[output]]
+path = "{{ paths.config_home }}/gtk-4.0/gtk.css"
+template = "gtk4.css.j2"
+
+[[reload]]
+hook = "gsettings"

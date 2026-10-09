@@ -15,7 +15,8 @@
 # git — so the one theme that derives its colours from its wallpaper has no
 # image to derive them from, and .ci/render-themes.sh skips it loudly.
 #
-# The containers run as root, and othala refuses root (SPECS.md §7.1), so the
+# The containers run as root, and othala refuses root (cli repository,
+# docs/cli.md), so the
 # job runs as the unprivileged `ci` user, root only for pacman. install.sh
 # wants sudo, so ci gets it without a password: the container is thrown away.
 

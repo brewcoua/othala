@@ -156,9 +156,9 @@ for theme_file in "$OTHALA_ROOT"/themes/*/theme.json; do
 
     # btop and bat both find their theme by name in a directory they own, so
     # what matters is that the file is there, complete, and called othala.
-    theme="$sandbox/.config/btop/themes/othala.theme"
-    check_output "$theme" "$theme" "btop theme" && {
-        keys="$(grep -cE '^theme\[[a-z_]+\]="#[0-9a-f]{6}"$' "$theme" || true)"
+    btop_theme="$sandbox/.config/btop/themes/othala.theme"
+    check_output "$theme" "$btop_theme" "btop theme" && {
+        keys="$(grep -cE '^theme\[[a-z_]+\]="#[0-9a-f]{6}"$' "$btop_theme" || true)"
         [ "$keys" = 42 ] || fail "$theme: btop theme has $keys keys, expected 42"
     }
 
