@@ -34,11 +34,11 @@ Flickable {
             "disabled": true
         })
         readonly property var info: panel.selInfo
-        readonly property var mode: panel.parse(controls.c.mode, controls.info)
+        readonly property var mode: DisplayModes.parse(controls.c.mode, controls.info)
         readonly property string res: controls.mode.w + "x" + controls.mode.h
-        readonly property var resList: panel.resolutions(controls.info)
-        readonly property var rateList: panel.rates(controls.info, controls.res)
-        readonly property var scaleList: panel.scales(controls.mode.w, controls.mode.h)
+        readonly property var resList: DisplayModes.resolutions(controls.info)
+        readonly property var rateList: DisplayModes.rates(controls.info, controls.res)
+        readonly property var scaleList: DisplayModes.scales(controls.mode.w, controls.mode.h)
         readonly property bool on: !controls.c.disabled
         readonly property bool mirroring: controls.c.mirror !== ""
 
@@ -113,7 +113,7 @@ Flickable {
             value: controls.res.replace("x", "×")
             onStep: delta => {
                 const res = panel.stepIn(controls.resList, controls.res, delta);
-                const rates = panel.rates(controls.info, res);
+                const rates = DisplayModes.rates(controls.info, res);
                 const closest = rates.reduce((a, b) => Math.abs(b - controls.mode.r) < Math.abs(a - controls.mode.r) ? b : a, rates[0] ?? 60);
                 controls.setMode(res, closest);
             }
