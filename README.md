@@ -2,7 +2,7 @@
 
 ᛟ Ancestral estate, inheritance, the homestead.
 
-The data checkout: the dotfiles, package lists, themes, schemes, emitters and documentation that
+The data checkout: the dotfiles, package lists, presets, schemes, emitters and documentation that
 `othala` applies to a machine. Everything declarative lives here; nothing executable does.
 
 ```
@@ -35,7 +35,7 @@ provisioned from.
 
 - Take a bare Arch Linux install to a complete working environment with one command.
 - Switch the whole desktop theme, colours, wallpaper, geometry and fonts together, from a
-  Quickshell switcher, with no restart and no download.
+  Quickshell Settings app, with no restart and no download.
 - Keep every component replaceable: the shell backend, the theme, the terminal and the launcher
   are separate axes.
 - Keep a machine recoverable: every pacman transaction is bracketed by a btrfs snapshot, and
@@ -80,31 +80,30 @@ and `agents` (opencode and Claude Code).
 and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
-No tracked config holds a colour. `othala preset use <name>` resolves a theme into
+No tracked config holds a colour. `othala preset use <name>` resolves the look into
 `~/.local/state/othala/theme.json` and renders it into `~/.local/state/othala/generated/`, where
 every config picks it up: Hyprland and tmux reload in place, a running Neovim repaints, foot
-applies to the next window. Until a theme is applied, everything falls back to the terminal's own
+applies to the next window. Until a preset is applied, everything falls back to the terminal's own
 colours.
 
-Four themes ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (colours derived from
+Four presets ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (colours derived from
 its wallpaper with matugen) and `ember` (charcoal and firelight) — chosen to cover both
 variants, both colour sources, three bar edges and both densities, so nothing in the engine goes
 untested. `assets/wallpapers.json` describes all 75 wallpapers by checksum;
 `othala assets fetch` installs the ones a machine is missing and refuses anything whose hash
 does not match. `othala wallpaper add <url>` grows the collection from a wallhaven page or any
-image link, bringing wallhaven's tags; with the colours othala works out, those are what
-`>wallpaper` searches. These are the only commands here that touch the network.
+image link, bringing wallhaven's tags, which `othala wallpaper list <word>` searches. These are the only commands here that touch the network.
 
 **astral** is the desktop shell: Quickshell and QML, in the shell repository's `shells/astral/`. A frame around the
 screen whose widest side is the bar, with everything else sliding out of it: a dashboard
 (calendar, media, system load) under the clock, a control centre (Wi-Fi, Bluetooth, audio
 devices, displays, power profile, do not disturb, night light), the launcher, notifications and
-the session menu. The launcher's `>` commands are the theme switcher. Volume and brightness OSD
-and lock screen complete it, all of
-them reading the same `theme.json` as everything else, live, so a theme switch repaints the shell
-without restarting it. The switcher resolves nothing itself: the CLI
-writes a catalogue of every resolved theme to `~/.local/state/othala/themes.json`, which is what
-makes selecting a theme a repaint rather than a subprocess, and applying one runs the same
+the session menu. The Settings app (`SUPER + o`) changes the look and the machine's settings.
+Volume and brightness OSD and lock screen complete it, all of
+them reading the same `theme.json` as everything else, live, so a preset switch repaints the shell
+without restarting it. The Settings app resolves nothing itself: the CLI
+writes a catalogue of every resolved preset to `~/.local/state/othala/themes.json`, which is what
+makes selecting a preset a repaint rather than a subprocess, and applying one runs the same
 `othala preset use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
 the old one, links the new one and rewrites the single generated file that tells Hyprland which
 shell is running — nothing in `stow/hypr/`, `presets/` or `emit/` changes. Hyprland drives it over
@@ -114,8 +113,8 @@ caelestia IPC, no vendored QML.
 Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
 pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
 shellcheck, shfmt, and zsh and Lua syntax, plus five rules this repository lives by: no
-colour literal in a tracked config, schemes and themes that agree with the wallpaper manifest,
-every emitter rendering every theme, every application in exactly one of the three file
+colour literal in a tracked config, schemes and presets that agree with the wallpaper manifest,
+every emitter rendering every preset, every application in exactly one of the three file
 categories, and no dead link in the documentation. `.gitlab-ci.yml` runs the same entry point in
 a clean Arch container — a second opinion, not the gate.
 
@@ -140,7 +139,7 @@ in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 ## Documentation
 
-[`SPECS.md`](SPECS.md) is the data contract: layout, themes, packages, machine data. The CLI is
+[`SPECS.md`](SPECS.md) is the data contract: layout, presets, packages, machine data. The CLI is
 documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/astral.md`).
 [`docs/`](docs/) is how to use it:
 
@@ -149,8 +148,8 @@ documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/a
 | [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
 | [01-bootstrap.md](docs/01-bootstrap.md) | What the installer and bootstrap do, and how to do it by hand |
 | [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
-| [10-themes.md](docs/10-themes.md) | The theme schema, the role vocabulary, adding a theme or an emitter |
-| [11-switcher.md](docs/11-switcher.md) | The in-shell switcher, and where a click lands |
+| [10-themes.md](docs/10-themes.md) | The preset schema, the role vocabulary, adding a preset or an emitter |
+| [11-settings.md](docs/11-settings.md) | The in-shell Settings app, and where a click lands |
 | [12-shell-backends.md](docs/12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |
 | [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |

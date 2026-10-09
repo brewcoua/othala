@@ -363,7 +363,7 @@ othala preset use <name>
 
 ### One application kept its old colours
 
-Expected for some, by design. The per-application table in [11-switcher.md](11-switcher.md) says
+Expected for some, by design. The per-application table in [11-settings.md](11-settings.md) says
 where each one lands; the ones that are not immediate:
 
 | Application | When the theme arrives |
@@ -550,7 +550,7 @@ before it has: a start while it is still listed would see it and not start at al
 QML is read at start, so an edit to a component needs a restart — a repaint driven by `theme.json`
 will not pick it up.
 
-### The switcher opens empty
+### The Appearance page is empty
 
 The catalogue has not been built, or every entry in it is marked broken:
 
@@ -558,9 +558,9 @@ The catalogue has not been built, or every entry in it is marked broken:
 othala theme index
 ```
 
-It writes the catalogue the switcher reads and regenerates thumbnails into
+It writes the catalogue the Settings app reads and regenerates thumbnails into
 `~/.cache/othala/thumbs/`, keyed by wallpaper path, mtime and size. Entries whose wallpaper has no
-local file are marked `broken` rather than omitted, so the switcher can say *why* a theme is not
+local file are marked `broken` rather than omitted, so the Settings app can say *why* a preset is not
 selectable instead of silently hiding it.
 
 ### Switching backends left something behind

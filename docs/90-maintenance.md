@@ -382,8 +382,8 @@ that is a sign the value belongs in `local.toml` and the tracked file should rea
 
 ## Changing the theme, permanently
 
-`othala theme set` writes overrides into `local.toml` and applies them, so a tweak survives a
-reboot and a preset switch:
+`othala theme set` writes overrides into `local.toml` and applies them, so an override survives a
+reboot and a scheme or wallpaper change:
 
 ```sh
 othala theme set shape.radius 12 fonts.size 14
@@ -391,8 +391,8 @@ othala theme unset shape.radius
 othala theme unset --all
 ```
 
-This is the same mechanism the switcher's **Tweaks** pane uses ([11-switcher.md](11-switcher.md)).
-Overrides outlive the preset they were set under, which is deliberate and occasionally surprising —
+This is the same mechanism the Settings app's Appearance page uses ([11-settings.md](11-settings.md)).
+Choosing a shipped preset clears the overrides; otherwise they outlive a change of scheme or wallpaper, which is occasionally surprising —
 `othala theme show` prints the resolved state, and `othala theme unset --all` returns to the preset as
 its author wrote it.
 
@@ -411,7 +411,7 @@ rebuilds all of it. Deleting it is a valid way to confirm every emitter still ru
 
 **Thumbnails.** `~/.cache/othala/thumbs/` is rebuilt by `othala theme index`, keyed by wallpaper
 path, mtime and size, so a stale thumbnail regenerates itself. Deleting the cache costs one slow
-switcher opening.
+opening of the Appearance page.
 
 **Logs and transactions.** `bootstrap` and `update` also write a plain log to
 `~/.local/state/othala/logs/`, and keep the last 10. Transaction journals under
@@ -476,7 +476,7 @@ A transaction a crash or a `kill -9` cut short stays *in progress*. The next mut
 notices it and offers to roll it back, or, when it cannot ask, refuses to run and says
 `run othala txn rollback <id>`; `othala doctor` reports it too. Only one mutating command runs at
 a time: a second one waits on `~/.local/state/othala/othala.lock` for a few seconds and then gives
-up, which is what keeps the switcher and a `theme use` in a terminal from racing.
+up, which is what keeps the Settings app and a `preset use` in a terminal from racing.
 
 To see what a command would do without doing it, `othala diff` compares the links, the generated
 files and the system files with what they would be, and `--dry-run` works on every mutating

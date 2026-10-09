@@ -4,7 +4,7 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-This repository is the data half: the dotfiles, package lists, themes, schemes, emitters, assets
+This repository is the data half: the dotfiles, package lists, presets, schemes, emitters, assets
 and root-owned files that the `othala` binary applies, and the documentation of them. It is
 `OTHALA_ROOT`. Three repositories make up othala, one owner each, and each document below lives in
 the repository that owns the thing it describes:
@@ -16,7 +16,7 @@ the repository that owns the thing it describes:
 | [`othala/shell`](https://gitlab.com/futharkd/othala/shell) | the Quickshell desktop `astral`, at `~/.local/share/othala/shell` | [docs/astral.md](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md) |
 
 **Status: implemented.** The binary, the linker, the shell environment, the theme engine and its
-emitters, astral and its switcher, the theme library, the documentation, the static checks and
+emitters, astral and its Settings app, the preset library, the documentation, the static checks and
 `install.sh` all exist and work: `install.sh` puts one binary on a fresh Arch install, and
 `othala bootstrap` takes it from there to a desktop whose entire theme changes from inside the
 shell. §13 tracks what is done. Read this document before adding a file to this repository.
@@ -42,13 +42,13 @@ Nine rules follow from that. They are enforceable, and a change that breaks one 
 is the aesthetic reference and nothing more: no `caelestia-cli`, no caelestia IPC, no vendored
 QML. Every dependency must be replaceable without touching an unrelated component.
 
-**Modular.** Components swap independently. The shell backend, the theme, the terminal and the
+**Modular.** Components swap independently. The shell backend, the preset, the terminal and the
 launcher are separate axes.
 
 **Shape is hand-written and stowed; appearance is generated and included.** No tracked config
 file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 
-**One resolved theme state, two front-ends.** See §3 and the [switcher](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md).
+**One resolved theme state, two front-ends.** See §3 and the [Settings app](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app).
 
 **Idempotent.** Every command is safe to re-run. Re-running with nothing drifted changes
 nothing and exits zero.
@@ -57,7 +57,7 @@ nothing and exits zero.
 `assets/` and `packages/`, and what each application is told lives in a template under `emit/`.
 The binary only applies them: no preset, package or application is named in its code.
 
-**Everything preinstalled.** Bootstrap installs every theme, scheme, wallpaper and font. A theme
+**Everything preinstalled.** Bootstrap installs every preset, scheme, wallpaper and font. A preset
 switch never downloads, installs, or waits.
 
 **Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap`, with no
@@ -107,7 +107,7 @@ shell repository, which is `OTHALA_SHELL_ROOT`. The binary is not in either chec
 linked from them: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. Each checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 4); every command checks it, and the mechanics are in the
 [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
 
 The checks under `.ci/` need an `othala` binary: set `OTHALA_BIN` or put one on `PATH`. They print
@@ -166,7 +166,7 @@ Root-owned files are outside this classification too, for a different reason: th
 
 Shell backends are outside this classification. Their configuration lives in the shell
 repository, under `shells/<name>/stow/`, and their appearance comes from the resolved state
-directly ([switcher](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md)), so neither `stow/` nor the table above owns them.
+directly ([Settings app](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app)), so neither `stow/` nor the table above owns them.
 
 A backend may take over an application listed above. `astral` is its own notification daemon,
 its own launcher and its own lock screen, so `mako`, `fuzzel` and `hyprlock` must not run
@@ -321,18 +321,17 @@ the shell's own settings.
   "name": "Nocturne",
   "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
   "match_wallpaper": false,         // true derives the accent roles from the wallpaper (§3.3)
-  "wallpaper": "wallhaven-ml9g38",  // id in assets/wallpapers.json
+  "wallpaper": "wallhaven-og3p6m",  // id in assets/wallpapers.json
   "shape": {
-    "radius": 16,                   // px, corner rounding
+    "radius": 14,                   // px, corner rounding
     "gap": 8,                       // px, window and widget gaps
     "border": 2,                    // px, border width
     "blur": true,
-    "opacity": 0.92
+    "opacity": 0.94
   },
   "fonts": {
     "ui": "Rubik",
-    "mono": "JetBrainsMono Nerd Font Mono",
-    "size": 13
+    "size": 13                      // "mono" comes from presets/defaults.json
   }
 }
 ```
@@ -387,10 +386,10 @@ produces an unreadable widget somewhere nobody looks.
 
 ### 3.3 Two colour sources, one output
 
-Every theme names a curated scheme. `"match_wallpaper": true` additionally runs
-[matugen](https://github.com/InioX/matugen) over the theme's wallpaper and overlays the result
+Every preset names a curated scheme. `"match_wallpaper": true` additionally runs
+[matugen](https://github.com/InioX/matugen) over the preset's wallpaper and overlays the result
 onto that scheme. Emitters never learn which was used, and no emitter branches on it. The
-switcher exposes this as the per-theme "match colours to wallpaper" toggle.
+Settings app exposes this as the "Match wallpaper" switch on its Appearance page.
 
 It is an overlay rather than a replacement because matugen does not produce the whole
 vocabulary. It supplies the fifteen Material 3 roles (`base` through `border_active`, minus
@@ -477,7 +476,7 @@ written by `othala hardware`, as `hypr-shell.lua` is by `othala shell use` (§2.
 
 There is deliberately no emitter for the shell. A backend reads
 `~/.local/state/othala/theme.json` itself, so a fragment rendered for it would be a second copy
-of the file it is already watching, stale between the two writes ([apply path](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#apply-path)).
+of the file it is already watching, stale between the two writes ([apply path](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#applying-a-look)).
 
 Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
 switch is instant for them; document the restart.
@@ -527,27 +526,27 @@ every file as it was. `othala emit <app>` renders one emitter on its own.
 
 ### 3.6 The library
 
-Four themes ship, chosen to span the axes the schema exposes rather than to be four variations on
-one idea. A fifth should earn its place the same way: by being the first theme to demonstrate
+Four presets ship, chosen to span the axes the schema exposes rather than to be four variations on
+one idea. A fifth should earn its place the same way: by being the first preset to demonstrate
 something.
 
-| Theme | Scheme | Colours from | Shape | Bar |
-|---|---|---|---|---|
-| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred | top, comfortable |
-| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque | top, compact |
-| `aurora` | `nocturne-dark` | **the wallpaper** (matugen) | radius 25, gap 10, no border, blurred | left, comfortable |
-| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred | bottom, compact |
+| Preset | Scheme | Colours from | Shape |
+|---|---|---|---|
+| `nocturne` | `nocturne-dark` | the scheme | radius 14, gap 8, border 2, blurred |
+| `daybreak` | `daybreak-light` | the scheme | radius 10, gap 10, border 1, opaque |
+| `aurora` | `nocturne-dark` | **the wallpaper** (matugen) | radius 25, gap 10, no border, blurred |
+| `ember` | `ember-dark` | the scheme | radius 4, gap 4, border 1, blurred |
 
 `aurora` is the flagship: astral's frame at its fullest, a vertical bar on the left and wide
-rounding, so it is the theme the shell is designed against first.
+rounding, so it is the preset the shell is designed against first.
 
-Between them they cover both variants, both colour sources (§3.3), three bar edges, both
-densities, radii from nearly square to fully rounded, and two UI typefaces — so a change to the
-engine that breaks one of those paths breaks a theme somebody would notice, and
-`.ci/render-themes.sh` renders every one of them on every commit.
+Between them they cover both variants, both colour sources (§3.3), radii from nearly square to
+fully rounded, and two UI typefaces — so a change to the engine that breaks one of those paths
+breaks a preset somebody would notice, and `.ci/render-themes.sh` renders every one of them on
+every commit.
 
-`aurora` is the one that reaches for matugen (`extra/matugen`), which makes it the theme that
-fails first when matugen is missing. That is deliberate: the other three are unaffected, and the switcher lists
+`aurora` is the one that reaches for matugen (`extra/matugen`), which makes it the preset that
+fails first when matugen is missing. That is deliberate: the other three are unaffected, and the Settings app lists
 it as broken rather than refusing to open (the [catalogue](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#the-catalogue)).
 
 ### 3.7 Checklists
@@ -567,10 +566,11 @@ the application can be told, a built-in reload hook, and the templates it names;
 does not have yet is a change to `src/emit/` in the cli repository. Check the result with `othala emit <app>`. Add
 it to the emitter table above and to `docs/10-themes.md`.
 
-## 4. The switcher
+## 4. The Settings app
 
-The switcher is the shell's launcher, so it belongs to the shell repository: its commands, its
-interaction, the apply path and locality are in the [astral specification](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#the-switcher).
+The Settings app is the shell's window for the look and for the machine's settings, so it belongs
+to the shell repository: its pages, the Appearance page's controls, the apply path and locality
+are in the [astral specification](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app).
 The catalogue and thumbnails it reads are written by the binary and specified in the
 [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#the-catalogue). Presets (§9) and the wallpaper modes (§5.1) are the
 data it presents.
@@ -600,15 +600,15 @@ means the file at the other end is not the file the manifest describes, and deci
 the two is right is a person's job.
 
 The manifest covers the whole collection — all 75 files, every one a wallhaven id, which is why
-it is keyed that way. `themes` is the reverse index: the themes that name this wallpaper, empty
-for one that is only ever picked with `>wallpaper`. `tags` are the source's own, wallhaven's,
-for searching the switcher; absent for an image from anywhere else. The checksums were computed
+it is keyed that way. `themes` is the reverse index: the presets that name this wallpaper, empty
+for one that is only ever picked in the Settings app. `tags` are the source's own, wallhaven's,
+for `othala wallpaper list <word>`; absent for an image from anywhere else. The checksums were computed
 from the local files rather than taken from the remote, which is also how `othala wallpaper add`
 records a new entry: download it, hash what arrived, record the URL it came from.
 
 A wallpaper the manifest describes but the machine does not have is a warning, not a failure.
-The theme still resolves and its colours still apply; only the image is missing. What the
-switcher offers, though, is narrower: it lists the wallpapers actually on this machine, because
+The preset still resolves and its colours still apply; only the image is missing. What the
+Appearance page offers, though, is narrower: it lists the wallpapers actually on this machine, because
 it must never show something it cannot apply instantly ([locality](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#locality)).
 
 **Several monitors.** `wallpaper_mode` in `[overrides]` says how the wallpaper covers them:
@@ -622,8 +622,8 @@ it must never show something it cannot apply instantly ([locality](https://gitla
 Monitors are read from `hyprctl monitors all -j`. The primary is the one `othala display primary`
 set (`~/.local/state/othala/display.json`), else the one at `0,0`, else the first listed. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
 and without `--screen` every monitor gets the picture. The primary's pick is `wallpaper.path`,
-so a theme that matches its wallpaper takes its colours from the primary. A monitor unplugged
-keeps its pick for when it returns. `othala preset use` starts every monitor on the theme's own
+so a preset that matches its wallpaper takes its colours from the primary. A monitor unplugged
+keeps its pick for when it returns. `othala preset use` starts every monitor on the preset's own
 wallpaper again.
 
 Under `stretch` the CLI places the monitors by the edges they share in Hyprland's layout, fits
@@ -648,8 +648,8 @@ from `split` would otherwise outlast a return to `duplicate`.
 
 ### 5.2 Fonts
 
-`assets/fonts.json` lists the union of every theme's font stack, keyed by the family name as a
-theme writes it, so no theme can render with fallback glyphs:
+`assets/fonts.json` lists the union of every preset's font stack, keyed by the family name as a
+preset writes it, so no preset can render with fallback glyphs:
 
 ```jsonc
 {
@@ -664,9 +664,9 @@ use is packaged for Arch today; the release-archive flow the previous repository
 Fonts (download, unzip into `~/.local/share/fonts`, `fc-cache`) is the documented fallback for a
 family that is not, and is deliberately not implemented until one is.
 
-A font a theme names and the manifest does not list is a check failure (§12.2), because the
-symptom on a fresh machine is a theme quietly rendering in the wrong face. `used_for` is checked
-against the slot a theme actually puts the family in, since swapping `ui` and `mono` is a typo
+A font a preset names and the manifest does not list is a check failure (§12.2), because the
+symptom on a fresh machine is a preset quietly rendering in the wrong face. `used_for` is checked
+against the slot a preset actually puts the family in, since swapping `ui` and `mono` is a typo
 that yields a valid config and an unreadable terminal.
 
 ### 5.3 Command
@@ -702,22 +702,32 @@ Nothing in either sets a colour, a gap, a radius or a font: that is the theme's 
 `hyprland.lua` loads four things in this order, and the order is load-bearing:
 
 1. the `othala` table, naming every command the binds run: `terminal`, `menu`, `lock`,
-   `screenshot`, `session`, `notifications`, and the six media-key commands. `session` and
-   `notifications` are empty by default, and the binds that use them are registered only when a
+   `screenshot`, `session`, `notifications`, `settings`, `utilities`, `clipboard`, `capture`, and
+   the six media-key commands. `session`, `notifications`, `settings`, `utilities`, `clipboard`
+   and `capture` are empty by default, and the binds that use them are registered only when a
    backend fills them in — there is no standalone session menu to fall back to;
 2. `generated/hypr-shell.lua`, the shell backend, which may replace those names. It comes
    before the binds because `hl.bind` captures a command when the bind is registered, so a
    later change would not reach a bind already made;
 3. `require("./conf.d/*")`, then `generated/hypr-hardware.lua` and
    `generated/hypr-monitors.lua` (`othala display save`) and `~/.config/hypr/monitors.lua`
-   (nwg-displays), then `~/.config/hypr/local.lua` for
-   this machine's monitors and keyboard layout, which othala never writes;
+   (nwg-displays), then `generated/hypr-input.lua` (`othala desktop set`: the keyboard, pointer
+   and touchpad settings from the Settings app, which beat the defaults in `conf.d/30-input.lua`),
+   then `~/.config/hypr/local.lua` for this machine's monitors and keyboard layout, which othala
+   never writes;
 4. `generated/hypr-theme.lua`, the appearance, last so that it wins.
 
-Both generated files are loaded with `pcall(require, …)`, which makes their absence a no-op
+The generated files are loaded with `pcall(require, …)`, which makes their absence a no-op
 rather than a config error, and paths carry the `.lua` suffix while wildcards do not, matching
 Hyprland's own require tests. Each `require` is its own Lua scope: an error in one file does
 not take the session down with it.
+
+Two generated files come from `othala desktop set` (the `[input]` and `[idle]` tables of
+`local.toml`) and from `othala shell use`: `generated/hypr-input.lua`, an `hl.config({ input = … })`
+of only the keys that are set, and `generated/hypridle.conf`, whose `lock_cmd` is the backend's
+`lock` program. `conf.d/60-autostart.lua` starts `hypridle -c` on the second when it exists. The
+keys and the rendering are in the
+[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#desktop-settings).
 
 Keybind migration reference:
 `~/.local/share/chezmoi/home/dot_config/sway/config.d/40-bind.conf.tmpl`. Mod4, vim-direction
@@ -853,33 +863,41 @@ amdgpu is in-tree, loads itself and needs no parameter; what matters there is `a
 ```toml
 hostname = "thurisaz"
 profile  = "laptop"          # laptop | desktop
-theme     = "nocturne"        # the theme to apply when none is active yet
+preset    = "nocturne"        # the preset to apply when none is active yet
 
-[overrides]                  # merged over the active theme (§3.4)
+[overrides]                  # merged over the active preset (§3.4)
 scheme = "daybreak-light"
 
-[overrides.shape]            # >tweak lands here
+[overrides.shape]            # `othala theme set shape.*`, and the Settings app's Fonts & shape tab
 radius = 4
 blur   = false
 
 [overrides.colors]           # forces one role, whatever the scheme says
 primary = "#ff0066"
 
+[input]                      # `othala desktop set`, and the Settings app's Input page
+kb_layout = "fr"
+
+[idle]                       # minutes; the Settings app's Power page
+lock = 5
+
 [packages]
 extra = []
 ```
 
 `othala theme set` and `othala theme unset` own the `[overrides]` and `[overrides.<table>]`
-sections and nothing else in the file. The file is edited in place with `toml_edit`, so comments
+sections, `othala desktop set` and `desktop unset` own `[input]`, `[input.touchpad]` and `[idle]`,
+and neither touches anything else in the file. A file from before presets reads `theme = "…"` as
+`preset`, and its `[overrides.layout]` is dropped with a warning. The file is edited in place with `toml_edit`, so comments
 and ordering survive everywhere, inside those sections included.
 
 Presets live beside it, one file each in `~/.config/othala/presets/<name>.toml`, written by
 `othala preset save` and outside the repository, because they name pictures on this machine.
-A preset holds the look in full: the theme, the `[overrides]` sections as they were, the
+A preset holds the look in full: its base preset, the `[overrides]` sections as they were, the
 wallpaper set with `othala theme wallpaper`, and under `split` each monitor's pick.
 
 ```toml
-theme = "aurora"
+preset = "aurora"
 wallpaper = "/home/me/.local/share/othala/wallpapers/wallhaven-ml3prm.jpg"  # when overridden
 
 [screens]                    # under split
@@ -924,11 +942,11 @@ working AUR helper is installed), `checkout` (clone this repository to `OTHALA_R
 `~/.local/share/othala/config`, and the shell repository to `OTHALA_SHELL_ROOT`, default
 `~/.local/share/othala/shell`, or fast-forward both), `packages`, `hardware` (what this
 machine's CPU and GPU need, §9), `assets` (every wallpaper and font), `links`, `plugins` (Neovim
-and tmux), `index` (render every theme), `theme` (the default or the chosen one), `shell`
+and tmux), `index` (resolve every preset into the catalogue), `theme` (the default preset or the chosen one), `shell`
 (`astral` unless told otherwise), `system` (the root-owned files and system units, §2.4),
 `services` (user units), `defaults` (the default applications for pictures and video, in
 `~/.config/mimeapps.list`) and `login-shell` (`chsh` to zsh, last, so a failure never leaves an
-account with an unusable shell). On a terminal it asks for the theme and the backend and shows the
+account with an unusable shell). On a terminal it asks for the preset and the backend and shows the
 plan before starting; `--preset`, `--shell` and `--yes` answer for it.
 
 Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
@@ -954,8 +972,8 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
 | `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
 | `docs/02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package. |
-| `docs/10-themes.md` | Theme schema, role vocabulary, adding a theme, scheme or emitter, colours from the wallpaper, several monitors. |
-| `docs/11-switcher.md` | Using the switcher, and how one click reaches every application. |
+| `docs/10-themes.md` | Preset schema, role vocabulary, adding a preset, scheme or emitter, colours from the wallpaper, several monitors. |
+| `docs/11-settings.md` | Using the Settings app for the look, and how one click reaches every application. |
 | `docs/12-shell-backends.md` | Backend anatomy, switching, writing a new one. |
 | `docs/20-hyprland.md` | Keybind map, monitor configuration, window rules. |
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
@@ -1010,8 +1028,8 @@ the latest release with `install.sh`, which has to satisfy the `cli` requirement
 | `.ci/check-zsh.sh` | zsh parses, since shellcheck and shfmt cannot read it |
 | `.ci/check-lua.sh` | Lua parses. Hyprland and Neovim only report a syntax error when the session or the editor next starts, which is the worst possible moment |
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
-| `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every theme names a scheme, a wallpaper and fonts that exist; the manifest and the themes agree about each other |
-| `.ci/render-themes.sh` | Every emitter renders every theme, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
+| `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every preset names a scheme, a wallpaper and fonts that exist; the manifest and the presets agree about each other |
+| `.ci/render-themes.sh` | Every emitter renders every preset, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
 | `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a theme switch clobbering tracked content |
 | `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists, and so does every link to the cli and shell docs when those checkouts sit next to this one. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
@@ -1020,7 +1038,7 @@ fragment is written and non-empty, that foot receives 8 regular and 8 bright col
 Neovim and LibreWolf receive all 34 roles, that each Qt palette is exactly 20 colours long —
 the file is positional, so a short line recolours widgets at random rather than failing — that
 both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
-profile in the throwaway `HOME`, since that emitter writes nothing without one. A theme that
+profile in the throwaway `HOME`, since that emitter writes nothing without one. A preset that
 matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
 absent. A generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both
 `check-themes.sh` and `render-themes.sh` drive the binary itself (`OTHALA_BIN`, else `PATH`), so
@@ -1037,9 +1055,9 @@ Each phase has an explicit completion condition.
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
 | 2. Hyprland and theme engine | `othala preset use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |
-| 4. Switcher | A theme change from inside the shell repaints without a restart | done |
-| 5. Theme library | Three or four complete themes over the existing wallpaper collection | done |
-| 6. Browser, GTK, Qt | Application chrome follows the active theme | done |
+| 4. Settings app | A preset or scheme change from inside the shell repaints without a restart | done |
+| 5. Preset library | Three or four complete presets over the existing wallpaper collection | done |
+| 6. Browser, GTK, Qt | Application chrome follows the active preset | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
 | 10. Rust CLI | One binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |

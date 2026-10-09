@@ -1,7 +1,7 @@
 # Shell backends
 
 A backend is a whole shell implementation — bar, launcher, notifications, lock. This axis is the
-escape hatch from lock-in, and it changes rarely. It is not the switcher: a *theme* changes what
+escape hatch from lock-in, and it changes rarely. It is not the Settings app: a *preset* changes what
 the desktop looks like, a *backend* changes what draws it.
 
 ```sh
@@ -37,7 +37,7 @@ is section 3 of the [contract](https://gitlab.com/futharkd/othala/cli/-/blob/mas
 | Key | Meaning |
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
-| `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities, clipboard, capture it provides. Informational |
+| `components` | Which of bar, launcher, notifications, osd, lock, session, settings, dashboard, utilities, clipboard, capture it provides. Informational |
 | `packages` | What it needs, inline: a list as in `packages/*.json`: names, or `{"name": …, "aur": true}`, installed by `othala shell use` |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `lib` | A `$HOME`-relative directory the shell repository's `lib/` is linked into, file by file |

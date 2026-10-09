@@ -70,5 +70,5 @@ pcall(require, generated .. "hypr-input.lua")
 -- ~/.config/hypr/local.lua is yours and othala never writes it.
 pcall(require, "./local.lua")
 
--- Appearance: written by `othala theme use`. Last, so it wins.
+-- Appearance: written by `othala preset use` and `othala theme set`. Last, so it wins.
 pcall(require, generated .. "hypr-theme.lua")

@@ -116,7 +116,7 @@ load after `userChrome.css` and specificity alone loses to them.
 is no supported way to trigger a re-parse from outside the browser. The emitter therefore
 declares no reload hook: a theme switch reaches LibreWolf at its **next start**. This is the single
 place in othala where "seamless" does not hold, and it is a browser limitation rather than a
-design choice. [11-switcher.md](11-switcher.md) lists it in the per-application table so the
+design choice. [11-settings.md](11-settings.md) lists it in the per-application table so the
 behaviour is not a surprise.
 
 ### Editing the chrome

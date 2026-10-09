@@ -151,7 +151,7 @@ Binds that **moved or changed meaning**:
 | `$mod+x` nwg-bar session menu | `Super+Shift+e` | the shell backend's session menu, or a direct exit without one |
 | `$mod+Shift+e` swaynag exit prompt | `Super+Shift+e` | same key, and the confirmation now comes from the session menu |
 | swaylock, bound in `$lock` | `Super+Escape` → hyprlock | |
-| — | `Super+o` | new: the theme switcher, ᛟ for othala |
+| — | `Super+o` | new: the Settings app, ᛟ for othala |
 | — | `Super+p`, `Super+c` | new: pseudotile, centre window |
 
 Binds that were **dropped**, each replaced by something outside the compositor:

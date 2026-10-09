@@ -58,8 +58,8 @@ othala preset rm evening
 Presets are files on this machine, `~/.config/othala/presets/<name>.toml`, outside the
 repository; the format is in SPECS.md §9. `othala theme unset --all` and switching presets leave
 them alone, so `othala preset use` undoes both. A picture that is no longer on the machine is
-dropped with a warning, and the preset's own wallpaper stands in. In the launcher, `>preset`
-does the same.
+dropped with a warning, and the preset's own wallpaper stands in. The Settings app's Appearance
+page does the same ([11-settings.md](11-settings.md)).
 
 ## The schema
 
@@ -145,7 +145,7 @@ Emitters never learn which source was used, and none of them branches on it.
 
 matugen is the only extra dependency in the theme path — `extra/matugen`, listed in
 `packages/desktop.json` — so `aurora` is the preset that fails first when it is missing. That is
-deliberate: the other three are unaffected, and the switcher lists `aurora` as broken rather
+deliberate: the other three are unaffected, and the Settings app lists `aurora` as broken rather
 than refusing to open.
 
 ## Resolution
@@ -352,12 +352,12 @@ again. SPECS.md §5.1 has the details.
 
 `add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
 wallpaper a preset names, and the one on screen. `themes` is the reverse index — the presets naming
-this wallpaper — and is empty for one only ever picked from the switcher. `tags` are wallhaven's.
+this wallpaper — and is empty for one only ever picked in the Settings app. `tags` are wallhaven's.
 The colour names (`orange`, `dark`, …) are not stored: they are worked out from the thumbnail
 whenever the catalogue is built, for every wallpaper, wallhaven's or not.
 
 A wallpaper the manifest describes but the machine does not have is a warning: the theme still
-resolves and its colours still apply. The switcher is narrower, and lists only what is present,
+resolves and its colours still apply. The Appearance page is narrower, and lists only what is present,
 because it must never offer something it cannot apply instantly.
 
 `assets/fonts.json` lists the union of every preset's font stack, keyed by family name as a preset
@@ -365,5 +365,5 @@ writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a 
 a valid config and an unreadable terminal. Fonts are installed as packages, not fetched.
 
 `othala assets fetch`, `othala wallpaper add` and `othala wallpaper tag` are the only commands
-in othala that reach the network. Resolving a preset, applying one and opening the switcher all
+in othala that reach the network. Resolving a preset, applying one and opening the Appearance page all
 work offline, by construction.

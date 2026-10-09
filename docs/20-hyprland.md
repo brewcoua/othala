@@ -9,8 +9,9 @@ font — that is the theme's half ([`10-themes.md`](10-themes.md)).
 `hyprland.lua` loads four things, and the order is load-bearing:
 
 1. **the `othala` table**, naming every command the binds run: `terminal`, `menu`, `lock`,
-   `screenshot`, `session`, `notifications`, `switcher`, `utilities`, and the six media-key
-   commands. `session`, `notifications`, `switcher` and `utilities` are empty by default, and the binds that use them
+   `screenshot`, `session`, `notifications`, `settings`, `utilities`, `clipboard`, `capture`, and
+   the six media-key commands. `session`, `notifications`, `settings`, `utilities`, `clipboard` and
+   `capture` are empty by default, and the binds that use them
    are registered only when a backend fills them in — there is no standalone session menu to
    fall back to;
 2. **`generated/hypr-shell.lua`**, the shell backend, which may replace those names. It comes
@@ -22,7 +23,7 @@ font — that is the theme's half ([`10-themes.md`](10-themes.md)).
    monitors and keyboard, which othala never writes and which wins over everything before it;
 4. **`generated/hypr-theme.lua`**, the appearance, last so that it wins.
 
-Both generated files load with `pcall(require, …)`, which makes their absence a no-op rather
+The generated files load with `pcall(require, …)`, which makes their absence a no-op rather
 than a config error. Paths carry the `.lua` suffix while wildcards do not, matching Hyprland's
 own require tests. Each `require` is its own Lua scope, so an error in one file does not take
 the session down with it.
@@ -53,7 +54,7 @@ workspaces 1 to 10, a scratchpad and a resize mode.
 | `SUPER + Return` | Launcher — the backend's, or `fuzzel` |
 | `SUPER + escape` | Lock — the backend's, or `hyprlock` |
 | `SUPER + n` | Screenshot a region to the clipboard (`grim` + `slurp` + `wl-copy`) |
-| `SUPER + o` | The theme switcher. Registered only when a backend provides one |
+| `SUPER + o` | The Settings app ([11-settings.md](11-settings.md)). Registered only when a backend provides one |
 | `SUPER + SHIFT + n` | Notification centre. Backend only |
 | `SUPER + a`, `SUPER + grave` | Quick settings: networks, Bluetooth, audio devices, displays. Backend only |
 | `SUPER + v` | Clipboard history at the pointer. Backend only |
@@ -140,8 +141,8 @@ wallpaper mode, whose picture the colours come from. Hyprland has no primary of 
 othala keeps it in `~/.local/state/othala/display.json`. astral also tells XWayland with
 `xrandr --output <name> --primary`, for X11 games that open on the primary.
 
-astral's displays settings (`SUPER + a`, then Displays, or `qs ipc -c astral call displays toggle`)
-are a modal over the focused monitor; a click outside or Escape closes them:
+astral's Displays page (`SUPER + o`, then Displays, or `qs ipc -c astral call settings open displays`)
+is a page of the Settings window, not a modal:
 
 - Drag the monitors to arrange them; their edges snap together and they never overlap.
 - Pick a resolution, a refresh rate, a scale (only those giving whole-pixel sizes), the rotation
@@ -170,11 +171,25 @@ The keyboard layout is the other machine fact: `30-input.lua` sets `kb_layout = 
 machine with a different keyboard sets it in the Settings app, which writes
 `generated/hypr-input.lua`, or overrides it in `local.lua`, which wins over both.
 
-## Input
+## Input and idle
 
-Repeat at 400ms/30Hz, numlock on, `follow_mouse = 1`. The touchpad taps to click (one finger
-left, two right, three middle), disables while typing, and scrolls at half the default speed —
-the default sends a workspace flying. Three fingers sideways switches workspace.
+`conf.d/30-input.lua` holds the defaults: repeat at 400ms/30Hz, numlock on, `follow_mouse = 1`.
+The touchpad taps to click (one finger left, two right, three middle), disables while typing, and
+scrolls at half the default speed — the default sends a workspace flying. Three fingers sideways
+switches workspace.
+
+The Settings app's Input and Power pages override them per machine, through `othala desktop set`
+(and `desktop unset` to drop an override). The values live in `local.toml` under `[input]`,
+`[input.touchpad]` and `[idle]`, and are rendered to two generated files:
+
+| File | Written for | Loaded |
+|---|---|---|
+| `generated/hypr-input.lua` | the `input.*` keys that are set, and only those | by `hyprland.lua`, after `conf.d/` and before `local.lua`, so it beats `30-input.lua` |
+| `generated/hypridle.conf` | the `idle.*` timeouts (lock, screen off, suspend, in minutes; 0 is never), and `lock_cmd` from the shell backend's `lock` program, `hyprlock` without one | by `60-autostart.lua`: `hypridle -c <path>` when the file exists, plain `hypridle` otherwise |
+
+`othala shell use` writes both too, because the lock command follows the backend. The keys
+`desktop set` accepts are listed in the
+[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#desktop-settings).
 
 ## Window rules
 

@@ -252,7 +252,7 @@ othala hardware                    # this machine's CPU and GPU
 othala assets fetch                # wallpapers, verified against assets/wallpapers.json
 othala link                        # symlink every package in stow/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
-othala theme index                  # the switcher's catalogue and its thumbnails
+othala theme index                  # the catalogue the Settings app reads, and its thumbnails
 othala preset use nocturne           # render every fragment, fire every reload hook
 othala shell use astral            # install and start the desktop shell
 othala system                      # /etc/ files, and enable the system units
