@@ -1,7 +1,7 @@
-// One monitor's name, large, in its middle: on every monitor but the one
-// showing the displays settings while they are open, on all of them while
-// Identify lasts, and with Keep and Revert while an apply waits to be kept,
-// so a screen gone black does not leave the choice out of reach.
+// One monitor's name, large, in its middle, while Identify lasts, and with
+// Keep and Revert while an apply waits to be kept, so a screen gone black
+// does not leave the choice out of reach. Never on the monitor showing the
+// displays settings, which say all of this themselves.
 
 import QtQuick
 import QtQuick.Layouts
@@ -12,11 +12,10 @@ Rectangle {
     id: root
 
     required property string output
-    // This monitor shows the settings, which say all of this themselves.
     property bool hostsSettings: false
 
     readonly property var info: Monitors.list.find(m => m.name === root.output) ?? null
-    readonly property bool wanted: (Monitors.identify || Monitors.confirming || Ui.displays) && !root.hostsSettings
+    readonly property bool wanted: (Monitors.identify || Monitors.confirming) && !root.hostsSettings
 
     implicitWidth: Math.max(layout.implicitWidth, Theme.fontSize * 18) + 2 * Theme.padding.large * 2
     implicitHeight: layout.implicitHeight + 2 * Theme.padding.large * 2
