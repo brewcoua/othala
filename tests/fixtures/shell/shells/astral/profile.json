@@ -16,22 +16,19 @@
     "capture"
   ],
 
-  "packages": {
-    "pacman": [
-      "adwaita-icon-theme",
-      "cava",
-      "gpu-screen-recorder",
-      "hyprsunset",
-      "kimageformats",
-      "libqalculate",
-      "nwg-displays",
-      "qt6-imageformats",
-      "quickshell",
-      "ttf-material-symbols-variable",
-      "xorg-xrandr"
-    ],
-    "aur": []
-  },
+  "packages": [
+    "adwaita-icon-theme",
+    "cava",
+    "gpu-screen-recorder",
+    "hyprsunset",
+    "kimageformats",
+    "libqalculate",
+    "nwg-displays",
+    "qt6-imageformats",
+    "quickshell",
+    "ttf-material-symbols-variable",
+    "xorg-xrandr"
+  ],
 
   "stow": [
     "astral"

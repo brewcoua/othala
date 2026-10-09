@@ -10,6 +10,7 @@ use crate::context::Ctx;
 use crate::error::{hinted, user};
 use crate::link;
 use crate::names::BackendName;
+use crate::pkg::Package;
 use crate::shell::{self, Hook, Profile, Vars};
 use crate::txn::op::Op;
 use crate::txn::ops::reload::{Hook as Reload, Reload as ReloadOp};
@@ -71,15 +72,15 @@ fn hooks(ctx: &Ctx, which: &[Hook], done: &str) -> Result<ExitCode> {
 /// it. It runs before the links and the start hook, because the hook calls
 /// a binary that has to exist by then.
 fn install_packages(ctx: &Ctx, name: &BackendName, p: &Profile) -> Result<()> {
-    if p.packages.pacman.is_empty() && p.packages.aur.is_empty() {
+    if p.packages.is_empty() {
         return Ok(());
     }
     if !ctx.sys.run.has("pacman") {
-        let all: Vec<&str> = p.packages.pacman.iter().chain(&p.packages.aur).map(String::as_str).collect();
+        let all: Vec<&str> = p.packages.iter().map(Package::name).collect();
         tracing::warn!("no pacman on this machine; {name}'s packages ({}) are not installed", all.join(" "));
         return Ok(());
     }
-    super::sync::packages(ctx, Vec::new(), std::slice::from_ref(&p.packages))
+    super::sync::packages(ctx, Vec::new(), &p.packages)
 }
 
 fn use_backend(ctx: &Ctx, name: &BackendName) -> Result<ExitCode> {

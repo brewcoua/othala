@@ -23,7 +23,7 @@ use crate::emit::lua_str;
 use crate::error::user;
 use crate::link::StowDir;
 use crate::names::{BackendName, PackageName};
-use crate::pkg::PackageSet;
+use crate::pkg::Package;
 use crate::sys::proc::quote;
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::op::Op;
@@ -109,10 +109,10 @@ pub struct Profile {
     pub description: Option<String>,
     #[serde(default)]
     pub components: Vec<String>,
-    /// Installed by `othala shell use`, in the shape of a set under
+    /// Installed by `othala shell use`, written as in a set under
     /// `packages/`.
     #[serde(default)]
-    pub packages: PackageSet,
+    pub packages: Vec<Package>,
     #[serde(default)]
     pub stow: Vec<PackageName>,
     /// Desktop entries of the shell's own image viewers, tried before the
@@ -215,8 +215,8 @@ fn check_placeholders(s: &str) -> Result<()> {
 
 /// What the profile says has to be safe to put in Lua and to run.
 fn check(p: &Profile) -> Result<()> {
-    for name in p.packages.pacman.iter().chain(&p.packages.aur) {
-        crate::pkg::check_package(name).context("in packages")?;
+    for pkg in &p.packages {
+        crate::pkg::check_package(pkg.name()).context("in packages")?;
     }
     if let Some(lib) = &p.lib {
         Loc::new(Root::Home, lib).with_context(|| format!("lib {lib:?} is not a path under $HOME"))?;
@@ -365,7 +365,8 @@ pub fn show(p: &Profile) -> String {
     } else {
         p.start.iter().map(Step::display).collect::<Vec<_>>().join("; ")
     };
-    let packages = [&p.packages.pacman, &p.packages.aur].map(|v| v.join(" "));
+    let packages = [false, true]
+        .map(|aur| p.packages.iter().filter(|k| k.aur() == aur).map(Package::name).collect::<Vec<_>>().join(" "));
     let stow: Vec<String> = p.stow.iter().map(ToString::to_string).collect();
     format!(
         "backend:    {}\ncomponents: {}\npackages:   {}\naur:        {}\nstow:       {}\nstart:      {start}\nreplaces:   {}\n",
@@ -386,7 +387,7 @@ mod tests {
     const PROFILE: &str = r#"{
       "name": "astral",
       "description": "d",
-      "packages": {"pacman": ["quickshell"], "aur": ["qs-extra"]},
+      "packages": ["quickshell", {"name": "qs-extra", "aur": true}],
       "stow": ["astral"],
       "lib": ".config/quickshell/astral/lib",
       "start": [["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]],
@@ -473,7 +474,7 @@ mod tests {
         assert!(format!("{e:#}").contains("{home} is not a placeholder"), "{e:#}");
         assert!(format!("{:#}", bad(r#""programs": {"a": "{nope} run"}"#)).contains("{nope}"));
         assert!(format!("{:#}", bad(r#""lib": "/abs""#)).contains("lib"));
-        assert!(format!("{:#}", bad(r#""packages": {"pacman": ["--bad"]}"#)).contains("package name"));
+        assert!(format!("{:#}", bad(r#""packages": ["--bad"]"#)).contains("package name"));
         // Braces that are not a name are shell syntax, not placeholders.
         s.put(
             &s.shell().join("shells/x/profile.json"),

@@ -8,7 +8,7 @@ use crate::cli::SyncTarget;
 use crate::context::Ctx;
 use crate::error::UsageError;
 use crate::names::SetName;
-use crate::pkg::{self, PackageSet};
+use crate::pkg::{self, Package};
 use crate::shell;
 
 pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode> {
@@ -30,7 +30,7 @@ pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode
 /// the active shell backend's own packages: `othala shell use` installs a
 /// backend's, and installing every backend's would defeat having backends.
 /// Used by `shell use` too.
-pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[PackageSet]) -> Result<()> {
+pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[Package]) -> Result<()> {
     let sys = &ctx.sys;
     let active;
     let (sets, inline) = if sets.is_empty() && inline.is_empty() {
@@ -38,7 +38,7 @@ pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[PackageSet]) -> Result<
         if let Some(name) = shell::active(sys)?
             && let Some(p) = shell::try_read(sys, &name)?
         {
-            own.push(p.packages);
+            own = p.packages;
         }
         active = own;
         (pkg::set_names(sys)?, active.as_slice())

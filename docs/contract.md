@@ -47,7 +47,7 @@ Parsed by `Profile` (`src/shell.rs`), `deny_unknown_fields`; `check()` validates
 | `name` | string | required |
 | `description` | string? | |
 | `components` | [string] | informational |
-| `packages` | `{"pacman":[..],"aur":[..]}` | installed by `othala shell use`; same shape as `packages/<set>.json` in the config repo |
+| `packages` | `[Package]`: a name, or `{"name":..,"aur":true}` | installed by `othala shell use`; same list as `packages` in `packages/<set>.json` in the config repo |
 | `stow` | [PackageName] | empty = every dir in `stow/` (`shell::packages`) |
 | `image_apps` | [string] | desktop entries of the shell's own image viewers; `bootstrap` puts them before `swayimg.desktop` in `mimeapps.list` |
 | `lib` | string? | path relative to `$HOME`; the CLI links every file under `<shell_root>/lib/` there, per file (`shell::links`), so hot reload works |

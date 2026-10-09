@@ -1,7 +1,7 @@
 //! Package reconciliation and plugins: `othala sync` (config repo SPECS.md §9).
 //!
-//! What is declared lives in `packages/<set>.json`, each splitting `pacman`
-//! from `aur`, plus `[packages] extra` in local.toml for what one machine
+//! What is declared lives in `packages/<set>.json`, one list that flags the
+//! AUR's packages, plus `[packages] extra` in local.toml for what one machine
 //! alone needs. Reconciling installs what is declared and missing. It never
 //! removes anything: nothing here can tell a package this repository used
 //! to declare from one installed by hand.
@@ -29,15 +29,33 @@ pub struct PackageSet {
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
-    pub pacman: Vec<String>,
-    #[serde(default)]
-    pub aur: Vec<String>,
+    pub packages: Vec<Package>,
 }
 
-/// `packages/hardware.json` is keyed by vendor rather than split into
-/// pacman and AUR, because what it declares depends on the machine. It is
-/// not a set: `othala hardware` installs the groups that match what it
-/// detected, and nothing installs the whole file.
+/// A name from the repositories, or `{"name": …, "aur": true}`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Package {
+    Repo(String),
+    Flagged { name: String, aur: bool },
+}
+
+impl Package {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Repo(name) | Self::Flagged { name, .. } => name,
+        }
+    }
+
+    pub fn aur(&self) -> bool {
+        matches!(self, Self::Flagged { aur: true, .. })
+    }
+}
+
+/// `packages/hardware.json` is keyed by vendor rather than a list, because
+/// what it declares depends on the machine. It is not a set: `othala
+/// hardware` installs the groups that match what it detected, and nothing
+/// installs the whole file.
 pub const HARDWARE: &str = "hardware";
 
 fn set_loc(name: &SetName) -> Result<Loc> {
@@ -72,8 +90,8 @@ pub fn read_set(sys: &Sys, name: &SetName) -> Result<PackageSet> {
         return Err(user(format!("unknown package set: {name} (packages/{name}.json does not exist)")));
     };
     let set: PackageSet = serde_json::from_str(&text).with_context(|| format!("{} is malformed", sys.show(&loc)))?;
-    for p in set.pacman.iter().chain(&set.aur) {
-        check_package(p).with_context(|| format!("in {}", sys.show(&loc)))?;
+    for p in &set.packages {
+        check_package(p.name()).with_context(|| format!("in {}", sys.show(&loc)))?;
     }
     Ok(set)
 }
@@ -212,22 +230,25 @@ pub struct Plan {
 
 /// What `sets` and `inline` (a shell profile's own packages) declare, less
 /// what is installed.
-pub fn plan(sys: &Sys, sets: &[SetName], inline: &[PackageSet], noconfirm: bool) -> Result<Plan> {
+pub fn plan(sys: &Sys, sets: &[SetName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
     if sets.is_empty() && inline.is_empty() {
         bail!("no package sets found in {}/packages", sys.paths.root.display());
     }
-    let mut declared: Vec<PackageSet> = sets.iter().map(|s| read_set(sys, s)).collect::<Result<_>>()?;
+    let mut declared = Vec::new();
+    for s in sets {
+        declared.extend(read_set(sys, s)?.packages);
+    }
     declared.extend_from_slice(inline);
     if !sys.run.has("pacman") {
         return Err(user("pacman is missing; package sets are Arch-only (config repo SPECS.md §9)"));
     }
     let have = installed(sys)?;
-    let missing = |names: &mut dyn Iterator<Item = &String>| -> Vec<String> {
-        names.filter(|n| !have.contains(*n)).cloned().collect::<BTreeSet<_>>().into_iter().collect()
+    let missing = |names: &mut dyn Iterator<Item = &str>| -> Vec<String> {
+        names.filter(|n| !have.contains(*n)).map(str::to_owned).collect::<BTreeSet<_>>().into_iter().collect()
     };
-    let repo = missing(&mut declared.iter().flat_map(|s| &s.pacman));
-    let aur = missing(&mut declared.iter().flat_map(|s| &s.aur));
-    let extra = missing(&mut extras(sys)?.iter());
+    let repo = missing(&mut declared.iter().filter(|p| !p.aur()).map(Package::name));
+    let aur = missing(&mut declared.iter().filter(|p| p.aur()).map(Package::name));
+    let extra = missing(&mut extras(sys)?.iter().map(String::as_str));
 
     let mut p = Plan::default();
     let names: Vec<&str> = sets.iter().map(SetName::as_str).collect();
@@ -339,8 +360,11 @@ mod tests {
     use crate::testing::Sandbox;
 
     fn sets(s: &Sandbox) {
-        s.put(&s.repo().join("packages/base.json"), r#"{"description":"b","pacman":["git","zsh"],"aur":["paru-bin"]}"#);
-        s.put(&s.repo().join("packages/dev.json"), r#"{"pacman":["git","rustup"],"aur":[]}"#);
+        s.put(
+            &s.repo().join("packages/base.json"),
+            r#"{"description":"b","packages":["git","zsh",{"name":"paru-bin","aur":true}]}"#,
+        );
+        s.put(&s.repo().join("packages/dev.json"), r#"{"packages":["git","rustup"]}"#);
     }
 
     fn names(v: &[&str]) -> Vec<SetName> {
@@ -383,10 +407,9 @@ mod tests {
     fn a_shells_inline_packages_install_with_the_sets() {
         let s = Sandbox::new();
         sets(&s);
-        let inline =
-            PackageSet { pacman: vec!["quickshell".into()], aur: vec!["qs-aur".into()], ..PackageSet::default() };
+        let inline = [Package::Repo("quickshell".into()), Package::Flagged { name: "qs-aur".into(), aur: true }];
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\n"));
-        let p = plan(&s.sys, &[], std::slice::from_ref(&inline), false).unwrap();
+        let p = plan(&s.sys, &[], &inline, false).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo pacman -S --needed quickshell", "paru -S --needed qs-aur"]);
         assert_eq!(p.info[0], "the shell's own packages");
@@ -420,7 +443,7 @@ mod tests {
         sets(&s);
         let e = plan(&s.sys, &names(&["nope"]), &[], false).unwrap_err();
         assert_eq!(e.to_string(), "unknown package set: nope (packages/nope.json does not exist)");
-        s.put(&s.repo().join("packages/bad.json"), r#"{"pacman":["--overwrite=*"]}"#);
+        s.put(&s.repo().join("packages/bad.json"), r#"{"packages":["--overwrite=*"]}"#);
         assert!(plan(&s.sys, &names(&["bad"]), &[], false).is_err());
     }
 
