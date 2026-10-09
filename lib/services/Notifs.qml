@@ -17,7 +17,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
-import qs.services
+import qs.lib
 
 Singleton {
     id: root
@@ -165,15 +165,8 @@ Singleton {
         }
     }
 
-    FileView {
-        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala/astral.json"
-        printErrors: false
-        // A missing file is the first run: write the defaults.
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                this.writeAdapter();
-        }
-        onAdapterUpdated: this.writeAdapter()
+    StateFile {
+        name: "astral"
 
         JsonAdapter {
             id: state

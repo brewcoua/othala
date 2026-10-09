@@ -8,6 +8,7 @@
 import QtQuick
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -32,8 +33,8 @@ Rectangle {
     Column {
         id: icons
 
-        topPadding: Theme.padding.small / 2
-        bottomPadding: Theme.padding.small / 2
+        topPadding: Style.padding.small / 2
+        bottomPadding: Style.padding.small / 2
 
         Repeater {
             model: root.items
@@ -43,7 +44,7 @@ Rectangle {
 
                 required property var modelData
 
-                implicitHeight: Theme.iconSize + Theme.padding.small
+                implicitHeight: Style.iconSize + Style.padding.small
 
                 onClicked: {
                     if (pill.modelData.onlyMenu)
@@ -62,7 +63,7 @@ Rectangle {
 
                 IconImage {
                     source: pill.modelData.icon
-                    implicitSize: Theme.ink(Theme.iconSizes.normal)
+                    implicitSize: Style.ink(Style.iconSizes.normal)
                 }
             }
         }

@@ -14,6 +14,8 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs.lib
+import qs.lib.services
 import qs.services
 import qs.components
 import qs.modules.bar
@@ -93,7 +95,7 @@ Variants {
             // keyboard.
             readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
-            readonly property rect inner: Qt.rect(Theme.edge("left", scope.modelData), Theme.edge("top", scope.modelData), win.width - Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData), win.height - Theme.edge("top", scope.modelData) - Theme.edge("bottom", scope.modelData))
+            readonly property rect inner: Qt.rect(Style.edge("left", scope.modelData), Style.edge("top", scope.modelData), win.width - Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData), win.height - Style.edge("top", scope.modelData) - Style.edge("bottom", scope.modelData))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
@@ -205,10 +207,10 @@ Variants {
             }
 
             Connections {
-                target: Themes
+                target: Othala
 
                 function onBusyChanged(): void {
-                    if (!Themes.busy && win.launcherOpen)
+                    if (!Othala.busy && win.launcherOpen)
                         refocus.restart();
                 }
             }
@@ -248,7 +250,7 @@ Variants {
                             y: win.inner.y
                             width: win.inner.width
                             height: win.inner.height
-                            radius: Theme.rounding.large
+                            radius: Style.rounding.large
                         }
                     }
 
@@ -286,7 +288,7 @@ Variants {
                     height: clipboard.height
                     opacity: clipboard.opacity
                     visible: clipboard.visible
-                    radius: Theme.rounding.large
+                    radius: Style.rounding.large
                     color: Theme.c.surface
                 }
             }
@@ -337,7 +339,7 @@ Variants {
             // only the frame; their popout, opened by a key, still hangs there.
             Bar {
                 visible: Theme.hasBar(scope.modelData)
-                width: Theme.barSize
+                width: Style.barSize
                 height: win.height
             }
 
@@ -350,7 +352,7 @@ Variants {
                 contentHeight: dashboardPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData)) / 2
+                anchors.horizontalCenterOffset: (Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData)) / 2
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -372,7 +374,7 @@ Variants {
                 contentHeight: centrePanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right", scope.modelData)
+                anchors.rightMargin: Style.edge("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -394,7 +396,7 @@ Variants {
                 contentHeight: toastsPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right", scope.modelData)
+                anchors.rightMargin: Style.edge("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -414,9 +416,9 @@ Variants {
                 contentHeight: osdPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Theme.edge("right", scope.modelData)
+                anchors.rightMargin: Style.edge("right", scope.modelData)
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: (Theme.edge("top", scope.modelData) - Theme.edge("bottom", scope.modelData)) / 2
+                anchors.verticalCenterOffset: (Style.edge("top", scope.modelData) - Style.edge("bottom", scope.modelData)) / 2
 
                 Sliders {
                     id: osdPanel
@@ -437,14 +439,14 @@ Variants {
                 readonly property real wanted: popout.centre - popoutPanel.implicitHeight / 2
 
                 edge: "left"
-                flushStart: popout.wanted < popout.first + Theme.rounding.large
-                flushEnd: !popout.flushStart && popout.wanted > popout.last - Theme.rounding.large
+                flushStart: popout.wanted < popout.first + Style.rounding.large
+                flushEnd: !popout.flushStart && popout.wanted > popout.last - Style.rounding.large
                 open: win.popoutOpen
                 contentWidth: popoutPanel.implicitWidth
                 contentHeight: popoutPanel.implicitHeight
 
                 anchors.left: parent.left
-                anchors.leftMargin: Theme.edge("left", scope.modelData)
+                anchors.leftMargin: Style.edge("left", scope.modelData)
                 y: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
                 Behavior on y {
@@ -485,7 +487,7 @@ Variants {
 
                 Behavior on opacity {
                     Anim {
-                        duration: Theme.anim.durations.small
+                        duration: Style.anim.durations.small
                     }
                 }
 
@@ -506,9 +508,9 @@ Variants {
                 contentHeight: launcherPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Theme.edge("left", scope.modelData) - Theme.edge("right", scope.modelData)) / 2
+                anchors.horizontalCenterOffset: (Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData)) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.edge("bottom", scope.modelData)
+                anchors.bottomMargin: Style.edge("bottom", scope.modelData)
 
                 Launcher {
                     id: launcherPanel
@@ -525,7 +527,7 @@ Variants {
                 y: win.inner.y
                 width: win.inner.width
                 height: win.inner.height
-                radius: Theme.rounding.large
+                radius: Style.rounding.large
                 color: "transparent"
                 border.width: 3
                 border.color: Theme.c.primary
@@ -564,7 +566,7 @@ Variants {
 
                 Behavior on opacity {
                     Anim {
-                        duration: Theme.anim.durations.small
+                        duration: Style.anim.durations.small
                     }
                 }
 
@@ -581,7 +583,7 @@ Variants {
                 y: win.inner.y + (win.inner.height - displays.height) / 2
                 width: Math.min(displaysPanel.implicitWidth, win.inner.width * 0.92)
                 height: Math.min(displaysPanel.implicitHeight, win.inner.height * 0.92)
-                radius: Theme.rounding.large
+                radius: Style.rounding.large
                 color: Theme.c.surface
                 clip: true
                 opacity: win.displaysOpen ? 1 : 0
@@ -589,7 +591,7 @@ Variants {
 
                 Behavior on opacity {
                     Anim {
-                        duration: Theme.anim.durations.small
+                        duration: Style.anim.durations.small
                     }
                 }
 

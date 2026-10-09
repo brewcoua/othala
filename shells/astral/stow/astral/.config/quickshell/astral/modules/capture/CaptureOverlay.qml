@@ -10,6 +10,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -189,9 +190,9 @@ Variants {
         // Keep or redraw a drawn region, under it or, without room, above.
         Row {
             visible: win.drawn
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
             x: Math.max(0, Math.min(win.width - width, win.target.x + win.target.width - width))
-            y: win.target.y + win.target.height + Theme.spacing.small + height < toolbar.y ? win.target.y + win.target.height + Theme.spacing.small : Math.max(0, win.target.y - height - Theme.spacing.small)
+            y: win.target.y + win.target.height + Style.spacing.small + height < toolbar.y ? win.target.y + win.target.height + Style.spacing.small : Math.max(0, win.target.y - height - Style.spacing.small)
 
             IconButton {
                 icon: Icons.close
@@ -214,7 +215,7 @@ Variants {
 
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.spacing.large * 2
+            anchors.bottomMargin: Style.spacing.large * 2
             // Out of the way while a region is dragged near it, so one can be
             // drawn over where it sits. The drag holds the pointer, so its
             // own MouseArea never sees it come close.

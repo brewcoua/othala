@@ -17,6 +17,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pam
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -118,7 +119,7 @@ Scope {
 
                 anchors.centerIn: parent
                 width: Math.min(Math.round(parent.width / 3), Math.round(Theme.fontSize * 28))
-                spacing: Theme.spacing.normal
+                spacing: Style.spacing.normal
 
                 StyledText {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -131,20 +132,20 @@ Scope {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: Qt.formatDateTime(clock.date, "dddd d MMMM")
                     color: Theme.c.on_surface_dim
-                    font.pixelSize: Theme.fontSizes.large
+                    font.pixelSize: Style.fontSizes.large
                 }
 
                 Item {
                     width: 1
-                    height: Theme.spacing.large
+                    height: Style.spacing.large
                 }
 
                 Rectangle {
                     id: pill
 
                     width: parent.width
-                    height: Theme.iconSize + 2 * Theme.padding.larger
-                    radius: Theme.rounding.full
+                    height: Style.iconSize + 2 * Style.padding.larger
+                    radius: Style.rounding.full
                     color: Theme.fade(Theme.c.surface, Theme.alpha)
                     border.width: scope.failed ? Math.max(2, Theme.border) : 0
                     border.color: Theme.c.error
@@ -153,7 +154,7 @@ Scope {
                         id: padlock
 
                         anchors.left: parent.left
-                        anchors.leftMargin: Theme.padding.larger
+                        anchors.leftMargin: Style.padding.larger
                         anchors.verticalCenter: parent.verticalCenter
                         text: Icons.lock
                         fill: scope.busy ? 1 : 0
@@ -164,9 +165,9 @@ Scope {
                         id: field
 
                         anchors.left: padlock.right
-                        anchors.leftMargin: Theme.spacing.small
+                        anchors.leftMargin: Style.spacing.small
                         anchors.right: parent.right
-                        anchors.rightMargin: Theme.padding.larger
+                        anchors.rightMargin: Style.padding.larger
                         anchors.verticalCenter: parent.verticalCenter
 
                         echoMode: TextInput.Password
@@ -175,7 +176,7 @@ Scope {
                         selectionColor: Theme.c.primary
                         selectedTextColor: Theme.c.on_primary
                         font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizes.larger
+                        font.pixelSize: Style.fontSizes.larger
                         enabled: !scope.busy
                         focus: true
 

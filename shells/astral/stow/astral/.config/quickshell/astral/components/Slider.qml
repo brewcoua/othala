@@ -6,6 +6,7 @@
 // fill's end resting just past the chosen one.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -27,9 +28,9 @@ Rectangle {
     readonly property real thickness: root.vertical ? root.width : root.height
     readonly property real length: root.vertical ? root.height : root.width
 
-    implicitWidth: root.vertical ? Theme.iconSize + 2 * Theme.padding.normal : Math.round(Theme.fontSize * 16)
-    implicitHeight: root.vertical ? Math.round(Theme.fontSize * 12) : Theme.iconSize + 2 * Theme.padding.normal
-    radius: Math.min(root.thickness / 2, Theme.rounding.normal)
+    implicitWidth: root.vertical ? Style.iconSize + 2 * Style.padding.normal : Math.round(Theme.fontSize * 16)
+    implicitHeight: root.vertical ? Math.round(Theme.fontSize * 12) : Style.iconSize + 2 * Style.padding.normal
+    radius: Math.min(root.thickness / 2, Style.rounding.normal)
     color: Theme.layer(3)
 
     Rectangle {
@@ -46,7 +47,7 @@ Rectangle {
             enabled: !drag.pressed && !root.vertical
 
             Anim {
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
 
@@ -54,7 +55,7 @@ Rectangle {
             enabled: !drag.pressed && root.vertical
 
             Anim {
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
     }
@@ -95,7 +96,7 @@ Rectangle {
 
             x: root.vertical ? (root.width - width) / 2 : centre - width / 2
             y: root.vertical ? root.height - centre - height / 2 : (root.height - height) / 2
-            width: Theme.padding.small
+            width: Style.padding.small
             height: width
             radius: width / 2
             color: root.shown >= stop ? Theme.c.on_primary : Theme.c.on_surface_dim
@@ -112,7 +113,7 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
-            anchors.margins: -Theme.padding.small
+            anchors.margins: -Style.padding.small
             cursorShape: Qt.PointingHandCursor
             onClicked: root.iconClicked()
         }

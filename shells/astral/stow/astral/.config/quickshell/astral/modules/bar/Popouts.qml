@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 import qs.modules.utilities
@@ -33,7 +34,7 @@ FocusScope {
         })
 
     implicitWidth: Math.round(Theme.fontSize * (root.name === "control" ? 30 : 24))
-    implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Theme.padding.large)
+    implicitHeight: Math.min(root.maxHeight, column.implicitHeight + 2 * Style.padding.large)
 
     Keys.onEscapePressed: Ui.closeAll()
 
@@ -41,14 +42,14 @@ FocusScope {
         id: column
 
         anchors.fill: parent
-        anchors.margins: Theme.padding.large
-        spacing: Theme.spacing.normal
+        anchors.margins: Style.padding.large
+        spacing: Style.spacing.normal
 
         StyledText {
             Layout.fillWidth: true
             visible: text !== ""
             text: root.titles[root.name] ?? ""
-            font.pixelSize: Theme.fontSizes.larger
+            font.pixelSize: Style.fontSizes.larger
             font.bold: true
         }
 
@@ -105,7 +106,7 @@ FocusScope {
         id: audio
 
         ColumnLayout {
-            spacing: Theme.spacing.normal
+            spacing: Style.spacing.normal
 
             Slider {
                 Layout.fillWidth: true
@@ -143,7 +144,7 @@ FocusScope {
         ColumnLayout {
             readonly property var toplevel: Hypr.activeToplevel
 
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             ScreencopyView {
                 Layout.fillWidth: true
@@ -192,11 +193,11 @@ FocusScope {
 
             Behavior on shownProgress {
                 Anim {
-                    duration: Theme.anim.durations.large
+                    duration: Style.anim.durations.large
                 }
             }
 
-            spacing: Theme.spacing.normal
+            spacing: Style.spacing.normal
 
             // Position is not signalled; poll it while the popout is open.
             Timer {
@@ -208,15 +209,15 @@ FocusScope {
             }
 
             RowLayout {
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
 
                 Item {
-                    implicitWidth: Theme.iconSize
-                    implicitHeight: Theme.iconSize
+                    implicitWidth: Style.iconSize
+                    implicitHeight: Style.iconSize
 
                     IconImage {
                         anchors.centerIn: parent
-                        implicitSize: Theme.ink(Theme.iconSizes.normal)
+                        implicitSize: Style.ink(Style.iconSizes.normal)
                         visible: player.sourceIcon !== ""
                         source: player.sourceIcon
                         asynchronous: true
@@ -245,13 +246,13 @@ FocusScope {
             }
 
             RowLayout {
-                spacing: Theme.spacing.normal
+                spacing: Style.spacing.normal
 
                 Item {
                     id: disc
 
                     readonly property real thickness: Math.round(Theme.fontSize * 0.45)
-                    readonly property real gap: Theme.spacing.small
+                    readonly property real gap: Style.spacing.small
 
                     Layout.alignment: Qt.AlignVCenter
                     Layout.preferredWidth: Math.round(Theme.fontSize * 9)
@@ -312,7 +313,7 @@ FocusScope {
                             anchors.centerIn: parent
                             visible: Players.art === ""
                             text: Icons.music
-                            font.pixelSize: Theme.iconSizes.large
+                            font.pixelSize: Style.iconSizes.large
                             color: Theme.c.on_surface_dim
                         }
                     }
@@ -321,12 +322,12 @@ FocusScope {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
-                    spacing: Theme.spacing.small / 2
+                    spacing: Style.spacing.small / 2
 
                     StyledText {
                         Layout.fillWidth: true
                         text: Players.title || "Unknown title"
-                        font.pixelSize: Theme.fontSizes.larger
+                        font.pixelSize: Style.fontSizes.larger
                         font.bold: true
                         color: Theme.c.primary
                         wrapMode: Text.Wrap
@@ -344,7 +345,7 @@ FocusScope {
                     StyledText {
                         Layout.fillWidth: true
                         text: Players.album || "Unknown album"
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                         elide: Text.ElideRight
                     }
@@ -353,7 +354,7 @@ FocusScope {
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
 
                 IconButton {
                     visible: player.mpris?.shuffleSupported ?? false
@@ -374,7 +375,7 @@ FocusScope {
                 Rectangle {
                     implicitWidth: Math.round(player.control * 1.6)
                     implicitHeight: player.control
-                    radius: Players.playing ? Theme.rounding.normal : height / 2
+                    radius: Players.playing ? Style.rounding.normal : height / 2
                     color: Players.playing ? Theme.c.primary : Theme.fade(Theme.c.primary, 0.2)
 
                     Behavior on radius {
@@ -390,7 +391,7 @@ FocusScope {
                         text: Players.playing ? Icons.pause : Icons.play
                         fill: 1
                         color: Players.playing ? Theme.c.on_primary : Theme.c.primary
-                        font.pixelSize: Theme.iconSizes.larger
+                        font.pixelSize: Style.iconSizes.larger
                     }
 
                     StateLayer {
@@ -455,7 +456,7 @@ FocusScope {
                     required property QsMenuEntry modelData
 
                     Layout.fillWidth: true
-                    implicitHeight: entry.modelData.isSeparator ? Theme.spacing.normal : row.implicitHeight
+                    implicitHeight: entry.modelData.isSeparator ? Style.spacing.normal : row.implicitHeight
 
                     Rectangle {
                         visible: entry.modelData.isSeparator

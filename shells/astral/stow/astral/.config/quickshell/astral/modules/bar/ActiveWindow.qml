@@ -3,6 +3,7 @@
 // focused, the desktop. A click shows a live preview beside the bar.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -19,7 +20,7 @@ Item {
 
         anchors.centerIn: parent
         popout: root.toplevel ? "activewindow" : ""
-        hpad: Theme.padding.small
+        hpad: Style.padding.small
 
         Glyph {
             text: Icons.app(Hypr.appId(root.toplevel))
@@ -36,7 +37,7 @@ Item {
                 id: label
 
                 anchors.centerIn: parent
-                width: Math.min(label.implicitWidth, Math.max(0, root.height - pill.thickness - 2 * Theme.spacing.small))
+                width: Math.min(label.implicitWidth, Math.max(0, root.height - pill.thickness - 2 * Style.spacing.small))
                 text: root.title
                 elide: Text.ElideRight
                 rotation: 90

@@ -14,6 +14,7 @@
 
 import QtQuick
 import QtQuick.Shapes
+import qs.lib.services
 import qs.services
 
 ShapePath {
@@ -24,7 +25,7 @@ ShapePath {
     readonly property string edge: root.drawer.edge
     readonly property real length: root.drawer.vertical ? root.drawer.height : root.drawer.width
     readonly property real depth: root.drawer.vertical ? root.drawer.width : root.drawer.height
-    readonly property real r: Math.max(0, Math.min(Theme.rounding.large, root.depth / 2, root.length / 2))
+    readonly property real r: Math.max(0, Math.min(Style.rounding.large, root.depth / 2, root.length / 2))
     readonly property bool mirrored: root.edge === "bottom" || root.edge === "left"
     readonly property bool flush: root.drawer.flushStart
     readonly property bool flushEnd: root.drawer.flushEnd

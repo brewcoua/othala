@@ -6,6 +6,7 @@
 // without a second set of rules.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -17,7 +18,7 @@ Rectangle {
     readonly property var levelColour: [Theme.c.surface, Theme.c.surface_alt, Theme.c.overlay]
 
     color: root.levelColour[Math.max(0, Math.min(2, root.level))]
-    radius: root.level === 0 ? 0 : Theme.innerRadius()
+    radius: root.level === 0 ? 0 : Style.innerRadius()
     border.width: root.level === 0 ? 0 : Theme.border
     border.color: root.active ? Theme.c.border_active : Theme.c.border
 

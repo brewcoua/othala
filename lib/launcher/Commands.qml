@@ -1,11 +1,12 @@
-// The launcher's `>` commands: what the theme switcher used to be, a
-// calculator, and the session actions.
+// The launcher's `>` commands: the theme switcher, a calculator, and the
+// session actions.
 //
 // `>` alone lists the commands; `>theme ` and its siblings list what that
 // command offers, filtered by the rest of the line. Each row is a plain
 // object the launcher draws and runs:
 //
-//   icon (a glyph) or image (a file), title, subtitle,
+//   icon (the name of a glyph in the shell's icon set) or image (a file),
+//   title, subtitle,
 //   colors (a palette, drawn as swatches), current (marked with a check),
 //   run (Enter), complete (Enter fills the field with it instead of running),
 //   keep (the launcher stays open after run), preview (a resolved theme for
@@ -13,17 +14,16 @@
 //   colours, as `#rrggbb`), fits (a wallpaper among the closest to the
 //   scheme, badged), remove (Delete).
 //
-// `>tweak` has no rows: the launcher shows TweakPanel.qml instead.
+// `>tweak` has no rows: the launcher shows a panel over Tweaks.qml instead.
 //
-// As in the switcher before it, the shell resolves nothing (SPECS.md §4.3):
-// rows come from the catalogue in services/Themes.qml and every apply is a
-// run of the CLI.
+// The shell resolves nothing: rows come from the catalogue in Themes.qml and
+// every apply is a run of the CLI.
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.services
-import qs.components
+import qs.lib
+import qs.lib.services
 
 Item {
     id: root
@@ -31,77 +31,94 @@ Item {
     // The launcher's field, `>` included.
     required property string text
 
-    readonly property var commands: [
+    // Every command, defined once. `args`: it takes a line after its name,
+    // so the listing completes to `>name ` rather than running it. `view`
+    // says how the shell draws its rows: "list", "looks" (tall, for rows
+    // with a wallpaper), "strip" (wallpaper pictures) or "panel" (no rows).
+    // `rows()` are the rows for the line after the name; a command without
+    // `args` has `run` instead, and `keep` leaves the launcher open after it.
+    readonly property var registry: [
         {
             "name": "theme",
-            "icon": Icons.palette,
+            "icon": "palette",
             "subtitle": "Switch theme, previewed as you move",
-            "arg": true
+            "args": true,
+            "view": "looks",
+            "rows": root.themeRows
         },
         {
             "name": "wallpaper",
-            "icon": Icons.wallpaper,
+            "icon": "wallpaper",
             "subtitle": "Change the wallpaper and keep the theme",
-            "arg": true
+            "args": true,
+            "view": "strip",
+            "rows": root.wallpaperRows
         },
         {
             "name": "scheme",
-            "icon": Icons.colours,
+            "icon": "colours",
             "subtitle": "Pin every theme to one colour scheme",
-            "arg": true
+            "args": true,
+            "view": "list",
+            "rows": root.schemeRows
         },
         {
             "name": "tweak",
-            "icon": Icons.tune,
+            "icon": "tune",
             "subtitle": "Override radius, gaps, fonts and the rest",
-            "arg": true
+            "args": true,
+            "view": "panel"
         },
         {
             "name": "preset",
-            "icon": Icons.preset,
+            "icon": "preset",
             "subtitle": "Save the look under a name, switch back to it, Delete removes",
-            "arg": true
+            "args": true,
+            "view": "looks",
+            "rows": root.presetRows
         },
         {
             "name": "calc",
-            "icon": Icons.calculate,
+            "icon": "calculate",
             "subtitle": "Calculate with qalc, Enter copies the result",
-            "arg": true
+            "args": true,
+            "view": "list",
+            "rows": root.calcRows
         },
         {
             "name": "index",
-            "icon": Icons.refresh,
+            "icon": "refresh",
             "subtitle": "Rebuild the theme catalogue",
             "keep": true,
             "run": () => Themes.refresh()
         },
         {
             "name": "lock",
-            "icon": Icons.lock,
+            "icon": "lock",
             "subtitle": "Lock the screen",
             "run": () => Session.lock()
         },
         {
             "name": "sleep",
-            "icon": Icons.suspend,
+            "icon": "suspend",
             "subtitle": "Lock, then suspend",
             "run": () => Session.suspend()
         },
         {
             "name": "logout",
-            "icon": Icons.logout,
+            "icon": "logout",
             "subtitle": "End the Hyprland session",
             "run": () => Session.logout()
         },
         {
             "name": "reboot",
-            "icon": Icons.reboot,
+            "icon": "reboot",
             "subtitle": "Restart the machine",
             "run": () => Session.reboot()
         },
         {
             "name": "shutdown",
-            "icon": Icons.power,
+            "icon": "power",
             "subtitle": "Power off",
             "run": () => Session.poweroff()
         }
@@ -113,53 +130,26 @@ Item {
     readonly property string typed: (root.space < 0 ? root.body : root.body.slice(0, root.space)).toLowerCase()
     readonly property string name: root.typed === "tweaks" ? "tweak" : root.typed
     readonly property string needle: root.space < 0 ? "" : root.body.slice(root.space + 1).trim().toLowerCase()
-    readonly property bool listing: root.space < 0 || !["theme", "wallpaper", "scheme", "tweak", "preset", "calc"].includes(root.name)
+    readonly property var entry: root.registry.find(c => c.name === root.name) ?? null
+    readonly property bool listing: root.space < 0 || root.entry === null || !root.entry.args
+    // How the rows of the command being typed are drawn, "" while listing.
+    readonly property string view: root.listing ? "" : root.entry.view
 
-    readonly property var results: {
-        if (root.listing)
-            return root.commandRows();
-        switch (root.name) {
-        case "theme":
-            return root.themeRows();
-        case "wallpaper":
-            return root.wallpaperRows();
-        case "scheme":
-            return root.schemeRows();
-        case "tweak":
-            return [];
-        case "preset":
-            return root.presetRows();
-        default:
-            return root.calcRows();
-        }
-    }
-
-    // Every word of the needle, anywhere in the text.
-    function matches(text: string): bool {
-        const hay = text.toLowerCase();
-        return root.needle.split(/\s+/).every(word => hay.includes(word));
-    }
-
-    // Every word of the needle starting one of the text's words, so `red`
-    // finds "red leaves" and not "colored": what `othala wallpaper list` does.
-    function startsWords(text: string): bool {
-        const theirs = text.toLowerCase().split(/[^a-z0-9]+/);
-        return root.needle.split(/\s+/).every(word => theirs.some(t => t.startsWith(word)));
-    }
+    readonly property var results: root.listing ? root.commandRows() : (root.entry.rows ? root.entry.rows() : [])
 
     function commandRows(): var {
-        return root.commands.filter(c => c.name.startsWith(root.name)).map(c => ({
+        return root.registry.filter(c => c.name.startsWith(root.name)).map(c => ({
                     "icon": c.icon,
                     "title": ">" + c.name,
                     "subtitle": c.subtitle,
-                    "complete": c.arg ? ">" + c.name + " " : undefined,
+                    "complete": c.args ? ">" + c.name + " " : undefined,
                     "keep": c.keep === true,
                     "run": c.run
                 }));
     }
 
     function themeRows(): var {
-        const rows = Themes.themes.filter(t => root.matches(t.name + " " + t.theme + " " + t.scheme)).map(t => ({
+        const rows = Themes.themes.filter(t => Util.matches(t.name + " " + t.theme + " " + t.scheme, root.needle)).map(t => ({
                     "image": t.wallpaper ? (t.wallpaper.thumb || t.wallpaper.path || "") : "",
                     "title": t.name,
                     "subtitle": t.match_wallpaper ? t.scheme + " · matches wallpaper" : t.scheme,
@@ -172,9 +162,9 @@ Item {
         // Listed, not dropped: a theme that quietly vanished tells nobody
         // its wallpaper is missing. The reason the CLI gave is the fix.
         for (const b of Themes.broken) {
-            if (b.theme && root.matches(b.theme))
+            if (b.theme && Util.matches(b.theme, root.needle))
                 rows.push({
-                    "icon": Icons.warning,
+                    "icon": "warning",
                     "title": b.theme,
                     "subtitle": b.error,
                     "keep": true,
@@ -192,7 +182,7 @@ Item {
             const name = root.needle;
             const taken = Themes.presets.some(p => p.preset === name);
             rows.push({
-                "icon": Icons.save,
+                "icon": "save",
                 "title": (taken ? "Replace " : "Save the current look as ") + name,
                 "subtitle": "Theme, tweaks and wallpapers, as they are now",
                 "keep": true,
@@ -200,7 +190,7 @@ Item {
             });
         }
         for (const p of Themes.presets) {
-            if (root.matches(p.preset + " " + p.name + " " + p.scheme))
+            if (Util.matches(p.preset + " " + p.name + " " + p.scheme, root.needle))
                 rows.push({
                     "image": p.wallpaper ? (p.wallpaper.thumb || p.wallpaper.path || "") : "",
                     "title": p.preset,
@@ -213,9 +203,9 @@ Item {
                 });
         }
         for (const b of Themes.broken) {
-            if (b.preset && root.matches(b.preset))
+            if (b.preset && Util.matches(b.preset, root.needle))
                 rows.push({
-                    "icon": Icons.warning,
+                    "icon": "warning",
                     "title": b.preset,
                     "subtitle": b.error,
                     "keep": true,
@@ -313,7 +303,7 @@ Item {
         const rows = [];
         if (current !== null && current.override && root.needle === "")
             rows.push({
-                "icon": Icons.undo,
+                "icon": "undo",
                 "title": "The theme's own",
                 "keep": true,
                 "preview": Themes.themeFor(Theme.data.theme),
@@ -322,7 +312,7 @@ Item {
         // Searched by id, by the source's tags and by the colour names the
         // CLI worked out: `>wallpaper orange sunset`, still closest first.
         for (const w of root.ranked) {
-            if (root.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" ")))
+            if (Util.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" "), root.needle))
                 rows.push({
                     "image": w.thumb || w.path,
                     "title": w.id,
@@ -356,7 +346,7 @@ Item {
         const rows = [];
         if (pinned !== undefined && root.needle === "")
             rows.push({
-                "icon": Icons.undo,
+                "icon": "undo",
                 "title": "Follow the theme",
                 "subtitle": "Every theme is pinned to " + pinned,
                 "keep": true,
@@ -367,16 +357,16 @@ Item {
         // preview nor show much; this says why, and is the way out.
         if (Theme.data?.match_wallpaper && root.needle === "")
             rows.push({
-                "icon": Icons.wallpaper,
+                "icon": "wallpaper",
                 "title": "Colours follow the wallpaper",
                 "subtitle": "A scheme sets terminal colours only; Enter to use the scheme instead",
                 "keep": true,
                 "run": () => Themes.set("match_wallpaper", false)
             });
         for (const s of Themes.schemes) {
-            if (root.matches(s.scheme + " " + s.variant))
+            if (Util.matches(s.scheme + " " + s.variant, root.needle))
                 rows.push({
-                    "icon": Icons.colours,
+                    "icon": "colours",
                     "title": s.scheme,
                     "subtitle": s.variant,
                     "colors": s.colors,
@@ -395,7 +385,7 @@ Item {
         if (!root.qalc)
             return [
                 {
-                    "icon": Icons.warning,
+                    "icon": "warning",
                     "title": "qalc is not installed",
                     "subtitle": "It comes with libqalculate",
                     "keep": true,
@@ -404,7 +394,7 @@ Item {
             ];
         return [
             {
-                "icon": Icons.calculate,
+                "icon": "calculate",
                 "title": root.answer !== "" ? root.answer : "…",
                 "subtitle": root.answer !== "" ? "Enter copies" : root.expression,
                 "run": () => Quickshell.execDetached(["wl-copy", root.answer])

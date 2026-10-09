@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -16,7 +17,7 @@ FocusScope {
     property bool shown: false
     // Rows visible at once; more scroll.
     readonly property int visibleRows: 10
-    readonly property int rowHeight: Theme.iconSize + 2 * Theme.padding.small
+    readonly property int rowHeight: Style.iconSize + 2 * Style.padding.small
 
     // Pins, marked as such, then the history, in one list.
     readonly property var rows: {
@@ -36,7 +37,7 @@ FocusScope {
     property int selected: -1
 
     implicitWidth: Math.round(Theme.fontSize * 26)
-    implicitHeight: search.height + list.height + Theme.spacing.small + 2 * Theme.padding.large
+    implicitHeight: search.height + list.height + Style.spacing.small + 2 * Style.padding.large
 
     onShownChanged: {
         if (!root.shown)
@@ -97,7 +98,7 @@ FocusScope {
         property bool confirming: false
 
         anchors.right: parent.right
-        anchors.rightMargin: Theme.padding.large
+        anchors.rightMargin: Style.padding.large
         anchors.verticalCenter: search.verticalCenter
         visible: Clipboard.entries.length > 0
         icon: Icons.clearAll
@@ -132,18 +133,18 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: clear.visible ? clear.left : parent.right
         anchors.top: parent.top
-        anchors.margins: Theme.padding.large
-        anchors.rightMargin: clear.visible ? Theme.spacing.small : Theme.padding.large
+        anchors.margins: Style.padding.large
+        anchors.rightMargin: clear.visible ? Style.spacing.small : Style.padding.large
 
-        height: Theme.iconSize + 2 * Theme.padding.normal
-        radius: Theme.rounding.full
+        height: Style.iconSize + 2 * Style.padding.normal
+        radius: Style.rounding.full
         color: Theme.layer(2)
 
         Glyph {
             id: magnifier
 
             anchors.left: parent.left
-            anchors.leftMargin: Theme.padding.larger
+            anchors.leftMargin: Style.padding.larger
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.search
             color: Theme.c.on_surface_dim
@@ -153,16 +154,16 @@ FocusScope {
             id: query
 
             anchors.left: magnifier.right
-            anchors.leftMargin: Theme.spacing.small
+            anchors.leftMargin: Style.spacing.small
             anchors.right: parent.right
-            anchors.rightMargin: Theme.padding.larger
+            anchors.rightMargin: Style.padding.larger
             anchors.verticalCenter: parent.verticalCenter
 
             color: Theme.c.on_surface
             selectionColor: Theme.c.primary
             selectedTextColor: Theme.c.on_primary
             font.family: Theme.fontMono
-            font.pixelSize: Theme.fontSizes.larger
+            font.pixelSize: Style.fontSizes.larger
             focus: true
             selectByMouse: true
 
@@ -197,19 +198,19 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: search.bottom
-        anchors.margins: Theme.padding.large
-        anchors.topMargin: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        anchors.topMargin: Style.spacing.small
 
         height: Math.max(root.rowHeight, Math.min(list.contentHeight, root.visibleRows * root.rowHeight))
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: Theme.anim.durations.small
+        highlightMoveDuration: Style.anim.durations.small
         model: root.rows
 
         onModelChanged: list.currentIndex = root.selected
 
         highlight: Rectangle {
-            radius: Theme.rounding.normal
+            radius: Style.rounding.normal
             color: Theme.layer(3)
         }
 
@@ -225,23 +226,23 @@ FocusScope {
             height: row.picture ? root.rowHeight * 3 : root.rowHeight
 
             StateLayer {
-                radius: Theme.rounding.normal
+                radius: Style.rounding.normal
                 onEntered: root.selected = row.index
                 onClicked: root.pick(row.modelData)
             }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.padding.normal
-                anchors.rightMargin: Theme.padding.small
-                spacing: Theme.spacing.small
+                anchors.leftMargin: Style.padding.normal
+                anchors.rightMargin: Style.padding.small
+                spacing: Style.spacing.small
 
                 Glyph {
                     visible: row.modelData.kind === "pin"
                     text: Icons.pin
                     fill: 1
                     color: Theme.c.primary
-                    font.pixelSize: Theme.iconSizes.small
+                    font.pixelSize: Style.iconSizes.small
                 }
 
                 StyledText {
@@ -256,9 +257,9 @@ FocusScope {
                     visible: row.picture
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.topMargin: Theme.padding.small
-                    Layout.bottomMargin: Theme.padding.small
-                    radius: Theme.rounding.small
+                    Layout.topMargin: Style.padding.small
+                    Layout.bottomMargin: Style.padding.small
+                    radius: Style.rounding.small
                     color: Theme.layer(2)
 
                     Image {
@@ -272,10 +273,10 @@ FocusScope {
                     StyledText {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        anchors.margins: Theme.padding.small
+                        anchors.margins: Style.padding.small
                         text: row.picture ? row.modelData.entry.format + " · " + row.modelData.entry.size : ""
                         color: Theme.c.on_surface_dim
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                     }
                 }
 

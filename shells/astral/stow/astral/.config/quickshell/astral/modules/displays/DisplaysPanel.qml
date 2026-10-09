@@ -11,6 +11,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -35,7 +36,7 @@ FocusScope {
     readonly property string host: Hypr.focusedMonitor?.name ?? ""
 
     implicitWidth: Math.round(Theme.fontSize * 66)
-    implicitHeight: column.implicitHeight + 2 * Theme.padding.large
+    implicitHeight: column.implicitHeight + 2 * Style.padding.large
 
     Keys.onEscapePressed: Ui.closeAll()
 
@@ -211,7 +212,7 @@ FocusScope {
         signal step(int delta)
 
         Layout.fillWidth: true
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.fillWidth: true
@@ -245,7 +246,7 @@ FocusScope {
         signal toggled(bool on)
 
         Layout.fillWidth: true
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.fillWidth: true
@@ -268,16 +269,16 @@ FocusScope {
         signal accepted
 
         Layout.fillWidth: true
-        implicitHeight: Theme.iconSize + 2 * Theme.padding.small
-        radius: Math.min(height / 2, Theme.rounding.normal)
+        implicitHeight: Style.iconSize + 2 * Style.padding.small
+        radius: Math.min(height / 2, Style.rounding.normal)
         color: Theme.layer(2)
 
         TextInput {
             id: input
 
             anchors.fill: parent
-            anchors.leftMargin: Theme.padding.larger
-            anchors.rightMargin: Theme.padding.larger
+            anchors.leftMargin: Style.padding.larger
+            anchors.rightMargin: Style.padding.larger
             verticalAlignment: TextInput.AlignVCenter
             color: Theme.c.on_surface
             font.family: Theme.fontMono
@@ -304,17 +305,17 @@ FocusScope {
         id: column
 
         anchors.fill: parent
-        anchors.margins: Theme.padding.large
-        spacing: Theme.spacing.normal
+        anchors.margins: Style.padding.large
+        spacing: Style.spacing.normal
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             StyledText {
                 Layout.fillWidth: true
                 text: "Displays"
-                font.pixelSize: Theme.fontSizes.large
+                font.pixelSize: Style.fontSizes.large
                 font.bold: true
             }
 
@@ -333,7 +334,7 @@ FocusScope {
         RowLayout {
             Layout.fillWidth: true
             visible: Monitors.nwgLayout
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             Glyph {
                 text: Icons.warning
@@ -355,14 +356,14 @@ FocusScope {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacing.large
+            spacing: Style.spacing.large
 
             // The arrangement, then the workspaces.
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 3
                 Layout.alignment: Qt.AlignTop
-                spacing: Theme.spacing.normal
+                spacing: Style.spacing.normal
 
                 Rectangle {
                     id: canvas
@@ -382,14 +383,14 @@ FocusScope {
                         return Qt.rect(x0, y0, x1 - x0, y1 - y0);
                     }
                     readonly property rect bounds: canvas.dragging ? canvas.frozen : canvas.live
-                    readonly property real pad: Theme.padding.large * 2
+                    readonly property real pad: Style.padding.large * 2
                     readonly property real fit: Math.min((canvas.width - 2 * canvas.pad) / canvas.bounds.width, (canvas.height - 2 * canvas.pad) / canvas.bounds.height)
                     // Centres the layout in the canvas.
                     readonly property point origin: Qt.point((canvas.width - canvas.bounds.width * canvas.fit) / 2, (canvas.height - canvas.bounds.height * canvas.fit) / 2)
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.round(width * 0.5)
-                    radius: Theme.rounding.normal
+                    radius: Style.rounding.normal
                     color: Theme.layer(1)
 
                     Repeater {
@@ -411,14 +412,14 @@ FocusScope {
                             z: handler.active ? 1 : 0
                             width: tile.r.width * canvas.fit - 2
                             height: tile.r.height * canvas.fit - 2
-                            radius: Theme.rounding.small
+                            radius: Style.rounding.small
                             color: tile.chosen ? Theme.fade(Theme.c.primary, 0.3) : Theme.layer(3)
                             border.width: tile.chosen ? 2 : Theme.border
                             border.color: tile.chosen ? Theme.c.primary : Theme.c.border
 
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                width: parent.width - 2 * Theme.padding.small
+                                width: parent.width - 2 * Style.padding.small
                                 spacing: 0
 
                                 StyledText {
@@ -433,7 +434,7 @@ FocusScope {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     text: [tile.modelData.mode.replace(/@.*/, "")].concat(tile.modelData.name === Theme.primaryScreen?.name ? ["primary"] : [], tile.modelData.name === root.host ? ["here"] : []).join(" · ")
-                                    font.pixelSize: Theme.fontSizes.small
+                                    font.pixelSize: Style.fontSizes.small
                                     color: Theme.c.on_surface_dim
                                     elide: Text.ElideRight
                                 }
@@ -501,7 +502,7 @@ FocusScope {
                             PathRectangle {
                                 width: canvas.ghost.width
                                 height: canvas.ghost.height
-                                radius: Theme.rounding.small
+                                radius: Style.rounding.small
                             }
                         }
                     }
@@ -509,9 +510,9 @@ FocusScope {
                     StyledText {
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
-                        anchors.margins: Theme.padding.normal
+                        anchors.margins: Style.padding.normal
                         text: "Drag to arrange; the outline shows where it will land."
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
                 }
@@ -519,7 +520,7 @@ FocusScope {
                 // Outputs off or mirroring have no place on the canvas.
                 Flow {
                     Layout.fillWidth: true
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
                     visible: children.length > 1
 
                     Repeater {
@@ -542,7 +543,7 @@ FocusScope {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
-                    columnSpacing: Theme.spacing.large
+                    columnSpacing: Style.spacing.large
                     rowSpacing: 0
 
                     Repeater {
@@ -572,7 +573,7 @@ FocusScope {
                 StyledText {
                     Layout.fillWidth: true
                     text: "Back to \"any\" saves the layout and reloads Hyprland: a binding cannot be dropped live."
-                    font.pixelSize: Theme.fontSizes.small
+                    font.pixelSize: Style.fontSizes.small
                     color: Theme.c.on_surface_dim
                     wrapMode: Text.Wrap
                 }
@@ -622,11 +623,11 @@ FocusScope {
                     }
 
                     width: parent.width
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spacing.normal
+                        spacing: Style.spacing.normal
 
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -635,14 +636,14 @@ FocusScope {
                             StyledText {
                                 Layout.fillWidth: true
                                 text: root.selected
-                                font.pixelSize: Theme.fontSizes.larger
+                                font.pixelSize: Style.fontSizes.larger
                                 font.bold: true
                             }
 
                             StyledText {
                                 Layout.fillWidth: true
                                 text: controls.info?.description ?? ""
-                                font.pixelSize: Theme.fontSizes.small
+                                font.pixelSize: Style.fontSizes.small
                                 color: Theme.c.on_surface_dim
                                 elide: Text.ElideRight
                             }
@@ -697,7 +698,7 @@ FocusScope {
                     Flow {
                         Layout.fillWidth: true
                         visible: controls.on && !controls.mirroring
-                        spacing: Theme.spacing.small
+                        spacing: Style.spacing.small
 
                         Repeater {
                             model: controls.rateList
@@ -732,7 +733,7 @@ FocusScope {
                         visible: controls.on && !controls.mirroring
                         readonly property var size: root.logical(controls.c)
                         text: "Looks like " + size.w + "×" + size.h
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
 
@@ -797,7 +798,7 @@ FocusScope {
                         Layout.fillWidth: true
                         visible: (controls.info?.physicalWidth ?? 0) > 0
                         text: controls.info ? controls.info.physicalWidth + " × " + controls.info.physicalHeight + " mm, " + Math.round(controls.mode.w / (controls.info.physicalWidth / 25.4)) + " dpi" : ""
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
 
@@ -811,7 +812,7 @@ FocusScope {
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: controls.on && root.advanced
-                        spacing: Theme.spacing.small
+                        spacing: Style.spacing.small
 
                         StyledText {
                             text: "Custom mode, as WIDTHxHEIGHT@HZ"
@@ -888,7 +889,7 @@ FocusScope {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             Chip {
                 glyph: Icons.external

@@ -9,6 +9,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -18,7 +19,7 @@ ColumnLayout {
     readonly property real gauge: Math.round(Theme.fontSize * 12)
     readonly property int rows: 5
 
-    spacing: Theme.spacing.normal
+    spacing: Style.spacing.normal
 
     // Bytes, short.
     function bytes(n: real): string {
@@ -61,8 +62,8 @@ ColumnLayout {
         property color colour: Theme.c.on_surface
 
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.iconSize
-        spacing: Theme.spacing.small
+        Layout.preferredHeight: Style.iconSize
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.fillWidth: true
@@ -157,14 +158,14 @@ ColumnLayout {
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: gauge.label1
-                font.pixelSize: Math.round(Theme.fontSizes.extraLarge * gauge.scale)
+                font.pixelSize: Math.round(Style.fontSizes.extraLarge * gauge.scale)
                 font.bold: true
             }
 
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: gauge.sublabel1
-                font.pixelSize: Math.round(Theme.fontSizes.smaller * gauge.scale)
+                font.pixelSize: Math.round(Style.fontSizes.smaller * gauge.scale)
                 color: Theme.c.on_surface_dim
             }
         }
@@ -173,19 +174,19 @@ ColumnLayout {
             anchors.horizontalCenter: parent.right
             anchors.horizontalCenterOffset: -gauge.thickness / 2
             anchors.top: parent.verticalCenter
-            anchors.topMargin: gauge.thickness / 2 + Theme.spacing.small
+            anchors.topMargin: gauge.thickness / 2 + Style.spacing.small
 
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: gauge.label2
-                font.pixelSize: Math.round(Theme.fontSizes.smaller * gauge.scale)
+                font.pixelSize: Math.round(Style.fontSizes.smaller * gauge.scale)
                 font.bold: true
             }
 
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: gauge.sublabel2
-                font.pixelSize: Math.round(Theme.fontSizes.small * gauge.scale)
+                font.pixelSize: Math.round(Style.fontSizes.small * gauge.scale)
                 color: Theme.c.on_surface_dim
             }
         }
@@ -195,9 +196,9 @@ ColumnLayout {
         id: gauges
 
         Layout.alignment: Qt.AlignHCenter
-        Layout.margins: Theme.padding.large
-        Layout.rightMargin: Theme.padding.large * 2.5
-        spacing: Theme.spacing.larger * 3
+        Layout.margins: Style.padding.large
+        Layout.rightMargin: Style.padding.large * 2.5
+        spacing: Style.spacing.larger * 3
 
         Gauge {
             visible: SysStats.hasGpu
@@ -231,7 +232,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: Theme.spacing.normal
+        spacing: Style.spacing.normal
 
         // The network: what it is, how fast now, how much since boot, and
         // the last minute, down filled and up as a line on one scale. The
@@ -240,18 +241,18 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            implicitHeight: net.implicitHeight + 2 * Theme.padding.large
+            implicitHeight: net.implicitHeight + 2 * Style.padding.large
 
             ColumnLayout {
                 id: net
 
                 anchors.fill: parent
-                anchors.margins: Theme.padding.large
-                spacing: Theme.spacing.small
+                anchors.margins: Style.padding.large
+                spacing: Style.spacing.small
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Glyph {
                         text: Network.wired ? Icons.wired : (Network.active !== null ? Icons.signal(Network.active.signal) : Icons.wifiOff)
@@ -272,7 +273,7 @@ ColumnLayout {
                         RowLayout {
                             required property var modelData
 
-                            spacing: Theme.spacing.small / 2
+                            spacing: Style.spacing.small / 2
 
                             Rectangle {
                                 implicitWidth: Math.round(Theme.fontSize * 0.9)
@@ -282,7 +283,7 @@ ColumnLayout {
 
                             StyledText {
                                 text: parent.modelData[0]
-                                font.pixelSize: Theme.fontSizes.small
+                                font.pixelSize: Style.fontSizes.small
                                 color: Theme.c.on_surface_dim
                             }
                         }
@@ -305,7 +306,7 @@ ColumnLayout {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.rounding.small
+                        radius: Style.rounding.small
                         color: Theme.layer(2)
                     }
 
@@ -328,10 +329,10 @@ ColumnLayout {
 
                             StyledText {
                                 anchors.left: parent.left
-                                anchors.leftMargin: Theme.padding.small
+                                anchors.leftMargin: Style.padding.small
                                 anchors.bottom: parent.top
                                 text: parent.modelData[1]
-                                font.pixelSize: Theme.fontSizes.small
+                                font.pixelSize: Style.fontSizes.small
                                 color: Theme.c.on_surface_dim
                             }
                         }
@@ -374,7 +375,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     columns: 3
                     rowSpacing: 0
-                    columnSpacing: Theme.spacing.small
+                    columnSpacing: Style.spacing.small
 
                     Glyph {
                         text: Icons.download
@@ -414,14 +415,14 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.fillHeight: true
-            implicitHeight: procs.implicitHeight + 2 * Theme.padding.large
+            implicitHeight: procs.implicitHeight + 2 * Style.padding.large
 
             ColumnLayout {
                 id: procs
 
                 anchors.fill: parent
-                anchors.margins: Theme.padding.large
-                spacing: Theme.spacing.small / 2
+                anchors.margins: Style.padding.large
+                spacing: Style.spacing.small / 2
 
                 ProcessRow {
                     name: "Process"
@@ -447,7 +448,7 @@ ColumnLayout {
                 StyledText {
                     Layout.fillWidth: true
                     text: "load " + SysStats.load.map(l => l.toFixed(2)).join("  ")
-                    font.pixelSize: Theme.fontSizes.small
+                    font.pixelSize: Style.fontSizes.small
                     color: Theme.c.on_surface_dim
                     elide: Text.ElideRight
                 }

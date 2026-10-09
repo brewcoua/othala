@@ -3,7 +3,7 @@
 // Declared last inside a control, so it draws over the content it tints.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 
 MouseArea {
     id: root

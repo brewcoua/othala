@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -60,7 +61,7 @@ Item {
     // Out the side it was swiped to, then gone.
     function fling(direction: int): void {
         settle.stop();
-        out.to = direction * (root.width + Theme.padding.large);
+        out.to = direction * (root.width + Style.padding.large);
         out.start();
     }
 
@@ -74,7 +75,7 @@ Item {
         target: card
         yAxis.enabled: false
         // Clicks and presses on the buttons stay theirs.
-        dragThreshold: Theme.padding.normal
+        dragThreshold: Style.padding.normal
 
         onActiveChanged: {
             if (swipe.active)
@@ -101,7 +102,7 @@ Item {
         target: card
         property: "x"
         curve: "emphasizedAccel"
-        duration: Theme.anim.durations.small
+        duration: Style.anim.durations.small
         onFinished: root.dismissed()
     }
 
@@ -110,16 +111,16 @@ Item {
         id: card
 
         width: root.width
-        implicitHeight: Math.max(content.implicitHeight, picture.height) + 2 * Theme.padding.normal
+        implicitHeight: Math.max(content.implicitHeight, picture.height) + 2 * Style.padding.normal
         opacity: 1 - Math.min(1, Math.abs(card.x) / root.width)
-        radius: Theme.rounding.normal
+        radius: Style.rounding.normal
         color: root.critical ? Theme.fade(Theme.c.error, 0.16) : Theme.layer(2)
         border.width: root.critical ? Math.max(1, Theme.border) : 0
         border.color: Theme.c.error
 
         Behavior on implicitHeight {
             Anim {
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
 
@@ -138,17 +139,17 @@ Item {
             readonly property string icon: Quickshell.iconPath(root.appIcon, true)
 
             anchors.left: parent.left
-            anchors.leftMargin: Theme.padding.normal
+            anchors.leftMargin: Style.padding.normal
             anchors.top: parent.top
-            anchors.topMargin: Theme.padding.normal
-            width: Math.round(Theme.iconSize * 2)
+            anchors.topMargin: Style.padding.normal
+            width: Math.round(Style.iconSize * 2)
             height: width
             visible: picture.image || picture.icon !== ""
 
             ClippingRectangle {
                 anchors.fill: parent
                 visible: picture.image
-                radius: Theme.rounding.small
+                radius: Style.rounding.small
                 color: Theme.layer(3)
 
                 Image {
@@ -173,18 +174,18 @@ Item {
             id: content
 
             anchors.left: picture.visible ? picture.right : parent.left
-            anchors.leftMargin: Theme.padding.normal
+            anchors.leftMargin: Style.padding.normal
             anchors.right: buttons.left
-            anchors.rightMargin: Theme.spacing.small
+            anchors.rightMargin: Style.spacing.small
             anchors.top: parent.top
-            anchors.topMargin: Theme.padding.normal
-            spacing: Theme.padding.small
+            anchors.topMargin: Style.padding.normal
+            spacing: Style.padding.small
 
             StyledText {
                 width: parent.width
                 text: (root.showApp && root.appName ? root.appName + " · " : "") + Notifs.age(root.nid)
                 color: Theme.c.on_surface_dim
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
             }
 
             StyledText {
@@ -213,8 +214,8 @@ Item {
 
             Flow {
                 width: parent.width
-                topPadding: Theme.padding.small
-                spacing: Theme.spacing.small
+                topPadding: Style.padding.small
+                spacing: Style.spacing.small
                 visible: actions.count > 0
 
                 Repeater {
@@ -227,9 +228,9 @@ Item {
 
                         required property var modelData
 
-                        implicitWidth: label.implicitWidth + 2 * Theme.padding.larger
-                        implicitHeight: label.implicitHeight + 2 * Theme.padding.small
-                        radius: Theme.rounding.full
+                        implicitWidth: label.implicitWidth + 2 * Style.padding.larger
+                        implicitHeight: label.implicitHeight + 2 * Style.padding.small
+                        radius: Style.rounding.full
                         color: Theme.layer(4)
 
                         StyledText {
@@ -251,13 +252,13 @@ Item {
             id: buttons
 
             anchors.right: parent.right
-            anchors.rightMargin: Theme.padding.small
+            anchors.rightMargin: Style.padding.small
             anchors.top: parent.top
-            anchors.topMargin: Theme.padding.small
+            anchors.topMargin: Style.padding.small
 
             IconButton {
                 icon: Icons.close
-                glyphSize: Theme.iconSizes.small
+                glyphSize: Style.iconSizes.small
                 onClicked: root.fling(1)
             }
 
@@ -265,7 +266,7 @@ Item {
             IconButton {
                 visible: root.expanded || message.truncated
                 icon: root.expanded ? Icons.collapse : Icons.expand
-                glyphSize: Theme.iconSizes.small
+                glyphSize: Style.iconSizes.small
                 onClicked: root.expanded = !root.expanded
             }
         }
@@ -279,7 +280,7 @@ Item {
             anchors.bottom: parent.bottom
             visible: root.timeout > 0
             width: parent.width * remaining.fraction
-            height: Math.max(2, Math.round(Theme.padding.small / 2))
+            height: Math.max(2, Math.round(Style.padding.small / 2))
             color: root.critical ? Theme.c.error : Theme.c.primary
             opacity: 0.6
 

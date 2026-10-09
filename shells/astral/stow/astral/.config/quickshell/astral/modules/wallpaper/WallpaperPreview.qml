@@ -15,6 +15,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -130,7 +131,7 @@ Variants {
                     running: false
                     from: 0
                     to: 1
-                    duration: Theme.anim.durations.small
+                    duration: Style.anim.durations.small
                     // `shown` takes the picture over and hides this one once
                     // it has decoded it.
                     onFinished: shown.source = incoming.source

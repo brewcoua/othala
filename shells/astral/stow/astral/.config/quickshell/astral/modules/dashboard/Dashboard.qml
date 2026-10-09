@@ -11,6 +11,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -47,8 +48,8 @@ Item {
         root.tab = (root.tab + by + root.tabs.length) % root.tabs.length;
     }
 
-    implicitWidth: Math.max(tabBar.implicitWidth, page.implicitWidth) + 2 * Theme.padding.large
-    implicitHeight: tabBar.implicitHeight + Theme.spacing.normal + page.implicitHeight + 2 * Theme.padding.large
+    implicitWidth: Math.max(tabBar.implicitWidth, page.implicitWidth) + 2 * Style.padding.large
+    implicitHeight: tabBar.implicitHeight + Style.spacing.normal + page.implicitHeight + 2 * Style.padding.large
 
     Behavior on implicitWidth {
         Anim {}
@@ -94,7 +95,7 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Theme.padding.large
+        anchors.margins: Style.padding.large
         implicitWidth: tabRow.implicitWidth
         implicitHeight: tabRow.implicitHeight + indicator.height
 
@@ -126,10 +127,10 @@ Item {
                     Layout.fillWidth: true
                     // One width for all, wide enough for the longest name.
                     implicitWidth: Math.round(Theme.fontSize * 11)
-                    implicitHeight: tabLabel.implicitHeight + 2 * Theme.padding.normal
+                    implicitHeight: tabLabel.implicitHeight + 2 * Style.padding.normal
 
                     StateLayer {
-                        radius: Theme.rounding.small
+                        radius: Style.rounding.small
                         onClicked: root.tab = tabItem.index
                     }
 
@@ -137,7 +138,7 @@ Item {
                         id: tabLabel
 
                         anchors.centerIn: parent
-                        spacing: Theme.spacing.small
+                        spacing: Style.spacing.small
 
                         Glyph {
                             text: tabItem.modelData.icon
@@ -188,11 +189,11 @@ Item {
         id: page
 
         anchors.top: tabBar.bottom
-        anchors.topMargin: Theme.spacing.normal
+        anchors.topMargin: Style.spacing.normal
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: Theme.padding.large
-        anchors.rightMargin: Theme.padding.large
+        anchors.leftMargin: Style.padding.large
+        anchors.rightMargin: Style.padding.large
         // Kept while the panel slides shut, so it does not empty first.
         active: root.shown || root.visible
 
@@ -209,7 +210,7 @@ Item {
             target: page.item
             property: "opacity"
             to: 1
-            duration: Theme.anim.durations.normal
+            duration: Style.anim.durations.normal
         }
     }
 

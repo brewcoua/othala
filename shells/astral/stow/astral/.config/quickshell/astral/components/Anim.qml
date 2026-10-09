@@ -1,5 +1,5 @@
 // A NumberAnimation on the theme's motion scale. `curve` names one of
-// Theme.anim.curves. The default overshoots slightly, which is most of what
+// Style.anim.curves. The default overshoots slightly, which is most of what
 // makes panels feel springy; the spatial curves get their matching durations.
 
 import QtQuick
@@ -11,15 +11,15 @@ NumberAnimation {
     duration: {
         switch (curve) {
         case "expressiveFastSpatial":
-            return Theme.anim.durations.expressiveFast;
+            return Style.anim.durations.expressiveFast;
         case "expressiveDefaultSpatial":
-            return Theme.anim.durations.expressiveDefault;
+            return Style.anim.durations.expressiveDefault;
         case "expressiveSlowSpatial":
-            return Theme.anim.durations.expressiveSlow;
+            return Style.anim.durations.expressiveSlow;
         default:
-            return Theme.anim.durations.normal;
+            return Style.anim.durations.normal;
         }
     }
     easing.type: Easing.BezierSpline
-    easing.bezierCurve: Theme.anim.curves[curve]
+    easing.bezierCurve: Style.anim.curves[curve]
 }

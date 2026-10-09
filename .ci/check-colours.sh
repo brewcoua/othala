@@ -20,7 +20,7 @@ pattern='#[0-9a-fA-F]{3}\b|#[0-9a-fA-F]{6}\b|rgba?\([0-9a-fA-F]{3,8}\)|0x[0-9a-f
 
 [ -d shells ] || exit 0
 
-hits="$(grep -rnE "$pattern" shells 2>/dev/null |
+hits="$(grep -rnE "$pattern" shells lib 2>/dev/null |
     awk '{
         rest = $0
         sub(/^[^:]*:[0-9]+:/, "", rest)

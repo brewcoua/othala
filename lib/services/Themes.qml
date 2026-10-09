@@ -1,6 +1,6 @@
 pragma Singleton
 
-// The theme catalogue, and the only place the shell runs the CLI.
+// The theme catalogue, and what the shell asks of the CLI about themes.
 //
 // SPECS.md §4.3 keeps theme resolution out of the shell: matugen, scheme
 // merging and override precedence live in the othala binary and nowhere
@@ -18,17 +18,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import qs.lib
 
 Singleton {
     id: root
 
-    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala"
-    readonly property string catalogPath: root.stateDir + "/themes.json"
-
-    // By path, not by name: a session started by greetd and uwsm never reads
-    // .zshenv, so ~/.local/bin is not on the PATH qs inherits, and a bare
-    // "othala" would fail to start without a word.
-    readonly property string bin: Quickshell.env("HOME") + "/.local/bin/othala"
+    readonly property string catalogPath: Othala.stateDir + "/themes.json"
 
     property var data: null
     readonly property bool ready: root.data !== null
@@ -49,19 +44,6 @@ Singleton {
     // The [overrides] sections of local.toml, which is what `>tweak`
     // edits and the only part of that file othala writes.
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
-
-    // One request at a time. A click that lands mid-apply replaces whatever
-    // was queued instead of interrupting the run: an apply is half a dozen
-    // emitters and a reload hook each, and killing it halfway leaves the
-    // fragments disagreeing with theme.json. A request is a list of
-    // commands; `rest` is what remains of the running one, dropped when a
-    // command fails.
-    property var queued: null
-    property var rest: []
-    readonly property bool busy: proc.running || root.queued !== null
-
-    // The last failure, cleared by the next success, shown by the switcher.
-    property string error: ""
 
     property bool rebuilt: false
 
@@ -84,31 +66,24 @@ Singleton {
     // An override by dotted key, as `othala theme set` names them, or
     // undefined when that key is not overridden.
     function tweak(key: string): var {
-        const parts = key.split(".");
-        let node = root.overrides;
-        for (let i = 0; i < parts.length; i++) {
-            if (node === null || typeof node !== "object" || !(parts[i] in node))
-                return undefined;
-            node = node[parts[i]];
-        }
-        return node;
+        return Util.get(root.overrides, key);
     }
 
     function use(id: string): void {
-        root.request(["theme", "use", id]);
+        Othala.request(["theme", "use", id]);
     }
 
     // `screen`, a monitor name, sets it on that monitor alone under split.
     function setWallpaper(path: string, screen: string): void {
-        root.request(["theme", "wallpaper", path].concat(screen ? ["--screen", screen] : []));
+        Othala.request(["theme", "wallpaper", path].concat(screen ? ["--screen", screen] : []));
     }
 
     function set(key: string, value: var): void {
-        root.request(["theme", "set", key, String(value)]);
+        Othala.request(["theme", "set", key, String(value)]);
     }
 
     function unset(key: string): void {
-        root.request(["theme", "unset", key]);
+        Othala.request(["theme", "unset", key]);
     }
 
     // `>tweak`'s draft: the unsets first, then every set in one run.
@@ -119,80 +94,23 @@ Singleton {
         if (sets.length > 0)
             steps.push(["theme", "set"].concat(sets));
         if (steps.length > 0)
-            root.run(steps);
+            Othala.run(steps);
     }
 
     function usePreset(name: string): void {
-        root.request(["preset", "use", name]);
+        Othala.request(["preset", "use", name]);
     }
 
     function savePreset(name: string): void {
-        root.request(["preset", "save", name]);
+        Othala.request(["preset", "save", name]);
     }
 
     function removePreset(name: string): void {
-        root.request(["preset", "rm", name]);
+        Othala.request(["preset", "rm", name]);
     }
 
     function refresh(): void {
-        root.request(["theme", "index"]);
-    }
-
-    function request(args: var): void {
-        root.run([args]);
-    }
-
-    function run(steps: var): void {
-        if (proc.running) {
-            root.queued = steps;
-            return;
-        }
-        root.queued = null;
-        root.start(steps);
-    }
-
-    function start(steps: var): void {
-        root.rest = steps.slice(1);
-        proc.exec([root.bin].concat(steps[0]));
-    }
-
-    // The CLI logs to stderr with info:/warn:/error: prefixes; the last
-    // error: line is the one that stopped it.
-    function reason(text: string): string {
-        const lines = text.trim().split("\n");
-        for (let i = lines.length - 1; i >= 0; i--) {
-            if (lines[i].startsWith("error: "))
-                return lines[i].slice(7);
-        }
-        return "";
-    }
-
-    Process {
-        id: proc
-
-        stderr: StdioCollector {
-            id: errors
-        }
-
-        // Process ends both streams before it reports the exit, so this text
-        // is complete by the time onExited runs.
-        onExited: (code, status) => {
-            if (code === 0) {
-                root.error = "";
-            } else {
-                root.error = root.reason(errors.text) || ("othala exited " + code);
-                console.warn("astral: " + proc.command.join(" ") + ": " + root.error);
-            }
-
-            if (code === 0 && root.rest.length > 0) {
-                root.start(root.rest);
-                return;
-            }
-            const next = root.queued;
-            root.queued = null;
-            if (next !== null)
-                root.start(next);
-        }
+        Othala.request(["theme", "index"]);
     }
 
     // Hyprland follows a preview too. The CLI renders the previewed state's
@@ -221,9 +139,9 @@ Singleton {
         // Wrapped in do … end, because hyprctl takes the fragment's leading
         // `--` comment for a flag.
         if (Theme.preview === null)
-            hypr.exec(["sh", "-c", "hyprctl eval \"do\n$(cat \"$1\")\nend\"", "sh", root.stateDir + "/generated/hypr-theme.lua"]);
+            hypr.exec(["sh", "-c", "hyprctl eval \"do\n$(cat \"$1\")\nend\"", "sh", Othala.stateDir + "/generated/hypr-theme.lua"]);
         else
-            hypr.exec(["sh", "-c", "lua=$(printf %s \"$1\" | \"$2\" emit hypr --stdout --stdin) && hyprctl eval \"do\n$lua\nend\"", "sh", JSON.stringify(Theme.preview), root.bin]);
+            hypr.exec(["sh", "-c", "lua=$(printf %s \"$1\" | \"$2\" emit hypr --stdout --stdin) && hyprctl eval \"do\n$lua\nend\"", "sh", JSON.stringify(Theme.preview), Othala.bin]);
     }
 
     Process {
@@ -248,7 +166,7 @@ Singleton {
             try {
                 root.data = JSON.parse(this.text());
             } catch (e) {
-                console.warn("astral: " + root.catalogPath + " is not valid JSON: " + e);
+                console.warn("othala: " + root.catalogPath + " is not valid JSON: " + e);
                 root.data = null;
             }
         }
@@ -260,7 +178,7 @@ Singleton {
             // the switcher empty beats spawning it on every reload.
             if (!root.rebuilt) {
                 root.rebuilt = true;
-                root.request(["theme", "index"]);
+                Othala.request(["theme", "index"]);
             }
         }
     }

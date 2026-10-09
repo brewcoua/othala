@@ -2,7 +2,7 @@ pragma Singleton
 
 // Hyprland, with one wrinkle handled in one place.
 //
-// othala configures Hyprland in Lua (SPECS.md §8), and Hyprland's dispatch IPC
+// othala configures Hyprland in Lua, and Hyprland's dispatch IPC
 // takes Lua expressions in that mode rather than the legacy `dispatcher args`
 // strings. Quickshell reports which is in use through Hyprland.usingLua, so
 // every dispatch in the shell goes through here and carries both forms.
@@ -53,6 +53,11 @@ Singleton {
             else if (name === "activespecialv2" || name === "focusedmonv2")
                 Hyprland.refreshMonitors();
         }
+    }
+
+    // The `hyprctl` argv for one action, in the form the config in use takes.
+    function ctl(lua: var, legacy: var): var {
+        return ["hyprctl"].concat(Hyprland.usingLua ? lua : legacy);
     }
 
     function dispatch(lua: string, legacy: string): void {

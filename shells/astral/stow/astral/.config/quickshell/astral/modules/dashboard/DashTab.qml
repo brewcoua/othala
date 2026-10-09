@@ -10,6 +10,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -21,11 +22,11 @@ GridLayout {
     readonly property real side: Math.round(Theme.fontSize * 15)
     // The time and the load bars flank the month at one width, as they share
     // its height.
-    readonly property real flank: Math.max(time.implicitWidth + 3 * Theme.padding.large, bars.implicitWidth + 2 * Theme.padding.large)
+    readonly property real flank: Math.max(time.implicitWidth + 3 * Style.padding.large, bars.implicitWidth + 2 * Style.padding.large)
 
     columns: 6
-    rowSpacing: Theme.spacing.normal
-    columnSpacing: Theme.spacing.normal
+    rowSpacing: Style.spacing.normal
+    columnSpacing: Style.spacing.normal
 
     function since(seconds: real): string {
         const days = Math.floor(seconds / 86400);
@@ -65,13 +66,13 @@ GridLayout {
 
         Behavior on shown {
             Anim {
-                duration: Theme.anim.durations.large
+                duration: Style.anim.durations.large
             }
         }
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
@@ -104,17 +105,17 @@ GridLayout {
         Layout.columnSpan: 2
         Layout.preferredWidth: root.side
         Layout.fillHeight: true
-        implicitHeight: sky.implicitHeight + 2 * Theme.padding.large
+        implicitHeight: sky.implicitHeight + 2 * Style.padding.large
 
         RowLayout {
             id: sky
 
             anchors.centerIn: parent
-            spacing: Theme.spacing.normal
+            spacing: Style.spacing.normal
 
             Glyph {
                 text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : Icons.weather(2, true)
-                font.pixelSize: Theme.iconSizes.large
+                font.pixelSize: Style.iconSizes.large
                 color: Theme.c.tertiary
             }
 
@@ -123,7 +124,7 @@ GridLayout {
 
                 StyledText {
                     text: Weather.ready ? Math.round(Weather.current.temp) + "°C" : "--"
-                    font.pixelSize: Theme.fontSizes.large
+                    font.pixelSize: Style.fontSizes.large
                     font.bold: true
                     color: Theme.c.primary
                 }
@@ -144,14 +145,14 @@ GridLayout {
         Layout.columnSpan: 3
         Layout.fillWidth: true
         Layout.fillHeight: true
-        implicitWidth: user.implicitWidth + 2 * Theme.padding.large
-        implicitHeight: user.implicitHeight + 2 * Theme.padding.large
+        implicitWidth: user.implicitWidth + 2 * Style.padding.large
+        implicitHeight: user.implicitHeight + 2 * Style.padding.large
 
         RowLayout {
             id: user
 
             anchors.centerIn: parent
-            spacing: Theme.spacing.larger
+            spacing: Style.spacing.larger
 
             ClippingRectangle {
                 implicitWidth: Math.round(Theme.fontSize * 5)
@@ -173,15 +174,15 @@ GridLayout {
                     visible: face.status !== Image.Ready
                     text: Icons.person
                     fill: 1
-                    font.pixelSize: Theme.iconSizes.large
+                    font.pixelSize: Style.iconSizes.large
                     color: Theme.c.primary
                 }
             }
 
             GridLayout {
                 columns: 2
-                rowSpacing: Theme.spacing.small / 2
-                columnSpacing: Theme.spacing.small
+                rowSpacing: Style.spacing.small / 2
+                columnSpacing: Style.spacing.small
 
                 Mark {
                     text: ""
@@ -224,7 +225,7 @@ GridLayout {
 
         Behavior on shownProgress {
             Anim {
-                duration: Theme.anim.durations.large
+                duration: Style.anim.durations.large
             }
         }
 
@@ -236,14 +237,14 @@ GridLayout {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.small
+            anchors.margins: Style.padding.large
+            spacing: Style.spacing.small
 
             Item {
                 id: disc
 
                 readonly property real thickness: Math.round(Theme.fontSize * 0.45)
-                readonly property real gap: Theme.spacing.small
+                readonly property real gap: Style.spacing.small
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: width
@@ -303,7 +304,7 @@ GridLayout {
                         anchors.centerIn: parent
                         visible: Players.art === ""
                         text: Icons.music
-                        font.pixelSize: Theme.iconSizes.large
+                        font.pixelSize: Style.iconSizes.large
                         color: Theme.c.on_surface_dim
                     }
                 }
@@ -322,7 +323,7 @@ GridLayout {
                 Layout.fillWidth: true
                 visible: Players.has
                 text: Players.album || "Unknown album"
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
                 color: Theme.c.on_surface_dim
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
@@ -339,7 +340,7 @@ GridLayout {
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
                 enabled: Players.has
 
                 IconButton {
@@ -389,7 +390,7 @@ GridLayout {
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
                 text: Qt.formatDateTime(clock.date, "HH")
-                font.pixelSize: Theme.fontSizes.extraLarge
+                font.pixelSize: Style.fontSizes.extraLarge
                 font.bold: true
                 color: Theme.c.primary
             }
@@ -403,16 +404,16 @@ GridLayout {
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
                 text: Qt.formatDateTime(clock.date, "mm")
-                font.pixelSize: Theme.fontSizes.extraLarge
+                font.pixelSize: Style.fontSizes.extraLarge
                 font.bold: true
                 color: Theme.c.primary
             }
 
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: Theme.spacing.small
+                Layout.topMargin: Style.spacing.small
                 text: Qt.formatDateTime(clock.date, "ddd, d")
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
                 color: Theme.c.on_surface_dim
             }
         }
@@ -430,8 +431,8 @@ GridLayout {
         Layout.columnSpan: 3
         Layout.fillWidth: true
         Layout.fillHeight: true
-        implicitWidth: calendar.implicitWidth + 2 * Theme.padding.large
-        implicitHeight: calendar.implicitHeight + 2 * Theme.padding.large
+        implicitWidth: calendar.implicitWidth + 2 * Style.padding.large
+        implicitHeight: calendar.implicitHeight + 2 * Style.padding.large
 
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -455,7 +456,7 @@ GridLayout {
             id: calendar
 
             anchors.centerIn: parent
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
@@ -471,7 +472,7 @@ GridLayout {
 
                     text: shortName.slice(0, 2)
                     horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Theme.fontSizes.small
+                    font.pixelSize: Style.fontSizes.small
                     color: Theme.c.on_surface_dim
                 }
             }
@@ -488,7 +489,7 @@ GridLayout {
 
                     readonly property bool today: model.today
 
-                    implicitWidth: Theme.iconSize + Theme.padding.small * 2
+                    implicitWidth: Style.iconSize + Style.padding.small * 2
                     implicitHeight: implicitWidth
                     radius: height / 2
                     color: today ? Theme.c.primary : "transparent"
@@ -496,7 +497,7 @@ GridLayout {
                     StyledText {
                         anchors.centerIn: parent
                         text: parent.model.day
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: parent.today ? Theme.c.on_primary : Theme.c.on_surface
                         opacity: parent.model.month === grid.month ? 1 : 0.35
                     }
@@ -516,8 +517,8 @@ GridLayout {
             id: bars
 
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.normal
+            anchors.margins: Style.padding.large
+            spacing: Style.spacing.normal
 
             Bar {
                 icon: Icons.cpu

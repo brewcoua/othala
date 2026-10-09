@@ -3,14 +3,15 @@
 // slider steps it by 5%.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 import qs.components
 
 Row {
     id: root
 
-    padding: Theme.padding.normal
-    spacing: Theme.spacing.small
+    padding: Style.padding.normal
+    spacing: Style.spacing.small
 
     Slider {
         vertical: true

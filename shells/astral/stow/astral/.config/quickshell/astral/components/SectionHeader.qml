@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 
 RowLayout {
@@ -13,14 +14,14 @@ RowLayout {
     default property alias trailing: end.data
 
     Layout.fillWidth: true
-    Layout.topMargin: Theme.spacing.small
-    spacing: Theme.spacing.small
+    Layout.topMargin: Style.spacing.small
+    spacing: Style.spacing.small
 
     StyledText {
         Layout.fillWidth: true
-        Layout.leftMargin: Theme.padding.normal
+        Layout.leftMargin: Style.padding.normal
         text: root.text
-        font.pixelSize: Theme.fontSizes.small
+        font.pixelSize: Style.fontSizes.small
         font.capitalization: Font.AllUppercase
         font.letterSpacing: 1
         font.weight: Font.Medium
@@ -30,6 +31,6 @@ RowLayout {
     Row {
         id: end
 
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
     }
 }

@@ -14,6 +14,7 @@
 
 import QtQuick
 import Quickshell
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -21,7 +22,7 @@ Item {
     id: root
 
     implicitWidth: Math.round(Theme.fontSize * 30)
-    implicitHeight: list.contentHeight + 2 * Theme.padding.normal
+    implicitHeight: list.contentHeight + 2 * Style.padding.normal
 
     Behavior on implicitHeight {
         Anim {
@@ -33,8 +34,8 @@ Item {
         id: list
 
         anchors.fill: parent
-        anchors.margins: Theme.padding.normal
-        spacing: Theme.spacing.small
+        anchors.margins: Style.padding.normal
+        spacing: Style.spacing.small
         interactive: false
 
         model: ScriptModel {
@@ -54,7 +55,7 @@ Item {
                 property: "opacity"
                 to: 0
                 curve: "standardAccel"
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
 

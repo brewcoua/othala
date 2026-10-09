@@ -7,6 +7,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -18,7 +19,7 @@ Flickable {
 
     // Seven rows tall at most, so a crowded neighbourhood scrolls rather
     // than stretching the panel up the screen; the strongest come first.
-    implicitHeight: Math.min(content.implicitHeight, 7 * (Theme.iconSize * 2 + Theme.spacing.small))
+    implicitHeight: Math.min(content.implicitHeight, 7 * (Style.iconSize * 2 + Style.spacing.small))
     contentHeight: content.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -29,7 +30,7 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.fillWidth: true
@@ -116,7 +117,7 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.padding.normal
+            Layout.leftMargin: Style.padding.normal
             visible: !Network.wifiEnabled || Network.networks.length === 0
             text: Network.wifiEnabled ? "Searching…" : "Wi-Fi is off"
             color: Theme.c.on_surface_dim
@@ -131,7 +132,7 @@ Flickable {
                 required property var modelData
 
                 Layout.fillWidth: true
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
 
                 ListItem {
                     Layout.fillWidth: true
@@ -157,7 +158,7 @@ Flickable {
                         visible: entry.modelData.secure && Network.busy !== entry.modelData.ssid
                         text: Icons.secure
                         color: Theme.c.on_surface_dim
-                        font.pixelSize: Theme.fontSizes.normal
+                        font.pixelSize: Style.fontSizes.normal
                     }
                 }
 
@@ -165,20 +166,20 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: root.asking === entry.modelData.ssid
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: Theme.iconSize + 2 * Theme.padding.small
-                        radius: Math.min(height / 2, Theme.rounding.normal)
+                        implicitHeight: Style.iconSize + 2 * Style.padding.small
+                        radius: Math.min(height / 2, Style.rounding.normal)
                         color: Theme.layer(2)
 
                         TextInput {
                             id: password
 
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.padding.larger
-                            anchors.rightMargin: Theme.padding.larger
+                            anchors.leftMargin: Style.padding.larger
+                            anchors.rightMargin: Style.padding.larger
                             verticalAlignment: TextInput.AlignVCenter
                             echoMode: TextInput.Password
                             color: Theme.c.on_surface

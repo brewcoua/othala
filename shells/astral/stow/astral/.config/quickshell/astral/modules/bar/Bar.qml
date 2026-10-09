@@ -8,6 +8,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -25,8 +26,8 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: Theme.pad
-        spacing: Theme.pad
+        anchors.margins: Style.pad
+        spacing: Style.pad
         visible: Theme.ready
 
         Repeater {

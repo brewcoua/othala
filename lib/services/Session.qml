@@ -8,7 +8,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import qs.services
 
 Singleton {
     id: root

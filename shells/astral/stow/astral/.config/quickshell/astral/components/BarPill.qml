@@ -10,6 +10,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -18,7 +19,7 @@ Rectangle {
     default property alias content: layout.data
 
     property bool highlight: Ui.popoutItem === root
-    property real hpad: Theme.padding.normal
+    property real hpad: Style.padding.normal
     // The popout a click opens beside the bar (Ui.togglePopout), if any, and
     // what it is about. A pill with one does not emit `clicked`.
     property string popout: ""
@@ -29,13 +30,13 @@ Rectangle {
     signal middleClicked
     signal scrolled(int delta)
 
-    readonly property real thickness: Theme.iconSize + 2 * Theme.padding.small
+    readonly property real thickness: Style.iconSize + 2 * Style.padding.small
 
     // Never shorter than it is thick, so an icon alone sits in a circle.
     implicitWidth: root.thickness
     implicitHeight: Math.max(root.thickness, layout.implicitHeight + 2 * root.hpad)
 
-    radius: Math.min(root.height / 2, Theme.rounding.normal)
+    radius: Math.min(root.height / 2, Style.rounding.normal)
     color: root.highlight ? Theme.c.primary : "transparent"
 
     Behavior on color {
@@ -48,7 +49,7 @@ Rectangle {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         onChildrenChanged: {
             for (const child of layout.children)

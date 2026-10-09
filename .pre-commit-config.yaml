@@ -59,4 +59,4 @@ repos:
         entry: .ci/check-colours.sh
         language: script
         pass_filenames: false
-        files: ^shells/
+        files: ^(shells|lib)/

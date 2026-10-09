@@ -1,4 +1,4 @@
-// The application launcher, and the `>` commands (Commands.qml).
+// The application launcher, and the `>` commands (lib/launcher/Commands.qml).
 //
 // Rises out of the frame's bottom edge (modules/drawers/Drawers.qml), which
 // gives it keyboard focus while it is open. The list is rebuilt on
@@ -15,6 +15,9 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
+import qs.lib
+import qs.lib.services
+import qs.lib.launcher
 import qs.services
 import qs.components
 
@@ -25,18 +28,18 @@ FocusScope {
     // Rows visible at once; more scroll.
     readonly property int rows: 7
     readonly property bool command: query.text.startsWith(">")
-    // The command whose rows are showing, or "" for applications and the
-    // command list.
-    readonly property string mode: root.command && !commands.listing ? commands.name : ""
-    readonly property bool carousel: root.mode === "wallpaper"
-    readonly property bool tweaking: root.mode === "tweak"
+    // How the rows of the command showing are drawn (Commands.qml), or ""
+    // for applications and the command list.
+    readonly property string view: root.command ? commands.view : ""
+    readonly property bool carousel: root.view === "strip"
+    readonly property bool tweaking: root.view === "panel"
     // `>wallpaper` as a grid rather than a strip; each opening starts as a
     // strip.
     property bool grid: false
     // Themes and presets are told apart by their wallpapers, so their rows
     // are tall enough to show them.
-    readonly property bool looks: root.mode === "theme" || root.mode === "preset"
-    readonly property int rowHeight: root.looks ? Theme.iconSize * 4 : Theme.iconSize * 2 + Theme.padding.small
+    readonly property bool looks: root.view === "looks"
+    readonly property int rowHeight: root.looks ? Style.iconSize * 4 : Style.iconSize * 2 + Style.padding.small
 
     readonly property var results: root.command ? commands.results : Apps.search(query.text).map(entry => ({
                 "app": entry.icon,
@@ -48,30 +51,30 @@ FocusScope {
 
     readonly property var previewed: {
         if (root.tweaking)
-            return root.shown ? panel.preview : null;
+            return root.shown ? tweaks.preview : null;
         const row = root.results[root.selected];
         return root.shown && row !== undefined && row.preview ? row.preview : null;
     }
 
     implicitWidth: Math.round(Theme.fontSize * (root.carousel ? 80 : root.looks || root.tweaking ? 56 : 44))
-    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : root.tweaking ? panel.height : list.height) + (status.visible ? status.height + Theme.spacing.small : 0) + Theme.spacing.small + 2 * Theme.padding.large
+    implicitHeight: search.height + (root.carousel ? (root.grid ? gallery.height : wallpapers.height) : root.tweaking ? panel.height : list.height) + (status.visible ? status.height + Style.spacing.small : 0) + Style.spacing.small + 2 * Style.padding.large
 
     Behavior on implicitWidth {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 
     Behavior on implicitHeight {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 
     // Ui.prompt opens on a command, which is how Mod+O lands on `>theme `.
     // Closing drops a tweak draft, as Esc promises.
     onShownChanged: {
-        panel.clear();
+        tweaks.clear();
         if (root.shown) {
             root.grid = false;
             query.text = Ui.launcherText;
@@ -93,15 +96,15 @@ FocusScope {
     // While an apply runs the preview stays put, even past closing: dropping
     // back to the old theme until theme.json catches up is a flicker.
     onPreviewedChanged: {
-        if (root.previewed !== null || !Themes.busy)
+        if (root.previewed !== null || !Othala.busy)
             Theme.preview = root.previewed;
     }
 
     Connections {
-        target: Themes
+        target: Othala
 
         function onBusyChanged(): void {
-            if (!Themes.busy)
+            if (!Othala.busy)
                 Theme.preview = root.previewed;
         }
     }
@@ -110,6 +113,12 @@ FocusScope {
         id: commands
 
         text: query.text
+    }
+
+    Tweaks {
+        id: tweaks
+
+        needle: commands.needle
     }
 
     function move(delta: int): void {
@@ -127,6 +136,11 @@ FocusScope {
             root.grid = false;
         else
             root.selected = Math.max(0, Math.min(root.results.length - 1, root.selected + rows * gallery.columns));
+    }
+
+    // A row's icon is the name of a glyph in Icons.
+    function glyph(name: var): string {
+        return name === undefined ? "" : Icons[name];
     }
 
     function launch(): void {
@@ -148,19 +162,19 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Theme.padding.large
-        anchors.bottomMargin: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        anchors.bottomMargin: Style.spacing.small
 
         visible: !root.carousel && !root.tweaking
         height: Math.max(root.rowHeight, Math.min(root.results.length, root.rows) * root.rowHeight)
         clip: true
         verticalLayoutDirection: ListView.BottomToTop
         currentIndex: root.selected
-        highlightMoveDuration: Theme.anim.durations.small
+        highlightMoveDuration: Style.anim.durations.small
         model: root.carousel ? [] : root.results
 
         highlight: Rectangle {
-            radius: Theme.rounding.normal
+            radius: Style.rounding.normal
             color: Theme.layer(3)
         }
 
@@ -174,7 +188,7 @@ FocusScope {
             height: root.rowHeight
 
             StateLayer {
-                radius: Theme.rounding.normal
+                radius: Style.rounding.normal
                 onEntered: root.selected = row.index
                 onClicked: {
                     root.selected = row.index;
@@ -184,21 +198,21 @@ FocusScope {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.padding.normal
-                anchors.rightMargin: Theme.padding.normal
-                spacing: Theme.spacing.normal
+                anchors.leftMargin: Style.padding.normal
+                anchors.rightMargin: Style.padding.normal
+                spacing: Style.spacing.normal
 
                 IconImage {
                     visible: row.modelData.app !== undefined
-                    implicitSize: Theme.iconSizes.larger
+                    implicitSize: Style.iconSizes.larger
                     source: row.modelData.app !== undefined ? Quickshell.iconPath(row.modelData.app, "application-x-executable") : ""
                 }
 
                 ClippingRectangle {
                     visible: row.modelData.image !== undefined
-                    implicitHeight: root.rowHeight - 2 * Theme.padding.small
+                    implicitHeight: root.rowHeight - 2 * Style.padding.small
                     implicitWidth: Math.round(implicitHeight * 16 / 9)
-                    radius: Theme.rounding.small
+                    radius: Style.rounding.small
                     color: row.modelData.colors ? row.modelData.colors.surface : Theme.layer(2)
 
                     Image {
@@ -212,9 +226,9 @@ FocusScope {
 
                 Glyph {
                     visible: row.modelData.icon !== undefined
-                    Layout.preferredWidth: Theme.iconSizes.larger
-                    text: row.modelData.icon ?? ""
-                    color: row.modelData.icon === Icons.warning ? Theme.c.warning : Theme.c.on_surface_dim
+                    Layout.preferredWidth: Style.iconSizes.larger
+                    text: root.glyph(row.modelData.icon)
+                    color: row.modelData.icon === "warning" ? Theme.c.warning : Theme.c.on_surface_dim
                 }
 
                 ColumnLayout {
@@ -231,7 +245,7 @@ FocusScope {
                         visible: text.length > 0
                         text: row.modelData.subtitle ?? ""
                         color: Theme.c.on_surface_dim
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                     }
                 }
 
@@ -248,12 +262,20 @@ FocusScope {
             }
         }
 
-        StyledText {
-            anchors.centerIn: parent
-            visible: root.results.length === 0
-            text: commands.expression !== "" || !root.command ? "Nothing matches" : "Nothing to show"
-            color: Theme.c.on_surface_dim
-        }
+        EmptyState {}
+    }
+
+    readonly property string emptyText: {
+        if (root.carousel)
+            return Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches";
+        return root.command ? "Nothing to show" : "Nothing matches";
+    }
+
+    component EmptyState: StyledText {
+        anchors.centerIn: parent
+        visible: root.results.length === 0
+        text: root.emptyText
+        color: Theme.c.on_surface_dim
     }
 
     // One wallpaper row as a picture, for the strip and the grid.
@@ -269,7 +291,7 @@ FocusScope {
 
         height: Math.round(card.width * 9 / 16)
         scale: card.selected ? card.lift : 0.92
-        radius: Theme.rounding.normal
+        radius: Style.rounding.normal
         color: Theme.layer(2)
         border.width: card.modelData.current ? Math.max(2, Theme.border) : 0
         border.color: Theme.c.primary
@@ -291,8 +313,8 @@ FocusScope {
         Glyph {
             anchors.centerIn: parent
             visible: card.modelData.icon !== undefined
-            text: card.modelData.icon ?? ""
-            font.pixelSize: Theme.iconSizes.large
+            text: root.glyph(card.modelData.icon)
+            font.pixelSize: Style.iconSizes.large
             color: Theme.c.on_surface_dim
         }
 
@@ -300,9 +322,9 @@ FocusScope {
         Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.margins: Theme.padding.small
+            anchors.margins: Style.padding.small
             visible: card.modelData.fits === true
-            width: badge.implicitWidth + Theme.padding.small * 2
+            width: badge.implicitWidth + Style.padding.small * 2
             height: width
             radius: width / 2
             color: Theme.fade(Theme.c.base, 0.75)
@@ -313,7 +335,7 @@ FocusScope {
                 anchors.centerIn: parent
                 text: Icons.palette
                 color: Theme.c.primary
-                font.pixelSize: Theme.iconSize
+                font.pixelSize: Style.iconSize
             }
         }
 
@@ -323,7 +345,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: label.implicitHeight + Theme.padding.small
+            height: label.implicitHeight + Style.padding.small
             visible: card.selected
             color: Theme.fade(Theme.c.base, 0.75)
 
@@ -333,11 +355,11 @@ FocusScope {
                 anchors.left: parent.left
                 anchors.right: dots.left
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: Theme.padding.normal
-                anchors.rightMargin: Theme.spacing.small
+                anchors.leftMargin: Style.padding.normal
+                anchors.rightMargin: Style.spacing.small
                 text: card.modelData.title
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
             }
 
             Row {
@@ -345,8 +367,8 @@ FocusScope {
 
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.rightMargin: Theme.padding.normal
-                spacing: Theme.padding.small
+                anchors.rightMargin: Style.padding.normal
+                spacing: Style.padding.small
 
                 Repeater {
                     model: card.modelData.palette ?? []
@@ -384,8 +406,8 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Theme.padding.large
-        anchors.bottomMargin: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        anchors.bottomMargin: Style.spacing.small
 
         visible: root.carousel && !root.grid
         height: Math.round(wallpapers.cardWidth * 9 / 16 * 1.15)
@@ -394,7 +416,7 @@ FocusScope {
         // Room for the selected card's scale.
         spacing: Math.round(wallpapers.cardWidth * 0.12)
         currentIndex: root.selected
-        highlightMoveDuration: Theme.anim.durations.normal
+        highlightMoveDuration: Style.anim.durations.normal
         highlightRangeMode: ListView.StrictlyEnforceRange
         preferredHighlightBegin: (wallpapers.width - wallpapers.cardWidth) / 2
         preferredHighlightEnd: (wallpapers.width + wallpapers.cardWidth) / 2
@@ -405,12 +427,7 @@ FocusScope {
             width: wallpapers.cardWidth
         }
 
-        StyledText {
-            anchors.centerIn: parent
-            visible: root.results.length === 0
-            text: Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches"
-            color: Theme.c.on_surface_dim
-        }
+        EmptyState {}
     }
 
     // `>wallpaper`, all at once: `columns` across, scrolling by rows, the
@@ -420,13 +437,13 @@ FocusScope {
         id: gallery
 
         readonly property int columns: 5
-        readonly property int gap: Theme.spacing.normal
+        readonly property int gap: Style.spacing.normal
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Theme.padding.large
-        anchors.bottomMargin: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        anchors.bottomMargin: Style.spacing.small
 
         visible: root.carousel && root.grid
         cellWidth: Math.floor(gallery.width / gallery.columns)
@@ -434,7 +451,7 @@ FocusScope {
         height: gallery.cellHeight * 4
         clip: true
         currentIndex: root.selected
-        highlightMoveDuration: Theme.anim.durations.normal
+        highlightMoveDuration: Style.anim.durations.normal
         highlightRangeMode: GridView.ApplyRange
         preferredHighlightBegin: 0
         preferredHighlightEnd: gallery.height
@@ -458,12 +475,7 @@ FocusScope {
             }
         }
 
-        StyledText {
-            anchors.centerIn: parent
-            visible: root.results.length === 0
-            text: Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches"
-            color: Theme.c.on_surface_dim
-        }
+        EmptyState {}
     }
 
     TweakPanel {
@@ -472,12 +484,12 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: status.visible ? status.top : search.top
-        anchors.margins: Theme.padding.large
-        anchors.bottomMargin: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        anchors.bottomMargin: Style.spacing.small
 
         visible: root.tweaking
         height: panel.implicitHeight
-        needle: commands.needle
+        tweaks: tweaks
     }
 
     // What the CLI is doing with the last command, or why it failed.
@@ -487,24 +499,24 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: search.top
-        anchors.leftMargin: Theme.padding.large + Theme.padding.normal
-        anchors.rightMargin: Theme.padding.large + Theme.padding.normal
-        anchors.bottomMargin: Theme.spacing.small
+        anchors.leftMargin: Style.padding.large + Style.padding.normal
+        anchors.rightMargin: Style.padding.large + Style.padding.normal
+        anchors.bottomMargin: Style.spacing.small
 
-        visible: root.command && (Themes.error !== "" || Themes.busy)
-        spacing: Theme.spacing.small
+        visible: root.command && (Othala.error !== "" || Othala.busy)
+        spacing: Style.spacing.small
 
         Glyph {
-            text: Themes.error !== "" ? Icons.warning : Icons.refresh
-            color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
-            font.pixelSize: Theme.fontSizes.larger
+            text: Othala.error !== "" ? Icons.warning : Icons.refresh
+            color: Othala.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+            font.pixelSize: Style.fontSizes.larger
         }
 
         StyledText {
             Layout.fillWidth: true
-            text: Themes.error !== "" ? Themes.error : "applying…"
-            color: Themes.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
-            font.pixelSize: Theme.fontSizes.small
+            text: Othala.error !== "" ? Othala.error : "applying…"
+            color: Othala.error !== "" ? Theme.c.error : Theme.c.on_surface_dim
+            font.pixelSize: Style.fontSizes.small
         }
     }
 
@@ -514,17 +526,17 @@ FocusScope {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Theme.padding.large
+        anchors.margins: Style.padding.large
 
-        height: Theme.iconSize + 2 * Theme.padding.normal
-        radius: Theme.rounding.full
+        height: Style.iconSize + 2 * Style.padding.normal
+        radius: Style.rounding.full
         color: Theme.layer(2)
 
         Glyph {
             id: magnifier
 
             anchors.left: parent.left
-            anchors.leftMargin: Theme.padding.larger
+            anchors.leftMargin: Style.padding.larger
             anchors.verticalCenter: parent.verticalCenter
             text: root.command ? Icons.forward : Icons.search
             color: Theme.c.on_surface_dim
@@ -534,16 +546,16 @@ FocusScope {
             id: query
 
             anchors.left: magnifier.right
-            anchors.leftMargin: Theme.spacing.small
+            anchors.leftMargin: Style.spacing.small
             anchors.right: parent.right
-            anchors.rightMargin: Theme.padding.larger
+            anchors.rightMargin: Style.padding.larger
             anchors.verticalCenter: parent.verticalCenter
 
             color: Theme.c.on_surface
             selectionColor: Theme.c.primary
             selectedTextColor: Theme.c.on_primary
             font.family: Theme.fontMono
-            font.pixelSize: Theme.fontSizes.larger
+            font.pixelSize: Style.fontSizes.larger
             focus: true
             selectByMouse: true
 
@@ -554,11 +566,11 @@ FocusScope {
             // The tweak panel reads downwards, and Left and Right change
             // its values.
             Keys.onEscapePressed: Ui.closeAll()
-            Keys.onReturnPressed: root.tweaking ? panel.commit() : root.launch()
-            Keys.onEnterPressed: root.tweaking ? panel.commit() : root.launch()
+            Keys.onReturnPressed: root.tweaking ? tweaks.commit() : root.launch()
+            Keys.onEnterPressed: root.tweaking ? tweaks.commit() : root.launch()
             Keys.onUpPressed: {
                 if (root.tweaking)
-                    panel.move(-1);
+                    tweaks.move(-1);
                 else if (root.carousel && root.grid)
                     root.step(-1);
                 else if (root.carousel)
@@ -568,17 +580,17 @@ FocusScope {
             }
             Keys.onDownPressed: {
                 if (root.tweaking)
-                    panel.move(1);
+                    tweaks.move(1);
                 else if (root.carousel && root.grid)
                     root.step(1);
                 else
                     root.move(-1);
             }
-            Keys.onTabPressed: root.tweaking ? panel.move(1) : root.move(1)
-            Keys.onBacktabPressed: root.tweaking ? panel.move(-1) : root.move(-1)
+            Keys.onTabPressed: root.tweaking ? tweaks.move(1) : root.move(1)
+            Keys.onBacktabPressed: root.tweaking ? tweaks.move(-1) : root.move(-1)
             Keys.onDeletePressed: event => {
                 if (root.tweaking)
-                    panel.reset();
+                    tweaks.reset();
                 else if (root.results[root.selected]?.remove)
                     root.results[root.selected].remove();
                 else
@@ -586,7 +598,7 @@ FocusScope {
             }
             Keys.onLeftPressed: event => {
                 if (root.tweaking)
-                    panel.adjust(-1);
+                    tweaks.adjust(-1);
                 else if (root.carousel)
                     root.move(-1);
                 else
@@ -594,7 +606,7 @@ FocusScope {
             }
             Keys.onRightPressed: event => {
                 if (root.tweaking)
-                    panel.adjust(1);
+                    tweaks.adjust(1);
                 else if (root.carousel)
                     root.move(1);
                 else

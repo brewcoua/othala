@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.UPower
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -11,11 +12,11 @@ ColumnLayout {
 
     readonly property var order: Power.hasPerformance ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
 
-    spacing: Theme.spacing.normal
+    spacing: Style.spacing.normal
 
     RowLayout {
         visible: Battery.present
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         Glyph {
             text: Battery.charging ? Icons.charging : Icons.battery(Battery.percentage)
@@ -36,7 +37,7 @@ ColumnLayout {
     }
 
     RowLayout {
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         StyledText {
             text: "Profile"

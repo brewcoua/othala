@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -23,7 +24,7 @@ Rectangle {
     ].map(([title, rows]) => [title, rows.filter(([, value]) => value !== undefined && value !== "")]).filter(([, rows]) => rows.length > 0)
 
     readonly property var tags: Object.keys(root.exif).sort().map(k => [k, root.exif[k]])
-    readonly property real copyWidth: Theme.iconSizes.small
+    readonly property real copyWidth: Style.iconSizes.small
 
     // Copies a row's value; shown while the pointer is on the row, and a
     // tick for a moment after.
@@ -33,9 +34,9 @@ Rectangle {
         required property string value
         property bool hovered: false
 
-        glyphSize: Theme.iconSizes.small
+        glyphSize: Style.iconSizes.small
         // No taller than a line of text, so the rows keep their spacing.
-        size: Theme.iconSizes.small
+        size: Style.iconSizes.small
         icon: copied.running ? Icons.check : Icons.copy
         opacity: copy.hovered || copied.running ? 1 : 0
         onClicked: {
@@ -110,7 +111,7 @@ Rectangle {
 
     Flickable {
         anchors.fill: parent
-        anchors.margins: Theme.padding.large
+        anchors.margins: Style.padding.large
         contentHeight: column.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
@@ -119,7 +120,7 @@ Rectangle {
             id: column
 
             width: parent.width
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             Repeater {
                 model: root.sections
@@ -130,7 +131,7 @@ Rectangle {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    spacing: Theme.padding.small
+                    spacing: Style.padding.small
 
                     SectionHeader {
                         text: section.modelData[0]
@@ -143,14 +144,14 @@ Rectangle {
                             required property var modelData
 
                             Layout.fillWidth: true
-                            Layout.leftMargin: Theme.padding.normal
-                            spacing: Theme.spacing.small
+                            Layout.leftMargin: Style.padding.normal
+                            spacing: Style.spacing.small
 
                             StyledText {
                                 width: Math.round(Theme.fontSize * 7)
                                 text: parent.modelData[0]
                                 color: Theme.c.on_surface_dim
-                                font.pixelSize: Theme.fontSizes.small
+                                font.pixelSize: Style.fontSizes.small
                             }
 
                             HoverHandler {
@@ -159,7 +160,7 @@ Rectangle {
 
                             // Selectable, so part of a value can be copied out.
                             TextEdit {
-                                width: column.width - Math.round(Theme.fontSize * 7) - 2 * Theme.spacing.small - Theme.padding.normal - root.copyWidth
+                                width: column.width - Math.round(Theme.fontSize * 7) - 2 * Style.spacing.small - Style.padding.normal - root.copyWidth
                                 text: parent.modelData[1]
                                 readOnly: true
                                 selectByMouse: true
@@ -168,7 +169,7 @@ Rectangle {
                                 selectionColor: Theme.c.primary
                                 selectedTextColor: Theme.c.on_primary
                                 font.family: Theme.fontMono
-                                font.pixelSize: Theme.fontSizes.small
+                                font.pixelSize: Style.fontSizes.small
                             }
 
                             CopyButton {
@@ -194,15 +195,15 @@ Rectangle {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.padding.normal
-                    spacing: Theme.spacing.small
+                    Layout.leftMargin: Style.padding.normal
+                    spacing: Style.spacing.small
 
                     HoverHandler {
                         id: tagHover
                     }
 
                     TextEdit {
-                        width: column.width - Theme.spacing.small - Theme.padding.normal - root.copyWidth
+                        width: column.width - Style.spacing.small - Style.padding.normal - root.copyWidth
                         text: tag.modelData[0] + "  " + tag.modelData[1]
                         readOnly: true
                         selectByMouse: true
@@ -211,7 +212,7 @@ Rectangle {
                         selectionColor: Theme.c.primary
                         selectedTextColor: Theme.c.on_primary
                         font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                     }
 
                     CopyButton {

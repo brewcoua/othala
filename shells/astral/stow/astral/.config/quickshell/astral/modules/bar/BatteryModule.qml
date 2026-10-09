@@ -4,7 +4,7 @@
 // reports no laptop battery there, and an empty module would be a lie.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

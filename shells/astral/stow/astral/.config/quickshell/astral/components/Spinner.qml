@@ -1,7 +1,7 @@
 // Something is in progress: the refresh glyph, turning while `running`.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 
 Glyph {
     id: root

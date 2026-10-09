@@ -12,6 +12,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 import Quickshell
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -217,10 +218,10 @@ LazyLoader {
         Rectangle {
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.margins: Theme.spacing.large
-            implicitWidth: caption.implicitWidth + 2 * Theme.padding.larger
-            implicitHeight: caption.implicitHeight + 2 * Theme.padding.small
-            radius: Theme.rounding.full
+            anchors.margins: Style.spacing.large
+            implicitWidth: caption.implicitWidth + 2 * Style.padding.larger
+            implicitHeight: caption.implicitHeight + 2 * Style.padding.small
+            radius: Style.rounding.full
             color: Theme.c.surface
             border.width: Math.max(1, Theme.border)
             border.color: Theme.c.border
@@ -230,14 +231,14 @@ LazyLoader {
 
                 anchors.centerIn: parent
                 text: [Viewer.name, pictures.count > 1 && win.index >= 0 ? (win.index + 1) + "/" + pictures.count : "", picture.item?.implicitWidth > 0 ? picture.item.implicitWidth + "×" + picture.item.implicitHeight : ""].filter(s => s !== "").join(" · ")
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
             }
         }
 
         Minimap {
             anchors.right: view.right
             anchors.top: parent.top
-            anchors.margins: Theme.spacing.large
+            anchors.margins: Style.spacing.large
             naturalWidth: win.naturalWidth
             naturalHeight: win.naturalHeight
             zoom: win.shown
@@ -249,7 +250,7 @@ LazyLoader {
         ToolBar {
             anchors.horizontalCenter: view.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.spacing.large
+            anchors.bottomMargin: Style.spacing.large
 
             ToolButton {
                 icon: Icons.backward
@@ -275,7 +276,7 @@ LazyLoader {
 
             Slider {
                 Layout.preferredWidth: Math.round(Theme.fontSize * 10)
-                Layout.preferredHeight: Theme.iconSize + 2 * Theme.padding.small
+                Layout.preferredHeight: Style.iconSize + 2 * Style.padding.small
                 value: Math.log(win.shown / win.minZoom) / Math.log(win.maxZoom / win.minZoom)
                 onMoved: v => win.zoomBy(win.minZoom * Math.pow(win.maxZoom / win.minZoom, v) / win.shown)
             }
@@ -283,8 +284,8 @@ LazyLoader {
             StyledText {
                 text: Math.round(win.shown * 100) + "%"
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Theme.fontSizes.small
-                Layout.preferredWidth: Theme.iconSize * 2
+                font.pixelSize: Style.fontSizes.small
+                Layout.preferredWidth: Style.iconSize * 2
             }
 
             ToolButton {

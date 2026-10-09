@@ -2,6 +2,7 @@
 // a glance without rendering either.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Row {
@@ -11,7 +12,7 @@ Row {
     property var roles: ["primary", "secondary", "tertiary", "accent", "surface", "on_surface"]
     property int dot: Math.round(Theme.fontSize * 0.9)
 
-    spacing: Theme.padding.small
+    spacing: Style.padding.small
 
     Repeater {
         model: root.colors ? root.roles : []

@@ -1,7 +1,7 @@
 // The active theme, and the way into the switcher: the launcher's `>theme`.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

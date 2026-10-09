@@ -2,7 +2,7 @@
 // glyph in the theme's mono family: othala only runs on Arch.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

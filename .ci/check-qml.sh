@@ -11,10 +11,11 @@
 # Repeater inject. Those are filtered out here deliberately; a [syntax] error
 # is real, and is what this hook is for.
 #
-# Takes files as arguments (pre-commit passes them) or checks every tracked
-# .qml file. Skips loudly rather than failing when qmllint is absent: it ships
-# with qt6-declarative, which is a dependency of quickshell, so a machine
-# running astral has it and a machine only editing the repository may not.
+# Takes files as arguments (pre-commit passes them) or checks every .qml file
+# of the shells and of lib/, tracked or not yet added. Skips loudly rather
+# than failing when qmllint is absent: it ships with qt6-declarative, which
+# is a dependency of quickshell, so a machine running astral has it and a
+# machine only editing the repository may not.
 set -eu
 
 root="$(dirname "$(dirname "$(readlink -f "$0")")")"
@@ -42,7 +43,7 @@ fi
 
 files=("$@")
 if [ "${#files[@]}" -eq 0 ]; then
-    mapfile -t files < <(git -C "$root" ls-files '*.qml')
+    mapfile -t files < <(git -C "$root" ls-files -co --exclude-standard -- 'shells/*.qml' 'lib/*.qml')
 fi
 
 status=0

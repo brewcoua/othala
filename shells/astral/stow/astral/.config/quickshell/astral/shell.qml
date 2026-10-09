@@ -20,7 +20,7 @@
 
 import Quickshell
 import Quickshell.Io
-import qs.services
+import qs.lib.services
 import qs.modules.capture
 import qs.modules.drawers
 import qs.modules.lock

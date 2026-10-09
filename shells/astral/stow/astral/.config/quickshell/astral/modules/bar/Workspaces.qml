@@ -12,6 +12,7 @@
 
 import QtQuick
 import Quickshell
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -49,7 +50,7 @@ Item {
         return i >= 0 && i < slotItems.count ? slotItems.itemAt(i) : null;
     }
 
-    implicitWidth: Theme.iconSize + 2 * Theme.padding.small
+    implicitWidth: Style.iconSize + 2 * Style.padding.small
     implicitHeight: column.implicitHeight
 
     WheelHandler {
@@ -71,13 +72,13 @@ Item {
 
         Behavior on shownTop {
             Anim {
-                duration: indicator.goalTop < indicator.shownTop ? Theme.anim.durations.expressiveDefault : Theme.anim.durations.expressiveDefault * 1.5
+                duration: indicator.goalTop < indicator.shownTop ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
             }
         }
 
         Behavior on shownBottom {
             Anim {
-                duration: indicator.goalBottom > indicator.shownBottom ? Theme.anim.durations.expressiveDefault : Theme.anim.durations.expressiveDefault * 1.5
+                duration: indicator.goalBottom > indicator.shownBottom ? Style.anim.durations.expressiveDefault : Style.anim.durations.expressiveDefault * 1.5
             }
         }
 
@@ -85,7 +86,7 @@ Item {
         width: root.width
         y: indicator.shownTop
         height: indicator.shownBottom - indicator.shownTop
-        radius: Math.min(width / 2, Theme.rounding.normal)
+        radius: Math.min(width / 2, Style.rounding.normal)
         color: root.monitorFocused ? Theme.c.primary : Theme.layer(3)
         opacity: root.special === "" ? 1 : 0.5
     }
@@ -94,7 +95,7 @@ Item {
         id: column
 
         width: root.width
-        spacing: Math.round(Theme.pad / 2)
+        spacing: Math.round(Style.pad / 2)
 
         BarPill {
             visible: root.special !== ""
@@ -115,7 +116,7 @@ Item {
             id: list
 
             width: root.width
-            spacing: Math.round(Theme.pad / 2)
+            spacing: Math.round(Style.pad / 2)
             opacity: root.special === "" ? 1 : 0.5
 
             Behavior on opacity {
@@ -138,7 +139,7 @@ Item {
                     readonly property var windows: slot.workspace ? slot.workspace.toplevels.values.slice(0, 4) : []
 
                     width: root.width
-                    hpad: Theme.padding.small
+                    hpad: Style.padding.small
 
                     onClicked: {
                         if (slot.marked)
@@ -166,7 +167,7 @@ Item {
                             required property var modelData
 
                             text: Icons.app(Hypr.appId(modelData))
-                            font.pixelSize: Theme.iconSizes.small
+                            font.pixelSize: Style.iconSizes.small
                             color: slot.marked ? Theme.c.on_primary : Theme.c.on_surface_dim
                         }
                     }

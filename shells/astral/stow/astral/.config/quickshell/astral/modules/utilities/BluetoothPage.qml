@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Layouts
 // Qualified: unqualified, its Bluetooth singleton hides the service.
 import Quickshell.Bluetooth as Bluez
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -52,14 +53,14 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         // The agent's question.
         Rectangle {
             Layout.fillWidth: true
             visible: Bluetooth.request !== null
-            implicitHeight: ask.implicitHeight + 2 * Theme.padding.large
-            radius: Theme.rounding.normal
+            implicitHeight: ask.implicitHeight + 2 * Style.padding.large
+            radius: Style.rounding.normal
             color: Theme.fade(Theme.c.primary, 0.16)
 
             ColumnLayout {
@@ -69,8 +70,8 @@ Flickable {
                 readonly property string value: Bluetooth.request?.value ?? ""
 
                 anchors.fill: parent
-                anchors.margins: Theme.padding.large
-                spacing: Theme.spacing.normal
+                anchors.margins: Style.padding.large
+                spacing: Style.spacing.normal
 
                 StyledText {
                     Layout.fillWidth: true
@@ -95,7 +96,7 @@ Flickable {
                     Layout.alignment: Qt.AlignHCenter
                     visible: ask.kind === "confirm" || ask.kind === "display"
                     text: ask.value
-                    font.pixelSize: Theme.fontSizes.extraLarge
+                    font.pixelSize: Style.fontSizes.extraLarge
                     font.bold: true
                     font.letterSpacing: 4
                     color: Theme.c.primary
@@ -104,16 +105,16 @@ Flickable {
                 Rectangle {
                     Layout.fillWidth: true
                     visible: ask.kind === "pin" || ask.kind === "passkey"
-                    implicitHeight: Theme.iconSize + 2 * Theme.padding.small
-                    radius: Math.min(height / 2, Theme.rounding.normal)
+                    implicitHeight: Style.iconSize + 2 * Style.padding.small
+                    radius: Math.min(height / 2, Style.rounding.normal)
                     color: Theme.layer(2)
 
                     TextInput {
                         id: code
 
                         anchors.fill: parent
-                        anchors.leftMargin: Theme.padding.larger
-                        anchors.rightMargin: Theme.padding.larger
+                        anchors.leftMargin: Style.padding.larger
+                        anchors.rightMargin: Style.padding.larger
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.c.on_surface
                         font.family: Theme.fontMono
@@ -129,7 +130,7 @@ Flickable {
                 RowLayout {
                     Layout.alignment: Qt.AlignRight
                     visible: ask.kind !== "display"
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Chip {
                         text: "Cancel"
@@ -163,7 +164,7 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.padding.normal
+            Layout.leftMargin: Style.padding.normal
             visible: !Bluetooth.enabled
             text: "Bluetooth is off"
             color: Theme.c.on_surface_dim
@@ -216,7 +217,7 @@ Flickable {
 
         StyledText {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.padding.normal
+            Layout.leftMargin: Style.padding.normal
             visible: Bluetooth.enabled && Bluetooth.found.length === 0
             text: Bluetooth.scanning ? "Searching…" : "Nothing found"
             color: Theme.c.on_surface_dim

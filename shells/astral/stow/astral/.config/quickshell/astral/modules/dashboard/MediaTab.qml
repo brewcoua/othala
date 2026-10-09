@@ -8,6 +8,7 @@ import QtQuick.Shapes
 import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -16,9 +17,9 @@ RowLayout {
 
     readonly property var player: Players.active
     // Every control in the row stands this tall; play is the wide one.
-    readonly property real control: Math.round(Theme.iconSize * 2.6)
+    readonly property real control: Math.round(Style.iconSize * 2.6)
 
-    spacing: Theme.spacing.normal
+    spacing: Style.spacing.normal
 
     function clock(seconds: real): string {
         const s = Math.max(0, Math.floor(seconds));
@@ -38,7 +39,7 @@ RowLayout {
         readonly property real gap: Math.round(seek.height / 6)
         readonly property real inner: Math.round(seek.height / 15)
 
-        implicitHeight: Theme.padding.normal * 3
+        implicitHeight: Style.padding.normal * 3
         opacity: seek.enabled ? 1 : 0.4
 
         Rectangle {
@@ -75,7 +76,7 @@ RowLayout {
                 enabled: !area.pressed
 
                 Anim {
-                    duration: Theme.anim.durations.small
+                    duration: Style.anim.durations.small
                 }
             }
         }
@@ -140,8 +141,8 @@ RowLayout {
         readonly property string status: row.modelData.isPlaying ? "Playing" : (row.modelData.playbackState === MprisPlaybackState.Paused ? "Paused" : "Stopped")
 
         Layout.fillWidth: true
-        implicitHeight: line.implicitHeight + 2 * Theme.padding.small
-        radius: Theme.rounding.normal
+        implicitHeight: line.implicitHeight + 2 * Style.padding.small
+        radius: Style.rounding.normal
         color: row.modelData === Players.active ? Theme.layer(3) : "transparent"
 
         Behavior on color {
@@ -157,12 +158,12 @@ RowLayout {
             id: line
 
             anchors.fill: parent
-            anchors.margins: Theme.padding.small
-            anchors.leftMargin: Theme.padding.normal
-            spacing: Theme.spacing.small
+            anchors.margins: Style.padding.small
+            anchors.leftMargin: Style.padding.normal
+            spacing: Style.spacing.small
 
             Item {
-                implicitWidth: Theme.iconSizes.larger
+                implicitWidth: Style.iconSizes.larger
                 implicitHeight: implicitWidth
 
                 IconImage {
@@ -193,7 +194,7 @@ RowLayout {
                 StyledText {
                     Layout.fillWidth: true
                     text: row.status
-                    font.pixelSize: Theme.fontSizes.small
+                    font.pixelSize: Style.fontSizes.small
                     color: row.modelData.isPlaying ? Theme.c.primary : Theme.c.on_surface_dim
                     elide: Text.ElideRight
                 }
@@ -227,12 +228,12 @@ RowLayout {
         property string icon: ""
         property bool end: false
 
-        implicitHeight: mark.implicitHeight + 2 * Theme.spacing.small
+        implicitHeight: mark.implicitHeight + 2 * Style.spacing.small
 
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            x: marker.end ? mark.x + mark.width + Theme.spacing.small : 0
-            width: marker.end ? marker.width - x : mark.x - Theme.spacing.small
+            x: marker.end ? mark.x + mark.width + Style.spacing.small : 0
+            width: marker.end ? marker.width - x : mark.x - Style.spacing.small
             height: Math.max(1, Theme.border)
             radius: height / 2
             color: Theme.fade(Theme.c.on_surface_dim, 0.4)
@@ -244,7 +245,7 @@ RowLayout {
             anchors.centerIn: parent
             text: marker.icon
             fill: 1
-            font.pixelSize: Theme.iconSizes.small
+            font.pixelSize: Style.iconSizes.small
             color: Theme.c.on_surface_dim
         }
     }
@@ -253,14 +254,14 @@ RowLayout {
         Layout.fillHeight: true
         // Never narrower than the controls, which grow with the icons under
         // a roomier density.
-        implicitWidth: Math.max(Math.round(Theme.fontSize * 26), controls.implicitWidth + 2 * Theme.padding.large)
-        implicitHeight: main.implicitHeight + 2 * Theme.padding.large
+        implicitWidth: Math.max(Math.round(Theme.fontSize * 26), controls.implicitWidth + 2 * Style.padding.large)
+        implicitHeight: main.implicitHeight + 2 * Style.padding.large
 
         // In the corner beside the cover, out of the way of the lyrics.
         Bongocat {
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.margins: Theme.padding.normal
+            anchors.margins: Style.padding.normal
             visible: Lyrics.lines.length > 0
             width: Math.round(Theme.fontSize * 4)
         }
@@ -269,8 +270,8 @@ RowLayout {
             id: main
 
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.normal
+            anchors.margins: Style.padding.large
+            spacing: Style.spacing.normal
 
             // The cover, turning while it plays, in a ring of bars.
             Item {
@@ -299,10 +300,10 @@ RowLayout {
                                 const v = Cava.values;
                                 const n = v.length;
                                 const c = disc.width / 2;
-                                const r = disc.cover / 2 + Theme.padding.normal;
+                                const r = disc.cover / 2 + Style.padding.normal;
                                 const out = [];
                                 for (let i = 0; i < n; i++) {
-                                    const length = Math.max(1, v[i] * (disc.reach - Theme.padding.normal - 4));
+                                    const length = Math.max(1, v[i] * (disc.reach - Style.padding.normal - 4));
                                     for (const side of [1, -1]) {
                                         const a = Math.PI / 2 + side * (i + 0.5) / n * Math.PI;
                                         out.push([Qt.point(c + r * Math.cos(a), c + r * Math.sin(a)), Qt.point(c + (r + length) * Math.cos(a), c + (r + length) * Math.sin(a))]);
@@ -342,7 +343,7 @@ RowLayout {
                         anchors.centerIn: parent
                         visible: Players.art === ""
                         text: Icons.music
-                        font.pixelSize: Theme.iconSizes.extraLarge
+                        font.pixelSize: Style.iconSizes.extraLarge
                         color: Theme.c.on_surface_dim
                     }
                 }
@@ -350,12 +351,12 @@ RowLayout {
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacing.small / 2
+                spacing: Style.spacing.small / 2
 
                 StyledText {
                     Layout.fillWidth: true
                     text: Players.has ? (Players.title || root.player.identity) : "Nothing playing"
-                    font.pixelSize: Theme.fontSizes.larger
+                    font.pixelSize: Style.fontSizes.larger
                     font.bold: true
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
@@ -396,13 +397,13 @@ RowLayout {
                     StyledText {
                         Layout.fillWidth: true
                         text: root.clock(seekBar.value * Players.length)
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
 
                     StyledText {
                         text: root.clock(Players.length)
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
                 }
@@ -412,13 +413,13 @@ RowLayout {
                 id: controls
 
                 Layout.alignment: Qt.AlignHCenter
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
                 enabled: Players.has
 
                 IconButton {
                     visible: root.player?.shuffleSupported ?? false
                     size: root.control
-                    glyphSize: Theme.iconSizes.larger
+                    glyphSize: Style.iconSizes.larger
                     icon: Icons.shuffle
                     filled: root.player?.shuffle ?? false
                     onClicked: root.player.shuffle = !root.player.shuffle
@@ -426,7 +427,7 @@ RowLayout {
 
                 IconButton {
                     size: root.control
-                    glyphSize: Theme.iconSizes.larger
+                    glyphSize: Style.iconSizes.larger
                     fill: 1
                     icon: Icons.previous
                     onClicked: Players.previous()
@@ -436,7 +437,7 @@ RowLayout {
                 Rectangle {
                     implicitWidth: Math.round(root.control * 1.6)
                     implicitHeight: root.control
-                    radius: Players.playing ? Theme.rounding.normal : height / 2
+                    radius: Players.playing ? Style.rounding.normal : height / 2
                     color: Players.playing ? Theme.c.primary : Theme.fade(Theme.c.primary, 0.2)
 
                     Behavior on radius {
@@ -452,7 +453,7 @@ RowLayout {
                         text: Players.playing ? Icons.pause : Icons.play
                         fill: 1
                         color: Players.playing ? Theme.c.on_primary : Theme.c.primary
-                        font.pixelSize: Theme.iconSizes.larger
+                        font.pixelSize: Style.iconSizes.larger
                     }
 
                     StateLayer {
@@ -463,7 +464,7 @@ RowLayout {
 
                 IconButton {
                     size: root.control
-                    glyphSize: Theme.iconSizes.larger
+                    glyphSize: Style.iconSizes.larger
                     fill: 1
                     icon: Icons.next
                     onClicked: Players.next()
@@ -473,7 +474,7 @@ RowLayout {
                 IconButton {
                     visible: root.player?.loopSupported ?? false
                     size: root.control
-                    glyphSize: Theme.iconSizes.larger
+                    glyphSize: Style.iconSizes.larger
                     icon: root.player?.loopState === MprisLoopState.Track ? Icons.repeatOne : Icons.repeat
                     filled: (root.player?.loopState ?? MprisLoopState.None) !== MprisLoopState.None
                     onClicked: {
@@ -492,13 +493,13 @@ RowLayout {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.normal
+            anchors.margins: Style.padding.large
+            spacing: Style.spacing.normal
 
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: Players.list.length > 0
-                spacing: Theme.spacing.small / 2
+                spacing: Style.spacing.small / 2
 
                 Repeater {
                     model: Players.list
@@ -539,9 +540,9 @@ RowLayout {
                     readonly property int shown: !Lyrics.synced ? -1 : (lyrics.moving ? lyrics.middle : (lyrics.held >= 0 ? lyrics.held : Lyrics.current))
 
                     anchors.fill: parent
-                    anchors.rightMargin: progress.visible ? progress.width + Theme.spacing.normal : 0
+                    anchors.rightMargin: progress.visible ? progress.width + Style.spacing.normal : 0
                     clip: true
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
                     model: Lyrics.lines
                     currentIndex: lyrics.held >= 0 ? lyrics.held : Lyrics.current
                     topMargin: lyrics.height / 2 - Theme.fontSize
@@ -549,7 +550,7 @@ RowLayout {
                     highlightRangeMode: ListView.ApplyRange
                     preferredHighlightBegin: height / 2 - Theme.fontSize
                     preferredHighlightEnd: height / 2 + Theme.fontSize
-                    highlightMoveDuration: lyrics.landing ? 0 : Theme.anim.durations.normal
+                    highlightMoveDuration: lyrics.landing ? 0 : Style.anim.durations.normal
 
                     // Before the first line, nothing is lit and the list
                     // waits at the top. New lyrics, or a list that has just
@@ -628,7 +629,7 @@ RowLayout {
 
                         Behavior on opacity {
                             Anim {
-                                duration: Theme.anim.durations.small
+                                duration: Style.anim.durations.small
                             }
                         }
 
@@ -638,7 +639,7 @@ RowLayout {
                             wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignHCenter
                             font.bold: entry.current
-                            font.pixelSize: entry.current ? Theme.fontSizes.larger : Theme.fontSizes.normal
+                            font.pixelSize: entry.current ? Style.fontSizes.larger : Style.fontSizes.normal
                             color: entry.current ? Theme.c.primary : (entry.between ? (entry.ahead ? Theme.c.tertiary : Theme.c.secondary) : Theme.c.on_surface_dim)
 
                             Behavior on font.pixelSize {
@@ -656,7 +657,7 @@ RowLayout {
                             text: entry.modelData.translation
                             wrapMode: Text.Wrap
                             horizontalAlignment: Text.AlignHCenter
-                            font.pixelSize: Theme.fontSizes.small
+                            font.pixelSize: Style.fontSizes.small
                             color: entry.current ? Theme.c.secondary : Theme.c.on_surface_dim
                         }
                     }
@@ -675,7 +676,7 @@ RowLayout {
                     anchors.right: parent.right
                     anchors.top: lyrics.top
                     anchors.bottom: lyrics.bottom
-                    width: Math.round(Theme.padding.small * 1.5)
+                    width: Math.round(Style.padding.small * 1.5)
                     visible: Lyrics.synced && lyrics.count > 0 && Players.length > 0
 
                     Rectangle {
@@ -694,7 +695,7 @@ RowLayout {
                             enabled: !bar.pressed
 
                             Anim {
-                                duration: Theme.anim.durations.small
+                                duration: Style.anim.durations.small
                             }
                         }
                     }
@@ -715,8 +716,8 @@ RowLayout {
                         id: bar
 
                         anchors.fill: parent
-                        anchors.leftMargin: -Theme.spacing.normal
-                        anchors.rightMargin: -Theme.spacing.small
+                        anchors.leftMargin: -Style.spacing.normal
+                        anchors.rightMargin: -Style.spacing.small
                         cursorShape: Qt.PointingHandCursor
 
                         function hold(event: var): void {
@@ -746,7 +747,7 @@ RowLayout {
                     visible: !stage.sung
                     width: Math.min(stage.width, Math.round(Theme.fontSize * 16))
                     x: (stage.width - width) / 2
-                    y: (stage.height - height - note.height - Theme.spacing.small) / 2
+                    y: (stage.height - height - note.height - Style.spacing.small) / 2
                 }
 
                 StyledText {
@@ -754,7 +755,7 @@ RowLayout {
 
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: cat.bottom
-                    anchors.topMargin: Theme.spacing.small
+                    anchors.topMargin: Style.spacing.small
                     visible: !stage.sung
                     text: Lyrics.loading ? "Looking for lyrics" : "No lyrics"
                     color: Theme.c.on_surface_dim

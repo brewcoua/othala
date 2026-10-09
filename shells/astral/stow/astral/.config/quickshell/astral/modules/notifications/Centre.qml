@@ -11,6 +11,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -28,11 +29,11 @@ Item {
     readonly property int stagger: 50
 
     implicitWidth: Math.round(Theme.fontSize * 34)
-    implicitHeight: Math.min(root.maxHeight, header.height + Math.max(list.contentHeight, empty.implicitHeight) + 3 * Theme.padding.large)
+    implicitHeight: Math.min(root.maxHeight, header.height + Math.max(list.contentHeight, empty.implicitHeight) + 3 * Style.padding.large)
 
     Behavior on implicitHeight {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 
@@ -40,7 +41,7 @@ Item {
 
     function clear(): void {
         root.clearing = true;
-        sweep.interval = Notifs.groups.length * root.stagger + Theme.anim.durations.small;
+        sweep.interval = Notifs.groups.length * root.stagger + Style.anim.durations.small;
         sweep.restart();
     }
 
@@ -59,8 +60,8 @@ Item {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.margins: Theme.padding.large
-        spacing: Theme.spacing.small
+        anchors.margins: Style.padding.large
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.fillWidth: true
@@ -86,14 +87,14 @@ Item {
         id: list
 
         anchors.top: header.bottom
-        anchors.topMargin: Theme.padding.large
+        anchors.topMargin: Style.padding.large
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: Theme.padding.large
+        anchors.margins: Style.padding.large
 
         clip: true
-        spacing: Theme.spacing.normal
+        spacing: Style.spacing.normal
         boundsBehavior: Flickable.StopAtBounds
 
         // Application names, which compare by value, so a new notification
@@ -107,7 +108,7 @@ Item {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
 
@@ -121,7 +122,7 @@ Item {
             Anim {
                 property: "opacity"
                 to: 1
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
 
@@ -153,9 +154,9 @@ Item {
                 Anim {
                     target: column
                     property: "x"
-                    to: list.width + Theme.padding.large
+                    to: list.width + Style.padding.large
                     curve: "emphasizedAccel"
-                    duration: Theme.anim.durations.small
+                    duration: Style.anim.durations.small
                 }
             }
 
@@ -163,14 +164,14 @@ Item {
                 id: column
 
                 width: parent.width
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
 
                 RowLayout {
                     width: parent.width
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     IconImage {
-                        implicitSize: Theme.ink(Theme.iconSizes.normal)
+                        implicitSize: Style.ink(Style.iconSizes.normal)
                         source: Quickshell.iconPath(group.info.icon, true)
                         visible: source.toString() !== ""
                     }
@@ -192,7 +193,7 @@ Item {
 
                     IconButton {
                         icon: Icons.close
-                        glyphSize: Theme.iconSizes.small
+                        glyphSize: Style.iconSizes.small
                         onClicked: Notifs.dismissApp(group.modelData)
                     }
                 }
@@ -222,17 +223,17 @@ Item {
         id: empty
 
         anchors.top: header.bottom
-        anchors.topMargin: Theme.padding.large
+        anchors.topMargin: Style.padding.large
         anchors.horizontalCenter: parent.horizontalCenter
         visible: Notifs.count === 0
-        spacing: Theme.spacing.small
-        bottomPadding: Theme.padding.large
+        spacing: Style.spacing.small
+        bottomPadding: Style.padding.large
 
         Glyph {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Notifs.dnd ? Icons.dnd : Icons.bell
             color: Theme.c.on_surface_dim
-            font.pixelSize: Theme.iconSizes.large
+            font.pixelSize: Style.iconSizes.large
         }
 
         StyledText {

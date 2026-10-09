@@ -2,6 +2,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -15,8 +16,8 @@ Flickable {
 
     component Heading: StyledText {
         Layout.fillWidth: true
-        Layout.topMargin: Theme.spacing.small
-        font.pixelSize: Theme.fontSizes.small
+        Layout.topMargin: Style.spacing.small
+        font.pixelSize: Style.fontSizes.small
         font.bold: true
         color: Theme.c.primary
     }
@@ -25,7 +26,7 @@ Flickable {
         id: content
 
         width: root.width
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         Heading {
             text: "Output"

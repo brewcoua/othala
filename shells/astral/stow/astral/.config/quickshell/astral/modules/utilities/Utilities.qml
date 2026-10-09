@@ -8,6 +8,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.UPower
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -56,8 +57,8 @@ FocusScope {
         signal toggled
 
         Layout.fillWidth: true
-        implicitHeight: Theme.iconSize * 2 + 2 * Theme.padding.small
-        radius: Theme.rounding.normal
+        implicitHeight: Style.iconSize * 2 + 2 * Style.padding.small
+        radius: Style.rounding.normal
         color: tile.on ? Theme.c.primary : Theme.layer(2)
 
         Behavior on color {
@@ -71,9 +72,9 @@ FocusScope {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.padding.larger
-            anchors.rightMargin: Theme.padding.small
-            spacing: Theme.spacing.small
+            anchors.leftMargin: Style.padding.larger
+            anchors.rightMargin: Style.padding.small
+            spacing: Style.spacing.small
 
             Glyph {
                 text: tile.icon
@@ -96,7 +97,7 @@ FocusScope {
                     Layout.fillWidth: true
                     visible: tile.detail !== ""
                     text: tile.detail
-                    font.pixelSize: Theme.fontSizes.small
+                    font.pixelSize: Style.fontSizes.small
                     color: tile.on ? Theme.c.on_primary : Theme.c.on_surface_dim
                 }
             }
@@ -123,7 +124,7 @@ FocusScope {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredWidth: 0
-        radius: Theme.rounding.normal
+        radius: Style.rounding.normal
         color: toggle.on ? Theme.c.primary : Theme.layer(2)
 
         Behavior on color {
@@ -154,12 +155,12 @@ FocusScope {
         id: column
 
         anchors.fill: parent
-        spacing: Theme.spacing.normal
+        spacing: Style.spacing.normal
 
         // The front page.
         ColumnLayout {
             visible: root.page === ""
-            spacing: Theme.spacing.normal
+            spacing: Style.spacing.normal
 
             Slider {
                 Layout.fillWidth: true
@@ -191,12 +192,12 @@ FocusScope {
             // as each other.
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacing.small
+                spacing: Style.spacing.small
 
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Tile {
                         icon: Network.wired ? Icons.wired : (Network.wifiEnabled ? Icons.wifi : Icons.wifiOff)
@@ -236,8 +237,8 @@ FocusScope {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 0
                     columns: 3
-                    rowSpacing: Theme.spacing.small
-                    columnSpacing: Theme.spacing.small
+                    rowSpacing: Style.spacing.small
+                    columnSpacing: Style.spacing.small
 
                     Toggle {
                         icon: Icons.dnd
@@ -359,7 +360,7 @@ FocusScope {
                 }
 
                 Layout.fillWidth: true
-                Layout.topMargin: Theme.spacing.small
+                Layout.topMargin: Style.spacing.small
                 implicitHeight: actionsRow.implicitHeight
                 focus: Ui.session
 
@@ -375,7 +376,7 @@ FocusScope {
 
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Repeater {
                         model: session.actions
@@ -393,8 +394,8 @@ FocusScope {
                             // shares out the row from a zero preference.
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
-                            implicitHeight: Theme.iconSizes.normal + 2 * Theme.padding.normal
-                            radius: Theme.rounding.normal
+                            implicitHeight: Style.iconSizes.normal + 2 * Style.padding.normal
+                            radius: Style.rounding.normal
                             color: action.selected ? Theme.c.primary : Theme.layer(2)
 
                             Behavior on color {
@@ -450,10 +451,10 @@ FocusScope {
         // session actions. The panel grows upward from the bottom of the
         // bar, so the foot is what stays under the pointer between pages.
         RowLayout {
-            Layout.topMargin: Theme.spacing.small
-            Layout.preferredHeight: Theme.iconSizes.normal + 2 * Theme.padding.normal
+            Layout.topMargin: Style.spacing.small
+            Layout.preferredHeight: Style.iconSizes.normal + 2 * Style.padding.normal
             visible: root.page !== ""
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             IconButton {
                 icon: Icons.back
@@ -463,7 +464,7 @@ FocusScope {
             StyledText {
                 Layout.fillWidth: true
                 text: root.titles[root.page] ?? ""
-                font.pixelSize: Theme.fontSizes.larger
+                font.pixelSize: Style.fontSizes.larger
                 font.bold: true
             }
         }

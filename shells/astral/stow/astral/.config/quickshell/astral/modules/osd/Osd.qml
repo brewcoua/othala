@@ -13,6 +13,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -35,12 +36,12 @@ PanelWindow {
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     anchors.right: true
-    margins.right: Theme.edge("right", root.screen)
+    margins.right: Style.edge("right", root.screen)
 
     // Shown, not touched: clicks go through to whatever is underneath.
     mask: Region {}
 
-    implicitWidth: Theme.iconSize + 2 * Theme.padding.normal + Theme.spacing.normal
+    implicitWidth: Style.iconSize + 2 * Style.padding.normal + Style.spacing.normal
     implicitHeight: Math.round(Theme.fontSize * 16)
 
     function show(which: string): void {
@@ -63,7 +64,7 @@ PanelWindow {
     Timer {
         id: leaving
 
-        interval: Theme.anim.durations.normal
+        interval: Style.anim.durations.normal
     }
 
     Connections {
@@ -85,10 +86,10 @@ PanelWindow {
     Rectangle {
         id: pill
 
-        width: root.width - Theme.spacing.normal
+        width: root.width - Style.spacing.normal
         height: root.height
-        x: root.mode !== "" ? Theme.spacing.normal : root.width
-        radius: Theme.rounding.full
+        x: root.mode !== "" ? Style.spacing.normal : root.width
+        radius: Style.rounding.full
         color: Theme.fade(Theme.c.surface, Theme.alpha)
 
         Behavior on x {
@@ -101,8 +102,8 @@ PanelWindow {
             id: track
 
             anchors.fill: parent
-            anchors.margins: Theme.padding.small
-            radius: Theme.rounding.full
+            anchors.margins: Style.padding.small
+            radius: Style.rounding.full
             color: Theme.layer(3)
 
             Rectangle {
@@ -115,7 +116,7 @@ PanelWindow {
 
                 Behavior on height {
                     Anim {
-                        duration: Theme.anim.durations.small
+                        duration: Style.anim.durations.small
                     }
                 }
             }

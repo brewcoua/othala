@@ -4,7 +4,7 @@ The Quickshell desktop for [othala](https://gitlab.com/futharkd/othala/cli). One
 shell; `astral` is the only one today.
 
 ```
-lib/              common QML library shared by the shells (coming)
+lib/              common QML library shared by the shells, linked per file into $HOME (profile `lib`)
 shells/<name>/
   profile.json    packages, start/stop/reload steps, Hyprland programs and layer rules
   stow/           the shell's files, linked into $HOME

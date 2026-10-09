@@ -4,7 +4,7 @@ import QtQuick
 import qs.services
 
 ColorAnimation {
-    duration: Theme.anim.durations.small
+    duration: Style.anim.durations.small
     easing.type: Easing.BezierSpline
-    easing.bezierCurve: Theme.anim.curves.standard
+    easing.bezierCurve: Style.anim.curves.standard
 }

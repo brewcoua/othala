@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -10,16 +11,16 @@ Rectangle {
 
     default property alias content: tools.data
 
-    implicitWidth: tools.implicitWidth + 2 * Theme.padding.small
-    implicitHeight: tools.implicitHeight + 2 * Theme.padding.small
-    radius: Theme.rounding.full
+    implicitWidth: tools.implicitWidth + 2 * Style.padding.small
+    implicitHeight: tools.implicitHeight + 2 * Style.padding.small
+    radius: Style.rounding.full
     color: Theme.c.surface
     border.width: Math.max(1, Theme.border)
     border.color: Theme.c.border
 
     Behavior on opacity {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 
@@ -33,6 +34,6 @@ Rectangle {
         id: tools
 
         anchors.centerIn: parent
-        spacing: Theme.spacing.small / 2
+        spacing: Style.spacing.small / 2
     }
 }

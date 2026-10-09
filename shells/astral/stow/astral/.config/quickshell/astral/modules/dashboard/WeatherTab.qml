@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -14,12 +15,12 @@ ColumnLayout {
     readonly property real low: Math.min(...Weather.daily.map(d => d.min))
     readonly property real high: Math.max(...Weather.daily.map(d => d.max))
 
-    spacing: Theme.spacing.normal
+    spacing: Style.spacing.normal
 
     StyledText {
         visible: !Weather.ready
         Layout.alignment: Qt.AlignHCenter
-        Layout.margins: Theme.padding.large
+        Layout.margins: Style.padding.large
         text: Weather.error || "Fetching the weather"
         color: Theme.c.on_surface_dim
     }
@@ -27,23 +28,23 @@ ColumnLayout {
     RowLayout {
         visible: Weather.ready
         Layout.fillWidth: true
-        spacing: Theme.spacing.normal
+        spacing: Style.spacing.normal
 
         // Now.
         Card {
             Layout.fillHeight: true
             implicitWidth: Math.round(Theme.fontSize * 20)
-            implicitHeight: now.implicitHeight + 2 * Theme.padding.large
+            implicitHeight: now.implicitHeight + 2 * Style.padding.large
 
             ColumnLayout {
                 id: now
 
                 anchors.fill: parent
-                anchors.margins: Theme.padding.large
-                spacing: Theme.spacing.small
+                anchors.margins: Style.padding.large
+                spacing: Style.spacing.small
 
                 RowLayout {
-                    spacing: Theme.spacing.small
+                    spacing: Style.spacing.small
 
                     Glyph {
                         text: Icons.location
@@ -57,11 +58,11 @@ ColumnLayout {
                 }
 
                 RowLayout {
-                    spacing: Theme.spacing.larger
+                    spacing: Style.spacing.larger
 
                     Glyph {
                         text: Weather.ready ? Icons.weather(Weather.current.code, Weather.current.day) : ""
-                        font.pixelSize: Theme.iconSizes.extraLarge
+                        font.pixelSize: Style.iconSizes.extraLarge
                         color: Theme.c.tertiary
                     }
 
@@ -70,7 +71,7 @@ ColumnLayout {
 
                         StyledText {
                             text: Weather.ready ? Math.round(Weather.current.temp) + "°" : ""
-                            font.pixelSize: Theme.fontSizes.extraLarge
+                            font.pixelSize: Style.fontSizes.extraLarge
                             font.bold: true
                             color: Theme.c.primary
                         }
@@ -87,7 +88,7 @@ ColumnLayout {
                     RowLayout {
                         required property var modelData
 
-                        spacing: Theme.spacing.small
+                        spacing: Style.spacing.small
 
                         Glyph {
                             text: modelData[0]
@@ -108,14 +109,14 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             implicitWidth: Math.round(Theme.fontSize * 24)
-            implicitHeight: week.implicitHeight + 2 * Theme.padding.large
+            implicitHeight: week.implicitHeight + 2 * Style.padding.large
 
             ColumnLayout {
                 id: week
 
                 anchors.fill: parent
-                anchors.margins: Theme.padding.large
-                spacing: Theme.spacing.small
+                anchors.margins: Style.padding.large
+                spacing: Style.spacing.small
 
                 Repeater {
                     model: Weather.daily
@@ -126,7 +127,7 @@ ColumnLayout {
                         required property var modelData
                         required property int index
 
-                        spacing: Theme.spacing.small
+                        spacing: Style.spacing.small
 
                         StyledText {
                             Layout.preferredWidth: Theme.fontSize * 4
@@ -142,7 +143,7 @@ ColumnLayout {
                         StyledText {
                             Layout.preferredWidth: Theme.fontSize * 3
                             text: day.modelData.rain > 0 ? day.modelData.rain + "%" : ""
-                            font.pixelSize: Theme.fontSizes.small
+                            font.pixelSize: Style.fontSizes.small
                             color: Theme.c.primary
                             horizontalAlignment: Text.AlignRight
                         }
@@ -187,14 +188,14 @@ ColumnLayout {
     Card {
         visible: Weather.ready
         Layout.fillWidth: true
-        implicitHeight: hours.implicitHeight + 2 * Theme.padding.large
+        implicitHeight: hours.implicitHeight + 2 * Style.padding.large
 
         RowLayout {
             id: hours
 
             anchors.fill: parent
-            anchors.margins: Theme.padding.large
-            spacing: Theme.spacing.small
+            anchors.margins: Style.padding.large
+            spacing: Style.spacing.small
             uniformCellSizes: true
 
             Repeater {
@@ -204,12 +205,12 @@ ColumnLayout {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    spacing: Theme.spacing.small / 2
+                    spacing: Style.spacing.small / 2
 
                     StyledText {
                         Layout.alignment: Qt.AlignHCenter
                         text: Qt.formatTime(modelData.time, "HH")
-                        font.pixelSize: Theme.fontSizes.small
+                        font.pixelSize: Style.fontSizes.small
                         color: Theme.c.on_surface_dim
                     }
 

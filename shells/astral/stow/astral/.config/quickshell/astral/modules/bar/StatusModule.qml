@@ -7,6 +7,7 @@
 import QtQuick
 import Quickshell.Services.Notifications
 import Quickshell.Services.UPower
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -21,7 +22,7 @@ Rectangle {
     // Icons in a group sit closer than separate pills would, and the
     // group's ends keep the same margin as its sides.
     component Icon: BarPill {
-        implicitHeight: Theme.iconSize + Theme.padding.smaller
+        implicitHeight: Style.iconSize + Style.padding.smaller
     }
 
     component Page: Icon {
@@ -31,8 +32,8 @@ Rectangle {
     Column {
         id: icons
 
-        topPadding: Theme.padding.small - Theme.padding.smaller / 2
-        bottomPadding: Theme.padding.small - Theme.padding.smaller / 2
+        topPadding: Style.padding.small - Style.padding.smaller / 2
+        bottomPadding: Style.padding.small - Style.padding.smaller / 2
 
         // Lit by the most urgent notification the centre has not shown yet.
         Icon {
@@ -54,7 +55,7 @@ Rectangle {
             property int seconds: 0
 
             visible: Capture.recording
-            hpad: Theme.padding.smaller
+            hpad: Style.padding.smaller
 
             onClicked: Capture.stop()
 
@@ -74,7 +75,7 @@ Rectangle {
 
             StyledText {
                 text: Math.floor(recording.seconds / 60) + ":" + String(recording.seconds % 60).padStart(2, "0")
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
                 color: Theme.c.error
             }
         }

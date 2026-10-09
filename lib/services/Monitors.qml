@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.lib
 
 Singleton {
     id: root
@@ -114,7 +115,7 @@ Singleton {
     // Every monitor at once: a drag moves them relative to each other, and
     // one at a time would pass through overlapping layouts.
     function run(cfgs: var): void {
-        action.command = Hyprland.usingLua ? ["hyprctl", "eval", cfgs.map(root.luaRule).join("\n")] : ["hyprctl", "--batch", cfgs.map(root.keywordRule).join(";")];
+        action.command = Hypr.ctl(["eval", cfgs.map(root.luaRule).join("\n")], ["--batch", cfgs.map(root.keywordRule).join(";")]);
         action.running = true;
     }
 
@@ -150,37 +151,44 @@ Singleton {
     }
 
     function setPrimary(name: string): void {
-        action.command = [Themes.bin, "display", "primary", name];
-        action.running = true;
+        Othala.request(["display", "primary", name], root.settled);
     }
 
     function bindWorkspace(ws: string, output: string): void {
-        if (Hyprland.usingLua)
-            action.command = ["hyprctl", "eval", "hl.workspace_rule({ workspace = " + JSON.stringify(ws) + ", monitor = " + JSON.stringify(output) + ", default = true })"];
-        else
-            action.command = ["hyprctl", "keyword", "workspace", ws + ",monitor:" + output + ",default:true"];
+        action.command = Hypr.ctl(["eval", "hl.workspace_rule({ workspace = " + JSON.stringify(ws) + ", monitor = " + JSON.stringify(output) + ", default = true })"], ["keyword", "workspace", ws + ",monitor:" + output + ",default:true"]);
         action.running = true;
         Hypr.dispatch("hl.dsp.workspace.move({ workspace = " + JSON.stringify(ws) + ", monitor = " + JSON.stringify(output) + " })", "moveworkspacetomonitor " + ws + " " + output);
     }
 
     // Hyprland cannot drop a rule live: save without it, then reload.
     function unbindWorkspace(ws: string): void {
-        action.command = ["sh", "-c", "\"$1\" display save --unbind \"$2\" && hyprctl reload", "sh", Themes.bin, ws];
-        action.running = true;
+        Othala.request(["display", "save", "--unbind", ws], error => {
+            if (error === "") {
+                action.command = ["hyprctl", "reload"];
+                action.running = true;
+            } else {
+                root.settled(error);
+            }
+        });
     }
 
     // Through hyprctl rather than Hypr.dispatch, so the list follows.
     function dpms(name: string, on: bool): void {
         const how = on ? "on" : "off";
-        action.command = ["hyprctl", "dispatch"].concat(Hyprland.usingLua ? ["hl.dsp.dpms({ action = \"" + how + "\", monitor = " + JSON.stringify(name) + " })"] : ["dpms", how, name]);
+        action.command = Hypr.ctl(["dispatch", "hl.dsp.dpms({ action = \"" + how + "\", monitor = " + JSON.stringify(name) + " })"], ["dispatch", "dpms", how, name]);
         action.running = true;
     }
 
     // `icc`: { output: path }, which Hyprland does not report back.
     function save(icc: var): void {
         const flags = Object.keys(icc ?? {}).filter(k => icc[k] !== "").map(k => "--icc=" + k + "=" + icc[k]);
-        action.command = [Themes.bin, "display", "save"].concat(flags);
-        action.running = true;
+        Othala.request(["display", "save"].concat(flags), root.settled);
+    }
+
+    // What a CLI request leaves behind, as `action` does for hyprctl.
+    function settled(error: string): void {
+        root.error = error;
+        root.refresh();
     }
 
     function removeNwgLayout(): void {
@@ -237,7 +245,7 @@ Singleton {
     FileView {
         id: display
 
-        path: Themes.stateDir + "/display.json"
+        path: Othala.stateDir + "/display.json"
         watchChanges: true
         printErrors: false
         onFileChanged: this.reload()
@@ -259,7 +267,7 @@ Singleton {
                 try {
                     root.list = JSON.parse(this.text);
                 } catch (e) {
-                    console.warn("astral: hyprctl monitors: " + e);
+                    console.warn("othala: hyprctl monitors: " + e);
                 }
             }
         }
@@ -274,7 +282,7 @@ Singleton {
                 try {
                     root.rules = JSON.parse(this.text);
                 } catch (e) {
-                    console.warn("astral: hyprctl workspacerules: " + e);
+                    console.warn("othala: hyprctl workspacerules: " + e);
                 }
             }
         }

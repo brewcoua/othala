@@ -2,7 +2,7 @@
 // or through Glyph, so a font change in a theme reaches every label at once.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 
 Text {
     id: root

@@ -19,10 +19,8 @@ Singleton {
     function setEnabled(on: bool): void {
         if (!on)
             Quickshell.execDetached(["hyprctl", "reload", "config-only"]);
-        else if (Hyprland.usingLua)
-            Quickshell.execDetached(["hyprctl", "eval", "hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, active_opacity = 1, inactive_opacity = 1 } })"]);
         else
-            Quickshell.execDetached(["hyprctl", "--batch", "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword decoration:active_opacity 1; keyword decoration:inactive_opacity 1"]);
+            Quickshell.execDetached(Hypr.ctl(["eval", "hl.config({ animations = { enabled = false }, decoration = { blur = { enabled = false }, shadow = { enabled = false }, active_opacity = 1, inactive_opacity = 1 } })"], ["--batch", "keyword animations:enabled 0; keyword decoration:blur:enabled 0; keyword decoration:shadow:enabled 0; keyword decoration:active_opacity 1; keyword decoration:inactive_opacity 1"]));
         root.enabled = on;
     }
 

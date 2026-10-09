@@ -9,6 +9,7 @@
 
 import QtQuick
 import Quickshell.Widgets
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -42,7 +43,7 @@ ClippingRectangle {
 
     implicitWidth: Math.round(root.naturalWidth * root.ratio)
     implicitHeight: Math.round(root.naturalHeight * root.ratio)
-    radius: Theme.rounding.small
+    radius: Style.rounding.small
     color: Theme.c.surface
     border.width: Math.max(1, Theme.border)
     border.color: Theme.c.border

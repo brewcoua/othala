@@ -10,6 +10,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -33,7 +34,7 @@ Grid {
     }
 
     columns: 3
-    spacing: Theme.spacing.normal
+    spacing: Style.spacing.normal
 
     // The workspace tile under a point in this item's coordinates, if any.
     function tileAt(x: real, y: real): var {
@@ -57,7 +58,7 @@ Grid {
 
             width: root.tileWidth
             height: Math.round((tile.monitor?.height ?? 1080) * tile.scale)
-            radius: Theme.rounding.small
+            radius: Style.rounding.small
             color: Theme.layer(2)
             border.width: tile.active || root.dropTarget === tile.workspaceId ? 2 : 0
             border.color: root.dropTarget === tile.workspaceId ? Theme.c.tertiary : Theme.c.primary
@@ -74,7 +75,7 @@ Grid {
             StyledText {
                 anchors.centerIn: parent
                 text: tile.workspaceId
-                font.pixelSize: Theme.fontSizes.extraLarge
+                font.pixelSize: Style.fontSizes.extraLarge
                 font.bold: true
                 color: Theme.c.on_surface_dim
                 opacity: 0.4
@@ -101,7 +102,7 @@ Grid {
                         y: (window.ipc.at[1] - (tile.monitor?.y ?? 0)) * tile.scale
                         width: Math.max(8, window.ipc.size[0] * tile.scale)
                         height: Math.max(8, window.ipc.size[1] * tile.scale)
-                        radius: Theme.rounding.small / 2
+                        radius: Style.rounding.small / 2
                         color: Theme.layer(4)
                         border.width: 1
                         border.color: Hypr.activeToplevel === window.modelData ? Theme.c.primary : Theme.c.border
@@ -121,7 +122,7 @@ Grid {
                         Glyph {
                             anchors.centerIn: parent
                             text: Icons.app(Hypr.appId(window.modelData))
-                            font.pixelSize: Math.min(Theme.iconSizes.larger, parent.height * 0.6)
+                            font.pixelSize: Math.min(Style.iconSizes.larger, parent.height * 0.6)
                             color: Theme.c.on_surface
                         }
 

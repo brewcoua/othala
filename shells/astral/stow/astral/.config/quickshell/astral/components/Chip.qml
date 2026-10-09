@@ -6,6 +6,7 @@
 // chip only has to look disabled.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -20,10 +21,10 @@ Rectangle {
     readonly property bool hovered: pointer.containsMouse
     readonly property color foreground: root.selected ? Theme.c.on_primary : Theme.c.on_surface
 
-    implicitWidth: layout.implicitWidth + 2 * (root.text === "" ? Theme.padding.small : Theme.padding.larger)
-    implicitHeight: Theme.iconSize + 2 * Theme.padding.small
+    implicitWidth: layout.implicitWidth + 2 * (root.text === "" ? Style.padding.small : Style.padding.larger)
+    implicitHeight: Style.iconSize + 2 * Style.padding.small
 
-    radius: Math.min(root.height / 2, Theme.rounding.normal)
+    radius: Math.min(root.height / 2, Style.rounding.normal)
     opacity: root.enabled ? 1 : 0.4
     color: root.selected ? Theme.c.primary : Theme.layer(2)
 
@@ -42,7 +43,7 @@ Rectangle {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         Glyph {
             anchors.verticalCenter: parent.verticalCenter

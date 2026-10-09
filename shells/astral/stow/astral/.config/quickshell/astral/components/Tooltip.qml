@@ -4,23 +4,24 @@
 
 import QtQuick
 import QtQuick.Controls as QQC
+import qs.lib.services
 import qs.services
 
 QQC.ToolTip {
     id: root
 
     delay: 500
-    padding: Theme.padding.small
+    padding: Style.padding.small
     x: Math.round((root.parent.width - root.width) / 2)
-    y: -root.height - Theme.spacing.small
+    y: -root.height - Style.spacing.small
 
     contentItem: StyledText {
         text: root.text
-        font.pixelSize: Theme.fontSizes.small
+        font.pixelSize: Style.fontSizes.small
     }
 
     background: Rectangle {
-        radius: Theme.rounding.small
+        radius: Style.rounding.small
         color: Theme.layer(3)
     }
 }

@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -17,9 +18,9 @@ Rectangle {
 
     signal clicked
 
-    implicitWidth: row.implicitWidth + 2 * Theme.padding.normal
-    implicitHeight: Math.max(Theme.iconSize * 2, row.implicitHeight + 2 * Theme.padding.small)
-    radius: Theme.rounding.small
+    implicitWidth: row.implicitWidth + 2 * Style.padding.normal
+    implicitHeight: Math.max(Style.iconSize * 2, row.implicitHeight + 2 * Style.padding.small)
+    radius: Style.rounding.small
     color: root.active ? Theme.fade(Theme.c.primary, 0.16) : "transparent"
 
     // Under the row rather than over it, so controls in `trailing` still
@@ -32,9 +33,9 @@ Rectangle {
         id: row
 
         anchors.fill: parent
-        anchors.leftMargin: Theme.padding.normal
-        anchors.rightMargin: Theme.padding.normal
-        spacing: Theme.spacing.normal
+        anchors.leftMargin: Style.padding.normal
+        anchors.rightMargin: Style.padding.normal
+        spacing: Style.spacing.normal
 
         Glyph {
             visible: root.icon !== ""
@@ -57,7 +58,7 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: root.subtitle !== ""
                 text: root.subtitle
-                font.pixelSize: Theme.fontSizes.small
+                font.pixelSize: Style.fontSizes.small
                 color: Theme.c.on_surface_dim
             }
         }
@@ -65,7 +66,7 @@ Rectangle {
         Row {
             id: end
 
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
         }
     }
 }

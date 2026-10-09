@@ -3,7 +3,7 @@
 // The session key (shell.qml) opens the same with the keyboard on them.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

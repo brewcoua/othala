@@ -2,12 +2,13 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 
 Rectangle {
     Layout.preferredWidth: 1
-    Layout.preferredHeight: Theme.iconSize
-    Layout.leftMargin: Theme.spacing.small
-    Layout.rightMargin: Theme.spacing.small
+    Layout.preferredHeight: Style.iconSize
+    Layout.leftMargin: Style.spacing.small
+    Layout.rightMargin: Style.spacing.small
     color: Theme.c.border
 }

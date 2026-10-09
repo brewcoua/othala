@@ -5,7 +5,7 @@
 // the keyboard never disagree about where the volume is.
 
 import QtQuick
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

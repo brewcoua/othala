@@ -6,7 +6,7 @@
 
 import QtQuick
 import Quickshell
-import qs.services
+import qs.lib.services
 import qs.components
 
 BarPill {

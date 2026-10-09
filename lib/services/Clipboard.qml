@@ -13,6 +13,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.lib
 
 Singleton {
     id: root
@@ -148,15 +149,8 @@ Singleton {
         }
     }
 
-    FileView {
-        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala/clipboard.json"
-        printErrors: false
-        // A missing file is the first run: write the defaults.
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                this.writeAdapter();
-        }
-        onAdapterUpdated: this.writeAdapter()
+    StateFile {
+        name: "clipboard"
 
         JsonAdapter {
             id: state

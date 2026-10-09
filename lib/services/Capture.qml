@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.lib
 
 Singleton {
     id: root
@@ -60,7 +61,7 @@ Singleton {
 
     function open(): void {
         Ui.closeAll();
-        // Window positions are only read on a refresh (services/Hypr.qml).
+        // Window positions are only read on a refresh (Hypr.qml).
         Hyprland.refreshToplevels();
         freeze.exec(["sh", "-c", "dir=$1; shift; mkdir -p \"$dir\" && for o in \"$@\"; do grim -o \"$o\" \"$dir/$o.png\" || exit 1; done", "sh", root.frames].concat(Quickshell.screens.map(s => s.name)));
     }
@@ -128,15 +129,8 @@ Singleton {
         }
     }
 
-    FileView {
-        path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala/capture.json"
-        printErrors: false
-        // A missing file is the first run: write the defaults.
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound)
-                this.writeAdapter();
-        }
-        onAdapterUpdated: this.writeAdapter()
+    StateFile {
+        name: "capture"
 
         JsonAdapter {
             id: state

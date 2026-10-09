@@ -6,6 +6,7 @@
 // surfaces, where light-on-dark makes them theme heavier than they are.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Text {
@@ -14,8 +15,8 @@ Text {
     property real fill: 0
 
     color: Theme.c.on_surface
-    font.family: Theme.iconFont
-    font.pixelSize: Theme.iconSize
+    font.family: Style.iconFont
+    font.pixelSize: Style.iconSize
     font.variableAxes: ({
             "FILL": root.fill.toFixed(1),
             "GRAD": Theme.dark ? -25 : 0,
@@ -33,7 +34,7 @@ Text {
 
     Behavior on fill {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 }

@@ -5,6 +5,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import qs.lib.services
 import qs.services
 import qs.components
 
@@ -17,9 +18,9 @@ Rectangle {
     readonly property var info: Monitors.list.find(m => m.name === root.output) ?? null
     readonly property bool wanted: (Monitors.identify || Monitors.confirming) && !root.hostsSettings
 
-    implicitWidth: Math.max(layout.implicitWidth, Theme.fontSize * 18) + 2 * Theme.padding.large * 2
-    implicitHeight: layout.implicitHeight + 2 * Theme.padding.large * 2
-    radius: Theme.rounding.large
+    implicitWidth: Math.max(layout.implicitWidth, Theme.fontSize * 18) + 2 * Style.padding.large * 2
+    implicitHeight: layout.implicitHeight + 2 * Style.padding.large * 2
+    radius: Style.rounding.large
     color: Theme.c.surface
     border.width: Monitors.selected === root.output ? 3 : 0
     border.color: Theme.c.primary
@@ -28,7 +29,7 @@ Rectangle {
 
     Behavior on opacity {
         Anim {
-            duration: Theme.anim.durations.small
+            duration: Style.anim.durations.small
         }
     }
 
@@ -36,12 +37,12 @@ Rectangle {
         id: layout
 
         anchors.centerIn: parent
-        spacing: Theme.spacing.small
+        spacing: Style.spacing.small
 
         StyledText {
             Layout.alignment: Qt.AlignHCenter
             text: root.output
-            font.pixelSize: Theme.fontSizes.extraLarge * 2
+            font.pixelSize: Style.fontSizes.extraLarge * 2
             font.bold: true
             color: Theme.c.primary
         }
@@ -59,7 +60,7 @@ Rectangle {
 
         StyledText {
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: Theme.spacing.normal
+            Layout.topMargin: Style.spacing.normal
             visible: Monitors.confirming
             text: "Keep these settings? Reverting in " + Monitors.countdown + " s"
         }
@@ -67,7 +68,7 @@ Rectangle {
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             visible: Monitors.confirming
-            spacing: Theme.spacing.small
+            spacing: Style.spacing.small
 
             Chip {
                 glyph: Icons.undo

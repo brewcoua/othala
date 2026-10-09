@@ -3,9 +3,10 @@
 // height its designer chose, so the same pixel size gives a different
 // size per mark, and centring the text does not centre the mark. This
 // measures the ink and fits it to what a Symbol of `size` draws
-// (Theme.ink), in a box of `size`, so it stands among Glyphs as one of them.
+// (Style.ink), in a box of `size`, so it stands among Glyphs as one of them.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Item {
@@ -13,11 +14,11 @@ Item {
 
     property string text: ""
     property color color: Theme.c.on_surface
-    property real size: Theme.iconSize
+    property real size: Style.iconSize
 
     // Measured once at a large size, where rounding does not distort it.
     readonly property rect bounds: probe.tightBoundingRect
-    readonly property real factor: Math.max(root.bounds.width, root.bounds.height) > 0 ? Theme.ink(root.size) / Math.max(root.bounds.width, root.bounds.height) : 0
+    readonly property real factor: Math.max(root.bounds.width, root.bounds.height) > 0 ? Style.ink(root.size) / Math.max(root.bounds.width, root.bounds.height) : 0
 
     implicitWidth: root.size
     implicitHeight: root.size

@@ -2,6 +2,7 @@
 // `toggled` with the state asked for.
 
 import QtQuick
+import qs.lib.services
 import qs.services
 
 Rectangle {
@@ -11,8 +12,8 @@ Rectangle {
 
     signal toggled(bool on)
 
-    implicitWidth: Math.round(Theme.iconSize * 2.4)
-    implicitHeight: Math.round(Theme.iconSize * 1.4)
+    implicitWidth: Math.round(Style.iconSize * 2.4)
+    implicitHeight: Math.round(Style.iconSize * 1.4)
     radius: height / 2
     color: root.checked ? Theme.c.primary : Theme.layer(3)
 
@@ -33,13 +34,13 @@ Rectangle {
         Behavior on x {
             Anim {
                 curve: "expressiveFastSpatial"
-                duration: Theme.anim.durations.expressiveFast
+                duration: Style.anim.durations.expressiveFast
             }
         }
 
         Behavior on knob {
             Anim {
-                duration: Theme.anim.durations.small
+                duration: Style.anim.durations.small
             }
         }
     }
