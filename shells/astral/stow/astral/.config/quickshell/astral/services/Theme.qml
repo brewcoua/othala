@@ -84,11 +84,16 @@ Singleton {
     readonly property int barSize: Math.round(root.fontSize * (root.compact ? 2.1 : 2.6)) + 2 * root.pad
     readonly property int iconSize: Math.round(root.fontSize * (root.compact ? 1.35 : 1.65))
 
-    // Which monitors show the bar: "all", or "primary" for the one at 0,0,
-    // else the first, which is the monitor the CLI calls primary.
+    // Which monitors show the bar: "all", or "primary" for the one set with
+    // `othala display primary`, else the one at 0,0, else the first: the
+    // monitor the CLI calls primary.
     readonly property string barScreens: ready ? (root.d.layout.bar_screens ?? "all") : "all"
     readonly property var primaryScreen: {
         const screens = Quickshell.screens;
+        for (let i = 0; i < screens.length; i++) {
+            if (screens[i].name === Monitors.primary)
+                return screens[i];
+        }
         for (let i = 0; i < screens.length; i++) {
             if (screens[i].x === 0 && screens[i].y === 0)
                 return screens[i];
