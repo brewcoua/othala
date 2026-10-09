@@ -1,6 +1,6 @@
 {
   "description": "Shell environment, CLI toolbelt, and the boot and snapshot stack. Everything a machine needs before a desktop exists.",
-  "pacman": [
+  "packages": [
     "7zip",
     "bat",
     "btop",
@@ -44,6 +44,5 @@
     "zsh-autosuggestions",
     "zsh-completions",
     "zsh-syntax-highlighting"
-  ],
-  "aur": []
+  ]
 }

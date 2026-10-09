@@ -1,8 +1,9 @@
 {
   "description": "Language toolchains, the LSP servers lua/plugins/lsp.lua enables, and the coding agents stow/agents configures. A server that is not installed never attaches, so this set is safe to trim.",
-  "pacman": [
+  "packages": [
     "bash-language-server",
     "clang",
+    { "name": "claude-code", "aur": true },
     "fnm",
     "go",
     "gopls",
@@ -20,8 +21,5 @@
     "typescript-language-server",
     "uv",
     "yaml-language-server"
-  ],
-  "aur": [
-    "claude-code"
   ]
 }

@@ -198,8 +198,8 @@ stopped needing them.
 | LibreWolf from its own repository | `extra/librewolf`, a standard package |
 | a GRUB entry per installed kernel, three kept (`dnf`'s `installonly_limit`) | pacman keeps one kernel per package, so this is `linux` + `linux-lts` plus a snapshot submenu ([90-maintenance.md](90-maintenance.md)) |
 
-**Prefer the official repositories.** othala's package lists are split `pacman` / `aur`, and the
-AUR list is meant to stay nearly empty — one entry at the time of writing. Verify before adding an
+**Prefer the official repositories.** othala's package lists flag each AUR package with `"aur": true`, and
+the AUR entries are meant to stay few — three at the time of writing. Verify before adding an
 AUR entry: `https://archlinux.org/packages/search/json/?name=<pkg>`. An official package updates
 with the system and cannot break a bootstrap because an AUR build stopped compiling.
 

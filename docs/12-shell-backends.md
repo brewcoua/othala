@@ -38,7 +38,7 @@ is section 3 of the [contract](https://gitlab.com/futharkd/othala/cli/-/blob/mas
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
 | `components` | Which of bar, launcher, notifications, osd, lock, session, switcher, dashboard, utilities, clipboard, capture it provides. Informational |
-| `packages` | What it needs, inline: `{"pacman": […], "aur": […]}`, installed by `othala shell use` |
+| `packages` | What it needs, inline: a list as in `packages/*.json`: names, or `{"name": …, "aur": true}`, installed by `othala shell use` |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `lib` | A `$HOME`-relative directory the shell repository's `lib/` is linked into, file by file |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |

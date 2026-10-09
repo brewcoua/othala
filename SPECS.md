@@ -835,8 +835,9 @@ scripts with their systemd timers, since the AUR packages those browsers.
 ## 9. Packages and machine data
 
 `packages/*.json`, one file per set: `base`, `desktop` and `dev`. Each has a `description` and
-splits `pacman` and `aur`. A shell backend's packages are not a set: they sit inline in its
-`profile.json`, in the shell repository, in the same `{pacman, aur}` shape. paru is the AUR helper,
+a `packages` list: a name for a package in the repositories, `{"name": "claude-code", "aur": true}`
+for one from the AUR. A shell backend's packages are not a set: they sit inline in its
+`profile.json`, in the shell repository, as the same list. paru is the AUR helper,
 installed by `othala bootstrap` when no helper is; `OTHALA_AUR_HELPER` overrides which one is
 called.
 

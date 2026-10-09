@@ -1,6 +1,6 @@
 {
   "description": "Hyprland session: the greeter, the compositor, wallpaper, lock, portals, audio, the browser, the file manager, the image and video viewers, and the utilities the keybinds call.",
-  "pacman": [
+  "packages": [
     "bluez",
     "bluez-utils",
     "brightnessctl",
@@ -25,6 +25,7 @@
     "mako",
     "matugen",
     "mpv",
+    { "name": "mpv-uosc", "aur": true },
     "networkmanager",
     "noto-fonts-cjk",
     "papirus-icon-theme",
@@ -41,6 +42,7 @@
     "slurp",
     "swayimg",
     "thunar",
+    { "name": "ttf-rubik-vf", "aur": true },
     "tumbler",
     "upower",
     "uwsm",
@@ -48,9 +50,5 @@
     "xdg-desktop-portal-gtk",
     "xdg-desktop-portal-hyprland",
     "xorg-xwayland"
-  ],
-  "aur": [
-    "mpv-uosc",
-    "ttf-rubik-vf"
   ]
 }

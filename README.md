@@ -7,7 +7,7 @@ The data checkout: the dotfiles, package lists, themes, schemes, emitters and do
 
 ```
 stow/       dotfile packages, symlinked into $HOME
-packages/   pacman and AUR lists
+packages/   package lists, AUR packages flagged
 system/     root-owned files
 emit/       emitters: one directory per application the theme is rendered into
 schemes/    colour schemes
