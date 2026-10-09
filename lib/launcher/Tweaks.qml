@@ -133,7 +133,7 @@ QtObject {
     readonly property bool stretched: root.value(root.settings.find(s => s.key === "wallpaper_mode")) === "stretch"
     // The keys here that are overridden. Resetting drops these only: an
     // override set elsewhere, such as the scheme `>scheme` pins, stays.
-    readonly property var overridden: root.settings.filter(s => Themes.tweak(s.key) !== undefined).map(s => s.key)
+    readonly property var overridden: root.settings.filter(s => Appearance.tweak(s.key) !== undefined).map(s => s.key)
     readonly property var rows: {
         const rows = root.settings.filter(s => (!s.stretch || root.stretched) && Util.matches(s.group + " " + s.label + " " + s.key, root.needle));
         if (root.overridden.length > 0 && Util.matches("reset these tweaks", root.needle))
@@ -148,12 +148,9 @@ QtObject {
 
     readonly property var preview: {
         const shown = root.settings.filter(s => !root.waits(s) && root.draft[s.key] !== undefined && root.draft[s.key] !== null);
-        if (Theme.data === null || shown.length === 0)
+        if (shown.length === 0)
             return null;
-        const next = JSON.parse(JSON.stringify(Theme.data));
-        for (const s of shown)
-            Util.set(next, s.path, root.draft[s.key]);
-        return next;
+        return Appearance.patched(Object.fromEntries(shown.map(s => [s.path, root.draft[s.key]])));
     }
 
     readonly property int groups: root.rows.filter((s, i) => root.opens(i)).length
@@ -178,7 +175,7 @@ QtObject {
 
     // What the setting is now: its override, else what the theme gave.
     function applied(s: var): var {
-        const tweak = Themes.tweak(s.key);
+        const tweak = Appearance.tweak(s.key);
         if (tweak !== undefined)
             return tweak;
         const value = s.path === undefined ? undefined : Util.get(Theme.data, s.path);
@@ -237,7 +234,7 @@ QtObject {
         if (s === undefined || s.all)
             return;
         const draft = Object.assign({}, root.draft);
-        if (Themes.tweak(s.key) !== undefined)
+        if (Appearance.tweak(s.key) !== undefined)
             draft[s.key] = null;
         else
             delete draft[s.key];
@@ -249,7 +246,7 @@ QtObject {
         const s = root.rows[root.selected];
         if (s !== undefined && s.all) {
             root.draft = {};
-            Themes.apply([], root.overridden);
+            Appearance.apply([], root.overridden);
             return;
         }
         const sets = [], unsets = [];
@@ -260,6 +257,6 @@ QtObject {
                 sets.push(key, String(root.draft[key]));
         }
         root.draft = {};
-        Themes.apply(sets, unsets);
+        Appearance.apply(sets, unsets);
     }
 }

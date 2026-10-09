@@ -1,6 +1,7 @@
 pragma Singleton
 
-// The preset catalogue, and what the shell asks of the CLI about looks.
+// The look catalogue (presets, schemes, wallpapers), and what the shell asks
+// of the CLI about looks.
 //
 // SPECS.md §4.3 keeps theme resolution out of the shell: matugen, scheme
 // merging and override precedence live in the othala binary and nowhere
@@ -74,8 +75,9 @@ Singleton {
         Othala.request(["theme", "wallpaper", path].concat(screen ? ["--screen", screen] : []));
     }
 
-    function set(key: string, value: var): void {
-        Othala.request(["theme", "set", key, String(value)]);
+    // `done(error)` as Othala.request gives it.
+    function set(key: string, value: var, done: var): void {
+        Othala.request(["theme", "set", key, String(value)], done);
     }
 
     function unset(key: string): void {
@@ -103,6 +105,71 @@ Singleton {
 
     function removePreset(name: string): void {
         Othala.request(["preset", "rm", name]);
+    }
+
+    // How far a wallpaper sits from the applied scheme, 0 to 1. Mostly hue:
+    // each colourful swatch's distance round the wheel to the primary or
+    // secondary colour (the tertiary is a counterpoint, and pulls in greens),
+    // the biggest swatches counting most, a grey one counting as half a miss
+    // so a speck of the right red does not carry a grey picture; one with no
+    // colour at all misses entirely. The rest is lightness, the biggest
+    // swatch against the ground, so a pale picture loses under a dark scheme.
+    // The applied scheme, not the previewed one, so the order holds while
+    // browsing.
+    function fit(colors: var): real {
+        const accents = ["primary", "secondary"].map(r => Qt.color(Theme.data.colors[r]).hslHue * 360);
+        const chroma = c => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+        let miss = 0, weights = 0, colourful = false;
+        colors.forEach((hex, i) => {
+            const c = Qt.color(hex);
+            let d = 0.5;
+            if (chroma(c) >= 0.12) {
+                colourful = true;
+                const hue = c.hslHue * 360;
+                d = Math.min(...accents.map(a => Math.min(Math.abs(hue - a), 360 - Math.abs(hue - a)))) / 180;
+            }
+            miss += d / (i + 1);
+            weights += 1 / (i + 1);
+        });
+        const hue = colourful ? miss / weights : 1;
+        const light = Math.abs(Qt.color(colors[0]).hslLightness - Qt.color(Theme.data.colors.base).hslLightness);
+        return 0.75 * hue + 0.25 * light;
+    }
+
+    // Every wallpaper, the closest to the applied scheme first and those
+    // without colours last; nothing to rank against without a theme applied.
+    readonly property var ranked: {
+        if (Theme.data === null)
+            return root.wallpapers;
+        const score = new Map(root.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => [w.id, root.fit(w.colors)]));
+        return root.wallpapers.slice().sort((a, b) => (score.get(a.id) ?? 2) - (score.get(b.id) ?? 2));
+    }
+
+    // The applied theme with `edits` (dotted path to value) written into a
+    // copy, for Theme.preview. Faithful for the keys theme.json holds; a
+    // theme's own value and matugen's colours are the CLI's to work out.
+    function patched(edits: var): var {
+        if (Theme.data === null)
+            return null;
+        const next = JSON.parse(JSON.stringify(Theme.data));
+        for (const path in edits)
+            Util.set(next, path, edits[path]);
+        return next;
+    }
+
+    // Copies a scheme and selects the copy, in one request: the queue keeps
+    // only the newest, so two requests would lose the first.
+    function copyScheme(source: string, name: string): void {
+        Othala.run([["scheme", "copy", source, name], ["theme", "set", "scheme", name]]);
+    }
+
+    // `value` is `#rrggbb` or a key of the scheme's palette.
+    function setSchemeColour(name: string, role: string, value: string): void {
+        Othala.request(["scheme", "set", name, role, value]);
+    }
+
+    function removeScheme(name: string): void {
+        Othala.request(["scheme", "rm", name]);
     }
 
     function refresh(): void {

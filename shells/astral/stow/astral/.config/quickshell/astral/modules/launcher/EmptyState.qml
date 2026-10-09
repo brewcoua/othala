@@ -10,7 +10,7 @@ StyledText {
     visible: launcher.results.length === 0
     text: {
         if (launcher.carousel)
-            return Themes.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches";
+            return Appearance.wallpapers.length === 0 ? "No wallpaper installed" : "Nothing matches";
         return launcher.command ? "Nothing to show" : "Nothing matches";
     }
     color: Theme.c.on_surface_dim

@@ -101,7 +101,7 @@ Item {
                     }
 
                     IconButton {
-                        visible: !entry.modelData.all && Themes.tweak(entry.modelData.key) !== undefined
+                        visible: !entry.modelData.all && Appearance.tweak(entry.modelData.key) !== undefined
                         icon: Icons.undo
                         onClicked: {
                             root.tweaks.selected = entry.index;

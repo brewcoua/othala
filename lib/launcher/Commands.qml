@@ -16,7 +16,7 @@
 //
 // `>tweak` has no rows: the launcher shows a panel over Tweaks.qml instead.
 //
-// The shell resolves nothing: rows come from the catalogue in Themes.qml and
+// The shell resolves nothing: rows come from the catalogue in Appearance.qml and
 // every apply is a run of the CLI.
 
 import QtQuick
@@ -90,7 +90,7 @@ Item {
             "icon": "refresh",
             "subtitle": "Rebuild the theme catalogue",
             "keep": true,
-            "run": () => Themes.refresh()
+            "run": () => Appearance.refresh()
         },
         {
             "name": "lock",
@@ -149,7 +149,7 @@ Item {
     }
 
     function themeRows(): var {
-        return Themes.presets.filter(t => t.shipped && Util.matches(t.name + " " + t.preset + " " + t.scheme, root.needle)).map(t => ({
+        return Appearance.presets.filter(t => t.shipped && Util.matches(t.name + " " + t.preset + " " + t.scheme, root.needle)).map(t => ({
                     "image": t.wallpaper ? (t.wallpaper.thumb || t.wallpaper.path || "") : "",
                     "title": t.name,
                     "subtitle": t.match_wallpaper ? t.scheme + " · matches wallpaper" : t.scheme,
@@ -157,7 +157,7 @@ Item {
                     "current": Theme.data !== null && Theme.data.preset === t.preset,
                     "keep": true,
                     "preview": t,
-                    "run": () => Themes.usePreset(t.preset)
+                    "run": () => Appearance.usePreset(t.preset)
                 }));
     }
 
@@ -167,16 +167,16 @@ Item {
         const rows = [];
         if (/^[a-z0-9][a-z0-9_-]*$/.test(root.needle) && root.needle.length <= 64) {
             const name = root.needle;
-            const taken = Themes.presets.some(p => p.preset === name);
+            const taken = Appearance.presets.some(p => p.preset === name);
             rows.push({
                 "icon": "save",
                 "title": (taken ? "Replace " : "Save the current look as ") + name,
                 "subtitle": "Theme, tweaks and wallpapers, as they are now",
                 "keep": true,
-                "run": () => Themes.savePreset(name)
+                "run": () => Appearance.savePreset(name)
             });
         }
-        for (const p of Themes.presets) {
+        for (const p of Appearance.presets) {
             if (!p.shipped && Util.matches(p.preset + " " + p.name + " " + p.scheme, root.needle))
                 rows.push({
                     "image": p.wallpaper ? (p.wallpaper.thumb || p.wallpaper.path || "") : "",
@@ -185,11 +185,11 @@ Item {
                     "colors": p.colors,
                     "keep": true,
                     "preview": p,
-                    "run": () => Themes.usePreset(p.preset),
-                    "remove": () => Themes.removePreset(p.preset)
+                    "run": () => Appearance.usePreset(p.preset),
+                    "remove": () => Appearance.removePreset(p.preset)
                 });
         }
-        for (const b of Themes.broken) {
+        for (const b of Appearance.broken) {
             if (b.preset && Util.matches(b.preset, root.needle))
                 rows.push({
                     "icon": "warning",
@@ -197,7 +197,7 @@ Item {
                     "subtitle": b.error,
                     "keep": true,
                     "run": () => {},
-                    "remove": () => Themes.removePreset(b.preset)
+                    "remove": () => Appearance.removePreset(b.preset)
                 });
         }
         return rows;
@@ -241,44 +241,6 @@ Item {
     // Wallpapers badged as close to the scheme.
     readonly property int fitting: 6
 
-    // How far a wallpaper sits from the applied scheme, 0 to 1. Mostly hue:
-    // each colourful swatch's distance round the wheel to the primary or
-    // secondary colour (the tertiary is a counterpoint, and pulls in greens),
-    // the biggest swatches counting most, a grey one counting as half a miss
-    // so a speck of the right red does not carry a grey picture; one with no
-    // colour at all misses entirely. The rest is lightness, the biggest
-    // swatch against the ground, so a pale picture loses under a dark scheme.
-    // The applied scheme, not the previewed one, so the order holds while
-    // browsing.
-    function fit(colors: var): real {
-        const accents = ["primary", "secondary"].map(r => Qt.color(Theme.data.colors[r]).hslHue * 360);
-        const chroma = c => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
-        let miss = 0, weights = 0, colourful = false;
-        colors.forEach((hex, i) => {
-            const c = Qt.color(hex);
-            let d = 0.5;
-            if (chroma(c) >= 0.12) {
-                colourful = true;
-                const hue = c.hslHue * 360;
-                d = Math.min(...accents.map(a => Math.min(Math.abs(hue - a), 360 - Math.abs(hue - a)))) / 180;
-            }
-            miss += d / (i + 1);
-            weights += 1 / (i + 1);
-        });
-        const hue = colourful ? miss / weights : 1;
-        const light = Math.abs(Qt.color(colors[0]).hslLightness - Qt.color(Theme.data.colors.base).hslLightness);
-        return 0.75 * hue + 0.25 * light;
-    }
-
-    // Every wallpaper, the closest to the applied scheme first and those
-    // without colours last; nothing to rank against without a theme applied.
-    readonly property var ranked: {
-        if (Theme.data === null)
-            return Themes.wallpapers;
-        const score = new Map(Themes.wallpapers.filter(w => (w.colors ?? []).length > 0).map(w => [w.id, root.fit(w.colors)]));
-        return Themes.wallpapers.slice().sort((a, b) => (score.get(a.id) ?? 2) - (score.get(b.id) ?? 2));
-    }
-
     // How the wallpaper covers several monitors is `>tweak`'s.
     function wallpaperRows(): var {
         const current = Theme.data !== null ? Theme.data.wallpaper : null;
@@ -286,19 +248,19 @@ Item {
         // Under split, the launcher's screen's pick is the one marked.
         const shown = split ? root.stem((current.screens ?? {})[root.screen] ?? "") : current?.id;
         // The closest `fitting` are badged.
-        const fits = Theme.data === null ? [] : root.ranked.filter(w => (w.colors ?? []).length > 0).slice(0, root.fitting).map(w => w.id);
+        const fits = Theme.data === null ? [] : Appearance.ranked.filter(w => (w.colors ?? []).length > 0).slice(0, root.fitting).map(w => w.id);
         const rows = [];
         if (current !== null && current.override && root.needle === "")
             rows.push({
                 "icon": "undo",
                 "title": "The theme's own",
                 "keep": true,
-                "preview": Themes.shippedFor(Theme.data.preset),
-                "run": () => Themes.usePreset(Theme.data.preset)
+                "preview": Appearance.shippedFor(Theme.data.preset),
+                "run": () => Appearance.usePreset(Theme.data.preset)
             });
         // Searched by id, by the source's tags and by the colour names the
         // CLI worked out: `>wallpaper orange sunset`, still closest first.
-        for (const w of root.ranked) {
+        for (const w of Appearance.ranked) {
             if (Util.startsWords([w.id].concat(w.tags ?? [], w.color_names ?? []).join(" "), root.needle))
                 rows.push({
                     "image": w.thumb || w.path,
@@ -308,7 +270,7 @@ Item {
                     "current": current !== null && shown === w.id,
                     "keep": true,
                     "preview": root.wallpaperPreview(w),
-                    "run": () => Themes.setWallpaper(w.path, split ? root.screen : "")
+                    "run": () => Appearance.setWallpaper(w.path, split ? root.screen : "")
                 });
         }
         return rows;
@@ -324,12 +286,12 @@ Item {
         const next = JSON.parse(JSON.stringify(Theme.data));
         next.scheme = scheme.scheme;
         next.variant = scheme.variant;
-        next.colors = Object.assign({}, scheme.colors, Themes.overrides.colors || {});
+        next.colors = Object.assign({}, scheme.colors, Appearance.overrides.colors || {});
         return next;
     }
 
     function schemeRows(): var {
-        const pinned = Themes.tweak("scheme");
+        const pinned = Appearance.tweak("scheme");
         const rows = [];
         if (pinned !== undefined && root.needle === "")
             rows.push({
@@ -337,7 +299,7 @@ Item {
                 "title": "Follow the theme",
                 "subtitle": "Every theme is pinned to " + pinned,
                 "keep": true,
-                "run": () => Themes.unset("scheme")
+                "run": () => Appearance.unset("scheme")
             });
         // Under a theme that matches its wallpaper, matugen redoes every
         // colour but the terminal's on apply, so the rows below neither
@@ -348,9 +310,9 @@ Item {
                 "title": "Colours follow the wallpaper",
                 "subtitle": "A scheme sets terminal colours only; Enter to use the scheme instead",
                 "keep": true,
-                "run": () => Themes.set("match_wallpaper", false)
+                "run": () => Appearance.set("match_wallpaper", false)
             });
-        for (const s of Themes.schemes) {
+        for (const s of Appearance.schemes) {
             if (Util.matches(s.scheme + " " + s.variant, root.needle))
                 rows.push({
                     "icon": "colours",
@@ -360,7 +322,7 @@ Item {
                     "current": pinned === s.scheme,
                     "keep": true,
                     "preview": root.schemePreview(s),
-                    "run": () => Themes.set("scheme", s.scheme)
+                    "run": () => Appearance.set("scheme", s.scheme)
                 });
         }
         return rows;

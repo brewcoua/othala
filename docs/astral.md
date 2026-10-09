@@ -36,7 +36,7 @@ Singletons, and the only things that talk to the outside world. No module reache
 |---|---|
 | `Theme` | `~/.local/state/othala/theme.json`, the resolved state |
 | `Settings` | `~/.config/othala/<shell>.json`, the shell's own settings |
-| `Themes` | `themes.json`, the catalogue, and the only place the shell runs the CLI |
+| `Appearance` | `themes.json`, the catalogue, and the only place the shell runs the CLI |
 | `Hypr`, `Monitors`, `GameMode` | `hyprctl` |
 | `Audio` | PipeWire |
 | `Battery` | UPower |
