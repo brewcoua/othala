@@ -1,4 +1,4 @@
-//! The theme engine end to end, against the themes, schemes and templates in
+//! The theme engine end to end, against the presets, schemes and templates in
 //! tests/fixtures/config, in a throwaway HOME. Every program a reload would reach is a
 //! stub earlier on PATH, so the running session is never touched.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types, clippy::unwrap_used)]
@@ -62,41 +62,45 @@ fn theme_drift(e: &Env) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn nothing_to_show_before_a_theme_is_applied() {
+fn nothing_to_show_before_a_preset_is_applied() {
     let e = Env::new();
     e.othala()
         .args(["theme", "show"])
         .assert()
         .code(1)
-        .stderr(predicate::str::ends_with("error: no theme is active; run othala theme use <name>\n"));
+        .stderr(predicate::str::ends_with("error: no preset is active; run othala preset use <name>\n"));
     e.othala()
         .args(["emit", "foot", "--stdout"])
         .assert()
         .code(1)
-        .stderr(predicate::str::contains("hint: run othala theme use"));
+        .stderr(predicate::str::contains("hint: run othala preset use"));
     assert!(!e.home().join(".config/othala").exists(), "reading must not create directories");
 }
 
 #[test]
 fn use_show_diff_and_overrides() {
     let e = Env::new();
-    e.othala().args(["theme", "use", "ember", "--dry-run"]).assert().success();
+    e.othala().args(["preset", "use", "ember", "--dry-run"]).assert().success();
     assert!(!e.state("theme.json").exists(), "a dry run writes nothing");
 
     e.othala()
-        .args(["theme", "use", "ember"])
+        .args(["preset", "use", "ember"])
         .assert()
         .success()
-        .stderr(predicate::str::contains("info: theme ember applied"));
+        .stderr(predicate::str::contains("info: preset ember applied"));
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
-    assert_eq!(state["theme"], "ember");
+    assert_eq!(state["schema"], 2);
+    assert_eq!(state["preset"], "ember");
+    assert!(state.get("layout").is_none() && state.get("theme").is_none());
     assert!(e.state("generated/foot.ini").is_file());
     assert!(e.state("themes.json").is_file());
 
-    e.othala().args(["theme", "show"]).assert().success().stdout(predicate::str::starts_with("theme:      "));
-    let list = e.othala().args(["theme", "list", "--json"]).assert().success().get_output().stdout.clone();
+    e.othala().args(["theme", "show"]).assert().success().stdout(predicate::str::starts_with("preset:    "));
+    let list = e.othala().args(["preset", "list", "--json"]).assert().success().get_output().stdout.clone();
     let rows: serde_json::Value = serde_json::from_slice(&list).unwrap();
-    assert!(rows.as_array().unwrap().iter().any(|r| r["theme"] == "ember" && r["active"] == true));
+    assert!(
+        rows.as_array().unwrap().iter().any(|r| r["preset"] == "ember" && r["shipped"] == true && r["active"] == true)
+    );
 
     // Applying it again changes nothing, and nothing has drifted.
     let before = std::fs::read(e.state("theme.json")).unwrap();
@@ -122,13 +126,15 @@ fn use_show_diff_and_overrides() {
     // A catalogue entry renders from stdin, which is how the shell previews
     // a theme it has not applied, and nothing is written.
     let catalogue: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("themes.json")).unwrap()).unwrap();
-    let entry = &catalogue["themes"][0];
+    assert!(catalogue.get("themes").is_none());
+    let entry = &catalogue["presets"][0];
+    assert_eq!(entry["shipped"], true);
     e.othala()
         .args(["emit", "foot", "--stdout", "--stdin"])
         .write_stdin(entry.to_string())
         .assert()
         .success()
-        .stdout(predicate::str::contains(format!("({})", entry["theme"].as_str().unwrap())));
+        .stdout(predicate::str::contains(format!("({})", entry["preset"].as_str().unwrap())));
     assert_eq!(std::fs::read(&foot).unwrap(), rendered);
 
     // Overrides land in local.toml and in the resolved theme.
@@ -137,9 +143,11 @@ fn use_show_diff_and_overrides() {
     assert!(local.ends_with("[overrides.shape]\nradius = 3\n"), "{local}");
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
     assert_eq!(state["shape"]["radius"], 3);
-    e.othala().args(["theme", "set", "layout.bar_screens", "primary"]).assert().success();
-    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
-    assert_eq!(state["layout"]["bar_screens"], "primary");
+    e.othala()
+        .args(["theme", "set", "layout.bar_screens", "primary"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("the layout moved to the shell"));
     e.othala().args(["theme", "set", "nope", "1"]).assert().code(1).stderr(predicate::str::contains("error: "));
     e.othala().args(["theme", "unset", "--all"]).assert().success();
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
@@ -147,10 +155,10 @@ fn use_show_diff_and_overrides() {
 }
 
 #[test]
-fn unknown_themes_are_refused_before_anything_is_written() {
+fn unknown_presets_are_refused_before_anything_is_written() {
     let e = Env::new();
-    e.othala().args(["theme", "use", "../etc"]).assert().code(2);
-    e.othala().args(["theme", "use", "nosuchlook"]).assert().code(1).stderr(predicate::str::contains("error: "));
+    e.othala().args(["preset", "use", "../etc"]).assert().code(2);
+    e.othala().args(["preset", "use", "nosuchlook"]).assert().code(1).stderr(predicate::str::contains("error: "));
     assert!(!e.state("theme.json").exists());
 }
 
@@ -161,5 +169,71 @@ fn the_fixture_is_consistent() {
         .args(["theme", "check"])
         .assert()
         .success()
-        .stderr("info: schemes, themes and the wallpaper manifest are consistent\n");
+        .stderr("info: schemes, presets and the wallpaper manifest are consistent\n");
+}
+
+fn local_toml(e: &Env) -> String {
+    std::fs::read_to_string(e.home().join(".config/othala/local.toml")).unwrap()
+}
+
+#[test]
+fn using_a_shipped_preset_clears_the_overrides_and_pins_it() {
+    let e = Env::new();
+    e.othala().args(["preset", "use", "ember"]).assert().success();
+    e.othala().args(["theme", "set", "shape.radius", "3"]).assert().success();
+    assert!(local_toml(&e).contains("[overrides.shape]"));
+
+    e.othala().args(["preset", "use", "nocturne"]).assert().success();
+    let local = local_toml(&e);
+    assert!(local.contains("preset = \"nocturne\"\n"), "{local}");
+    assert!(!local.contains("radius"), "{local}");
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
+    assert_eq!(state["preset"], "nocturne");
+    assert_ne!(state["shape"]["radius"], 3);
+}
+
+#[test]
+fn shipped_presets_cannot_be_saved_over_or_removed() {
+    let e = Env::new();
+    e.othala().args(["preset", "use", "ember"]).assert().success();
+    e.othala()
+        .args(["preset", "save", "ember"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error: ember is a shipped preset"));
+    e.othala()
+        .args(["preset", "rm", "ember"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error: ember is a shipped preset"));
+    assert!(!e.home().join(".config/othala/presets").exists());
+
+    e.othala().args(["preset", "save", "mine"]).assert().success();
+    let list = e.othala().args(["preset", "list"]).assert().success().get_output().stdout.clone();
+    let list = String::from_utf8(list).unwrap();
+    assert!(list.contains("* mine") && list.contains("* ember"), "{list}");
+    e.othala().args(["preset", "rm", "mine"]).assert().success();
+}
+
+#[test]
+fn an_old_local_toml_still_resolves_and_is_rewritten() {
+    let e = Env::new();
+    std::fs::create_dir_all(e.home().join(".config/othala")).unwrap();
+    std::fs::write(
+        e.home().join(".config/othala/local.toml"),
+        "theme = \"nocturne\"\n\n[overrides.shape]\nradius = 3\n\n[overrides.layout]\nbar = \"top\"\n",
+    )
+    .unwrap();
+    let out = e.othala().args(["theme", "reapply"]).assert().success().get_output().stderr.clone();
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(out.matches("overrides.layout").count(), 1, "{out}");
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();
+    assert_eq!((state["preset"].as_str(), state["shape"]["radius"].as_i64()), (Some("nocturne"), Some(3)));
+    assert!(state.get("layout").is_none());
+    assert!(local_toml(&e).starts_with("theme = "), "reading does not rewrite");
+
+    e.othala().args(["theme", "set", "shape.radius", "4"]).assert().success();
+    let local = local_toml(&e);
+    assert!(local.starts_with("preset = \"nocturne\"\n"), "{local}");
+    assert!(!local.contains("theme"), "{local}");
 }

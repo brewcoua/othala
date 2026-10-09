@@ -10,12 +10,6 @@
     "blur": false,
     "opacity": 1.0
   },
-  "layout": {
-    "bar": "top",
-    "density": "compact",
-    "dock": false,
-    "bar_modules": ["logo", "workspaces", "activeWindow", "tray", "mpris", "clock", "status", "power"]
-  },
   "fonts": {
     "ui": "Rubik",
     "mono": "JetBrainsMono Nerd Font Mono",

@@ -1,6 +1,6 @@
-//! Presets (config repo SPECS.md §9): the look of this machine, saved under a name in
+//! User presets (config repo SPECS.md §9): the look of this machine, saved under a name in
 //! `~/.config/othala/presets/<name>.toml` and applied again in one go. A
-//! preset holds the theme, local.toml's `[overrides]`, the wallpaper set with
+//! user preset holds a shipped preset as its base, local.toml's `[overrides]`, the wallpaper set with
 //! `othala theme wallpaper`, and each monitor's pick under split. It names
 //! files on this machine, so it lives in the machine's configuration, not in
 //! the checkout.
@@ -14,9 +14,9 @@ use toml_edit::{DocumentMut, Item, Table, value};
 
 use super::local_toml::{self, LocalToml};
 use super::model::Mode;
-use super::{default_theme, read_state, wallpaper_override};
+use super::{default_preset, read_state, wallpaper_override};
 use crate::error::hinted;
-use crate::names::{PresetName, ThemeName};
+use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Loc, Root, Sys};
 
@@ -24,8 +24,9 @@ const HEADER: &str = "# othala preset (config repo SPECS.md §9), written by \"o
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preset {
-    pub theme: ThemeName,
-    /// The wallpaper set with `othala theme wallpaper`; the theme's own when
+    /// The shipped preset it builds on.
+    pub base: PresetName,
+    /// The wallpaper set with `othala theme wallpaper`; the base's own when
     /// there is none.
     pub wallpaper: Option<PathBuf>,
     /// Each monitor's pick, under split.
@@ -70,7 +71,7 @@ pub fn capture(sys: &Sys) -> Result<Preset> {
         Value::Object(m) => m,
         _ => Map::new(),
     };
-    Ok(Preset { theme: default_theme(sys, &local)?, wallpaper: wallpaper_override(sys), screens, overrides })
+    Ok(Preset { base: default_preset(sys, &local)?, wallpaper: wallpaper_override(sys), screens, overrides })
 }
 
 fn missing(path: &str) -> bool {
@@ -80,7 +81,7 @@ fn missing(path: &str) -> bool {
 impl Preset {
     pub fn parse(text: &str) -> Result<Self> {
         let t = LocalToml::parse(text)?;
-        let theme = t.theme().context("it names no theme")?;
+        let base = t.preset().context("it names no preset")?;
         let wallpaper = t.doc.get("wallpaper").and_then(Item::as_str).map(PathBuf::from);
         let screens = t
             .doc
@@ -92,12 +93,12 @@ impl Preset {
             Value::Object(m) => m,
             _ => Map::new(),
         };
-        Ok(Self { theme: ThemeName::try_from(theme)?, wallpaper, screens, overrides })
+        Ok(Self { base: PresetName::try_from(base)?, wallpaper, screens, overrides })
     }
 
     pub fn render(&self) -> String {
         let mut doc = DocumentMut::new();
-        doc["theme"] = value(self.theme.as_str());
+        doc["preset"] = value(self.base.as_str());
         if let Some(w) = &self.wallpaper {
             doc["wallpaper"] = value(w.display().to_string());
         }
@@ -112,12 +113,12 @@ impl Preset {
         HEADER.to_owned() + &doc.to_string() + &local_toml::sections(&self.overrides)
     }
 
-    /// Drop the pictures no longer on this machine, so the theme's own
+    /// Drop the pictures no longer on this machine, so the base's own
     /// wallpaper stands in for them; what was dropped, as warnings.
     pub fn prune(&mut self) -> Vec<String> {
         let mut gone = Vec::new();
         if let Some(w) = self.wallpaper.take_if(|w| missing(&w.display().to_string())) {
-            gone.push(format!("the wallpaper {} is gone; using the theme's own", w.display()));
+            gone.push(format!("the wallpaper {} is gone; using the base's own", w.display()));
         }
         self.screens.retain(|screen, path| {
             let keep = !missing(path);

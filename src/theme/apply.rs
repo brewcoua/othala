@@ -1,4 +1,4 @@
-//! Planning a theme change: everything `othala theme use` and friends write,
+//! Planning a look change: everything `othala preset use` and friends write,
 //! in one transaction.
 //!
 //! The order is the bash's: local.toml (for `set`/`unset`), the matugen
@@ -18,7 +18,7 @@ use super::model::{Mode, State};
 use super::resolve::{keep_stamp, resolve};
 use super::{index, read_state, screens, state_loc, stretch, wallpaper_override};
 use crate::emit;
-use crate::names::ThemeName;
+use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Loc, Sys};
 use crate::txn::op::{Action, Op, Precheck};
@@ -28,10 +28,10 @@ use crate::txn::ops::reload::{Hook, Reload};
 /// State and generated files are readable by the shell and the apps.
 const MODE: u32 = 0o644;
 
-/// Which wallpaper the theme gets.
+/// Which wallpaper the preset gets.
 #[derive(Clone, Debug)]
 pub enum Wallpaper {
-    /// The theme's own (`theme use`).
+    /// The preset's own (`preset use`).
     Own,
     /// The one set with `theme wallpaper`, when there is one (`reapply`,
     /// `set`, `unset`).
@@ -39,16 +39,18 @@ pub enum Wallpaper {
     /// This file (`theme wallpaper <path>`), on one monitor under `split`
     /// (`--screen`).
     Force { path: PathBuf, screen: Option<String> },
-    /// A preset's (`preset use`): its wallpaper, or the theme's own, and its
-    /// picks under split.
+    /// A user preset's (`preset use`): its wallpaper, or the base's own, and
+    /// its picks under split.
     Preset { path: Option<PathBuf>, screens: BTreeMap<String, String> },
 }
 
 pub struct Request {
-    pub theme: ThemeName,
+    pub preset: PresetName,
     pub wallpaper: Wallpaper,
-    /// The new `[overrides]`, for `set` and `unset`.
+    /// The new `[overrides]`, for `set`, `unset` and `preset use`.
     pub overrides: Option<Map<String, Value>>,
+    /// Whether local.toml's `preset` becomes `preset` (`preset use`).
+    pub pin: bool,
 }
 
 pub struct Plan {
@@ -78,15 +80,15 @@ fn pending(sys: &Sys, w: &WriteFile) -> Result<Option<Pending>> {
     Ok(Some(Pending { loc: w.loc.clone(), new: !sys.fs.exists(&w.loc)? }))
 }
 
-/// Resolve the theme and render every emitter. Nothing is written.
+/// Resolve the preset and render every emitter. Nothing is written.
 pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     let local = LocalToml::read(sys)?;
     let mut ops: Vec<Op> = Vec::new();
 
-    // local.toml first: the theme resolves against the overrides it will hold.
+    // local.toml first: the preset resolves against the overrides it will hold.
     let (overrides, local_changed) = match &req.overrides {
         Some(new) => {
-            let text = local.render_with(new)?;
+            let text = local.render_with(new, req.pin.then(|| req.preset.as_str()))?;
             let w = WriteFile::new(local_toml::loc()?, text.clone(), MODE);
             let changed = changed(sys, &w)?;
             if changed {
@@ -116,13 +118,13 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     };
     let primary = monitors.first().map(|m| m.name.as_str());
     let (picks, forced) = picks(sys, &req.wallpaper, mode, primary, prev.as_ref())?;
-    let mut r = resolve(sys, &req.theme, forced.as_deref(), &overrides)?;
+    let mut r = resolve(sys, &req.preset, forced.as_deref(), &overrides)?;
     if mode == Mode::Split
         && let Some(own) = primary.and_then(|p| picks.get(p))
         && r.state.wallpaper.path.as_ref() != Some(own)
     {
         // The primary moved to a monitor showing another pick.
-        r = resolve(sys, &req.theme, Some(Path::new(own)), &overrides)?;
+        r = resolve(sys, &req.preset, Some(Path::new(own)), &overrides)?;
     }
     r.warnings.extend(warnings);
 
@@ -160,9 +162,9 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     }
 
     // The switcher shows what it would get, so the catalogue follows an
-    // override or a new theme rather than waiting to be rebuilt by hand.
+    // override or a new preset rather than waiting to be rebuilt by hand.
     if local_changed || index::stale(sys)? {
-        let idx = index::build(sys, &overrides).context("could not build the theme catalogue")?;
+        let idx = index::build(sys, &overrides).context("could not build the catalogue")?;
         for w in idx.cache {
             if seen.insert(w.loc.clone()) {
                 ops.push(w.into());

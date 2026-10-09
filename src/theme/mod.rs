@@ -1,11 +1,11 @@
-//! The theme engine (config repo SPECS.md §3): resolve a theme into
+//! The theme engine (config repo SPECS.md §3): resolve a preset into
 //! `~/.local/state/othala/theme.json`, render every emitter against it, and
 //! reload what is running.
 //!
 //! Resolution order (config repo SPECS.md §3.4):
 //!
 //! ```text
-//! themes/defaults.json, under themes/<name>/theme.json
+//! presets/defaults.json, under presets/<name>/preset.json
 //!   → schemes/<scheme>.json, optionally overlaid with matugen
 //!     → [overrides] in ~/.config/othala/local.toml
 //!       → ~/.local/state/othala/theme.json
@@ -34,7 +34,7 @@ use serde_json::Value;
 use self::local_toml::LocalToml;
 use self::model::{Manifest, Scheme, State};
 use crate::error::hinted;
-use crate::names::{SchemeName, ThemeName};
+use crate::names::{PresetName, SchemeName};
 use crate::sys::{Kind, Loc, Root, Sys};
 
 pub fn state_loc() -> Result<Loc> {
@@ -58,30 +58,30 @@ pub fn wallpaper_dir() -> Result<Loc> {
     Ok(Loc::new(Root::Data, "wallpapers")?)
 }
 
-pub fn theme_loc(name: &ThemeName) -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, &format!("themes/{name}/theme.json"))?)
+pub fn shipped_loc(name: &PresetName) -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, &format!("presets/{name}/preset.json"))?)
 }
 
 pub fn defaults_loc() -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, "themes/defaults.json")?)
+    Ok(Loc::new(Root::Repo, "presets/defaults.json")?)
 }
 
 pub fn scheme_loc(name: &SchemeName) -> Result<Loc> {
     Ok(Loc::new(Root::Repo, &format!("schemes/{name}.json"))?)
 }
 
-/// Every theme in the repository, sorted: the directories under `themes/`
-/// holding a `theme.json`. A directory whose name is not a valid theme name
-/// is not a theme.
-pub fn names(sys: &Sys) -> Result<Vec<ThemeName>> {
-    let dir = Loc::new(Root::Repo, "themes")?;
+/// Every shipped preset in the repository, sorted: the directories under
+/// `presets/` holding a `preset.json`. A directory whose name is not a valid
+/// preset name is not a preset.
+pub fn shipped_names(sys: &Sys) -> Result<Vec<PresetName>> {
+    let dir = Loc::new(Root::Repo, "presets")?;
     let mut out = Vec::new();
     for n in sys.fs.list(&dir)? {
-        let Ok(name) = ThemeName::try_from(n.as_str()) else {
-            tracing::debug!("skipping themes/{n}: not a theme name");
+        let Ok(name) = PresetName::try_from(n.as_str()) else {
+            tracing::debug!("skipping presets/{n}: not a preset name");
             continue;
         };
-        if sys.fs.exists(&theme_loc(&name)?)? {
+        if sys.fs.exists(&shipped_loc(&name)?)? {
             out.push(name);
         }
     }
@@ -106,18 +106,18 @@ pub fn read_json(sys: &Sys, loc: &Loc) -> Result<Option<Value>> {
     Ok(Some(v))
 }
 
-/// A theme file with `themes/defaults.json`, when there is one, under it
-/// (config repo SPECS.md §3.1). `None` when the theme is absent.
-pub fn read_theme(sys: &Sys, name: &ThemeName) -> Result<Option<Value>> {
-    let Some(mut theme) = read_json(sys, &theme_loc(name)?)? else { return Ok(None) };
+/// A shipped preset file with `presets/defaults.json`, when there is one,
+/// under it (config repo SPECS.md §3.1). `None` when the preset is absent.
+pub fn read_shipped(sys: &Sys, name: &PresetName) -> Result<Option<Value>> {
+    let Some(mut preset) = read_json(sys, &shipped_loc(name)?)? else { return Ok(None) };
     if let Some(mut merged) = read_json(sys, &defaults_loc()?)? {
         if !merged.is_object() {
-            anyhow::bail!("themes/defaults.json is not a JSON object (config repo SPECS.md §3.1)");
+            anyhow::bail!("presets/defaults.json is not a JSON object (config repo SPECS.md §3.1)");
         }
-        resolve::deep_merge(&mut merged, &theme);
-        theme = merged;
+        resolve::deep_merge(&mut merged, &preset);
+        preset = merged;
     }
-    Ok(Some(theme))
+    Ok(Some(preset))
 }
 
 pub fn read_scheme(sys: &Sys, loc: &Loc) -> Result<Scheme> {
@@ -148,7 +148,7 @@ pub fn wallpaper_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
     Ok(None)
 }
 
-/// The state file as written, loosely: a damaged one must not stop a theme
+/// The state file as written, loosely: a damaged one must not stop a preset
 /// from being applied over it.
 pub fn read_state_value(sys: &Sys) -> Option<Value> {
     read_json(sys, &state_loc().ok()?).ok().flatten()
@@ -159,21 +159,21 @@ pub fn read_state(sys: &Sys) -> Option<State> {
     read_state_value(sys).and_then(|v| serde_json::from_value(v).ok())
 }
 
-/// The active theme's name.
+/// The active base preset's name.
 pub fn active(sys: &Sys) -> Option<String> {
-    read_state_value(sys)?.get("theme")?.as_str().map(str::to_owned)
+    read_state_value(sys)?.get("preset")?.as_str().map(str::to_owned)
 }
 
-/// The theme to act on when none is named: the active one, else the
+/// The preset to act on when none is named: the active one, else the
 /// machine's default from local.toml.
-pub fn default_theme(sys: &Sys, local: &LocalToml) -> Result<ThemeName> {
+pub fn default_preset(sys: &Sys, local: &LocalToml) -> Result<PresetName> {
     let name = active(sys)
-        .or_else(|| local.theme())
-        .ok_or_else(|| hinted("no theme is active and local.toml names none", "run othala theme use <name>"))?;
-    Ok(ThemeName::try_from(name)?)
+        .or_else(|| local.preset())
+        .ok_or_else(|| hinted("no preset is active and local.toml names none", "run othala preset use <name>"))?;
+    Ok(PresetName::try_from(name)?)
 }
 
-/// A wallpaper set with `othala theme wallpaper` is not part of the theme, so
+/// A wallpaper set with `othala theme wallpaper` is not part of the preset, so
 /// a reapply carries it over, or it would snap back.
 pub fn wallpaper_override(sys: &Sys) -> Option<PathBuf> {
     let v = read_state_value(sys)?;

@@ -1,6 +1,6 @@
 //! Validated identifiers.
 //!
-//! Every name that ends up in a path — a theme, a scheme, a shell backend, a
+//! Every name that ends up in a path — a preset, a scheme, a shell backend, a
 //! package set, a wallpaper, a stow package, an emitter — comes from the
 //! command line, `local.toml` or a manifest in the repository, and must match
 //! `^[a-z0-9][a-z0-9_-]{0,63}$` before it is used. No slash and no dot: a
@@ -84,8 +84,6 @@ macro_rules! name_type {
     };
 }
 
-name_type!(/// A theme under `themes/`.
-    ThemeName, "theme");
 name_type!(/// A colour scheme under `schemes/`.
     SchemeName, "scheme");
 name_type!(/// A shell backend under `shells/`.
@@ -98,7 +96,7 @@ name_type!(/// A stow package under `stow/`.
     PackageName, "stow package");
 name_type!(/// An emitter under `emit/`.
     EmitterName, "emitter");
-name_type!(/// A preset under `~/.config/othala/presets/`.
+name_type!(/// A preset: shipped under `presets/`, or a user's under `~/.config/othala/presets/`.
     PresetName, "preset");
 
 #[cfg(test)]
@@ -121,8 +119,8 @@ mod tests {
 
     #[test]
     fn deserialises_through_validation() {
-        let ok: ThemeName = serde_json::from_str("\"astral\"").unwrap();
+        let ok: PresetName = serde_json::from_str("\"astral\"").unwrap();
         assert_eq!(ok.as_str(), "astral");
-        assert!(serde_json::from_str::<ThemeName>("\"../etc\"").is_err());
+        assert!(serde_json::from_str::<PresetName>("\"../etc\"").is_err());
     }
 }

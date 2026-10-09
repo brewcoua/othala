@@ -14,7 +14,7 @@ fn arch() -> Sandbox {
 }
 
 fn opts(only: Option<Step>) -> Options {
-    Options { theme: None, shell: None, from: None, only }
+    Options { preset: None, shell: None, from: None, only }
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn another_othala_wrote_the_progress_so_it_is_forgotten() {
     assert!(stale(&older, &opts(None)));
     assert!(!stale(&Progress { version: "0.0.1".to_owned(), done: Vec::new() }, &opts(None)));
     assert!(!stale(&theirs, &opts(Some(Step::Theme))));
-    assert!(!stale(&theirs, &Options { theme: None, shell: None, from: Some(Step::Theme), only: None }));
+    assert!(!stale(&theirs, &Options { preset: None, shell: None, from: Some(Step::Theme), only: None }));
 }
 
 #[test]

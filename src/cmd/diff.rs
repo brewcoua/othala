@@ -61,11 +61,11 @@ fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
 fn theme_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let sys = &ctx.sys;
     let Some(active) = crate::theme::active(sys) else {
-        tracing::debug!("no theme is active, so there is no theme drift");
+        tracing::debug!("no preset is active, so there is no theme drift");
         return Ok(Vec::new());
     };
-    let theme = crate::theme::default_theme(sys, &LocalToml::read(sys)?)?;
-    let plan = apply::plan(sys, &Request { theme, wallpaper: Wallpaper::Carry, overrides: None })?;
+    let preset = crate::theme::default_preset(sys, &LocalToml::read(sys)?)?;
+    let plan = apply::plan(sys, &Request { preset, wallpaper: Wallpaper::Carry, overrides: None, pin: false })?;
     let rows = plan
         .pending
         .into_iter()

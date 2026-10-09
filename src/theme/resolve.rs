@@ -1,4 +1,4 @@
-//! A theme, its scheme, its wallpaper and the overrides, resolved into the
+//! A preset, its scheme, its wallpaper and the overrides, resolved into the
 //! state every emitter renders from (config repo SPECS.md §3.4).
 
 use std::collections::BTreeMap;
@@ -7,18 +7,18 @@ use std::path::Path;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
-use super::model::{Colors, Fonts, Layout, ROLES, SCHEMA, Shape, State, ThemeSpec, Wallpaper, is_hex};
+use super::model::{Colors, Fonts, PresetSpec, ROLES, SCHEMA, Shape, State, Wallpaper, is_hex};
 use super::stretch::Stretch;
-use super::{matugen, read_manifest, read_scheme, read_theme, scheme, scheme_loc, wallpaper_file};
+use super::{matugen, read_manifest, read_scheme, read_shipped, scheme, scheme_loc, wallpaper_file};
 use crate::error::hinted;
-use crate::names::ThemeName;
+use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Sys};
 use crate::txn::ops::fs::WriteFile;
 
-/// A resolved theme, the cache writes resolving it planned, and what it had
+/// A resolved preset, the cache writes resolving it planned, and what it had
 /// to say along the way. Warnings are returned rather than logged: the
-/// catalogue resolves every theme and keeps quiet about all but failures.
+/// catalogue resolves every preset and keeps quiet about all but failures.
 pub struct Resolved {
     pub state: State,
     /// `[overrides.stretch]`, checked, for the apply that cuts the pieces.
@@ -50,32 +50,37 @@ pub fn now_utc() -> String {
     jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
-/// Resolve `name`. `forced` is a wallpaper file that replaces the theme's own
+/// Resolve `name`. `forced` is a wallpaper file that replaces the preset's own
 /// (`othala theme wallpaper <file>`); `overrides` is local.toml's
 /// `[overrides]`.
-pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &Value) -> Result<Resolved> {
+pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &Value) -> Result<Resolved> {
     let mut warnings = Vec::new();
     let mut cache = Vec::new();
 
     let mut merged =
-        read_theme(sys, name)?.ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
+        read_shipped(sys, name)?.ok_or_else(|| hinted(format!("no preset named {name}"), "try: othala preset list"))?;
     if !merged.is_object() {
-        bail!("theme {name} is not a JSON object (config repo SPECS.md §3.1)");
+        bail!("preset {name} is not a JSON object (config repo SPECS.md §3.1)");
     }
     let mut ov = overrides.clone();
     if let Value::Object(m) = &mut ov {
         m.shift_remove("colors");
+        if m.shift_remove("layout").is_some() {
+            warnings.push(
+                "[overrides.layout] is ignored: the layout moved to the shell; run othala theme unset layout".into(),
+            );
+        }
     }
     deep_merge(&mut merged, &ov);
-    let spec: ThemeSpec = serde_json::from_value(merged)
-        .with_context(|| format!("theme {name} does not follow config repo SPECS.md §3.1"))?;
+    let spec: PresetSpec = serde_json::from_value(merged)
+        .with_context(|| format!("preset {name} does not follow config repo SPECS.md §3.1"))?;
 
     // The scheme.
-    let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("theme {name} names no scheme"))?;
+    let scheme_name = spec.scheme.clone().ok_or_else(|| anyhow!("preset {name} names no scheme"))?;
     let sloc = scheme_loc(&scheme_name)?;
     if !sys.fs.exists(&sloc)? {
         bail!(
-            "theme {name} names scheme {scheme_name}, which is not in {}",
+            "preset {name} names scheme {scheme_name}, which is not in {}",
             sys.fs.root_path(sloc.root()).join("schemes").display()
         );
     }
@@ -87,7 +92,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     // The wallpaper.
     let mode = spec.wallpaper_mode.unwrap_or_default();
     let stretch =
-        Stretch::parse(spec.stretch.as_ref()).with_context(|| format!("theme {name}: bad stretch override"))?;
+        Stretch::parse(spec.stretch.as_ref()).with_context(|| format!("preset {name}: bad stretch override"))?;
     let mut wp = Wallpaper {
         id: spec.wallpaper.clone().filter(|w| !w.is_empty()),
         path: None,
@@ -107,7 +112,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
         wp = Wallpaper { id: Some(stem), path: Some(canon.display().to_string()), forced: true, ..wp };
     } else if let Some(id) = &wp.id {
         if !read_manifest(sys)?.contains_key(id) {
-            bail!("theme {name} references wallpaper {id}, which is not in assets/wallpapers.json");
+            bail!("preset {name} references wallpaper {id}, which is not in assets/wallpapers.json");
         }
         match wallpaper_file(sys, id)? {
             Some(loc) => wp.path = Some(sys.fs.abs(&loc).display().to_string()),
@@ -122,7 +127,7 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     if match_wallpaper {
         let Some(path) = &wp.path else {
             bail!(
-                "theme {name} matches colours to its wallpaper, but {} is not on this machine",
+                "preset {name} matches colours to its wallpaper, but {} is not on this machine",
                 wp.id.as_deref().unwrap_or("")
             );
         };
@@ -133,20 +138,19 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
 
     // Colour overrides come last, over matugen too.
     if let Some(Value::Object(c)) = overrides.get("colors") {
-        merge_colors(&mut colors, c).with_context(|| format!("theme {name} resolved to invalid colours"))?;
+        merge_colors(&mut colors, c).with_context(|| format!("preset {name} resolved to invalid colours"))?;
     }
 
-    let missing = || anyhow!("theme {name} is missing shape, fonts or layout fields (config repo SPECS.md §3.1)");
-    let (Some(shape), Some(layout), Some(fonts)) = (spec.shape, spec.layout, spec.fonts) else {
+    let missing = || anyhow!("preset {name} is missing shape or fonts fields (config repo SPECS.md §3.1)");
+    let (Some(shape), Some(fonts)) = (spec.shape, spec.fonts) else {
         return Err(missing());
     };
     let shape: Shape = serde_json::from_value(shape).map_err(|e| missing().context(e))?;
-    let layout: Layout = serde_json::from_value(layout).map_err(|e| missing().context(e))?;
     let fonts: Fonts = serde_json::from_value(fonts).map_err(|e| missing().context(e))?;
 
     let state = State {
         schema: SCHEMA,
-        theme: name.clone(),
+        preset: name.clone(),
         name: spec.name.unwrap_or_else(|| name.to_string()),
         scheme: scheme_name,
         variant,
@@ -154,7 +158,6 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
         wallpaper: wp,
         colors,
         shape,
-        layout,
         fonts,
         applied_at: now_utc(),
     };
@@ -181,7 +184,7 @@ fn merge_colors(colors: &mut Colors, over: &Map<String, Value>) -> Result<()> {
 }
 
 /// Keep the previous timestamp when nothing else changed, so applying the
-/// same theme twice leaves theme.json as it was.
+/// same preset twice leaves theme.json as it was.
 pub fn keep_stamp(state: &mut State, prev: Option<&State>) {
     if let Some(p) = prev {
         let mut same = state.clone();

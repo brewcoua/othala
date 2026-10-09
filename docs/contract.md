@@ -1,6 +1,6 @@
 # CLI <-> shell contract
 
-Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT`) and the shell checkout (`OTHALA_SHELL_ROOT`). Rust references are to `src/...` in this repository, by symbol, so they survive edits (`grep` the name); QML services are named, not located, because the shell repository restructures them; `emit/` and `themes/` are in the config repository. OPEN = undecided or unverified.
+Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT`) and the shell checkout (`OTHALA_SHELL_ROOT`). Rust references are to `src/...` in this repository, by symbol, so they survive edits (`grep` the name); QML services are named, not located, because the shell repository restructures them; `emit/` and `presets/` are in the config repository. OPEN = undecided or unverified.
 
 ## 1. Checkouts and env
 
@@ -33,10 +33,11 @@ Rules
 | `cli` | semver req, e.g. `">=0.6.0"` | binaries the checkout works with |
 | `schema` | int | data layout the checkout has |
 
-- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (3) and `SHELL_SCHEMA` (1), in `src/compat.rs`.
+- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (4) and `SHELL_SCHEMA` (2), in `src/compat.rs`.
 - Check (`check_manifest`), per checkout: `cli` does not match, or checkout `schema` > binary's -> "run othala self update"; checkout `schema` < binary's -> "run othala repo pull".
 - A checkout without `othala.toml` is accepted, with a debug log (`compat::require`).
 - `schema` here is the checkout layout. The `schema` inside `theme.json`/`themes.json` (section 4, `theme::model::SCHEMA`) is the state-file format. Different numbers.
+- No migration step for `local.toml`: `theme = "<n>"` reads as `preset` (also in `~/.config/othala/presets/<n>.toml`) and any write of the file stores `preset`; `[overrides.layout]` is dropped at resolve with one warning; `theme set layout.*` is an error (the layout is the shell's). Bootstrap's `--theme` is `--preset`, its env `OTHALA_PRESET`.
 
 ## 3. Shell profile: `<shell_root>/shells/<name>/profile.json`
 
@@ -73,7 +74,7 @@ Pretty JSON + trailing newline (`State::to_bytes`).
 
 | Field | Type |
 |---|---|
-| `theme` | ThemeName (id) |
+| `preset` | PresetName (id): the shipped preset the look is based on |
 | `name` | string |
 | `scheme` | SchemeName |
 | `variant` | `"dark"` or `"light"` |
@@ -81,26 +82,24 @@ Pretty JSON + trailing newline (`State::to_bytes`).
 | `wallpaper` | `{id: string?, path: string?, override: bool, mode: "duplicate"\|"split"\|"stretch", screens: {monitor: file}}` (`Wallpaper`) |
 | `colors` | role -> `#rrggbb`, 34 roles (`ROLES`): base surface surface_alt overlay on_surface on_surface_dim primary on_primary secondary on_secondary tertiary accent success warning error on_error border border_active ansi0..ansi15 |
 | `shape` | `{radius:u32, gap:u32, border:u32, blur:bool, opacity:number}` (`Shape`) |
-| `layout` | `{bar:string, density?:string, dock?:bool, bar_modules?:[string], bar_screens?:"all"\|"primary"}` (`Layout`) |
 | `fonts` | `{ui:string, mono:string, size:number}` (`Fonts`) |
 | `applied_at` | string (UTC stamp); absent in catalogue entries |
-| `schema` | int, top-level, currently 1 (`theme::model::SCHEMA`); separate from the checkout schemas of section 2. 0 or absent in a file written before it existed |
+| `schema` | int, top-level, currently 2 (`theme::model::SCHEMA`); separate from the checkout schemas of section 2. 0 or absent in a file written before it existed |
 
 Read by the shell's `Theme` service.
 
 ### themes.json (`index::build`, `src/theme/index.rs`; path `theme::index_loc`)
-Top level: `schema` (same const as theme.json), `generated_at`, `themes[]`, `presets[]`, `schemes[]`, `wallpapers[]`, `broken[]`, `overrides{}`.
+Top level: `schema` (same const as theme.json), `generated_at`, `presets[]`, `schemes[]`, `wallpapers[]`, `broken[]`, `overrides{}`.
 
 | Array | Entry |
 |---|---|
-| `themes[]` | a `State` without `applied_at` and `schema`; `wallpaper.thumb` (path or null) added (`index::entry`) |
-| `presets[]` | same as theme entry plus `preset: name` |
+| `presets[]` | a `State` without `applied_at` and `schema`; `wallpaper.thumb` (path or null) added (`index::entry`); `shipped: bool`. `preset` is the entry's own name: for a user preset its name, not its base's. Shipped ones first, sorted, then the user's |
 | `schemes[]` | `{scheme, variant, colors}` |
 | `wallpapers[]` | `{id, path, thumb, themes[], attribution, tags[], colors, color_names}` (`index::build`) |
-| `broken[]` | `{theme\|preset, error}` |
+| `broken[]` | `{preset, error}` |
 | `overrides` | merged `local.toml` overrides (tweak keys live here) |
 
-Rebuilt by `othala theme index` and after every theme/preset/override change. Read by the shell's `Themes` service.
+Rebuilt by `othala theme index` and after every preset/override change. Read by the shell's `Themes` service.
 
 ### display.json (`screens::display_loc`, `src/theme/screens.rs`)
 `{"primary": "<output name>"}`; written by `display primary`, read by the CLI (`screens::primary`) and the shell's `Monitors` service. OPEN: any other keys (only `primary` read by CLI; shell side not checked for others).
@@ -117,12 +116,12 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 
 | Action | argv (after the binary) | Caller service (shell repository) |
 |---|---|---|
-| Themes.use | `theme use <id>` | `Themes` |
 | Themes.wallpaper | `theme wallpaper <path> [--screen <monitor>]` | `Themes` |
 | Themes.set | `theme set <key> <value>` | `Themes` |
 | Themes.unset | `theme unset <key>` | `Themes` |
 | batch tweak apply | `theme unset <k>...` then `theme set <k> <v>...` (sequential steps) | `Themes` |
-| preset use/save/rm | `preset use <n>` / `preset save <n>` / `preset rm <n>` | `Themes` |
+| Themes.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Themes` |
+| preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Themes` |
 | rebuild catalogue | `theme index` (also when `themes.json` is missing) | `Themes` |
 | Hypr preview | `emit hypr --stdout --stdin` with theme-shaped JSON on stdin; stdout is Lua | `Themes`; `Command::Emit`, `src/cli.rs` |
 | set primary | `display primary <output>` | `Monitors` |
@@ -133,7 +132,7 @@ Rules
 - Argv only, no shell interpolation of user values.
 - One CLI process at a time (the shell's exec queue); the lib `Othala` singleton keeps this.
 - Errors: exit code != 0, and CLI logs to stderr as `level: message`; the shell shows the last stderr line starting with `error: ` (the `Themes` service), falling back to `othala exited <code>`. The format is byte-stable by design (module docs of `src/ui/log.rs`); with a TTY the glyph form differs, but QML pipes are not TTYs. `Mark::Error|Failed|Blocked|RevertFailed` all render as `error` (`Mark::plain`, `src/ui/style.rs`).
-- `--json` exists on: `theme list`, `theme show` (state file as written), `preset list`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell uses none; it reads state files. Frozen list: the table above plus these.
+- `--json` exists on: `theme show` (state file as written), `preset list`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell uses none; it reads state files. Frozen list: the table above plus these.
 - Hyprland is driven by the shell with `hyprctl`, not through the CLI (not part of the contract).
 
 ## 6. Shell-owned state (CLI never touches)

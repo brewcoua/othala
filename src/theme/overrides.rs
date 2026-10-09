@@ -2,7 +2,7 @@
 //! (config repo SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
 //!
 //! Keys are paths under `[overrides]`: `scheme`, `match_wallpaper`,
-//! `shape.radius`, `layout.bar`, `colors.primary`. A value that parses as
+//! `shape.radius`, `colors.primary`. A value that parses as
 //! JSON is stored as that type, so `false` is a boolean and `4` a number;
 //! anything else is a string, which is what makes `#ff0066` and a scheme
 //! name work.
@@ -61,6 +61,9 @@ pub fn set(overrides: &mut Map<String, Value>, args: &[String]) -> Result<()> {
     }
     for pair in args.chunks_exact(2) {
         check_key(&pair[0])?;
+        if pair[0] == "layout" || pair[0].starts_with("layout.") {
+            return Err(user(format!("not an override key: {} (the layout moved to the shell)", pair[0])));
+        }
         let path: Vec<&str> = pair[0].split('.').collect();
         set_path(overrides, &path, parse_value(&pair[1]));
     }

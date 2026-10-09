@@ -10,12 +10,6 @@
     "blur": true,
     "opacity": 0.86
   },
-  "layout": {
-    "bar": "bottom",
-    "density": "compact",
-    "dock": false,
-    "bar_modules": ["logo", "workspaces", "activeWindow", "tray", "mpris", "clock", "status", "power"]
-  },
   "fonts": {
     "ui": "Inter",
     "mono": "JetBrainsMono Nerd Font Mono",

@@ -1,4 +1,4 @@
-//! What a theme is made of, and what resolving one produces (config repo SPECS.md §3).
+//! What a preset is made of, and what resolving one produces (config repo SPECS.md §3).
 
 use std::collections::BTreeMap;
 
@@ -6,7 +6,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 
-use crate::names::{SchemeName, ThemeName};
+use crate::names::{PresetName, SchemeName};
 
 /// The role vocabulary (config repo SPECS.md §3.2). Every scheme defines all of it and
 /// every emitter may rely on all of it; a scheme missing one fails here
@@ -70,33 +70,18 @@ pub struct Shape {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Layout {
-    pub bar: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub density: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dock: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bar_modules: Option<Vec<String>>,
-    /// `all` or `primary`: which monitors show the bar.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bar_screens: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Fonts {
     pub ui: String,
     pub mono: String,
     pub size: Number,
 }
 
-/// `themes/<name>/theme.json`, merged with the overrides, before resolution.
-/// The three tables stay loose until resolution checks they are all there,
-/// so a theme missing one gets the message that says so.
+/// `presets/<name>/preset.json`, merged with the overrides, before resolution.
+/// The two tables stay loose until resolution checks they are all there,
+/// so a preset missing one gets the message that says so.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ThemeSpec {
+pub struct PresetSpec {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
@@ -105,15 +90,13 @@ pub struct ThemeSpec {
     pub match_wallpaper: Option<bool>,
     #[serde(default)]
     pub wallpaper: Option<String>,
-    /// A machine's choice, set as an override rather than by a theme.
+    /// A machine's choice, set as an override rather than by a preset.
     #[serde(default)]
     pub wallpaper_mode: Option<Mode>,
     #[serde(default)]
     pub stretch: Option<Value>,
     #[serde(default)]
     pub shape: Option<Value>,
-    #[serde(default)]
-    pub layout: Option<Value>,
     #[serde(default)]
     pub fonts: Option<Value>,
 }
@@ -177,7 +160,7 @@ pub struct Wallpaper {
     /// The picture: the primary monitor's under `split`, the one cut up
     /// under `stretch`. Colours matched to the wallpaper come from it.
     pub path: Option<String>,
-    /// Set by `othala theme wallpaper <file>`, not by the theme; `reapply`
+    /// Set by `othala theme wallpaper <file>`, not by the preset; `reapply`
     /// carries it over.
     #[serde(rename = "override")]
     pub forced: bool,
@@ -191,9 +174,9 @@ pub struct Wallpaper {
 
 /// The format of `theme.json` and `themes.json`, for the shell to compare
 /// against. Raise it with a change to either that the shell would misread.
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
-/// `$XDG_STATE_HOME/othala/theme.json`: a theme resolved. Read by the shell
+/// `$XDG_STATE_HOME/othala/theme.json`: a preset resolved. Read by the shell
 /// (`Theme.qml`), Hyprland and the prompt, so its shape is a contract.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct State {
@@ -201,7 +184,8 @@ pub struct State {
     /// `keep_stamp` see a change and write it once.
     #[serde(default)]
     pub schema: u32,
-    pub theme: ThemeName,
+    /// The shipped preset this look is based on.
+    pub preset: PresetName,
     pub name: String,
     pub scheme: SchemeName,
     pub variant: String,
@@ -209,7 +193,6 @@ pub struct State {
     pub wallpaper: Wallpaper,
     pub colors: Colors,
     pub shape: Shape,
-    pub layout: Layout,
     pub fonts: Fonts,
     /// Absent from a catalogue entry, which is how `emit --stdin` gets one.
     #[serde(default)]
@@ -228,7 +211,7 @@ impl State {
         self.variant == "light"
     }
 
-    /// The theme's opacity as two hex digits, for the formats that take a
+    /// The preset's opacity as two hex digits, for the formats that take a
     /// colour and its alpha as one word (mako, fuzzel).
     pub fn alpha_hex(&self) -> String {
         let o = self.shape.opacity.as_f64().unwrap_or(1.0);

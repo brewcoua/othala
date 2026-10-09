@@ -74,8 +74,8 @@ fn add(ctx: &Ctx, url: &str, id: Option<WallpaperId>) -> Result<ExitCode> {
     write_index(ctx)
 }
 
-/// A wallpaper a theme names, or the one on screen, stays: removing it
-/// would leave a theme that no longer resolves, or a desktop pointing at a
+/// A wallpaper a preset names, or the one on screen, stays: removing it
+/// would leave a preset that no longer resolves, or a desktop pointing at a
 /// file that is gone.
 fn rm(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
     let sys = &ctx.sys;
@@ -87,7 +87,7 @@ fn rm(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
         let meta = manifest.get(id).ok_or_else(|| user(format!("no wallpaper {id} in assets/wallpapers.json")))?;
         if !meta.themes.is_empty() {
             return Err(user(format!(
-                "{id} is the wallpaper of {}; point the theme at another first",
+                "{id} is the wallpaper of {}; point the preset at another first",
                 meta.themes.join(", ")
             )));
         }
@@ -238,19 +238,18 @@ mod tests {
     }
 
     #[test]
-    fn rm_keeps_what_a_theme_or_the_screen_uses() {
+    fn rm_keeps_what_a_preset_or_the_screen_uses() {
         let s = Sandbox::new();
         setup(&s);
         let e = rm(&s.ctx("wallpaper"), &[id("w-a")]).unwrap_err();
-        assert_eq!(e.to_string(), "w-a is the wallpaper of dusk; point the theme at another first");
+        assert_eq!(e.to_string(), "w-a is the wallpaper of dusk; point the preset at another first");
         let colors: serde_json::Map<_, _> =
             crate::theme::model::ROLES.iter().map(|r| ((*r).to_owned(), json!("#000000"))).collect();
         let state = json!({
-            "theme": "dusk", "name": "Dusk", "scheme": "dusk", "variant": "dark", "match_wallpaper": false,
+            "preset": "dusk", "name": "Dusk", "scheme": "dusk", "variant": "dark", "match_wallpaper": false,
             "wallpaper": {"id": "w-c", "path": null, "override": false},
             "colors": colors,
             "shape": {"radius": 1, "gap": 1, "border": 1, "blur": false, "opacity": 1.0},
-            "layout": {"bar": "top"},
             "fonts": {"ui": "a", "mono": "b", "size": 10.0},
         });
         s.put(&s.home().join(".local/state/othala/theme.json"), &state.to_string());

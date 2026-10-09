@@ -12,12 +12,12 @@
 //!
 //! * the base packages and the checkout come first, because every later
 //!   step reads the checkout or calls a program;
-//! * assets before themes, because a theme that matches its colours to its
+//! * assets before presets, because a preset that matches its colours to its
 //!   wallpaper cannot resolve without the image;
 //! * the hardware step after the packages, because it installs through the
 //!   databases that step refreshed, and before the first reboot, which is
 //!   what reads the initramfs and the boot menu it regenerates;
-//! * links before the theme, because the fragments a theme writes are only
+//! * links before the preset, because the fragments it writes are only
 //!   read through configs that are already linked;
 //! * the system files after the shell backend, because the greeter they
 //!   configure launches the session the backend has to be ready for;
@@ -35,10 +35,11 @@ use super::steps::{Steps, open_log};
 use crate::cli::{AssetsCmd, BootstrapStep as Step, ShellCmd, SyncTarget, ThemeCmd};
 use crate::context::Ctx;
 use crate::error::hinted;
-use crate::names::{BackendName, ThemeName};
+use crate::names::{BackendName, PresetName};
 use crate::repo::Checkout;
 use crate::sys::fs::ambient_stat;
 use crate::sys::{Cmd, Loc, Root};
+use crate::theme::apply::Wallpaper;
 use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::fs::WriteFile;
@@ -87,7 +88,7 @@ const PARU: &str = "https://aur.archlinux.org/paru.git";
 
 /// What the options ask for.
 pub struct Options {
-    pub theme: Option<ThemeName>,
+    pub preset: Option<PresetName>,
     pub shell: Option<BackendName>,
     pub from: Option<Step>,
     pub only: Option<Step>,
@@ -207,8 +208,9 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
         Step::Index => ok(super::theme::run(ctx, Some(ThemeCmd::Index))),
         Step::Theme => {
-            let name = choose_theme(ctx, opts.theme.clone())?;
-            ok(super::theme::run(ctx, Some(ThemeCmd::Use { name })))
+            let name = choose_preset(ctx, opts.preset.clone())?;
+            // Not `preset use`, which would clear the overrides a re-run should keep.
+            ok(super::theme::apply(ctx, name, Wallpaper::Own, None, false))
         }
         Step::Shell => {
             let name = choose_backend(ctx, opts.shell.clone())?;
@@ -324,29 +326,29 @@ fn checkout(ctx: &Ctx) -> Result<()> {
     crate::compat::require(sys)
 }
 
-/// The theme to apply, in order: what was asked for (or `OTHALA_THEME`), what this machine
+/// The preset to apply, in order: what was asked for (or `OTHALA_PRESET`), what this machine
 /// already had, a choice when someone is there to make it, then nocturne,
-/// then any theme at all. A machine with no local.toml is the normal
+/// then any preset at all. A machine with no local.toml is the normal
 /// first-boot case and must not stop here.
-fn choose_theme(ctx: &Ctx, asked: Option<ThemeName>) -> Result<ThemeName> {
+fn choose_preset(ctx: &Ctx, asked: Option<PresetName>) -> Result<PresetName> {
     let sys = &ctx.sys;
     if let Some(n) = asked {
         return Ok(n);
     }
-    if let Some(n) = LocalToml::read(sys)?.theme() {
-        return Ok(ThemeName::try_from(n)?);
+    if let Some(n) = LocalToml::read(sys)?.preset() {
+        return Ok(PresetName::try_from(n)?);
     }
-    let names = theme::names(sys)?;
+    let names = theme::shipped_names(sys)?;
     let Some(first) = names.first() else {
-        bail!("no themes in {}", sys.paths.tilde(&sys.paths.root.join("themes")));
+        bail!("no presets in {}", sys.paths.tilde(&sys.paths.root.join("presets")));
     };
     let fallback = names.iter().position(|n| n.as_str() == "nocturne").unwrap_or(0);
     if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
         let options = names.iter().map(|n| n.as_str().to_owned()).collect();
-        return Ok(ThemeName::try_from(ctx.prompt.select("which theme?", options, fallback)?)?);
+        return Ok(PresetName::try_from(ctx.prompt.select("which preset?", options, fallback)?)?);
     }
     let name = names.get(fallback).unwrap_or(first).clone();
-    tracing::warn!("local.toml names no theme; applying {} (othala theme use <name> changes it)", name.as_str());
+    tracing::warn!("local.toml names no preset; applying {} (othala preset use <name> changes it)", name.as_str());
     Ok(name)
 }
 

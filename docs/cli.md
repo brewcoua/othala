@@ -2,7 +2,7 @@
 
 How the `othala` binary behaves: its commands, output and exit codes, transactions, the linker, the maintenance loop, the installer and self update, and how it decides a checkout is compatible. For the interface between the binary and the shell, see [contract.md](contract.md); this page does not repeat it.
 
-The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, themes, emitters, assets, packages, system files). The Quickshell desktop lives in the [shell repository](https://gitlab.com/futharkd/othala/shell) ([docs/astral.md](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md)).
+The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, presets, emitters, assets, packages, system files). The Quickshell desktop lives in the [shell repository](https://gitlab.com/futharkd/othala/shell) ([docs/astral.md](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md)).
 
 One statically linked Rust binary, installed at `~/.local/bin/othala` with `oth` as a link to it. It never lives in a checkout and reads two of them.
 
@@ -33,36 +33,34 @@ The binary and the checkouts update separately, the binary from releases and the
 
 ```toml
 cli = ">=0.8.0"   # a semver requirement on the binary
-schema = 3        # the layout of this checkout's data
+schema = 4        # the layout of this checkout's data
 ```
 
-The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 3`, `SHELL_SCHEMA = 1` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. The separate `schema` field inside `theme.json` and `themes.json` (both `1`) versions the state files; see [contract.md](contract.md) section 4.
+`schema` here is the layout of a data repository. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
 
 ## Commands
 
 | Command | Contract |
 |---|---|
-| `othala bootstrap [--theme L] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. Composition only; see Bootstrap below. |
+| `othala bootstrap [--preset P] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. Composition only; see Bootstrap below. |
 | `othala link [pkg…]` | Link packages into `$HOME`, backing up whatever is in the way. Defaults to every package. See The linker. |
 | `othala unlink <pkg…>\|--all` | Remove a package's links. Leaves generated files and state alone. |
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
-| `othala theme list [--json]` | Themes available locally, marking the active one. |
-| `othala theme use <name>` | Resolve, write state, run emitters, fire reload hooks. This is what the switcher calls. |
-| `othala theme show [--json]` | Print the resolved state. |
-| `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing theme; re-derives colours when the theme matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
+| `othala theme show [--json]` | Print the resolved state: the current look. |
+| `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
 | `othala theme reapply` | Re-run emitters against the current state. Use after editing a scheme. |
-| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `layout.bar`, `colors.primary`. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
+| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `colors.primary`. `layout.*` is refused: the layout belongs to the shell. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the catalogue (see The catalogue). |
-| `othala theme check` | Themes, schemes and the wallpaper manifest agree. |
-| `othala preset list [--json]` | Every preset with its theme and wallpaper. |
-| `othala preset save <name>` | Save the active theme, the `[overrides]` and the wallpapers as they are now, replacing a preset of that name. |
-| `othala preset use <name>` | Apply a preset in one transaction. A picture no longer on this machine is dropped with a warning, and the theme's own wallpaper stands in. |
-| `othala preset rm <name>` | Delete a preset. |
-| `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the active theme, or with `--stdin` against a theme state read from stdin, which is how the shell previews Hyprland. |
-| `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the themes' fonts. See Assets. |
+| `othala theme check` | Shipped presets, schemes and the wallpaper manifest agree. |
+| `othala preset list [--json]` | Every preset: the shipped ones (`presets/` in the config repository, read-only) and the user's (`~/.config/othala/presets/`). `*` marks the base preset in force and a user preset whose look is the current one. |
+| `othala preset save <name>` | Save the base preset, the `[overrides]` and the wallpapers as they are now as a user preset, replacing one of that name. Refuses the name of a shipped preset. |
+| `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. This is what the switcher calls. |
+| `othala preset rm <name>` | Delete a user preset. Refuses the name of a shipped preset. |
+| `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the current look, or with `--stdin` against a state read from stdin, which is how the shell previews Hyprland. |
+| `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the presets' fonts. See Assets. |
 | `othala wallpaper add <url>\|rm <id>…\|tag\|list [word…]` | Grow, shrink and search the wallpaper collection. See Assets. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
 | `othala system` | Copy the config checkout's `system/` into `/` with sudo, backing up anything that differs, and enable the system units. The files and units are specified in the config repository's SPECS.md section 2.4. |
@@ -82,6 +80,8 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 3`, `SHELL_SC
 | `othala completions <shell>` | Print shell completions. |
 
 Global options: `-n`/`--dry-run` (every mutating command: print the plan, change nothing), `-v`/`-q`, `--color auto|always|never`, `-y`/`--yes` (answer confirmations) and `--no-input` (never prompt). They may trail the command, except after `snapshot`.
+
+`local.toml` names the base look with `preset = "<name>"`, above the `[overrides]` sections. Themes are no longer a concept: the old looks are shipped, read-only presets. A file from before reads the same without a migration step: `theme = "<name>"` is accepted as `preset` (in user presets too) and is rewritten as `preset` by the next command that writes the file, and `[overrides.layout]` is dropped with one warning (`othala theme unset layout` removes it), because the bar and its layout are the shell's own settings now.
 
 ## Output, prompts and exit codes
 
@@ -123,28 +123,28 @@ The backup directory is never pruned automatically. To restore a file, copy it b
 
 ## The catalogue
 
-The shell must not resolve a theme, yet it shows what every theme would look like before any is applied. The reconciliation is a file. `othala theme index` resolves every theme and writes `~/.local/state/othala/themes.json`, which the shell watches the way it watches `theme.json`, so a hover preview is a binding rather than a subprocess. The file's top-level shape is in [contract.md](contract.md) section 4; the entries are these:
+The shell must not resolve a preset, yet it shows what every preset would look like before any is applied. The reconciliation is a file. `othala theme index` resolves every preset, shipped and the user's, and writes `~/.local/state/othala/themes.json`, which the shell watches the way it watches `theme.json`, so a hover preview is a binding rather than a subprocess. The file's top-level shape is in [contract.md](contract.md) section 4; the entries are these:
 
 ```jsonc
 {
-  "schema": 1,
+  "schema": 2,
   "generated_at": "2026-09-23T11:04:12Z",
-  "themes":      [ /* each theme exactly as theme.json would hold it, minus applied_at and plus
-                     wallpaper.thumb, so an entry can be previewed unchanged */ ],
   "schemes":    [ { "scheme": "nocturne-dark", "variant": "dark", "colors": { } } ],
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
                     "themes": ["nocturne"], "attribution": "…",
                     "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
                     "colors": ["#2a4f8c", "#e9eef5"],       // the main colours of the thumbnail
                     "color_names": ["blue", "white", "light"] } ],
-  "presets":    [ /* each preset resolved like a theme entry, plus "preset": its name */ ],
-  "broken":     [ { "theme": "aurora", "error": "…is not on this machine" },
+  "presets":    [ /* each preset exactly as theme.json would hold it, minus applied_at and schema and
+                     plus wallpaper.thumb, so an entry can be previewed unchanged. "preset" is the
+                     entry's own name (a user preset's, not its base) and "shipped" says which kind */ ],
+  "broken":     [ { "preset": "aurora", "error": "…is not on this machine" },
                   { "preset": "evening", "error": "…" } ],
   "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
 }
 ```
 
-A theme that does not resolve is listed in `broken` rather than aborting the build: one unusable theme must not cost the switcher the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`themes/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
+A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the switcher the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
 
 `colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `>wallpaper orange dark` searches, along with the id and the tags.
 
@@ -215,7 +215,7 @@ The one-line install, and what the user sees, is in the config repository's SPEC
 
 ## Using the binary from the data repositories
 
-The config repository's checks drive the binary rather than copying its rules: `.ci/check-themes.sh` runs `othala theme check`, and `.ci/render-themes.sh` runs `othala theme use` for every theme in a throwaway `HOME`. Both take the binary from `OTHALA_BIN`, else `PATH`; neither builds one. A released binary or `cargo install --git https://gitlab.com/futharkd/othala/cli` provides it, at a version the checkout's `othala.toml` accepts.
+The config repository's checks drive the binary rather than copying its rules: `.ci/check-themes.sh` runs `othala theme check`, and `.ci/render-themes.sh` runs `othala preset use` for every shipped preset in a throwaway `HOME`. Both take the binary from `OTHALA_BIN`, else `PATH`; neither builds one. A released binary or `cargo install --git https://gitlab.com/futharkd/othala/cli` provides it, at a version the checkout's `othala.toml` accepts.
 
 ## Conventions
 

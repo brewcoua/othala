@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, PackageName, PresetName, SetName, ThemeName, WallpaperId};
+use crate::names::{BackendName, EmitterName, PackageName, PresetName, SetName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -102,9 +102,9 @@ pub enum Command {
     /// Take this machine from an installed othala to a working desktop.
     /// Run again, it resumes where the last run stopped.
     Bootstrap {
-        /// The theme to apply (default: local.toml's, or a choice).
-        #[arg(long, env = "OTHALA_THEME")]
-        theme: Option<ThemeName>,
+        /// The preset to apply (default: local.toml's, or a choice).
+        #[arg(long, env = "OTHALA_PRESET")]
+        preset: Option<PresetName>,
         /// The shell backend (default: the active one, or the only one).
         #[arg(long, env = "OTHALA_SHELL_BACKEND")]
         shell: Option<BackendName>,
@@ -140,24 +140,24 @@ pub enum Command {
         #[command(subcommand)]
         cmd: Option<WallpaperCmd>,
     },
-    /// Themes: list, apply and tweak them (default: show).
+    /// The current look: tweak it, set its wallpaper (default: show).
     Theme {
         #[command(subcommand)]
         cmd: Option<ThemeCmd>,
     },
-    /// Presets: the look of this machine saved under a name (default: list).
+    /// Presets: the looks that ship, and yours saved under a name (default: list).
     Preset {
         #[command(subcommand)]
         cmd: Option<PresetCmd>,
     },
-    /// Render one emitter against the active theme.
+    /// Render one emitter against the current look.
     Emit {
         app: EmitterName,
         /// Print what it would write, and write nothing.
         #[arg(long)]
         stdout: bool,
-        /// Render a theme state read from stdin, shaped like theme.json,
-        /// instead of the active one. The shell previews a theme this way.
+        /// Render a state read from stdin, shaped like theme.json,
+        /// instead of the current one. The shell previews a preset this way.
         #[arg(long, requires = "stdout")]
         stdin: bool,
     },
@@ -191,22 +191,15 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum ThemeCmd {
-    /// Every theme; the active one is starred.
-    List {
-        #[arg(long)]
-        json: bool,
-    },
-    /// The active theme, resolved.
+    /// The current look, resolved.
     Show {
         /// The state file as written.
         #[arg(long)]
         json: bool,
     },
-    /// Apply a theme.
-    Use { name: ThemeName },
-    /// Apply the active theme again, keeping a wallpaper set with `theme wallpaper`.
+    /// Apply the current look again, keeping a wallpaper set with `theme wallpaper`.
     Reapply,
-    /// Apply the active theme with another wallpaper.
+    /// Apply the current look with another wallpaper.
     Wallpaper {
         path: PathBuf,
         /// Only on this monitor, when the wallpaper mode is split.
@@ -228,22 +221,22 @@ pub enum ThemeCmd {
     },
     /// Rebuild the switcher catalogue, themes.json.
     Index,
-    /// Check that themes, schemes and the wallpaper manifest agree.
+    /// Check that presets, schemes and the wallpaper manifest agree.
     Check,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum PresetCmd {
-    /// Every preset.
+    /// Every preset, shipped and yours; the active one is starred.
     List {
         #[arg(long)]
         json: bool,
     },
-    /// Save the theme, the overrides and the wallpapers as they are now.
+    /// Save the base preset, the overrides and the wallpapers as they are now.
     Save { name: PresetName },
-    /// Apply a preset.
+    /// Apply a preset: a shipped one clears the overrides, one of yours brings back its own.
     Use { name: PresetName },
-    /// Delete a preset.
+    /// Delete one of your presets.
     Rm { name: PresetName },
 }
 

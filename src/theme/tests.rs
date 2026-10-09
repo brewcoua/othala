@@ -11,7 +11,7 @@ use super::apply::{self, Request, Wallpaper};
 use super::model::{Mode, State};
 use super::{index, preset};
 use crate::emit;
-use crate::names::ThemeName;
+use crate::names::PresetName;
 use crate::paths::Paths;
 use crate::sys::Sys;
 use crate::sys::proc::FakeRunner;
@@ -40,12 +40,13 @@ fn fixture() -> Fixture {
     Fixture { t, sys, fake }
 }
 
-fn theme(name: &str) -> ThemeName {
-    ThemeName::try_from(name.to_owned()).unwrap()
+fn preset(name: &str) -> PresetName {
+    PresetName::try_from(name.to_owned()).unwrap()
 }
 
 fn plan(f: &Fixture, name: &str) -> apply::Plan {
-    apply::plan(&f.sys, &Request { theme: theme(name), wallpaper: Wallpaper::Own, overrides: None }).unwrap()
+    apply::plan(&f.sys, &Request { preset: preset(name), wallpaper: Wallpaper::Own, overrides: None, pin: false })
+        .unwrap()
 }
 
 fn run(f: &Fixture, ops: Vec<Op>) {
@@ -69,7 +70,7 @@ fn reloads_come_last_and_a_second_run_changes_nothing() {
 }
 
 #[test]
-fn switching_themes_rewrites_and_reloads() {
+fn switching_presets_rewrites_and_reloads() {
     let f = fixture();
     run(&f, plan(&f, "ember").ops);
     let p = plan(&f, "nocturne");
@@ -124,9 +125,10 @@ fn picture(f: &Fixture, name: &str, rgb: [u8; 3]) -> String {
 
 fn set(f: &Fixture, path: &str, screen: Option<&str>, overrides: Option<serde_json::Value>) -> State {
     let req = Request {
-        theme: theme("ember"),
+        preset: preset("ember"),
         wallpaper: Wallpaper::Force { path: path.into(), screen: screen.map(str::to_owned) },
         overrides: overrides.map(|v| v.as_object().unwrap().clone()),
+        pin: false,
     };
     let p = apply::plan(&f.sys, &req).unwrap();
     run(f, p.ops);
@@ -135,9 +137,10 @@ fn set(f: &Fixture, path: &str, screen: Option<&str>, overrides: Option<serde_js
 
 fn carry(f: &Fixture, overrides: &serde_json::Value) -> State {
     let req = Request {
-        theme: theme("ember"),
+        preset: preset("ember"),
         wallpaper: Wallpaper::Carry,
         overrides: Some(overrides.as_object().unwrap().clone()),
+        pin: false,
     };
     let p = apply::plan(&f.sys, &req).unwrap();
     run(f, p.ops);
@@ -205,9 +208,10 @@ fn without_hyprland_split_warns_and_keeps_the_picks() {
     f.fake.on("hyprctl monitors all -j", FakeRunner::fail(1, "HYPRLAND_INSTANCE_SIGNATURE not set"));
     let one = picture(&f, "1.png", [255, 0, 0]);
     let req = Request {
-        theme: theme("ember"),
+        preset: preset("ember"),
         wallpaper: Wallpaper::Force { path: one.clone().into(), screen: None },
         overrides: Some(serde_json::json!({ "wallpaper_mode": "split" }).as_object().unwrap().clone()),
+        pin: false,
     };
     let p = apply::plan(&f.sys, &req).unwrap();
     assert!(p.warnings.iter().any(|w| w.contains("no monitors")), "{:?}", p.warnings);
@@ -226,7 +230,7 @@ fn a_state_file_from_before_the_modes_still_reads() {
 }
 
 #[test]
-fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
+fn a_preset_brings_back_the_base_the_overrides_and_every_pick() {
     let f = fixture();
     f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
     let (one, two) = (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]));
@@ -239,20 +243,26 @@ fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
     std::fs::create_dir_all(f.t.path().join("home/.config/othala/presets")).unwrap();
     std::fs::write(f.sys.fs.abs(&preset::loc(&name).unwrap()), saved.render()).unwrap();
 
-    // Away from it: another theme, no overrides.
-    let req = Request { theme: theme("nocturne"), wallpaper: Wallpaper::Own, overrides: Some(serde_json::Map::new()) };
+    // Away from it: another base, no overrides.
+    let req = Request {
+        preset: preset("nocturne"),
+        wallpaper: Wallpaper::Own,
+        overrides: Some(serde_json::Map::new()),
+        pin: false,
+    };
     run(&f, apply::plan(&f.sys, &req).unwrap().ops);
 
     let p = preset::read(&f.sys, &name).unwrap();
     let req = Request {
-        theme: p.theme,
+        preset: p.base,
         wallpaper: Wallpaper::Preset { path: p.wallpaper, screens: p.screens },
         overrides: Some(p.overrides),
+        pin: true,
     };
     let plan = apply::plan(&f.sys, &req).unwrap();
     run(&f, plan.ops);
     let s = plan.state;
-    assert_eq!(s.theme.as_str(), "ember");
+    assert_eq!(s.preset.as_str(), "ember");
     assert_eq!(s.shape.radius, 3);
     assert_eq!(s.wallpaper.mode, Mode::Split);
     assert_eq!(screens(&s), [("A", one.as_str()), ("B", two.as_str())]);
@@ -260,16 +270,19 @@ fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
 
     let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
     let doc: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
-    assert_eq!(doc["presets"][0]["preset"], "mine");
-    assert_eq!(doc["presets"][0]["shape"]["radius"], 3);
+    let mine = doc["presets"].as_array().unwrap().iter().find(|p| p["preset"] == "mine").unwrap();
+    assert_eq!(mine["shipped"], false);
+    assert_eq!(mine["shape"]["radius"], 3);
+    assert!(doc["presets"].as_array().unwrap().iter().any(|p| p["preset"] == "ember" && p["shipped"] == true));
+    assert!(doc.get("themes").is_none());
 }
 
 #[test]
-fn a_preset_whose_pictures_are_gone_falls_back_to_the_theme() {
+fn a_preset_whose_pictures_are_gone_falls_back_to_the_base() {
     let f = fixture();
     let one = picture(&f, "1.png", [255, 0, 0]);
     let mut p = preset::Preset::parse(&format!(
-        "theme = \"ember\"\nwallpaper = \"{one}\"\n\n[screens]\nA = \"{one}\"\nB = \"/nowhere/2.png\"\n"
+        "preset = \"ember\"\nwallpaper = \"{one}\"\n\n[screens]\nA = \"{one}\"\nB = \"/nowhere/2.png\"\n"
     ))
     .unwrap();
     std::fs::remove_file(&one).unwrap();
@@ -288,7 +301,7 @@ fn state_files_carry_their_schema_and_a_file_without_one_is_rewritten_once() {
     let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
     let cat: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
     assert_eq!(cat["schema"], super::model::SCHEMA);
-    assert!(cat["themes"][0].get("schema").is_none(), "entries do not repeat it");
+    assert!(cat["presets"][0].get("schema").is_none(), "entries do not repeat it");
 
     doc.as_object_mut().unwrap().remove("schema");
     std::fs::write(&file, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
@@ -311,28 +324,84 @@ fn repo_with(files: &[(&str, &str)]) -> (tempfile::TempDir, Sys) {
 }
 
 #[test]
-fn defaults_sit_under_the_theme() {
+fn defaults_sit_under_the_preset() {
     let (_t, sys) = repo_with(&[
-        ("themes/defaults.json", r#"{"fonts":{"ui":"A","size":13},"layout":{"dock":false}}"#),
-        ("themes/x/theme.json", r#"{"name":"X","fonts":{"ui":"B"}}"#),
+        ("presets/defaults.json", r#"{"fonts":{"ui":"A","size":13},"shape":{"gap":4}}"#),
+        ("presets/x/preset.json", r#"{"name":"X","fonts":{"ui":"B"}}"#),
     ]);
-    let v = super::read_theme(&sys, &theme("x")).unwrap().unwrap();
+    let v = super::read_shipped(&sys, &preset("x")).unwrap().unwrap();
     assert_eq!(
         v,
-        serde_json::json!({"name":"X","fonts":{"ui":"B","size":13},"layout":{"dock":false}}),
-        "the theme wins key by key, the defaults fill the rest"
+        serde_json::json!({"name":"X","fonts":{"ui":"B","size":13},"shape":{"gap":4}}),
+        "the preset wins key by key, the defaults fill the rest"
     );
 }
 
 #[test]
-fn without_a_defaults_file_a_theme_reads_as_written() {
-    let (_t, sys) = repo_with(&[("themes/x/theme.json", r#"{"name":"X"}"#)]);
-    assert_eq!(super::read_theme(&sys, &theme("x")).unwrap().unwrap(), serde_json::json!({"name":"X"}));
-    assert!(super::read_theme(&sys, &theme("y")).unwrap().is_none());
+fn without_a_defaults_file_a_preset_reads_as_written() {
+    let (_t, sys) = repo_with(&[("presets/x/preset.json", r#"{"name":"X"}"#)]);
+    assert_eq!(super::read_shipped(&sys, &preset("x")).unwrap().unwrap(), serde_json::json!({"name":"X"}));
+    assert!(super::read_shipped(&sys, &preset("y")).unwrap().is_none());
 }
 
 #[test]
 fn defaults_that_are_not_an_object_are_refused() {
-    let (_t, sys) = repo_with(&[("themes/defaults.json", "[]"), ("themes/x/theme.json", r#"{"name":"X"}"#)]);
-    assert!(super::read_theme(&sys, &theme("x")).is_err());
+    let (_t, sys) = repo_with(&[("presets/defaults.json", "[]"), ("presets/x/preset.json", r#"{"name":"X"}"#)]);
+    assert!(super::read_shipped(&sys, &preset("x")).is_err());
+}
+
+#[test]
+fn the_state_has_a_preset_and_no_layout() {
+    let f = fixture();
+    let p = plan(&f, "ember");
+    run(&f, p.ops);
+    let doc: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(f.t.path().join("home/.local/state/othala/theme.json")).unwrap())
+            .unwrap();
+    assert_eq!(doc["schema"], 2);
+    assert_eq!(doc["preset"], "ember");
+    assert!(doc.get("layout").is_none() && doc.get("theme").is_none(), "{doc}");
+}
+
+#[test]
+fn overrides_layout_is_dropped_with_one_warning() {
+    let f = fixture();
+    let overrides = serde_json::json!({ "layout": { "bar": "top", "dock": true }, "shape": { "radius": 9 } });
+    let req = Request {
+        preset: preset("ember"),
+        wallpaper: Wallpaper::Own,
+        overrides: Some(overrides.as_object().unwrap().clone()),
+        pin: false,
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    let layout: Vec<_> = p.warnings.iter().filter(|w| w.contains("layout")).collect();
+    assert_eq!(layout.len(), 1, "{:?}", p.warnings);
+    assert_eq!(p.state.shape.radius, 9, "the rest of the overrides still apply");
+    assert!(serde_json::to_value(&p.state).unwrap().get("layout").is_none());
+}
+
+#[test]
+fn a_legacy_theme_key_in_local_toml_is_the_base_and_is_rewritten() {
+    let f = fixture();
+    let cfg = f.t.path().join("home/.config/othala");
+    std::fs::create_dir_all(&cfg).unwrap();
+    std::fs::write(cfg.join("local.toml"), "theme = \"nocturne\" # mine\n").unwrap();
+    let local = super::local_toml::LocalToml::read(&f.sys).unwrap();
+    assert_eq!(super::default_preset(&f.sys, &local).unwrap().as_str(), "nocturne");
+
+    let req = Request {
+        preset: preset("nocturne"),
+        wallpaper: Wallpaper::Carry,
+        overrides: Some(serde_json::json!({ "shape": { "radius": 2 } }).as_object().unwrap().clone()),
+        pin: false,
+    };
+    run(&f, apply::plan(&f.sys, &req).unwrap().ops);
+    let text = std::fs::read_to_string(cfg.join("local.toml")).unwrap();
+    assert!(text.starts_with("preset = \"nocturne\" # mine\n"), "{text}");
+    assert!(!text.contains("theme"), "{text}");
+
+    // The same alias in a user preset file.
+    let p = preset::Preset::parse("theme = \"ember\"\n").unwrap();
+    assert_eq!(p.base.as_str(), "ember");
+    assert!(p.render().contains("preset = \"ember\""));
 }

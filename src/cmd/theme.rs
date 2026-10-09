@@ -5,13 +5,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::cli::ThemeCmd;
 use crate::context::Ctx;
 use crate::emit;
 use crate::error::{hinted, user};
-use crate::names::{EmitterName, ThemeName};
+use crate::names::{EmitterName, PresetName};
 use crate::theme::apply::{self, Request, Wallpaper};
 use crate::theme::local_toml::LocalToml;
 use crate::theme::model::State;
@@ -22,15 +22,13 @@ use crate::txn::ops::reload::Reload;
 pub fn run(ctx: &Ctx, cmd: Option<ThemeCmd>) -> Result<ExitCode> {
     let _span = tracing::info_span!("theme").entered();
     match cmd.unwrap_or(ThemeCmd::Show { json: false }) {
-        ThemeCmd::List { json } => list(ctx, json),
         ThemeCmd::Show { json } => show(ctx, json),
-        ThemeCmd::Use { name } => apply(ctx, name, Wallpaper::Own, None),
-        ThemeCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None),
+        ThemeCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None, false),
         ThemeCmd::Wallpaper { path, screen } => wallpaper(ctx, path, screen),
         ThemeCmd::Set { pairs } => {
             let mut o = current_overrides(ctx)?;
             overrides::set(&mut o, &pairs)?;
-            apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o))
+            apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o), false)
         }
         ThemeCmd::Unset { keys, all } => {
             let mut o = Map::new();
@@ -38,15 +36,15 @@ pub fn run(ctx: &Ctx, cmd: Option<ThemeCmd>) -> Result<ExitCode> {
                 o = current_overrides(ctx)?;
                 overrides::unset(&mut o, &keys)?;
             }
-            apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o))
+            apply(ctx, default(ctx)?, Wallpaper::Carry, Some(o), false)
         }
         ThemeCmd::Index => write_index(ctx),
         ThemeCmd::Check => check(ctx),
     }
 }
 
-fn default(ctx: &Ctx) -> Result<ThemeName> {
-    theme::default_theme(&ctx.sys, &LocalToml::read(&ctx.sys)?)
+fn default(ctx: &Ctx) -> Result<PresetName> {
+    theme::default_preset(&ctx.sys, &LocalToml::read(&ctx.sys)?)
 }
 
 fn current_overrides(ctx: &Ctx) -> Result<Map<String, Value>> {
@@ -59,19 +57,20 @@ fn current_overrides(ctx: &Ctx) -> Result<Map<String, Value>> {
 fn wallpaper(ctx: &Ctx, path: PathBuf, screen: Option<String>) -> Result<ExitCode> {
     // Relative to where the command was run, as the bash took it.
     let path = if path.is_absolute() { path } else { std::path::absolute(&path)? };
-    apply(ctx, default(ctx)?, Wallpaper::Force { path, screen }, None)
+    apply(ctx, default(ctx)?, Wallpaper::Force { path, screen }, None, false)
 }
 
 pub fn apply(
     ctx: &Ctx,
-    name: ThemeName,
+    name: PresetName,
     wallpaper: Wallpaper,
     overrides: Option<Map<String, Value>>,
+    pin: bool,
 ) -> Result<ExitCode> {
     let _lock = ctx.mutating()?;
-    let req = Request { theme: name, wallpaper, overrides };
+    let req = Request { preset: name, wallpaper, overrides, pin };
     let plan = apply::plan(&ctx.sys, &req)?;
-    let name = req.theme;
+    let name = req.preset;
     for w in &plan.warnings {
         tracing::warn!("{w}");
     }
@@ -79,9 +78,9 @@ pub fn apply(
     txn.extend(plan.ops);
     txn.run()?;
     if ctx.dry_run {
-        tracing::info!("would apply theme {name}");
+        tracing::info!("would apply preset {name}");
     } else {
-        tracing::info!("theme {name} applied");
+        tracing::info!("preset {name} applied");
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -101,50 +100,11 @@ pub fn write_index(ctx: &Ctx) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
-    let sys = &ctx.sys;
-    let active = theme::active(sys);
-    let mut rows = Vec::new();
-    for name in theme::names(sys)? {
-        let v = theme::read_theme(sys, &name)?.unwrap_or(Value::Null);
-        rows.push((name, v));
-    }
-    let mut out = std::io::stdout().lock();
-    if json {
-        let doc: Vec<Value> = rows
-            .iter()
-            .map(|(name, v)| {
-                json!({
-                    "theme": name,
-                    "name": v.get("name"),
-                    "scheme": v.get("scheme"),
-                    "wallpaper": v.get("wallpaper"),
-                    "match_wallpaper": v.get("match_wallpaper").and_then(Value::as_bool).unwrap_or(false),
-                    "active": active.as_deref() == Some(name.as_str()),
-                })
-            })
-            .collect();
-        writeln!(out, "{}", serde_json::to_string_pretty(&doc)?)?;
-        return Ok(ExitCode::SUCCESS);
-    }
-    for (name, v) in rows {
-        let marker = if active.as_deref() == Some(name.as_str()) { "* " } else { "  " };
-        let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("-").to_owned();
-        let wallpaper = if v.get("match_wallpaper").and_then(Value::as_bool) == Some(true) {
-            format!("{} (matched)", field("wallpaper"))
-        } else {
-            field("wallpaper")
-        };
-        writeln!(out, "{marker}{name:<12} {:<16} {:<16} {wallpaper}", field("name"), field("scheme"))?;
-    }
-    Ok(ExitCode::SUCCESS)
-}
-
 fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let loc = theme::state_loc()?;
     let Some(text) = sys.fs.read_string(&loc)? else {
-        return Err(user("no theme is active; run othala theme use <name>"));
+        return Err(user("no preset is active; run othala preset use <name>"));
     };
     let mut out = std::io::stdout().lock();
     if json {
@@ -158,7 +118,7 @@ fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let sh = &s.shape;
     let colours: Vec<String> =
         s.colors.iter().filter(|(k, _)| !k.starts_with("ansi")).map(|(k, v)| format!("{k}={v}")).collect();
-    writeln!(out, "theme:      {} ({})", s.name, s.theme)?;
+    writeln!(out, "preset:    {} ({})", s.name, s.preset)?;
     writeln!(out, "scheme:    {} [{}]{matched}", s.scheme, s.variant)?;
     writeln!(out, "wallpaper: {wallpaper}")?;
     writeln!(
@@ -178,15 +138,15 @@ fn check(ctx: &Ctx) -> Result<ExitCode> {
         tracing::error!("{p}");
     }
     if !problems.is_empty() {
-        return Err(user(format!("{} problem(s) in themes, schemes or the wallpaper manifest", problems.len())));
+        return Err(user(format!("{} problem(s) in presets, schemes or the wallpaper manifest", problems.len())));
     }
-    tracing::info!("schemes, themes and the wallpaper manifest are consistent");
+    tracing::info!("schemes, presets and the wallpaper manifest are consistent");
     Ok(ExitCode::SUCCESS)
 }
 
-/// `othala emit <app>`: one emitter against the active theme. With
+/// `othala emit <app>`: one emitter against the current look. With
 /// `--stdout`, print what it would write instead; with `--stdin` as well,
-/// render the state on stdin rather than the active one.
+/// render the state on stdin rather than the current one.
 pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("emit").entered();
     let sys = &ctx.sys;
@@ -195,7 +155,7 @@ pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<E
     } else {
         let loc = theme::state_loc()?;
         let text = sys.fs.read_string(&loc)?.ok_or_else(|| {
-            hinted("no theme is active, so there is nothing to render", "run othala theme use <name>")
+            hinted("no preset is active, so there is nothing to render", "run othala preset use <name>")
         })?;
         serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?
     };

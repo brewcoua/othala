@@ -277,28 +277,29 @@ pub fn installer(sys: &Sys, s: &mut Section) -> Result<()> {
 /// Is a theme applied, and is every file it generates on disk and current?
 pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
     let Some(recorded) = theme::read_state_value(sys) else {
-        s.warn("no theme applied yet; run othala theme use <name>");
+        s.warn("no preset applied yet; run othala preset use <name>");
         return Ok(());
     };
-    let active = recorded.get("theme").and_then(|v| v.as_str()).unwrap_or("?").to_owned();
+    let active = recorded.get("preset").and_then(|v| v.as_str()).unwrap_or("?").to_owned();
     let applied = recorded.get("applied_at").and_then(|v| v.as_str()).unwrap_or("?");
-    let exists = crate::names::ThemeName::try_from(active.as_str())
+    let exists = crate::names::PresetName::try_from(active.as_str())
         .ok()
-        .map(|n| sys.fs.exists(&theme::theme_loc(&n)?))
+        .map(|n| sys.fs.exists(&theme::shipped_loc(&n)?))
         .transpose()?
         .unwrap_or(false);
     if !exists {
         s.problem(format!(
-            "theme {active} is active but themes/{active} no longer exists; run othala theme use <name>"
+            "preset {active} is active but presets/{active} no longer exists; run othala preset use <name>"
         ));
         return Ok(());
     }
-    s.ok(format!("theme {active} applied {applied}"));
+    s.ok(format!("preset {active} applied {applied}"));
 
     let request = Request {
-        theme: theme::default_theme(sys, &LocalToml::read(sys)?)?,
+        preset: theme::default_preset(sys, &LocalToml::read(sys)?)?,
         wallpaper: Wallpaper::Carry,
         overrides: None,
+        pin: false,
     };
     match apply::plan(sys, &request) {
         Ok(plan) => {
@@ -322,15 +323,15 @@ pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
         }
     }
 
-    if !sys.run.has("matugen") && any_theme_matches_wallpaper(sys)? {
-        s.warn("matugen is not installed; themes that match colours to their wallpaper cannot be applied");
+    if !sys.run.has("matugen") && any_preset_matches_wallpaper(sys)? {
+        s.warn("matugen is not installed; presets that match colours to their wallpaper cannot be applied");
     }
     Ok(())
 }
 
-fn any_theme_matches_wallpaper(sys: &Sys) -> Result<bool> {
-    for name in theme::names(sys)? {
-        let Some(v) = theme::read_theme(sys, &name)? else { continue };
+fn any_preset_matches_wallpaper(sys: &Sys) -> Result<bool> {
+    for name in theme::shipped_names(sys)? {
+        let Some(v) = theme::read_shipped(sys, &name)? else { continue };
         if v.get("match_wallpaper").and_then(serde_json::Value::as_bool) == Some(true) {
             return Ok(true);
         }

@@ -1,9 +1,9 @@
 //! The switcher catalogue, `~/.local/state/othala/themes.json` (docs/cli.md#the-catalogue):
-//! every theme and every preset resolved as though it had been
+//! every shipped and user preset resolved as though it had been
 //! applied, every scheme's colours, every wallpaper on this machine, and the
 //! overrides in force.
 //!
-//! It exists because the shell may not run the theme engine. Resolving a theme
+//! It exists because the shell may not run the theme engine. Resolving a preset
 //! means reading the repository and possibly running matugen, which is the
 //! CLI's job, so the CLI resolves all of them once into a file the shell
 //! watches the way it watches theme.json. Hovering a card is then a binding,
@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 
 use super::model::{SCHEMA, State};
 use super::resolve::{now_utc, resolve};
-use super::{index_loc, local_toml, manifest_loc, names, read_manifest, read_scheme, scheme, scheme_loc, scheme_names};
+use super::{
+    index_loc, local_toml, manifest_loc, read_manifest, read_scheme, scheme, scheme_loc, scheme_names, shipped_names,
+};
 use super::{palette, preset, thumbs, wallpaper_dir, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::ops::fs::WriteFile;
@@ -56,35 +58,38 @@ impl Thumbs {
     }
 }
 
-/// Resolve everything. A theme that does not resolve is listed as broken
-/// rather than failing the build: one unusable theme must not cost the
+/// Resolve everything. A preset that does not resolve is listed as broken
+/// rather than failing the build: one unusable preset must not cost the
 /// switcher the others.
 pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut thumbs = Thumbs::default();
     let mut cache: Vec<WriteFile> = Vec::new();
-    let mut themes = Vec::new();
+    let mut presets = Vec::new();
     let mut broken = Vec::new();
 
-    for name in names(sys)? {
+    for name in shipped_names(sys)? {
         match resolve(sys, &name, None, overrides) {
             Ok(r) => {
                 cache.extend(r.cache);
-                themes.push(entry(sys, &mut thumbs, &r.state)?);
+                let mut v = entry(sys, &mut thumbs, &r.state)?;
+                if let Value::Object(m) = &mut v {
+                    m.insert("shipped".into(), json!(true));
+                }
+                presets.push(v);
             }
             Err(e) => {
                 let err = e.to_string();
-                tracing::warn!("theme {name} is not usable: {err}");
-                broken.push(json!({ "theme": name, "error": err }));
+                tracing::warn!("preset {name} is not usable: {err}");
+                broken.push(json!({ "preset": name, "error": err }));
             }
         }
     }
 
-    // Each preset as it would apply, so hovering one previews it too.
-    let mut presets = Vec::new();
+    // Each user preset as it would apply, so hovering one previews it too.
     for name in preset::names(sys)? {
         let resolved = preset::read(sys, &name).and_then(|mut p| {
             p.prune();
-            resolve(sys, &p.theme, p.wallpaper.as_deref(), &Value::Object(p.overrides))
+            resolve(sys, &p.base, p.wallpaper.as_deref(), &Value::Object(p.overrides))
         });
         match resolved {
             Ok(r) => {
@@ -92,6 +97,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
                 let mut v = entry(sys, &mut thumbs, &r.state)?;
                 if let Value::Object(m) = &mut v {
                     m.insert("preset".into(), json!(name));
+                    m.insert("shipped".into(), json!(false));
                 }
                 presets.push(v);
             }
@@ -140,7 +146,6 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let doc = json!({
         "schema": SCHEMA,
         "generated_at": now_utc(),
-        "themes": themes,
         "presets": presets,
         "schemes": schemes,
         "wallpapers": wallpapers,
@@ -176,13 +181,13 @@ fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
 }
 
 /// The catalogue is derived data, rebuilt when anything it derives from is
-/// newer. A stale one offers themes that no longer exist, which the switcher
+/// newer. A stale one offers presets that no longer exist, which the switcher
 /// can only find out by failing to apply one.
 pub fn stale(sys: &Sys) -> Result<bool> {
     let Some(index) = sys.fs.stat(&index_loc()?)? else { return Ok(true) };
     let at = (index.mtime.secs, index.mtime.nanos);
     let sources = [
-        Loc::new(Root::Repo, "themes")?,
+        Loc::new(Root::Repo, "presets")?,
         Loc::new(Root::Repo, "schemes")?,
         manifest_loc()?,
         local_toml::loc()?,

@@ -6,7 +6,7 @@
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value};
-use toml_edit::{Array, DocumentMut, InlineTable, Item, Table};
+use toml_edit::{Array, DocumentMut, InlineTable, Item, Key, Table, value};
 
 use crate::sys::{Loc, Root, Sys};
 
@@ -42,9 +42,10 @@ impl LocalToml {
         Ok(Self { doc: text.parse()?, exists: true })
     }
 
-    /// The machine's default theme, `theme = "…"`.
-    pub fn theme(&self) -> Option<String> {
-        self.doc.get("theme").and_then(Item::as_str).map(str::to_owned)
+    /// The machine's base preset, `preset = "…"`; `theme = "…"`, its name
+    /// before presets replaced themes, is read the same.
+    pub fn preset(&self) -> Option<String> {
+        ["preset", "theme"].iter().find_map(|k| self.doc.get(k).and_then(Item::as_str)).map(str::to_owned)
     }
 
     /// `[update] require_signed = true`: pulls must land on a commit
@@ -61,13 +62,16 @@ impl LocalToml {
         }
     }
 
-    /// The file with its overrides replaced by `new`. Keys that stay keep
-    /// their place and comments; new ones are appended; emptied tables go.
-    pub fn render_with(&self, new: &Map<String, Value>) -> Result<String> {
+    /// The file with its overrides replaced by `new`, and `preset` pointed at
+    /// `base` when given. Keys that stay keep their place and comments; new
+    /// ones are appended; emptied tables go. A legacy `theme` key is written
+    /// back as `preset`.
+    pub fn render_with(&self, new: &Map<String, Value>, base: Option<&str>) -> Result<String> {
         if !self.exists {
-            return Ok(fresh(new));
+            return Ok(fresh(new, base));
         }
         let mut doc = self.doc.clone();
+        set_preset(&mut doc, base);
         // What precedes the first [overrides…] header is the end of the rest
         // of the file (its header comment, typically), not part of the
         // overrides: it stays in front of whichever header comes first now,
@@ -100,6 +104,30 @@ impl LocalToml {
     }
 }
 
+/// Move a legacy `theme` key to `preset`, its comments with it, and point
+/// `preset` at `base` when given.
+fn set_preset(doc: &mut DocumentMut, base: Option<&str>) {
+    if let Some((key, item)) = doc.remove_entry("theme")
+        && !doc.contains_key("preset")
+    {
+        doc.insert_formatted(&Key::new("preset").with_leaf_decor(key.leaf_decor().clone()), item);
+    }
+    let Some(base) = base else { return };
+    // Keep the comment after an old value.
+    if let Some(old) = doc.get_mut("preset").and_then(Item::as_value_mut) {
+        let decor = old.decor().clone();
+        *old = base.into();
+        *old.decor_mut() = decor;
+        return;
+    }
+    // A file of only comments: they stay in front of its first key.
+    let lead = if doc.is_empty() { doc.trailing().as_str().unwrap_or_default().to_owned() } else { String::new() };
+    if !lead.is_empty() {
+        doc.set_trailing("");
+    }
+    doc.insert_formatted(&Key::new("preset").with_leaf_decor(toml_edit::Decor::new(lead, " ")), value(base));
+}
+
 /// The prefix of the first [overrides…] header in the file, taken off it.
 fn take_lead(doc: &mut DocumentMut) -> String {
     let Some(first) = first_header(doc) else { return String::new() };
@@ -121,9 +149,10 @@ fn first_header(doc: &mut DocumentMut) -> Option<&mut Table> {
     }
 }
 
-/// A new file: the header, then the sections, as the bash wrote them.
-fn fresh(new: &Map<String, Value>) -> String {
-    HEADER.to_owned() + &sections(new)
+/// A new file: the header, the preset, then the sections, as the bash wrote them.
+fn fresh(new: &Map<String, Value>, base: Option<&str>) -> String {
+    let preset = base.map_or_else(String::new, |b| format!("preset = {}\n", toml_value(&Value::from(b))));
+    HEADER.to_owned() + &preset + &sections(new)
 }
 
 /// `[overrides]` and `[overrides.*]` as a new file writes them, after a
@@ -281,12 +310,12 @@ mod tests {
     }
 
     #[test]
-    fn reads_overrides_and_the_default_theme() {
+    fn reads_overrides_and_the_base_preset() {
         let t = LocalToml::parse(
-            "theme = \"ember\"\n\n[overrides]\nscheme = \"x\"\n\n[overrides.shape]\nradius = 4\nopacity = 0.85\n",
+            "preset = \"ember\"\n\n[overrides]\nscheme = \"x\"\n\n[overrides.shape]\nradius = 4\nopacity = 0.85\n",
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(t.theme().as_deref(), Some("ember"));
+        assert_eq!(t.preset().as_deref(), Some("ember"));
         assert_eq!(t.overrides(), json!({ "scheme": "x", "shape": { "radius": 4, "opacity": 0.85 } }));
     }
 
@@ -294,9 +323,10 @@ mod tests {
     fn a_new_file_is_written_as_the_bash_wrote_it() {
         let t = LocalToml { doc: DocumentMut::new(), exists: false };
         let s = t
-            .render_with(&obj(
-                json!({ "shape": { "radius": 4 }, "match_wallpaper": false, "colors": { "primary": "#ff0066" } }),
-            ))
+            .render_with(
+                &obj(json!({ "shape": { "radius": 4 }, "match_wallpaper": false, "colors": { "primary": "#ff0066" } })),
+                None,
+            )
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             s,
@@ -304,7 +334,7 @@ mod tests {
                 "{HEADER}\n[overrides]\nmatch_wallpaper = false\n\n[overrides.shape]\nradius = 4\n\n[overrides.colors]\nprimary = \"#ff0066\"\n"
             )
         );
-        let s = t.render_with(&obj(json!({ "shape": { "radius": 4 } }))).unwrap_or_else(|e| panic!("{e}"));
+        let s = t.render_with(&obj(json!({ "shape": { "radius": 4 } })), None).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(s, format!("{HEADER}\n[overrides.shape]\nradius = 4\n"));
     }
 
@@ -313,13 +343,13 @@ mod tests {
         let src = "# mine\nlook = \"ember\" # default\n\n[overrides.shape]\n# rounder\nradius = 4 # px\n";
         let t = LocalToml::parse(src).unwrap_or_else(|e| panic!("{e}"));
         let s = t
-            .render_with(&obj(json!({ "shape": { "radius": 8 }, "colors": { "primary": "#ff0066" } })))
+            .render_with(&obj(json!({ "shape": { "radius": 8 }, "colors": { "primary": "#ff0066" } })), None)
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             s,
             "# mine\nlook = \"ember\" # default\n\n[overrides.shape]\n# rounder\nradius = 8 # px\n\n[overrides.colors]\nprimary = \"#ff0066\"\n"
         );
-        let s = t.render_with(&Map::new()).unwrap_or_else(|e| panic!("{e}"));
+        let s = t.render_with(&Map::new(), None).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(s, "# mine\nlook = \"ember\" # default\n");
     }
 
@@ -327,8 +357,9 @@ mod tests {
     fn a_flat_key_in_a_file_with_only_tables() {
         let t =
             LocalToml::parse(&format!("{HEADER}\n[overrides.shape]\nradius = 4\n")).unwrap_or_else(|e| panic!("{e}"));
-        let s =
-            t.render_with(&obj(json!({ "shape": { "radius": 4 }, "scheme": "x" }))).unwrap_or_else(|e| panic!("{e}"));
+        let s = t
+            .render_with(&obj(json!({ "shape": { "radius": 4 }, "scheme": "x" })), None)
+            .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(s, format!("{HEADER}\n[overrides]\nscheme = \"x\"\n\n[overrides.shape]\nradius = 4\n"));
         let back = LocalToml::parse(&s).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(back.overrides(), json!({ "scheme": "x", "shape": { "radius": 4 } }));
@@ -338,7 +369,36 @@ mod tests {
     fn the_header_stays_when_the_overrides_go() {
         let t =
             LocalToml::parse(&format!("{HEADER}\n[overrides.shape]\nradius = 4\n")).unwrap_or_else(|e| panic!("{e}"));
-        let s = t.render_with(&Map::new()).unwrap_or_else(|e| panic!("{e}"));
+        let s = t.render_with(&Map::new(), None).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(s, HEADER);
+    }
+
+    #[test]
+    fn a_legacy_theme_key_reads_as_the_preset_and_is_written_back_as_one() {
+        let src = "# mine\ntheme = \"ember\" # default\n\n[overrides.shape]\nradius = 4\n";
+        let t = LocalToml::parse(src).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(t.preset().as_deref(), Some("ember"));
+        let s = t.render_with(&obj(json!({ "shape": { "radius": 8 } })), None).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s, "# mine\npreset = \"ember\" # default\n\n[overrides.shape]\nradius = 8\n");
+        let both = LocalToml::parse("preset = \"aurora\"\ntheme = \"ember\"\n").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(both.preset().as_deref(), Some("aurora"), "preset wins");
+        let s = both.render_with(&Map::new(), None).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s, "preset = \"aurora\"\n");
+    }
+
+    #[test]
+    fn the_preset_is_pointed_at_the_base_asked_for() {
+        let new = obj(json!({ "shape": { "radius": 4 } }));
+        let fresh = LocalToml { doc: DocumentMut::new(), exists: false };
+        let s = fresh.render_with(&new, Some("ember")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s, format!("{HEADER}preset = \"ember\"\n\n[overrides.shape]\nradius = 4\n"));
+
+        let t = LocalToml::parse("theme = \"aurora\" # old\n").unwrap_or_else(|e| panic!("{e}"));
+        let s = t.render_with(&Map::new(), Some("ember")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s, "preset = \"ember\" # old\n");
+
+        let t = LocalToml::parse(HEADER).unwrap_or_else(|e| panic!("{e}"));
+        let s = t.render_with(&Map::new(), Some("ember")).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(s, format!("{HEADER}preset = \"ember\"\n"));
     }
 }

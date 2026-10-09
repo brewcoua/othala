@@ -36,8 +36,8 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
     match cli.command {
         Command::Root => meta::root(ctx),
         Command::Update => update::update(ctx),
-        Command::Bootstrap { theme, shell, from, only } => {
-            bootstrap::bootstrap(ctx, &bootstrap::Options { theme, shell, from, only })
+        Command::Bootstrap { preset, shell, from, only } => {
+            bootstrap::bootstrap(ctx, &bootstrap::Options { preset, shell, from, only })
         }
         Command::Cd => meta::cd(),
         Command::Completions { shell } => meta::completions(shell),
