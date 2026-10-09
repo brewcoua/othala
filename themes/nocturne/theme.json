@@ -12,13 +12,10 @@
   },
   "layout": {
     "bar": "top",
-    "density": "comfortable",
-    "dock": false,
-    "bar_modules": ["logo", "workspaces", "activeWindow", "tray", "mpris", "clock", "status", "power"]
+    "density": "comfortable"
   },
   "fonts": {
     "ui": "Rubik",
-    "mono": "JetBrainsMono Nerd Font Mono",
     "size": 13
   }
 }

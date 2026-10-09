@@ -81,6 +81,10 @@ does the same.
 }
 ```
 
+`themes/defaults.json`, when present, is merged *under* every `theme.json` (objects key by key,
+the theme wins), and everything downstream sees the merged result. It holds what all four themes
+repeat: `layout.dock`, `layout.bar_modules` and `fonts.mono`. A theme that differs sets the key again.
+
 `bar_modules` is a flat list read left to right, or top to bottom when `bar` is `left` or
 `right`. astral ignores `bar` and always draws its bar on the left, where labels give way to
 icons; `bar` is for the other backends. `spacer` expands to fill what is left over,
@@ -166,7 +170,7 @@ than refusing to open.
 ## Resolution
 
 ```
-themes/<name>/theme.json
+themes/defaults.json, under themes/<name>/theme.json
   → [overrides] from ~/.config/othala/local.toml, merged over the theme
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
@@ -295,7 +299,8 @@ radii and exposes no colour-like override. GTK 3 does take the radius, through `
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role.
 `.ci/check-themes.sh` to verify, then `othala theme reapply`.
 
-**Add a theme.** Create `themes/<name>/theme.json`. Reference an existing scheme; set
+**Add a theme.** Create `themes/<name>/theme.json`; keys already in `themes/defaults.json` need
+not be repeated. Reference an existing scheme; set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
 exists in `assets/wallpapers.json`, and add the theme to that entry's `themes` array. Every font
 it names must be in `assets/fonts.json`. Then `othala theme use <name>`.

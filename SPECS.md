@@ -81,6 +81,7 @@ config/                          # OTHALA_ROOT
 │   ├── nvim/.config/nvim/…
 │   └── foot/ tmux/ git/ starship/ bat/ librewolf/ mpv/ task/ agents/
 ├── themes/<name>/theme.json   # the switchable unit
+├── themes/defaults.json     # optional: keys every theme shares (§3.1)
 ├── schemes/<name>.json      # colour schemes, shared between themes
 ├── emit/<app>/              # one emitter per app: emit.toml plus its *.j2 templates
 ├── assets/
@@ -342,6 +343,12 @@ Switching one is meant to read as a different rice, not a recolour.
 }
 ```
 
+`themes/defaults.json`, when present, is a partial theme merged *under* every `theme.json`:
+objects merge key by key, the theme wins, and anything else is replaced. Everything downstream
+sees the merged result, so a key that every theme repeats lives there once (today `dock`,
+`bar_modules` and `fonts.mono`); a theme that differs sets it again. The file is not a theme, and
+`othala theme check` still requires each theme to be complete once merged.
+
 `bar_modules` is a flat list, read left to right on a horizontal bar and top to bottom on a
 vertical one. astral ignores `bar` and always draws a vertical bar on the left, where labels
 give way to icons; `bar` is for the other backends. The entry `spacer`
@@ -419,7 +426,7 @@ between candidate source colours when it has no terminal to ask.
 ### 3.4 Resolution
 
 ```
-themes/<name>/theme.json
+themes/defaults.json, under themes/<name>/theme.json
   → [overrides] from ~/.config/othala/local.toml, merged over the theme
     → schemes/<scheme>.json, optionally overlaid with matugen(wallpaper)
       → [overrides.colors] from local.toml
@@ -568,7 +575,8 @@ it as broken rather than refusing to open (the [catalogue](https://gitlab.com/fu
 **Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
 `othala theme reapply`. Run the CI role check locally.
 
-**Add a theme.** Create `themes/<name>/theme.json`. Reference an existing scheme, and set
+**Add a theme.** Create `themes/<name>/theme.json`; keys it shares with every other theme come from
+`themes/defaults.json` and need not be repeated. Reference an existing scheme, and set
 `match_wallpaper` if its colours should follow the wallpaper. Reference a wallpaper id that
 exists in `assets/wallpapers.json`, and add the theme to that entry's `themes`. Every font it
 names must be in `assets/fonts.json`. Run `othala theme use <name>`.
