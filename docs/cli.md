@@ -32,7 +32,7 @@ It runs while `repo` exists, so an update that stopped halfway is finished by th
 The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. Each checkout has an `othala.toml` at its root:
 
 ```toml
-cli = ">=0.7.0"   # a semver requirement on the binary
+cli = ">=0.8.0"   # a semver requirement on the binary
 schema = 3        # the layout of this checkout's data
 ```
 
