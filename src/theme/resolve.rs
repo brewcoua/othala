@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::model::{Colors, Fonts, Layout, ROLES, SCHEMA, Shape, State, ThemeSpec, Wallpaper, is_hex};
 use super::stretch::Stretch;
-use super::{matugen, read_json, read_manifest, read_scheme, scheme, scheme_loc, theme_loc, wallpaper_file};
+use super::{matugen, read_manifest, read_scheme, read_theme, scheme, scheme_loc, wallpaper_file};
 use crate::error::hinted;
 use crate::names::ThemeName;
 use crate::sys::fs::ambient_file;
@@ -57,8 +57,8 @@ pub fn resolve(sys: &Sys, name: &ThemeName, forced: Option<&Path>, overrides: &V
     let mut warnings = Vec::new();
     let mut cache = Vec::new();
 
-    let mut merged = read_json(sys, &theme_loc(name)?)?
-        .ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
+    let mut merged =
+        read_theme(sys, name)?.ok_or_else(|| hinted(format!("no theme named {name}"), "try: othala theme list"))?;
     if !merged.is_object() {
         bail!("theme {name} is not a JSON object (config repo SPECS.md §3.1)");
     }

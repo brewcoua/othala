@@ -33,7 +33,7 @@ Rules
 | `cli` | semver req, e.g. `">=0.6.0"` | binaries the checkout works with |
 | `schema` | int | data layout the checkout has |
 
-- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (2) and `SHELL_SCHEMA` (1), in `src/compat.rs`.
+- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (3) and `SHELL_SCHEMA` (1), in `src/compat.rs`.
 - Check (`check_manifest`), per checkout: `cli` does not match, or checkout `schema` > binary's -> "run othala self update"; checkout `schema` < binary's -> "run othala repo pull".
 - A checkout without `othala.toml` is accepted, with a debug log (`compat::require`).
 - `schema` here is the checkout layout. The `schema` inside `theme.json`/`themes.json` (section 4, `theme::model::SCHEMA`) is the state-file format. Different numbers.

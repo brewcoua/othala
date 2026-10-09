@@ -106,7 +106,7 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let active = theme::active(sys);
     let mut rows = Vec::new();
     for name in theme::names(sys)? {
-        let v = theme::read_json(sys, &theme::theme_loc(&name)?)?.unwrap_or(Value::Null);
+        let v = theme::read_theme(sys, &name)?.unwrap_or(Value::Null);
         rows.push((name, v));
     }
     let mut out = std::io::stdout().lock();

@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use super::{fonts_loc, manifest_loc, names, read_json, read_scheme, scheme, scheme_loc, scheme_names, theme_loc};
+use super::{fonts_loc, manifest_loc, names, read_json, read_scheme, read_theme, scheme, scheme_loc, scheme_names};
 use crate::sys::{Loc, Root, Sys};
 
 fn has_all(v: &Value, key: &str, fields: &[&str]) -> bool {
@@ -49,7 +49,7 @@ fn check_schemes(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
 
 fn check_themes(sys: &Sys, manifest: &Value, out: &mut Vec<String>) -> Result<()> {
     for name in names(sys)? {
-        let Some(v) = read_json(sys, &theme_loc(&name)?).ok().flatten().filter(well_formed) else {
+        let Some(v) = read_theme(sys, &name).ok().flatten().filter(well_formed) else {
             out.push(format!(
                 "theme {name}: missing or malformed name, scheme, shape, fonts or layout (config repo SPECS.md §3.1)"
             ));
@@ -125,7 +125,7 @@ fn check_fonts(sys: &Sys, out: &mut Vec<String>) -> Result<()> {
     let known = read_json(sys, &loc)?.with_context(|| format!("{} is missing", sys.show(&loc)))?;
     let mut used = BTreeSet::new();
     for name in names(sys)? {
-        let Some(v) = read_json(sys, &theme_loc(&name)?).ok().flatten() else { continue };
+        let Some(v) = read_theme(sys, &name).ok().flatten() else { continue };
         for slot in ["ui", "mono"] {
             if let Some(font) = v.get("fonts").and_then(|f| f.get(slot)).and_then(Value::as_str) {
                 used.insert((font.to_owned(), slot));

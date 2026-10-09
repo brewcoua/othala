@@ -5,7 +5,7 @@
 //! Resolution order (config repo SPECS.md §3.4):
 //!
 //! ```text
-//! themes/<name>/theme.json
+//! themes/defaults.json, under themes/<name>/theme.json
 //!   → schemes/<scheme>.json, optionally overlaid with matugen
 //!     → [overrides] in ~/.config/othala/local.toml
 //!       → ~/.local/state/othala/theme.json
@@ -62,6 +62,10 @@ pub fn theme_loc(name: &ThemeName) -> Result<Loc> {
     Ok(Loc::new(Root::Repo, &format!("themes/{name}/theme.json"))?)
 }
 
+pub fn defaults_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::Repo, "themes/defaults.json")?)
+}
+
 pub fn scheme_loc(name: &SchemeName) -> Result<Loc> {
     Ok(Loc::new(Root::Repo, &format!("schemes/{name}.json"))?)
 }
@@ -100,6 +104,20 @@ pub fn read_json(sys: &Sys, loc: &Loc) -> Result<Option<Value>> {
     let Some(text) = sys.fs.read_string(loc)? else { return Ok(None) };
     let v = serde_json::from_str(&text).with_context(|| format!("{} is not valid JSON", sys.fs.abs(loc).display()))?;
     Ok(Some(v))
+}
+
+/// A theme file with `themes/defaults.json`, when there is one, under it
+/// (config repo SPECS.md §3.1). `None` when the theme is absent.
+pub fn read_theme(sys: &Sys, name: &ThemeName) -> Result<Option<Value>> {
+    let Some(mut theme) = read_json(sys, &theme_loc(name)?)? else { return Ok(None) };
+    if let Some(mut merged) = read_json(sys, &defaults_loc()?)? {
+        if !merged.is_object() {
+            anyhow::bail!("themes/defaults.json is not a JSON object (config repo SPECS.md §3.1)");
+        }
+        resolve::deep_merge(&mut merged, &theme);
+        theme = merged;
+    }
+    Ok(Some(theme))
 }
 
 pub fn read_scheme(sys: &Sys, loc: &Loc) -> Result<Scheme> {

@@ -330,7 +330,7 @@ pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
 
 fn any_theme_matches_wallpaper(sys: &Sys) -> Result<bool> {
     for name in theme::names(sys)? {
-        let Some(v) = theme::read_json(sys, &theme::theme_loc(&name)?)? else { continue };
+        let Some(v) = theme::read_theme(sys, &name)? else { continue };
         if v.get("match_wallpaper").and_then(serde_json::Value::as_bool) == Some(true) {
             return Ok(true);
         }

@@ -33,10 +33,10 @@ The binary and the checkouts update separately, the binary from releases and the
 
 ```toml
 cli = ">=0.7.0"   # a semver requirement on the binary
-schema = 2        # the layout of this checkout's data
+schema = 3        # the layout of this checkout's data
 ```
 
-The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 2`, `SHELL_SCHEMA = 1` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 3`, `SHELL_SCHEMA = 1` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
 `schema` here is the layout of a data repository. The separate `schema` field inside `theme.json` and `themes.json` (both `1`) versions the state files; see [contract.md](contract.md) section 4.
 

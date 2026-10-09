@@ -297,3 +297,42 @@ fn state_files_carry_their_schema_and_a_file_without_one_is_rewritten_once() {
     run(&f, p.ops);
     assert!(plan(&f, "ember").pending.is_empty());
 }
+
+fn repo_with(files: &[(&str, &str)]) -> (tempfile::TempDir, Sys) {
+    let t = tempfile::tempdir().unwrap();
+    let repo = t.path().join("repo");
+    for (path, text) in files {
+        let p = repo.join(path);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    let sys = Sys::new(Paths::under(&t.path().join("home"), &repo), Arc::new(FakeRunner::new()));
+    (t, sys)
+}
+
+#[test]
+fn defaults_sit_under_the_theme() {
+    let (_t, sys) = repo_with(&[
+        ("themes/defaults.json", r#"{"fonts":{"ui":"A","size":13},"layout":{"dock":false}}"#),
+        ("themes/x/theme.json", r#"{"name":"X","fonts":{"ui":"B"}}"#),
+    ]);
+    let v = super::read_theme(&sys, &theme("x")).unwrap().unwrap();
+    assert_eq!(
+        v,
+        serde_json::json!({"name":"X","fonts":{"ui":"B","size":13},"layout":{"dock":false}}),
+        "the theme wins key by key, the defaults fill the rest"
+    );
+}
+
+#[test]
+fn without_a_defaults_file_a_theme_reads_as_written() {
+    let (_t, sys) = repo_with(&[("themes/x/theme.json", r#"{"name":"X"}"#)]);
+    assert_eq!(super::read_theme(&sys, &theme("x")).unwrap().unwrap(), serde_json::json!({"name":"X"}));
+    assert!(super::read_theme(&sys, &theme("y")).unwrap().is_none());
+}
+
+#[test]
+fn defaults_that_are_not_an_object_are_refused() {
+    let (_t, sys) = repo_with(&[("themes/defaults.json", "[]"), ("themes/x/theme.json", r#"{"name":"X"}"#)]);
+    assert!(super::read_theme(&sys, &theme("x")).is_err());
+}
