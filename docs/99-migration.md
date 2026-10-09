@@ -182,10 +182,8 @@ That last row is the migration in miniature. The old lock screen's colours were 
 values inside a keybind; now they come from the active theme, and switching a theme restyles the lock
 screen along with everything else.
 
-The bar deserves a note: waybar was Sway's bar and is **not** the default here. `astral`, othala's
-Quickshell backend, is. waybar survives as part of the `minimal` backend
-([12-shell-backends.md](12-shell-backends.md)), where it exists to prove the backend abstraction is
-real rather than because it is the intended daily driver.
+The bar deserves a note: waybar was Sway's bar and is not used here. `astral`, othala's
+Quickshell backend, is ([12-shell-backends.md](12-shell-backends.md)).
 
 ## Fedora → Arch
 
@@ -217,7 +215,7 @@ With the reason, because "why did we stop using that?" is the other question tha
   being POSIX-adjacent means a snippet from the internet runs, and starship is one static binary
   instead of a plugin manager.
 - **Sway, swaylock, swayidle, the nwg-\* tools** — replaced by Hyprland, hyprlock and hypridle.
-- **waybar as the default bar** — replaced by `astral`; kept for the `minimal` backend.
+- **waybar as the default bar** — replaced by `astral`.
 - **rofi** (and rofimoji, and the rofi-driven password menu) — replaced by fuzzel, and by the
   backend's own launcher when one is installed.
 - **KDE and GNOME default-setting scripts** — the old repository set default terminal, browser and

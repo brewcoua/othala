@@ -98,13 +98,6 @@ shell is running — nothing in `stow/hypr/`, `themes/` or `emit/` changes. Hypr
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
 caelestia IPC, no vendored QML.
 
-**minimal** is the second backend, and the proof that the first one is replaceable: waybar,
-fuzzel, mako and hyprlock, four separate programs instead of a shell. `othala shell use
-minimal` unlinks astral and hands the same themes to waybar, which is repainted by an emitter
-the backend ships itself — adding it needed no change to `stow/hypr/`, `themes/`, `schemes/` or
-`emit/`. It has no switcher, so a theme changes from the terminal, which is the same path the
-CLI already had to support over ssh.
-
 Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
 pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
 cargo fmt, clippy and the CLI's tests, shellcheck, shfmt, and zsh, Lua and QML syntax, plus five rules this repository lives by: no

@@ -137,8 +137,7 @@ The primary is the monitor `othala display primary` names, else the one at `0,0`
 first Hyprland lists. It is where `bar_screens = "primary"` draws the bar and, under the `split`
 wallpaper mode, whose picture the colours come from. Hyprland has no primary of its own, so
 othala keeps it in `~/.local/state/othala/display.json`. astral also tells XWayland with
-`xrandr --output <name> --primary`, for X11 games that open on the primary; the minimal shell
-does not.
+`xrandr --output <name> --primary`, for X11 games that open on the primary.
 
 astral's displays settings (`SUPER + a`, then Displays, or `qs ipc -c astral call displays toggle`)
 are a modal over the focused monitor; a click outside or Escape closes them:

@@ -223,9 +223,7 @@ application is told, and the templates those files are rendered from.
 Applications that cannot live-reload are listed as such on purpose. Do not claim a theme switch
 is instant for them.
 
-A shell backend may ship emitters of its own in `shells/<name>/emit/<app>/`, which othala runs only
-while that backend is installed. `minimal` ships `waybar`. There is deliberately **no emitter
-for the shell itself**: a backend reads the resolved state directly, so a fragment rendered for
+There is deliberately **no emitter for the shell itself**: a backend reads the resolved state directly, so a fragment rendered for
 it would be a second copy of the file it is already watching, stale between the two writes.
 
 ### Writing one
