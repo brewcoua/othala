@@ -44,12 +44,12 @@
   ],
   "stop": [
     ["qs", "kill", "-c", "astral"],
-    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"]
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral 2>/dev/null | grep -q ^Instance || exit 0; sleep 0.1; done; exit 1"]
   ],
   "reload": [
     ["sh", "-c", "d=$HOME/.local/share/applications; [ ! -d \"$d\" ] || update-desktop-database \"$d\""],
     { "run": ["qs", "kill", "-c", "astral"], "may_fail": true },
-    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral >/dev/null 2>&1 || exit 0; sleep 0.1; done; exit 1"],
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral 2>/dev/null | grep -q ^Instance || exit 0; sleep 0.1; done; exit 1"],
     ["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]
   ],
 
