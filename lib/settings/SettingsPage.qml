@@ -7,6 +7,7 @@
 // one; without a tab, or with an unknown one, the first is shown.
 
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.lib.components
 import qs.lib.services
@@ -35,6 +36,24 @@ Flickable {
     clip: true
 
     onTabChanged: root.contentY = 0
+
+    // Hidden while everything fits (AsNeeded); dim until hovered or dragged.
+    QQC.ScrollBar.vertical: QQC.ScrollBar {
+        id: bar
+
+        policy: QQC.ScrollBar.AsNeeded
+
+        contentItem: Rectangle {
+            implicitWidth: Style.padding.small
+            radius: width / 2
+            color: Theme.c.on_surface_dim
+            opacity: bar.active ? 0.8 : 0.3
+
+            Behavior on opacity {
+                Anim {}
+            }
+        }
+    }
 
     ColumnLayout {
         id: column
