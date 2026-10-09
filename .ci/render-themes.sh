@@ -17,12 +17,7 @@ export OTHALA_ROOT
 
 require_cmd jq
 
-othala="${OTHALA_BIN:-$OTHALA_ROOT/cli/target/debug/othala}"
-if [ -z "${OTHALA_BIN:-}" ]; then
-    # From cli/, not with --manifest-path: rustup picks the toolchain from
-    # the working directory, and only there does it see rust-toolchain.toml.
-    (cd "$OTHALA_ROOT/cli" && cargo build --quiet --locked)
-fi
+othala="$(find_othala)"
 
 real_wallpapers="$OTHALA_DATA_DIR/wallpapers"
 sandbox="$(mktemp -d "${TMPDIR:-/tmp}/othala-render.XXXXXX")"

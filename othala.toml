@@ -4,7 +4,7 @@
 # "run othala repo pull".
 #
 # Raise `cli` when the checkout starts relying on something a release added;
-# raise `schema` (with cli/src/compat.rs SCHEMA) when a data format changes in
+# raise `schema` (with CONFIG_SCHEMA in the cli repo, src/compat.rs) when a data format changes in
 # a way an older binary would misread.
-cli = ">=0.6.0"
+cli = ">=0.7.0"
 schema = 2

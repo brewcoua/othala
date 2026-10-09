@@ -9,6 +9,8 @@
 #
 # Everything at once, without installing anything: .ci/check.sh
 #
+# The theme hooks run the othala binary: set OTHALA_BIN, or have othala on PATH.
+#
 # The hooks that come from other repositories are pinned by revision and are
 # pure Python, so pre-commit builds their environments without a toolchain.
 
@@ -64,13 +66,6 @@ repos:
         language: script
         files: \.lua$
 
-      - id: qml-syntax
-        name: qml syntax
-        description: A shell backend that will not parse is a session with no bar and no lock.
-        entry: .ci/check-qml.sh
-        language: script
-        files: \.qml$
-
       - id: zsh-syntax
         name: zsh syntax
         description: shellcheck and shfmt skip zsh, so zsh -n stands in for them.
@@ -106,38 +101,11 @@ repos:
         entry: .ci/check-themes.sh
         language: script
         pass_filenames: false
-        files: ^(themes|schemes|assets|cli)/
+        files: ^(themes|schemes|assets)/
 
       - id: render-themes
         name: every emitter renders every theme
         entry: .ci/render-themes.sh
         language: script
         pass_filenames: false
-        files: ^(themes|schemes|assets|emit|cli|stow/starship)/
-
-      # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
-      # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).
-      # Each runs from cli/ because rustup chooses the toolchain from the
-      # working directory; --manifest-path alone would miss rust-toolchain.toml.
-      - id: cargo-fmt
-        name: cargo fmt
-        entry: bash -c 'cd cli && exec cargo fmt --check'
-        language: system
-        pass_filenames: false
-        files: ^cli/
-
-      - id: cargo-clippy
-        name: cargo clippy
-        description: Also enforces the layering rule (cli/clippy.toml) — only src/sys/ touches the OS.
-        entry: bash -c 'cd cli && exec cargo clippy --all-targets --locked -- -D warnings'
-        language: system
-        pass_filenames: false
-        files: ^cli/
-
-      - id: cargo-test
-        name: cargo test
-        entry: bash -c 'cd cli && exec cargo test --locked'
-        language: system
-        pass_filenames: false
-        files: ^cli/
-        stages: [pre-push]
+        files: ^(themes|schemes|assets|emit|stow/starship)/

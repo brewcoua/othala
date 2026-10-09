@@ -2,18 +2,31 @@
 
 ᛟ Ancestral estate, inheritance, the homestead.
 
-Dotfiles, configuration, scripts and documentation for every machine I run, plus a Hyprland
-desktop whose entire theme changes at runtime from inside the shell.
+The data checkout: the dotfiles, package lists, themes, schemes, emitters and documentation that
+`othala` applies to a machine. Everything declarative lives here; nothing executable does.
 
-**Status: the roadmap is done, and so is bootstrap.** The CLI, the linker, the shell
-environment, the theme engine, the Quickshell desktop, the switcher, the theme library, the second
-shell backend and the documentation are all in place: `SUPER + o` opens the launcher on four
-complete themes and the whole wallpaper collection, selecting one repaints the shell under the
-cursor, and applying it repaints Hyprland, foot, tmux, Neovim, btop, bat and the prompt with it.
-GTK, Qt and LibreWolf follow the same click, so application windows match the desktop around
-them. One `curl … | sh` and `othala bootstrap` take a fresh Arch install to all of it. The CLI
-is a single Rust binary (`cli/`) that updates itself. [`SPECS.md`](SPECS.md) is the
-contract; read it before adding a file.
+```
+stow/       dotfile packages, symlinked into $HOME
+packages/   pacman and AUR lists
+system/     root-owned files
+emit/       emitters: one directory per application the theme is rendered into
+schemes/    colour schemes
+themes/     themes
+assets/     wallpaper manifest (images are fetched, never committed)
+docs/       guides; SPECS.md is the contract
+```
+
+Three repositories make up othala, one owner each:
+
+| Repository | Holds | Found by othala at |
+|---|---|---|
+| [`othala/cli`](https://gitlab.com/futharkd/othala/cli) | the Rust binary, `install.sh`, the CLI-shell contract | `~/.local/bin/othala` |
+| `othala/config` (this one) | the data | `OTHALA_ROOT`, default `~/.local/share/othala/config` |
+| [`othala/shell`](https://gitlab.com/futharkd/othala/shell) | the Quickshell desktop (`astral`) | `OTHALA_SHELL_ROOT`, default `~/.local/share/othala/shell` |
+
+`othala.toml` at the root says which binary this checkout works with (`cli`) and which data
+layout it has (`schema`); every command checks it. The checks under `.ci/` need an `othala`
+binary: set `OTHALA_BIN` or put one on `PATH`.
 
 Machines are named for runes (`thurisaz` is the laptop). othala is the estate they are
 provisioned from.
@@ -82,7 +95,7 @@ does not match. `othala wallpaper add <url>` grows the collection from a wallhav
 image link, bringing wallhaven's tags; with the colours othala works out, those are what
 `>wallpaper` searches. These are the only commands here that touch the network.
 
-**astral** is the desktop shell: Quickshell and QML, in `shells/astral/`. A frame around the
+**astral** is the desktop shell: Quickshell and QML, in the shell repository's `shells/astral/`. A frame around the
 screen whose widest side is the bar, with everything else sliding out of it: a dashboard
 (calendar, media, system load) under the clock, a control centre (Wi-Fi, Bluetooth, audio
 devices, displays, power profile, do not disturb, night light), the launcher, notifications and
@@ -100,7 +113,7 @@ caelestia IPC, no vendored QML.
 
 Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
 pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
-cargo fmt, clippy and the CLI's tests, shellcheck, shfmt, and zsh, Lua and QML syntax, plus five rules this repository lives by: no
+shellcheck, shfmt, and zsh and Lua syntax, plus five rules this repository lives by: no
 colour literal in a tracked config, schemes and themes that agree with the wallpaper manifest,
 every emitter rendering every theme, every application in exactly one of the three file
 categories, and no dead link in the documentation. `.gitlab-ci.yml` runs the same entry point in
@@ -112,12 +125,12 @@ On a freshly installed Arch system:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/brewcoua/othala/-/raw/master/install.sh | sh
+  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
 That installs `git`, downloads the latest release, checks it against the release's checksum, and
 puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
-offers to start it) builds paru, clones to `~/.local/share/othala/repo`, and runs packages, this
+offers to start it) builds paru, clones this repository and the shell repository to `~/.local/share/othala/{config,shell}`, and runs packages, this
 machine's hardware, wallpapers, links, plugins, the theme, the shell backend, the root-owned files
 under `system/`, user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and
 both are safe to re-run.

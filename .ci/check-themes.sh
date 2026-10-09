@@ -6,15 +6,12 @@
 #
 # This is `othala theme check`, so it cannot drift from what `othala theme use`
 # will accept: both call the same resolver.
+# shellcheck source-path=SCRIPTDIR/..
 set -eu
 
 OTHALA_ROOT="$(dirname "$(dirname "$(readlink -f "$0")")")"
 export OTHALA_ROOT
+# shellcheck source=.ci/lib.sh
+. "$OTHALA_ROOT/.ci/lib.sh"
 
-othala="${OTHALA_BIN:-$OTHALA_ROOT/cli/target/debug/othala}"
-if [ -z "${OTHALA_BIN:-}" ]; then
-    # From cli/, not with --manifest-path: rustup picks the toolchain from
-    # the working directory, and only there does it see rust-toolchain.toml.
-    (cd "$OTHALA_ROOT/cli" && cargo build --quiet --locked)
-fi
-exec "$othala" theme check
+exec "$(find_othala)" theme check
