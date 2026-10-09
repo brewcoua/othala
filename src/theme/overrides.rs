@@ -1,4 +1,4 @@
-//! The `[overrides]` sections of local.toml: the switcher's Tweaks pane
+//! The `[overrides]` sections of local.toml: the Appearance page's tweaks
 //! (config repo SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
 //!
 //! Keys are paths under `[overrides]`: `scheme`, `match_wallpaper`,

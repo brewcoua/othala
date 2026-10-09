@@ -2,7 +2,7 @@
 //! in one transaction.
 //!
 //! The order is the bash's: local.toml (for `set`/`unset`), the matugen
-//! cache, theme.json, every emitter's files, the switcher catalogue, and the
+//! cache, theme.json, every emitter's files, the catalogue, and the
 //! reloads last. The reloads cannot be undone, so nothing reversible may
 //! come after them; they run only for emitters whose files changed, which
 //! keeps a reapply of the same theme quiet.
@@ -161,7 +161,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
         }
     }
 
-    // The switcher shows what it would get, so the catalogue follows an
+    // The Appearance page shows what it would get, so the catalogue follows an
     // override or a new preset rather than waiting to be rebuilt by hand.
     if local_changed || index::stale(sys)? {
         let idx = index::build(sys, &overrides).context("could not build the catalogue")?;

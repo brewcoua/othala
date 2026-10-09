@@ -134,7 +134,7 @@ pub struct WallpaperMeta {
     pub themes: Vec<String>,
     #[serde(default)]
     pub attribution: String,
-    /// The source's own tags (wallhaven's), for searching the switcher.
+    /// The source's own tags (wallhaven's), for searching wallpapers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
 }

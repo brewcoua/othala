@@ -1,4 +1,4 @@
-//! The switcher catalogue, `~/.local/state/othala/themes.json` (docs/cli.md#the-catalogue):
+//! The catalogue, `~/.local/state/othala/themes.json` (docs/cli.md#the-catalogue):
 //! every shipped and user preset resolved as though it had been
 //! applied, every scheme's colours, every wallpaper on this machine, and the
 //! overrides in force.
@@ -61,7 +61,7 @@ impl Thumbs {
 
 /// Resolve everything. A preset that does not resolve is listed as broken
 /// rather than failing the build: one unusable preset must not cost the
-/// switcher the others.
+/// Appearance page the others.
 pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut thumbs = Thumbs::default();
     let mut cache: Vec<WriteFile> = Vec::new();
@@ -123,7 +123,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
         }
     }
 
-    // Only wallpapers on this machine: the switcher offers nothing it
+    // Only wallpapers on this machine: the shell offers nothing it
     // cannot apply at once (docs/cli.md#the-catalogue).
     let manifest = read_manifest(sys)?;
     let mut ids: Vec<&String> = manifest.keys().collect();
@@ -184,7 +184,7 @@ fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
 }
 
 /// The catalogue is derived data, rebuilt when anything it derives from is
-/// newer. A stale one offers presets that no longer exist, which the switcher
+/// newer. A stale one offers presets that no longer exist, which the shell
 /// can only find out by failing to apply one.
 pub fn stale(sys: &Sys) -> Result<bool> {
     let Some(index) = sys.fs.stat(&index_loc()?)? else { return Ok(true) };

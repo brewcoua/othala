@@ -1,8 +1,8 @@
 //! One othala at a time.
 //!
 //! Every command that changes something holds an exclusive `flock` on
-//! `$XDG_STATE_HOME/othala/othala.lock` for as long as it runs. The theme
-//! switcher and a `theme use` typed by hand used to be able to interleave their
+//! `$XDG_STATE_HOME/othala/othala.lock` for as long as it runs. The Settings
+//! app and a `preset use` typed by hand used to be able to interleave their
 //! writes; now the second waits, and gives up after a timeout with a message
 //! rather than hanging.
 #![allow(clippy::disallowed_methods, clippy::disallowed_types)]

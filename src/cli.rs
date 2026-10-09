@@ -230,7 +230,7 @@ pub enum ThemeCmd {
         #[arg(long, conflicts_with = "keys")]
         all: bool,
     },
-    /// Rebuild the switcher catalogue, themes.json.
+    /// Rebuild the catalogue, themes.json.
     Index,
     /// Check that presets, schemes and the wallpaper manifest agree.
     Check,

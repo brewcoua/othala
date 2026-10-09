@@ -1,6 +1,6 @@
 # CLI <-> shell contract
 
-Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT`) and the shell checkout (`OTHALA_SHELL_ROOT`). Rust references are to `src/...` in this repository, by symbol, so they survive edits (`grep` the name); QML services are named, not located, because the shell repository restructures them; `emit/` and `presets/` are in the config repository. OPEN = undecided or unverified.
+Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT`) and the shell checkout (`OTHALA_SHELL_ROOT`). Rust references are to `src/...` in this repository, by symbol, so they survive edits (`grep` the name); QML services are named, not located, because the shell repository restructures them; `emit/` and `presets/` are in the config repository.
 
 ## 1. Checkouts and env
 
@@ -53,7 +53,7 @@ Parsed by `Profile` (`src/shell.rs`), `deny_unknown_fields`; `check()` validates
 | `image_apps` | [string] | desktop entries of the shell's own image viewers; `bootstrap` puts them before `swayimg.desktop` in `mimeapps.list` |
 | `lib` | string? | path relative to `$HOME`; the CLI links every file under `<shell_root>/lib/` there, per file (`shell::links`), so hot reload works |
 | `start` / `stop` / `reload` | [Step] | argv, no shell. `Step` = `["a","b"]` or `{"run":[...],"may_fail":bool}` (`Step`). First element must be non-empty |
-| `programs` | map name -> command line | keys `[a-z_][a-z0-9_]*`; becomes `othala.<k> = "..."` in `generated/hypr-shell.lua` |
+| `programs` | map name -> command line | keys `[a-z_][a-z0-9_]*`; becomes `othala.<k> = "..."` in `generated/hypr-shell.lua`; the config repository uses `settings` (SUPER+o opens the Settings app) and `lock` (also hypridle's `lock_cmd`) |
 | `layer_rules` | [{name, match, effects}] | effects: string/number/bool; keys lowercase+`_` |
 | `replaces` | [string] | |
 
@@ -97,15 +97,15 @@ Top level: `schema` (same const as theme.json), `generated_at`, `presets[]`, `sc
 | `schemes[]` | `{scheme, variant, user, palette, colors}`: `user` is true for a scheme in `~/.config/othala/schemes/`, `palette` is key -> `#rrggbb`, `colors` is role -> `#rrggbb` resolved. Shipped ones and the user's are in one list, sorted by name |
 | `wallpapers[]` | `{id, path, thumb, themes[], attribution, tags[], colors, color_names}` (`index::build`) |
 | `broken[]` | `{preset, error, shipped}`: a preset that does not resolve; only a user one (`shipped` false) can be removed |
-| `overrides` | merged `local.toml` overrides (tweak keys live here) |
+| `overrides` | merged `local.toml` overrides (the Appearance page's tweaks live here) |
 
-Rebuilt by `othala theme index` and after every preset/override change. Read by the shell's `Themes` service.
+Rebuilt by `othala theme index` and after every preset/override change. Read by the shell's `Appearance` service.
 
 ### display.json (`screens::display_loc`, `src/theme/screens.rs`)
-`{"primary": "<output name>"}`; written by `display primary`, read by the CLI (`screens::primary`) and the shell's `Monitors` service. OPEN: any other keys (only `primary` read by CLI; shell side not checked for others).
+`{"primary": "<output name>"}`; written by `display primary`, read by the CLI (`screens::primary`) and the shell's `Monitors` service.
 
 ### generated/hypr-theme.lua
-Output of emitter `emit/hypr` (`emit/hypr/emit.toml` in the config repository, template `hypr-theme.lua.j2`) at `<generated>/hypr-theme.lua`. Shell runs it with `hyprctl eval "do\n<file>\nend"` (the `Themes` service); the `do ... end` wrap is required because hyprctl reads a leading `--` as a flag. Other generated files the shell does not read: `hypr-shell.lua` (`shell::fragment_loc`), `hypr-monitors.lua` (`display::fragment_loc`), `hypr-hardware.lua`, `hypr-input.lua` and `hypridle.conf` (`desktop::input_loc`, `desktop::idle_loc`; written by `desktop set|unset` and `shell use`).
+Output of emitter `emit/hypr` (`emit/hypr/emit.toml` in the config repository, template `hypr-theme.lua.j2`) at `<generated>/hypr-theme.lua`. Shell runs it with `hyprctl eval "do\n<file>\nend"` (the `Appearance` service); the `do ... end` wrap is required because hyprctl reads a leading `--` as a flag. Other generated files the shell does not read: `hypr-shell.lua` (`shell::fragment_loc`), `hypr-monitors.lua` (`display::fragment_loc`), `hypr-hardware.lua`, `hypr-input.lua` and `hypridle.conf` (`desktop::input_loc`, `desktop::idle_loc`; written by `desktop set|unset` and `shell use`).
 
 ### `<state>/shell`
 Plain text: active backend name (`shell::active`, `shell::record`). CLI-owned; the shell should not read it. Only the `shell` module touches it.
@@ -116,18 +116,17 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 
 | Action | argv (after the binary) | Caller service (shell repository) |
 |---|---|---|
-| Themes.wallpaper | `theme wallpaper <path> [--screen <monitor>]` | `Themes` |
-| Themes.set | `theme set <key> <value>` | `Themes` |
-| Themes.unset | `theme unset <key>` | `Themes` |
-| batch tweak apply | `theme unset <k>...` then `theme set <k> <v>...` (sequential steps) | `Themes` |
-| Themes.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Themes` |
-| preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Themes` |
-| list schemes | `scheme list --json`: array of `{scheme, name, variant, description, active, user}` | `Themes` |
-| copy / edit / delete a scheme | `scheme copy <src> <new>`, `scheme set <n> <role> <hex\|palette-key>...`, `scheme rm <n>`; user schemes only, `set` reapplies when `<n>` is in use, `rm` refuses the one in use | `Themes` |
-| read input/idle | `desktop show --json`: `{"input": {kb_layout?, kb_variant?, kb_options?, repeat_rate?, repeat_delay?, sensitivity?, accel_profile?, natural_scroll?, touchpad: {natural_scroll?, tap_to_click?, disable_while_typing?, scroll_factor?}}, "idle": {lock?, screen_off?, suspend?}}`; only keys that are set | Settings pages |
-| set / unset input and idle | `desktop set <key> <value>...`, `desktop unset <key>...`; keys dotted and whitelisted (`docs/cli.md#desktop-settings`); regenerates `generated/hypr-input.lua` and `generated/hypridle.conf` and reloads what changed | Settings pages |
-| rebuild catalogue | `theme index` (also when `themes.json` is missing) | `Themes` |
-| Hypr preview | `emit hypr --stdout --stdin` with theme-shaped JSON on stdin; stdout is Lua | `Themes`; `Command::Emit`, `src/cli.rs` |
+| Appearance.wallpaper | `theme wallpaper <path> [--screen <monitor>]` | `Appearance` |
+| Appearance.set | `theme set <key> <value>` | `Appearance` |
+| Appearance.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Appearance` |
+| preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Appearance` |
+| copy / edit / delete a scheme | `scheme copy <src> <new>`, `scheme set <n> <role> <hex\|palette-key>...`, `scheme rm <n>`; user schemes only, `set` reapplies when `<n>` is in use, `rm` refuses the one in use | `Appearance` |
+| read input/idle | `desktop show --json`: `{"input": {kb_layout?, kb_variant?, kb_options?, repeat_rate?, repeat_delay?, sensitivity?, accel_profile?, natural_scroll?, touchpad: {natural_scroll?, tap_to_click?, disable_while_typing?, scroll_factor?}}, "idle": {lock?, screen_off?, suspend?}}`; only keys that are set | `Desktop` |
+| set / unset input and idle | `desktop set <key> <value>...`, `desktop unset <key>...`; keys dotted and whitelisted (`docs/cli.md#desktop-settings`); regenerates `generated/hypr-input.lua` and `generated/hypridle.conf` and reloads what changed | `Desktop` |
+| rebuild catalogue | `theme index` (also when `themes.json` is missing) | `Appearance` |
+| Hypr preview | `emit hypr --stdout --stdin` with theme-shaped JSON on stdin; stdout is Lua | `Appearance`; `Command::Emit`, `src/cli.rs` |
+| health | `doctor --json` | About page (`lib/settings/pages/AboutPage.qml`) |
+| update check | `self update --check --json` | About page |
 | set primary | `display primary <output>` | `Monitors` |
 | save layout | `display save [--icc=<output>=<path>]...` | `Monitors`; `DisplayCmd`, `src/cli.rs` |
 | unbind workspace | `display save --unbind <ws>` then `hyprctl reload` | `Monitors`; `DisplayCmd`, `src/cli.rs` |
@@ -135,19 +134,19 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 Rules
 - Argv only, no shell interpolation of user values.
 - One CLI process at a time (the shell's exec queue); the lib `Othala` singleton keeps this.
-- Errors: exit code != 0, and CLI logs to stderr as `level: message`; the shell shows the last stderr line starting with `error: ` (the `Themes` service), falling back to `othala exited <code>`. The format is byte-stable by design (module docs of `src/ui/log.rs`); with a TTY the glyph form differs, but QML pipes are not TTYs. `Mark::Error|Failed|Blocked|RevertFailed` all render as `error` (`Mark::plain`, `src/ui/style.rs`).
-- `--json` exists on: `theme show` (state file as written), `preset list`, `scheme list`, `desktop show`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell uses none; it reads state files. Frozen list: the table above plus these.
+- Errors: exit code != 0, and CLI logs to stderr as `level: message`; the shell shows the last stderr line starting with `error: ` (`Othala.qml`), falling back to `othala exited <code>`. The format is byte-stable by design (module docs of `src/ui/log.rs`); with a TTY the glyph form differs, but QML pipes are not TTYs. `Mark::Error|Failed|Blocked|RevertFailed` all render as `error` (`Mark::plain`, `src/ui/style.rs`).
+- `--json` exists on: `theme show` (state file as written), `preset list`, `scheme list`, `desktop show`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show`, `self update --check` (`json` flags in `src/cli.rs`). The shell calls `desktop show --json` (the `Desktop` service), `doctor --json` and `self update --check --json` (the About page), and otherwise reads state files. Frozen list: the table above plus these.
 - Hyprland is driven by the shell with `hyprctl`, not through the CLI (not part of the contract).
 
 ## 6. Shell-owned state (CLI never touches)
 
 | File | Writer (shell repository) |
-|---|---|---|
-| `<state>/astral.json` | `Notifs` (and astral settings) |
+|---|---|
+| `<state>/astral.json` | `Notifs` (`dnd` only) |
 | `<state>/clipboard.json` | `Clipboard` |
 | `<state>/capture.json` | `Capture` |
 
-Rule: shell files live in `<state>` but are named for the shell; CLI-owned files are the ones in section 4. OPEN: `astral.json` also holds displays settings added in recent commits (not inspected). The lib `Othala` singleton owns `stateDir`.
+Rule: shell files live in `<state>` but are named for the shell; CLI-owned files are the ones in section 4. The shell's own settings (bar, density, clock, notification limits, night light) are `~/.config/othala/<shell>.json`, written by the shell's `Settings` singleton and never read or written by the CLI. The lib `Othala` singleton owns `stateDir`.
 
 ## 7. Import mechanism
 
@@ -155,7 +154,7 @@ Decided: per-file symlinks of `<shell_root>/lib/` into the path named by the pro
 
 ## 8. Non-goals (this phase)
 
-- Tweaks, schemes, wallpaper-selection overhaul. Tweak keys stay `[overrides]` keys reaching the shell only via `theme.json`/`themes.json`.
+- Layout in the CLI: the bar and its layout are the shell's own settings, so no preset, override or state file carries them.
 - Any new shell->CLI command beyond section 5.
 - `minimal` backend (dropped).
 - Changing the 34-role vocabulary.

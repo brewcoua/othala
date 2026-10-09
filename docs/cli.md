@@ -32,7 +32,7 @@ It runs while `repo` exists, so an update that stopped halfway is finished by th
 The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. Each checkout has an `othala.toml` at its root:
 
 ```toml
-cli = ">=0.8.0"   # a semver requirement on the binary
+cli = ">=0.9.0"   # a semver requirement on the binary
 schema = 4        # the layout of this checkout's data
 ```
 
@@ -57,7 +57,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala theme check` | Shipped presets, schemes and the wallpaper manifest agree. |
 | `othala preset list [--json]` | Every preset: the shipped ones (`presets/` in the config repository, read-only) and the user's (`~/.config/othala/presets/`). `*` marks the base preset in force and a user preset whose look is the current one. |
 | `othala preset save <name>` | Save the base preset, the `[overrides]` and the wallpapers as they are now as a user preset, replacing one of that name. Refuses the name of a shipped preset. |
-| `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. This is what the switcher calls. |
+| `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. This is what the Settings app's Appearance page calls. |
 | `othala preset rm <name>` | Delete a user preset. Refuses the name of a shipped preset. |
 | `othala scheme list [--json]` | Every scheme: the shipped ones (`schemes/` in the config repository, read-only) and the user's (`~/.config/othala/schemes/<name>.json`, the same shape). `*` marks the one in use; `--json` is an array of `{scheme, name, variant, description, active, user}`. A user file is read before a shipped one of the same name. |
 | `othala scheme copy <src> <new>` | Copy a shipped or user scheme to a user scheme, with `name` set to `<new>`. Refuses a name that is already a scheme, shipped or the user's. |
@@ -72,7 +72,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, `hypr-input.lua` and `hypridle.conf` (the idle config locks with the backend's `lock` program), reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
 | `othala system` | Copy the config checkout's `system/` into `/` with sudo, backing up anything that differs, and enable the system units. The files and units are specified in the config repository's SPECS.md section 2.4. |
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `packages/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. |
-| `othala display save\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `save` reapplies the theme under a `split` or `stretch` wallpaper. |
+| `othala display save [--icc <output>=<path>]… [--unbind <ws>]\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `--icc` records an ICC profile for one output, `--unbind` leaves a workspace's monitor binding out. `save` reapplies the theme under a `split` or `stretch` wallpaper. |
 | `othala display primary <output>` | Record the primary monitor in `display.json`. |
 | `othala sync [pkg\|plugins\|all] [set…]` | Reconcile declared against installed. With no set names, `pkg` takes every set under `packages/` except `hardware`, plus the active backend's inline packages. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
@@ -108,7 +108,7 @@ Every change othala makes is planned before anything changes, then applied in a 
 
 Some changes cannot be undone and are ordered last within their step: a package transaction, which snap-pac brackets with a snapshot pair instead, and reload hooks, which only ever warn. A transaction left unfinished by a crash or a kill is found by the next command, which offers to roll it back on a terminal and otherwise refuses to change anything until `othala txn rollback <id>` has run. `doctor` reports one too. The newest 20 transactions are kept for `othala txn list`.
 
-Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in the switcher and a command in a terminal run one after the other.
+Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in the Settings app and a command in a terminal run one after the other.
 
 ## The linker
 
@@ -171,17 +171,17 @@ The shell must not resolve a preset, yet it shows what every preset would look l
                      entry's own name (a user preset's, not its base) and "shipped" says which kind */ ],
   "broken":     [ { "preset": "aurora", "error": "…is not on this machine" },
                   { "preset": "evening", "error": "…" } ],
-  "overrides":  { /* the [overrides] sections of local.toml, for >tweak */ }
+  "overrides":  { /* the [overrides] sections of local.toml, for the Appearance page's tweaks */ }
 }
 ```
 
-A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the switcher the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
+A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the Appearance page the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
 
-`colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `>wallpaper orange dark` searches, along with the id and the tags.
+`colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `othala wallpaper list orange dark` matches, along with the id and the tags.
 
 ### Thumbnails
 
-`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the gallery must not decode originals at open time. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error: the switcher falls back to the full-size image.
+`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the wallpaper gallery must not decode originals at open time. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error: the Appearance page falls back to the full-size image.
 
 Resolving a theme that matches its wallpaper runs matugen, which is far too slow to repeat for every theme on every catalogue build, so matugen output is cached under `~/.cache/othala/matugen/`, keyed by the image path, its mtime and size, and the variant.
 
@@ -201,7 +201,7 @@ The manifest format and the fonts file are specified in the config repository's 
 
 A download lands in a `.part` file and is moved into place only once its checksum matches, so an interrupted fetch leaves nothing that looks installed. A local file that is present but does not match is never silently replaced: `fetch` stops and says so. `prune` deletes data that may exist nowhere else, so it lists every file first and asks; with no terminal to ask it refuses rather than assuming, and `--yes` is how a script means it.
 
-`assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the network, apart from the self update, the checkouts and package installs. Resolving a theme, applying one and opening the switcher work offline, by construction.
+`assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the network, apart from the self update, the checkouts and package installs. Resolving a theme, applying one and opening the Settings app work offline, by construction.
 
 ## Snapshots
 

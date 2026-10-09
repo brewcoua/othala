@@ -1,5 +1,5 @@
-//! A wallpaper's colours, so the switcher can be searched by feel
-//! (docs/cli.md#the-catalogue): `>wallpaper orange dark`.
+//! A wallpaper's colours, so wallpapers can be searched by feel
+//! (docs/cli.md#the-catalogue): `othala wallpaper list orange dark`.
 //!
 //! Every pixel of the thumbnail falls into one of a dozen named families, by
 //! hue for a colourful pixel and by lightness for a neutral one. The families
