@@ -148,9 +148,11 @@ are a modal over the focused monitor; a click outside or Escape closes them:
   and flip, a monitor to mirror, VRR and 10-bit colour, and under "Colour and custom mode" a mode
   typed by hand, a colour preset (`cm`), the SDR settings for HDR, and an ICC profile.
 - **Apply** changes Hyprland now and puts the old layout back after 15 seconds unless you press
-  **Keep**. The question shows on every monitor, so one gone black does not trap you.
-- **Identify** shows each monitor's name in its middle. While the settings are open, the other
-  monitors show theirs, and the selected one's frame is lit.
+  **Keep**, which also saves it, as **Save** does: any Hyprland reload, a theme change among
+  them, puts the last saved layout back. The question shows on every monitor, so one gone black
+  does not trap you.
+- **Identify** shows each monitor's name in its middle for 3 seconds. While the settings are
+  open, the selected monitor's frame is lit.
 - **Make primary**, **Screen off** (DPMS, not on the monitor showing the settings) and the
   workspace bindings act at once. Hyprland cannot drop a workspace rule live, so setting one back
   to "any" saves the layout without it and reloads Hyprland.

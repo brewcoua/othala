@@ -47,6 +47,8 @@ Singleton {
     property bool confirming: false
     property int countdown: 0
     property var snapshot: []
+    // What that apply sent, saved once kept.
+    property var applied: []
 
     readonly property var colourPresets: ["auto", "srgb", "wide", "edid", "hdr", "hdredid", "dcip3", "dp3", "adobe"]
 
@@ -88,7 +90,9 @@ Singleton {
         const out = "output = " + JSON.stringify(c.name);
         if (c.disabled)
             return "hl.monitor({ " + out + ", disabled = true })";
-        const f = [out, "mode = " + JSON.stringify(c.mode), "position = \"" + c.x + "x" + c.y + "\"", "scale = " + c.scale, "transform = " + c.transform, "vrr = " + (c.vrr ? 1 : 0), "bitdepth = " + c.bitdepth, "cm = " + JSON.stringify(c.cm), "sdrbrightness = " + c.sdrbrightness, "sdrsaturation = " + c.sdrsaturation, "sdr_min_luminance = " + c.sdr_min_luminance, "sdr_max_luminance = " + c.sdr_max_luminance];
+        // `hl.monitor` merges into the output's rule, so a `disabled = true`
+        // from before stays unless undone.
+        const f = [out, "disabled = false", "mode = " + JSON.stringify(c.mode), "position = \"" + c.x + "x" + c.y + "\"", "scale = " + c.scale, "transform = " + c.transform, "vrr = " + (c.vrr ? 1 : 0), "bitdepth = " + c.bitdepth, "cm = " + JSON.stringify(c.cm), "sdrbrightness = " + c.sdrbrightness, "sdrsaturation = " + c.sdrsaturation, "sdr_min_luminance = " + c.sdr_min_luminance, "sdr_max_luminance = " + c.sdr_max_luminance];
         if (c.mirror !== "")
             f.push("mirror = " + JSON.stringify(c.mirror));
         if (c.icc !== "")
@@ -119,19 +123,29 @@ Singleton {
     function applyAll(cfgs: var): void {
         if (!root.confirming)
             root.snapshot = root.list.map(root.cfgOf);
+        root.applied = cfgs;
         root.run(cfgs);
         root.countdown = 15;
         root.confirming = true;
         confirmTimer.restart();
     }
 
+    // Kept is saved: any Hyprland reload, a theme change among them, would
+    // otherwise put back the last saved layout.
     function keep(): void {
         confirmTimer.stop();
         root.confirming = false;
+        const icc = {};
+        for (const c of root.applied) {
+            if (c.icc !== "")
+                icc[c.name] = c.icc;
+        }
+        root.save(icc);
     }
 
     function revert(): void {
-        root.keep();
+        confirmTimer.stop();
+        root.confirming = false;
         root.run(root.snapshot);
     }
 
