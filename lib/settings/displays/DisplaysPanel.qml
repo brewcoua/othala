@@ -251,7 +251,6 @@ FocusScope {
             color: Theme.c.on_surface_dim
             wrapMode: Text.Wrap
         }
-    }
 
         StyledText {
             Layout.fillWidth: true

@@ -8,6 +8,7 @@ pragma Singleton
 // that succeeds refreshes it.
 
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.lib
 

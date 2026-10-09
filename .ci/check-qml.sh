@@ -22,10 +22,12 @@ root="$(dirname "$(dirname "$(readlink -f "$0")")")"
 
 qmllint="${OTHALA_QMLLINT:-}"
 if [ -z "$qmllint" ]; then
+    # Qt 6's first: Arch's /usr/bin/qmllint is Qt 5's, which exits 255 on
+    # Qt 6 QML without printing why, so a syntax error passed unseen.
     for candidate in \
-        qmllint qmllint-qt6 \
         /usr/lib/qt6/bin/qmllint \
         /usr/lib64/qt6/bin/qmllint \
+        qmllint-qt6 qmllint \
         /usr/lib/qt/bin/qmllint; do
         if command -v "$candidate" >/dev/null 2>&1; then
             qmllint="$candidate"

@@ -12,6 +12,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.lib.components
 import qs.lib.services
+import qs.lib.settings.pages
 import qs.services
 
 FloatingWindow {
