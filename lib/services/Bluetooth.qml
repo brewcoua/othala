@@ -86,21 +86,22 @@ Singleton {
     Connections {
         target: root.pairing
 
-        function onPairedChanged(): void {
+        // Waits for the Pair() call to return, not for `paired`: BlueZ sets
+        // Paired before bonding is done, and a connect that early has its
+        // audio profiles refused ("Permission denied"), so the device shows
+        // as connected and drops a few seconds later.
+        function onPairingChanged(): void {
+            if (root.pairing.pairing)
+                return;
             if (root.pairing.paired) {
                 root.connecting = root.pairing;
                 root.pairing.connect();
-            }
-            root.pairing = null;
-        }
-
-        function onPairingChanged(): void {
-            // Pairing ended without succeeding: refused, cancelled, timed out.
-            if (!root.pairing.pairing && !root.pairing.paired) {
+            } else {
+                // Refused, cancelled, timed out.
                 root.error = "Could not pair with " + root.pairing.name;
-                root.pairing = null;
                 root.request = null;
             }
+            root.pairing = null;
         }
     }
 
