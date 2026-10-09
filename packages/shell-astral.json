@@ -10,7 +10,8 @@
     "nwg-displays",
     "qt6-imageformats",
     "quickshell",
-    "ttf-material-symbols-variable"
+    "ttf-material-symbols-variable",
+    "xorg-xrandr"
   ],
   "aur": []
 }

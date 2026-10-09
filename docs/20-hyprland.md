@@ -119,15 +119,48 @@ hl.monitor({ output = "DP-3",  mode = "3440x1440@100", position = "1920x0", scal
 
 `hyprctl monitors` prints the names and available modes.
 
-Or arrange them live — astral's Displays page, `hyprctl` — and keep the result
+Or arrange them live — astral's displays settings, `hyprctl` — and keep the result
 with `othala display save`, which writes every output as Hyprland is running it to
-`~/.local/state/othala/generated/hypr-monitors.lua`. That file loads after `conf.d/` and before
-`local.lua`, so `local.lua` still wins. `othala display reset` removes it.
+`~/.local/state/othala/generated/hypr-monitors.lua`: mode, position, scale, rotation, and the
+mirror, VRR, 10-bit and colour settings that differ from Hyprland's defaults, plus every
+workspace bound to a monitor (`hyprctl workspacerules -j`). That file loads after `conf.d/` and
+before `local.lua`, so `local.lua` still wins.
 
-`nwg-displays` (the Displays page's Advanced button) works differently: it applies nothing live,
+```sh
+othala display save --icc DP-2=/path/to/profile.icc  # Hyprland does not report ICC profiles back
+othala display save --unbind 3                       # leave workspace 3's binding out
+othala display primary DP-2                          # the primary, kept in display.json
+othala display reset                                 # remove the saved layout and the primary
+```
+
+The primary is the monitor `othala display primary` names, else the one at `0,0`, else the
+first Hyprland lists. It is where `bar_screens = "primary"` draws the bar and, under the `split`
+wallpaper mode, whose picture the colours come from. Hyprland has no primary of its own, so
+othala keeps it in `~/.local/state/othala/display.json`. astral also tells XWayland with
+`xrandr --output <name> --primary`, for X11 games that open on the primary; the minimal shell
+does not.
+
+astral's displays settings (`SUPER + a`, then Displays, or `qs ipc -c astral call displays toggle`)
+are a modal over the focused monitor; a click outside or Escape closes them:
+
+- Drag the monitors to arrange them; their edges snap together and they never overlap.
+- Pick a resolution, a refresh rate, a scale (only those giving whole-pixel sizes), the rotation
+  and flip, a monitor to mirror, VRR and 10-bit colour, and under "Colour and custom mode" a mode
+  typed by hand, a colour preset (`cm`), the SDR settings for HDR, and an ICC profile.
+- **Apply** changes Hyprland now and puts the old layout back after 15 seconds unless you press
+  **Keep**. The question shows on every monitor, so one gone black does not trap you.
+- **Identify** shows each monitor's name in its middle. While the settings are open, the other
+  monitors show theirs, and the selected one's frame is lit.
+- **Make primary**, **Screen off** (DPMS, not on the monitor showing the settings) and the
+  workspace bindings act at once. Hyprland cannot drop a workspace rule live, so setting one back
+  to "any" saves the layout without it and reloads Hyprland.
+- **Save** is `othala display save`, with the ICC profiles set this session.
+
+`nwg-displays` (the settings' nwg-displays button) works differently: it applies nothing live,
 saves `~/.config/hypr/monitors.lua`, and relies on Hyprland reloading when a file it loaded
 changes. `hyprland.lua` loads that file after `hypr-monitors.lua`, so a stale nwg-displays save
-beats `othala display save`; delete `monitors.lua` to stop using it. A monitor layout is a machine fact, not
+beats `othala display save`. The displays settings warn while `monitors.lua` exists, and their
+"Remove it" button deletes it and reloads Hyprland. A monitor layout is a machine fact, not
 a configuration choice, which is why it is the one thing deliberately left outside the
 repository — the same reasoning that keeps it out of `local.toml`.
 

@@ -416,8 +416,8 @@ give way to icons; `bar` is for the other backends. The entry `spacer`
 expands to fill the space left over, which is how one list produces a left group, a centre
 group and a right group without a second schema; a bar with no spacer is simply left-aligned.
 `activeWindow` fills the space left over too, with its title centred in it. `bar_screens`
-`primary` draws the bar on the primary monitor only, the one at 0,0, else the first Hyprland
-lists; the others keep a plain frame. The other names
+`primary` draws the bar on the primary monitor only (§5.1: the one `othala display primary`
+set, else the one at 0,0, else the first Hyprland lists); the others keep a plain frame. The other names
 are `logo` (the way into the launcher), `workspaces` (with a symbol per window),
 `activeWindow`, `mpris` (a note: a click opens a small player, a middle click plays or pauses), `tray`, `audio`, `battery`, `theme` (the active theme, and the way
 into the switcher), `notifications`, `clock` (the time; a click opens the dashboard), `status` (a bell
@@ -864,8 +864,8 @@ it must never show something it cannot apply instantly (§4.5).
 | `split` | its own pick; every monitor without one starts on the wallpaper | monitor name → picture |
 | `stretch` | its piece of the wallpaper, cut to its resolution | monitor name → piece |
 
-Monitors are read from `hyprctl monitors all -j`. The primary is the one at `0,0`, else the first
-listed. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
+Monitors are read from `hyprctl monitors all -j`. The primary is the one `othala display primary`
+set (`~/.local/state/othala/display.json`), else the one at `0,0`, else the first listed. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
 and without `--screen` every monitor gets the picture. The primary's pick is `wallpaper.path`,
 so a theme that matches its wallpaper takes its colours from the primary. A monitor unplugged
 keeps its pick for when it returns. `othala theme use` starts every monitor on the theme's own
@@ -1006,9 +1006,10 @@ Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
   there; and the week's weather. Opened from the clock or by hovering the middle of the top edge, on every monitor),
   `utilities/` (the control centre, in the popout beside the bar: sliders; tiles for
   network, Bluetooth and the power profile beside icon toggles for do not disturb, night light,
-  keep awake, the microphone, airplane mode and game mode; pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices,
-  power and displays, and the session actions at its foot; opened from the power module or
+  keep awake, the microphone, airplane mode and game mode; pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices
+  and power, a tile opening `displays/`, and the session actions at its foot; opened from the power module or
   with its key, while a status icon opens one of its pages alone),
+  `displays/` (the displays settings, a modal over the focused monitor: drag-to-arrange, mode, refresh rate, scale, rotation, mirror, VRR, 10-bit, colour management, the primary, workspace bindings and Identify; Apply reverts after 15 seconds unless kept, §8),
   `clipboard/` (the clipboard history, at the pointer on the monitor under it: pins first, then what `cliphist` kept, filtered as you type; picking one copies it back, without pasting),
   `capture/` (on `Print`: every monitor frozen and dimmed, a toolbar for a region, a window or a whole screen, as a photo or a video, with desktop audio and the microphone for a video; a photo is copied and saved to `~/Pictures/Screenshots`, a video goes to `~/Videos/Recordings`, and a pill in the bar stops it, as `Print` does), `viewer/` (the image viewer: a window of its own, tiled like any other, opened by the `astral-images` desktop entry; it zooms, pans and rotates, with an overview of the whole picture in the corner while zoomed in, walks the other pictures in the folder, and shows the file's properties and EXIF tags in a side panel),
   `launcher/` (applications, and the `>` commands that are the switcher, §4), `notifications/` (toasts that slide in from the edge and swipe away sideways, and the centre: one group per application, the newest three of each until expanded, cleared in a sweep, opened from the bell or with its key; a click on a notification's body invokes its `default` action), `wallpaper/` (the switcher's wallpaper preview, §4.2), `osd/` (volume, microphone and
@@ -1381,7 +1382,7 @@ This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. 
 layouts are the exception: they live in `~/.config/hypr/local.lua` as `hl.monitor()` calls
 (§8), because transliterating Hyprland syntax through TOML buys nothing — or in
 `generated/hypr-monitors.lua`, which `othala display save` writes from what Hyprland is running,
-so a layout arranged live (astral's Displays page) survives a reload, or in
+so a layout arranged live (astral's displays settings) survives a reload, or in
 `~/.config/hypr/monitors.lua`, which nwg-displays saves and Hyprland loads after it. `local.lua`
 loads after both and wins.
 

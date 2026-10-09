@@ -48,6 +48,7 @@ othala assets fetch         # download the wallpapers this machine is missing, c
 othala wallpaper add https://wallhaven.cc/w/d8vg3g  # grow the collection, tags included
 othala shell use astral     # install the desktop shell and tell Hyprland about it
 othala display save         # keep the monitor layout Hyprland is running now
+othala display primary DP-2 # the monitor the bar and wallpaper colours call primary
 othala snapshot make install  # wrap a command in a snapper pre/post pair
 othala update               # itself, the checkout, upgrade, sync, hardware, link, reapply, system files, doctor
 othala doctor               # check the binary, the checkout, dependencies, links and fragments
