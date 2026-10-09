@@ -4,7 +4,7 @@
 # names a scheme, a wallpaper and fonts that exist, and the wallpaper manifest
 # and the presets agree about each other.
 #
-# This is `othala theme check`, so it cannot drift from what `othala theme use`
+# This is `othala theme check`, so it cannot drift from what `othala preset use`
 # will accept: both call the same resolver.
 # shellcheck source-path=SCRIPTDIR/..
 set -eu

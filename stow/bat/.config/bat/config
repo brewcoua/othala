@@ -1,7 +1,7 @@
 # bat, shape only: the palette is a generated theme called othala
 # (SPECS.md §2.2). This file names it; it never spells a colour.
 #
-# Until `othala theme use <name>` has run once, the theme does not exist yet
+# Until `othala preset use <name>` has run once, the theme does not exist yet
 # and bat says so on every invocation before falling back to its own default.
 
 --theme="othala"
