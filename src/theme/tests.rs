@@ -1,0 +1,299 @@
+//! End-to-end theme planning against the themes, schemes and templates in
+//! tests/fixtures/config, in a throwaway HOME with a fake runner: what `theme use`
+//! writes, in which order, and every emitter's output as a snapshot.
+#![allow(clippy::disallowed_methods)]
+
+use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::Arc;
+
+use super::apply::{self, Request, Wallpaper};
+use super::model::{Mode, State};
+use super::{index, preset};
+use crate::emit;
+use crate::names::ThemeName;
+use crate::paths::Paths;
+use crate::sys::Sys;
+use crate::sys::proc::FakeRunner;
+use crate::txn::{Op, Txn};
+
+struct Fixture {
+    t: tempfile::TempDir,
+    sys: Sys,
+    fake: Arc<FakeRunner>,
+}
+
+fn fixture() -> Fixture {
+    crate::ui::log::init_for_tests();
+    let t = tempfile::tempdir().unwrap();
+    let home = t.path().join("home");
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/config");
+    std::fs::create_dir_all(home.join(".local/state/othala")).unwrap();
+    std::fs::create_dir_all(home.join(".librewolf/othala.default")).unwrap();
+    std::fs::write(
+        home.join(".librewolf/profiles.ini"),
+        "[Profile0]\nName=default\nIsRelative=1\nPath=othala.default\nDefault=1\n",
+    )
+    .unwrap();
+    let fake = Arc::new(FakeRunner::new());
+    let sys = Sys::new(Paths::under(&home, &repo), fake.clone());
+    Fixture { t, sys, fake }
+}
+
+fn theme(name: &str) -> ThemeName {
+    ThemeName::try_from(name.to_owned()).unwrap()
+}
+
+fn plan(f: &Fixture, name: &str) -> apply::Plan {
+    apply::plan(&f.sys, &Request { theme: theme(name), wallpaper: Wallpaper::Own, overrides: None }).unwrap()
+}
+
+fn run(f: &Fixture, ops: Vec<Op>) {
+    let mut t = Txn::new(&f.sys, "theme", "test", false);
+    t.extend(ops);
+    t.run().unwrap();
+}
+
+#[test]
+fn reloads_come_last_and_a_second_run_changes_nothing() {
+    let f = fixture();
+    let p = plan(&f, "ember");
+    let first_reload = p.ops.iter().position(|o| matches!(o, Op::Reload(_))).unwrap();
+    assert!(p.ops[first_reload..].iter().all(|o| matches!(o, Op::Reload(_))), "nothing reversible after a reload");
+    assert!(p.pending.iter().all(|x| x.new), "a fresh HOME has nothing to update");
+    run(&f, p.ops);
+
+    let again = plan(&f, "ember");
+    assert!(again.pending.is_empty(), "{:?}", again.pending.iter().map(|x| x.loc.rel_str()).collect::<Vec<_>>());
+    assert!(!again.ops.iter().any(|o| matches!(o, Op::Reload(_))), "no reload when nothing changed");
+}
+
+#[test]
+fn switching_themes_rewrites_and_reloads() {
+    let f = fixture();
+    run(&f, plan(&f, "ember").ops);
+    let p = plan(&f, "nocturne");
+    assert!(p.pending.iter().any(|x| x.loc.rel_str() == "theme.json" && !x.new));
+    assert!(p.ops.iter().any(|o| matches!(o, Op::Reload(_))));
+}
+
+/// Every file every emitter writes for `name`, with the sandbox HOME
+/// replaced by `~` and a fixed stamp.
+fn rendered(f: &Fixture, name: &str) -> String {
+    let mut state: State = plan(f, name).state;
+    state.applied_at = "2026-01-01T00:00:00Z".into();
+    let home = f.t.path().join("home");
+    let mut out = String::new();
+    for e in emit::all(&f.sys).unwrap() {
+        for w in emit::render(&f.sys, &e, &state).unwrap().files {
+            let text = String::from_utf8(w.content.clone()).unwrap();
+            writeln!(out, "==> {} ({:o}) <==\n{}", f.sys.show(&w.loc), w.mode, text).unwrap();
+        }
+    }
+    out.replace(&home.display().to_string(), "~")
+}
+
+#[test]
+fn emitters_ember() {
+    insta::assert_snapshot!(rendered(&fixture(), "ember"));
+}
+
+#[test]
+fn emitters_daybreak() {
+    insta::assert_snapshot!(rendered(&fixture(), "daybreak"));
+}
+
+#[test]
+fn emitters_nocturne() {
+    insta::assert_snapshot!(rendered(&fixture(), "nocturne"));
+}
+
+/// Two 1000×500 monitors side by side, A the primary.
+const MONITORS: &str = r#"[
+    {"name": "A", "width": 1000, "height": 500, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0},
+    {"name": "B", "width": 1000, "height": 500, "refreshRate": 60, "x": 1000, "y": 0, "scale": 1, "transform": 0}
+]"#;
+
+/// A plain picture in the sandbox, by its path.
+fn picture(f: &Fixture, name: &str, rgb: [u8; 3]) -> String {
+    let p = f.t.path().join(name);
+    // Square, so contain leaves bands on a wide canvas.
+    image::RgbImage::from_pixel(200, 200, image::Rgb(rgb)).save(&p).unwrap();
+    std::fs::canonicalize(&p).unwrap().display().to_string()
+}
+
+fn set(f: &Fixture, path: &str, screen: Option<&str>, overrides: Option<serde_json::Value>) -> State {
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Force { path: path.into(), screen: screen.map(str::to_owned) },
+        overrides: overrides.map(|v| v.as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    run(f, p.ops);
+    p.state
+}
+
+fn carry(f: &Fixture, overrides: &serde_json::Value) -> State {
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Carry,
+        overrides: Some(overrides.as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    run(f, p.ops);
+    p.state
+}
+
+fn screens(s: &State) -> Vec<(&str, &str)> {
+    s.wallpaper.screens.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect()
+}
+
+#[test]
+fn split_starts_from_the_wallpaper_and_a_pick_changes_one_monitor() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let (one, two, three) =
+        (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]), picture(&f, "3.png", [0, 0, 255]));
+
+    let s = set(&f, &one, None, Some(serde_json::json!({ "wallpaper_mode": "split" })));
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", one.as_str())]);
+
+    let s = set(&f, &two, Some("B"), None);
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", two.as_str())]);
+    assert_eq!(s.wallpaper.path.as_deref(), Some(one.as_str()), "the primary's is the wallpaper");
+
+    let s = set(&f, &three, Some("A"), None);
+    assert_eq!(screens(&s), [("A", three.as_str()), ("B", two.as_str())]);
+    assert_eq!(s.wallpaper.path.as_deref(), Some(three.as_str()));
+
+    let conf = std::fs::read_to_string(f.t.path().join("home/.config/hypr/hyprpaper.conf")).unwrap();
+    assert!(conf.contains(&format!("monitor = B\n    path = {two}")), "{conf}");
+
+    let s = carry(&f, &serde_json::json!({}));
+    assert_eq!(s.wallpaper.mode, Mode::Duplicate);
+    assert!(s.wallpaper.screens.is_empty());
+    assert_eq!(s.wallpaper.path.as_deref(), Some(three.as_str()));
+}
+
+#[test]
+fn stretch_cuts_a_piece_per_monitor_and_duplicate_clears_them() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let red = picture(&f, "red.png", [255, 0, 0]);
+
+    let s = set(&f, &red, None, Some(serde_json::json!({ "wallpaper_mode": "stretch" })));
+    assert_eq!(s.wallpaper.path.as_deref(), Some(red.as_str()));
+    assert_eq!(s.wallpaper.screens.len(), 2);
+    for piece in s.wallpaper.screens.values() {
+        let img = image::open(piece).unwrap();
+        assert_eq!((img.width(), img.height()), (1000, 500));
+    }
+
+    let s = carry(&f, &serde_json::json!({ "wallpaper_mode": "stretch", "stretch": { "fit": "contain" } }));
+    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 2, "old pieces go");
+    let a = image::open(&s.wallpaper.screens["A"]).unwrap().to_rgb8();
+    assert_ne!(a.get_pixel(5, 250).0, [255, 0, 0], "contain leaves the outer edge to the base colour");
+    assert_eq!(a.get_pixel(995, 250).0, [255, 0, 0]);
+
+    carry(&f, &serde_json::json!({}));
+    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 0);
+}
+
+#[test]
+fn without_hyprland_split_warns_and_keeps_the_picks() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::fail(1, "HYPRLAND_INSTANCE_SIGNATURE not set"));
+    let one = picture(&f, "1.png", [255, 0, 0]);
+    let req = Request {
+        theme: theme("ember"),
+        wallpaper: Wallpaper::Force { path: one.clone().into(), screen: None },
+        overrides: Some(serde_json::json!({ "wallpaper_mode": "split" }).as_object().unwrap().clone()),
+    };
+    let p = apply::plan(&f.sys, &req).unwrap();
+    assert!(p.warnings.iter().any(|w| w.contains("no monitors")), "{:?}", p.warnings);
+    assert_eq!(p.state.wallpaper.path.as_deref(), Some(one.as_str()));
+}
+
+#[test]
+fn a_state_file_from_before_the_modes_still_reads() {
+    let f = fixture();
+    let mut v = serde_json::to_value(plan(&f, "ember").state).unwrap();
+    let w = v["wallpaper"].as_object_mut().unwrap();
+    w.remove("mode");
+    w.remove("screens");
+    let s: State = serde_json::from_value(v).unwrap();
+    assert_eq!(s.wallpaper.mode, Mode::Duplicate);
+}
+
+#[test]
+fn a_preset_brings_back_the_theme_the_overrides_and_every_pick() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let (one, two) = (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]));
+    set(&f, &one, None, Some(serde_json::json!({ "wallpaper_mode": "split", "shape": { "radius": 3 } })));
+    set(&f, &two, Some("B"), None);
+
+    let saved = preset::capture(&f.sys).unwrap();
+    assert_eq!(preset::Preset::parse(&saved.render()).unwrap(), saved, "{}", saved.render());
+    let name = crate::names::PresetName::try_from("mine").unwrap();
+    std::fs::create_dir_all(f.t.path().join("home/.config/othala/presets")).unwrap();
+    std::fs::write(f.sys.fs.abs(&preset::loc(&name)), saved.render()).unwrap();
+
+    // Away from it: another theme, no overrides.
+    let req = Request { theme: theme("nocturne"), wallpaper: Wallpaper::Own, overrides: Some(serde_json::Map::new()) };
+    run(&f, apply::plan(&f.sys, &req).unwrap().ops);
+
+    let p = preset::read(&f.sys, &name).unwrap();
+    let req = Request {
+        theme: p.theme,
+        wallpaper: Wallpaper::Preset { path: p.wallpaper, screens: p.screens },
+        overrides: Some(p.overrides),
+    };
+    let plan = apply::plan(&f.sys, &req).unwrap();
+    run(&f, plan.ops);
+    let s = plan.state;
+    assert_eq!(s.theme.as_str(), "ember");
+    assert_eq!(s.shape.radius, 3);
+    assert_eq!(s.wallpaper.mode, Mode::Split);
+    assert_eq!(screens(&s), [("A", one.as_str()), ("B", two.as_str())]);
+    assert_eq!(preset::capture(&f.sys).unwrap(), saved, "applying it reproduces it");
+
+    let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
+    assert_eq!(doc["presets"][0]["preset"], "mine");
+    assert_eq!(doc["presets"][0]["shape"]["radius"], 3);
+}
+
+#[test]
+fn a_preset_whose_pictures_are_gone_falls_back_to_the_theme() {
+    let f = fixture();
+    let one = picture(&f, "1.png", [255, 0, 0]);
+    let mut p = preset::Preset::parse(&format!(
+        "theme = \"ember\"\nwallpaper = \"{one}\"\n\n[screens]\nA = \"{one}\"\nB = \"/nowhere/2.png\"\n"
+    ))
+    .unwrap();
+    std::fs::remove_file(&one).unwrap();
+    let gone = p.prune();
+    assert_eq!(gone.len(), 3, "{gone:?}");
+    assert!(p.wallpaper.is_none() && p.screens.is_empty());
+}
+
+#[test]
+fn state_files_carry_their_schema_and_a_file_without_one_is_rewritten_once() {
+    let f = fixture();
+    run(&f, plan(&f, "ember").ops);
+    let file = f.t.path().join("home/.local/state/othala/theme.json");
+    let mut doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(doc["schema"], super::model::SCHEMA);
+    let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
+    let cat: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
+    assert_eq!(cat["schema"], super::model::SCHEMA);
+    assert!(cat["themes"][0].get("schema").is_none(), "entries do not repeat it");
+
+    doc.as_object_mut().unwrap().remove("schema");
+    std::fs::write(&file, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
+    let p = plan(&f, "ember");
+    assert!(p.pending.iter().any(|x| x.loc.rel_str() == "theme.json"), "the old file is brought up to date");
+    run(&f, p.ops);
+    assert!(plan(&f, "ember").pending.is_empty());
+}

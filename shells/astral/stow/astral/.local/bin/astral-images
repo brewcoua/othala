@@ -1,5 +1,0 @@
-#!/bin/sh
-# Opens a picture in astral's image viewer, or in swayimg when astral is not
-# running to take it. The astral-images desktop entry runs this.
-f=$(realpath -- "$1") || exit 1
-qs ipc -c astral call viewer open "$f" 2>/dev/null || exec swayimg -- "$f"

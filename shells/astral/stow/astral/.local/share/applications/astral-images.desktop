@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Images
-Comment=astral's image viewer, or swayimg when astral is not running
-Icon=image-viewer
-Exec=astral-images %f
-Terminal=false
-MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/svg+xml;image/avif;image/heif;image/jxl;

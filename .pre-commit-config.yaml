@@ -11,6 +11,7 @@
 #
 # The hooks that come from other repositories are pinned by revision and are
 # pure Python, so pre-commit builds their environments without a toolchain.
+# The data checks live in the config and shell repositories.
 
 default_install_hook_types: [pre-commit, pre-push]
 minimum_pre_commit_version: "4.0.0"
@@ -19,14 +20,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
-      # Nothing large belongs here: wallpapers are fetched, never committed.
       - id: check-added-large-files
         args: [--maxkb=512]
       - id: check-case-conflict
       - id: check-json
       - id: check-merge-conflict
-      # A symlink under stow/ is linked into $HOME as it is; a broken one
-      # would put a dead path there on the next othala link.
       - id: check-symlinks
       - id: destroyed-symlinks
       - id: check-executables-have-shebangs
@@ -41,10 +39,7 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
-        # -x follows sourced files, which is how .ci/lib.sh is used.
         args: [-x]
-        # shellcheck has no zsh mode: see the zsh-syntax hook below.
-        exclude_types: [zsh]
 
   - repo: https://github.com/maxwinterstein/shfmt-py
     rev: v4.2.0
@@ -52,92 +47,30 @@ repos:
       - id: shfmt
         # Four spaces, matching the scripts ported from the previous repo.
         args: [-i, "4", -w]
-        # shfmt formats zsh as bash and mangles (( $+commands[x] )).
-        exclude_types: [zsh, csh, tcsh]
 
   - repo: local
     hooks:
-      - id: lua-syntax
-        name: lua syntax
-        description: Hyprland and Neovim only find a syntax error on the next start.
-        entry: .ci/check-lua.sh
-        language: script
-        files: \.lua$
-
-      - id: qml-syntax
-        name: qml syntax
-        description: A shell backend that will not parse is a session with no bar and no lock.
-        entry: .ci/check-qml.sh
-        language: script
-        files: \.qml$
-
-      - id: zsh-syntax
-        name: zsh syntax
-        description: shellcheck and shfmt skip zsh, so zsh -n stands in for them.
-        entry: .ci/check-zsh.sh
-        language: script
-        types: [zsh]
-
-      - id: no-colour-literals
-        name: no colour literals in tracked configuration
-        description: Appearance is generated and included, never hand-written (SPECS.md §1).
-        entry: .ci/check-colours.sh
-        language: script
-        pass_filenames: false
-        always_run: true
-
-      - id: categories-consistent
-        name: every application is in exactly one SPECS.md 2.2 category
-        description: A generated app with a stow package is an emitter writing through a symlink.
-        entry: .ci/check-categories.sh
-        language: script
-        pass_filenames: false
-        files: ^(SPECS\.md|stow/)
-
-      - id: markdown-links
-        name: relative links point at files that exist
-        entry: .ci/check-links.sh
-        language: script
-        pass_filenames: false
-        files: \.md$
-
-      - id: themes-consistent
-        name: schemes, themes and wallpaper manifest agree
-        entry: .ci/check-themes.sh
-        language: script
-        pass_filenames: false
-        files: ^(themes|schemes|assets|cli)/
-
-      - id: render-themes
-        name: every emitter renders every theme
-        entry: .ci/render-themes.sh
-        language: script
-        pass_filenames: false
-        files: ^(themes|schemes|assets|emit|cli|stow/starship)/
-
-      # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
-      # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).
-      # Each runs from cli/ because rustup chooses the toolchain from the
-      # working directory; --manifest-path alone would miss rust-toolchain.toml.
+      # CI runs these in their own job with a pinned toolchain. Each runs
+      # through rustup, which chooses the toolchain from rust-toolchain.toml.
       - id: cargo-fmt
         name: cargo fmt
-        entry: bash -c 'cd cli && exec cargo fmt --check'
+        entry: cargo fmt --check
         language: system
         pass_filenames: false
-        files: ^cli/
+        files: \.rs$
 
       - id: cargo-clippy
         name: cargo clippy
-        description: Also enforces the layering rule (cli/clippy.toml) — only src/sys/ touches the OS.
-        entry: bash -c 'cd cli && exec cargo clippy --all-targets --locked -- -D warnings'
+        description: Also enforces the layering rule (clippy.toml) — only src/sys/ touches the OS.
+        entry: cargo clippy --all-targets --locked -- -D warnings
         language: system
         pass_filenames: false
-        files: ^cli/
+        files: ^(src/|tests/|Cargo\.(toml|lock)$|clippy\.toml$)
 
       - id: cargo-test
         name: cargo test
-        entry: bash -c 'cd cli && exec cargo test --locked'
+        entry: cargo test --locked
         language: system
         pass_filenames: false
-        files: ^cli/
+        files: ^(src/|tests/|Cargo\.(toml|lock)$)
         stages: [pre-push]

@@ -1,5 +1,5 @@
 # Build output of the Rust CLI.
-/cli/target/
+/target/
 # pre-commit and cargo caches kept by CI.
 /.cache/
 # insta scratch files.
