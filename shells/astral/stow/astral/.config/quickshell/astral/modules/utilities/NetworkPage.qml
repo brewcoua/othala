@@ -24,7 +24,8 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    Component.onCompleted: Network.rescan()
+    Component.onCompleted: Network.viewers++
+    Component.onDestruction: Network.viewers--
 
     ColumnLayout {
         id: content

@@ -1,56 +1,100 @@
 pragma Singleton
 
-// NetworkManager, through nmcli: wired devices, VPN profiles and Wi-Fi.
+// NetworkManager: Wi-Fi and wired devices through Quickshell's own D-Bus
+// client, VPN profiles through nmcli, which the client does not see.
 //
 // `nmcli monitor` prints a line whenever anything changes, and every line
-// triggers one re-read of the lists; that is cheaper and simpler than
-// tracking NetworkManager's D-Bus objects, and unlike Quickshell.Networking
-// it sees VPNs. Connecting to a secured network nmcli has no profile for
-// needs its password, which the caller passes in.
+// triggers one re-read of the VPN list. Connecting to a hidden network also
+// goes through nmcli, as the client can only connect to what a scan found.
+//
+// Wi-Fi scans only while something looks at it: a view adds itself to
+// `viewers` while it is open (`Component.onCompleted: Network.viewers++`,
+// `Component.onDestruction: Network.viewers--`).
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 
 Singleton {
     id: root
 
-    property bool wifiEnabled: false
-    // [{ device, state, connection }], ethernet only.
-    property var ethernet: []
+    readonly property bool wifiEnabled: Networking.wifiEnabled
+    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    // [{ device, state, connection }], wired devices only.
+    readonly property var ethernet: Networking.devices.values.filter(d => d.type === DeviceType.Wired).map(d => ({
+                "device": d.name,
+                "state": ConnectionState.toString(d.state).toLowerCase(),
+                "connection": d.network?.name ?? ""
+            }))
     readonly property bool wired: root.ethernet.some(e => e.state === "connected")
     // [{ name, uuid, active }]: NetworkManager VPN and WireGuard profiles.
     property var vpns: []
     readonly property bool vpnActive: root.vpns.some(v => v.active)
-    // [{ ssid, signal, secure, active }], strongest first, one per SSID.
-    property var networks: []
+    // [{ ssid, signal, secure, active, known, changing }]: connected first,
+    // then known, then strongest. `signal` is a percentage.
+    readonly property var networks: (root.wifiDevice?.networks.values ?? []).map(n => ({
+                "ssid": n.name,
+                "signal": Math.round(n.signalStrength * 100),
+                "secure": n.security !== WifiSecurityType.Open,
+                "active": n.connected,
+                "known": n.known,
+                "changing": n.stateChanging
+            })).sort((a, b) => b.active - a.active || b.known - a.known || b.signal - a.signal)
     readonly property var active: root.networks.find(n => n.active) ?? null
-    readonly property bool scanning: scan.running
+    readonly property bool scanning: root.wifiDevice?.scannerEnabled ?? false
     // The SSID, device or profile an action is bringing up or down, so its
-    // row can say so until nmcli returns.
-    property string busy: ""
+    // row can say so until it returns.
+    readonly property string busy: root.running !== "" ? root.running : (root.networks.find(n => n.changing)?.ssid ?? "")
     property string error: ""
 
+    property int viewers: 0
+    property string running: ""
+
     function setWifi(on: bool): void {
-        root.run(["nmcli", "radio", "wifi", on ? "on" : "off"], "");
+        Networking.wifiEnabled = on;
     }
 
+    // Scans for a while even with no view open, for a caller that cannot
+    // count itself in `viewers`.
     function rescan(): void {
-        scan.running = true;
+        burst.restart();
+    }
+
+    function find(ssid: string): var {
+        return root.wifiDevice?.networks.values.find(n => n.name === ssid) ?? null;
     }
 
     function connect(ssid: string, password: string): void {
+        const network = root.find(ssid);
+        if (network === null)
+            return;
+        root.error = "";
+        if (password === "")
+            network.connect();
+        else
+            network.connectWithPsk(password);
+    }
+
+    function connectHidden(ssid: string, password: string): void {
         const args = ["nmcli", "device", "wifi", "connect", ssid];
-        root.run(password === "" ? args : args.concat(["password", password]), ssid);
+        root.run(password === "" ? args.concat(["hidden", "yes"]) : args.concat(["password", password, "hidden", "yes"]), ssid);
     }
 
     function disconnect(): void {
-        if (root.active !== null)
-            root.run(["nmcli", "connection", "down", "id", root.active.ssid], root.active.ssid);
+        root.wifiDevice?.disconnect();
+    }
+
+    function forget(ssid: string): void {
+        root.find(ssid)?.forget();
     }
 
     function setDevice(device: string, on: bool): void {
-        root.run(["nmcli", "device", on ? "connect" : "disconnect", device], device);
+        const wired = Networking.devices.values.find(d => d.name === device);
+        if (!on && wired)
+            wired.disconnect();
+        else
+            root.run(["nmcli", "device", "connect", device], device);
     }
 
     function setVpn(vpn: var, on: bool): void {
@@ -58,9 +102,25 @@ Singleton {
     }
 
     function run(command: var, busy: string): void {
-        root.busy = busy;
+        root.error = "";
+        root.running = busy;
         action.command = command;
         action.running = true;
+    }
+
+    function failure(reason: int): string {
+        switch (reason) {
+        case ConnectionFailReason.NoSecrets:
+            return "Wrong or missing password";
+        case ConnectionFailReason.WifiAuthTimeout:
+            return "Authentication timed out";
+        case ConnectionFailReason.WifiNetworkLost:
+            return "Network out of range";
+        case ConnectionFailReason.WifiClientDisconnected:
+            return "Disconnected by the access point";
+        default:
+            return "Could not connect";
+        }
     }
 
     // nmcli -t separates fields with ':' and escapes literal ones as '\:'.
@@ -68,18 +128,36 @@ Singleton {
         return line.replace(/\\:/g, "\u0000").split(":").map(f => f.replace(/\u0000/g, ":"));
     }
 
-    function refresh(): void {
-        radio.running = true;
-        devices.running = true;
-        profiles.running = true;
-        wifi.running = true;
+    Component.onCompleted: profiles.running = true
+
+    Binding {
+        target: root.wifiDevice
+        property: "scannerEnabled"
+        value: root.wifiEnabled && (root.viewers > 0 || burst.running)
+        when: root.wifiDevice !== null
     }
 
-    Component.onCompleted: root.refresh()
+    Timer {
+        id: burst
+
+        interval: 10000
+    }
+
+    Instantiator {
+        model: root.wifiDevice?.networks ?? null
+
+        delegate: Connections {
+            required property var modelData
+
+            target: modelData
+
+            function onConnectionFailed(reason: int): void {
+                root.error = root.failure(reason);
+            }
+        }
+    }
 
     Process {
-        id: monitor
-
         command: ["nmcli", "monitor"]
         running: true
         stdout: SplitParser {
@@ -92,29 +170,7 @@ Singleton {
         id: debounce
 
         interval: 300
-        onTriggered: root.refresh()
-    }
-
-    Process {
-        id: radio
-
-        command: ["nmcli", "radio", "wifi"]
-        stdout: StdioCollector {
-            onStreamFinished: root.wifiEnabled = this.text.trim() === "enabled"
-        }
-    }
-
-    Process {
-        id: devices
-
-        command: ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device"]
-        stdout: StdioCollector {
-            onStreamFinished: root.ethernet = this.text.split("\n").map(root.fields).filter(f => f[1] === "ethernet").map(([device, type, state, connection]) => ({
-                        "device": device,
-                        "state": state,
-                        "connection": connection
-                    }))
-        }
+        onTriggered: profiles.running = true
     }
 
     Process {
@@ -131,39 +187,6 @@ Singleton {
     }
 
     Process {
-        id: scan
-
-        command: ["nmcli", "device", "wifi", "rescan"]
-        onExited: root.refresh()
-    }
-
-    Process {
-        id: wifi
-
-        command: ["nmcli", "-t", "-f", "ACTIVE,SIGNAL,SECURITY,SSID", "device", "wifi", "list", "--rescan", "no"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const seen = {};
-                for (const line of this.text.split("\n")) {
-                    const [active, signal, security, ssid] = root.fields(line);
-                    if (!ssid)
-                        continue;
-                    const n = {
-                        "ssid": ssid,
-                        "signal": Number(signal),
-                        "secure": security !== "",
-                        "active": active === "yes"
-                    };
-                    const prev = seen[ssid];
-                    if (!prev || n.active || (!prev.active && n.signal > prev.signal))
-                        seen[ssid] = n;
-                }
-                root.networks = Object.values(seen).sort((a, b) => b.active - a.active || b.signal - a.signal);
-            }
-        }
-    }
-
-    Process {
         id: action
 
         stderr: StdioCollector {
@@ -171,8 +194,8 @@ Singleton {
         }
         onExited: code => {
             root.error = code === 0 ? "" : actionErrors.text.trim().replace(/^Error: /, "");
-            root.busy = "";
-            root.refresh();
+            root.running = "";
+            profiles.running = true;
         }
     }
 }
