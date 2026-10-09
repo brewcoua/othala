@@ -32,8 +32,21 @@ Singleton {
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.audio && n.isSink && !n.isStream)
     readonly property var sources: Pipewire.nodes.values.filter(n => n.audio && !n.isSink && !n.isStream)
 
+    // Applications playing to or recording from the endpoints above.
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.audio && n.properties["media.class"] === "Stream/Output/Audio")
+    readonly property var recordings: Pipewire.nodes.values.filter(n => n.audio && n.properties["media.class"] === "Stream/Input/Audio")
+
     function label(node: var): string {
         return node.description || node.nickname || node.name;
+    }
+
+    function streamName(node: var): string {
+        return node.properties["application.name"] || node.properties["application.process.binary"] || root.label(node);
+    }
+
+    function setNodeVolume(node: var, value: real): void {
+        node.audio.muted = false;
+        node.audio.volume = Math.max(0, Math.min(1, value));
     }
 
     function setSink(node: var): void {
