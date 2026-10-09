@@ -69,6 +69,9 @@ SettingsPage {
         readonly property real tile: (width - (columns - 1) * columnSpacing) / columns
 
         Layout.fillWidth: true
+        // The tiles' widths add up to the width they were sized from, which
+        // would otherwise hold the grid at it when the window narrows.
+        Layout.minimumWidth: 0
         columns: Math.max(1, Math.floor((width + columnSpacing) / (root.cell + columnSpacing)))
         columnSpacing: Style.spacing.normal
         rowSpacing: Style.spacing.normal
@@ -186,7 +189,7 @@ SettingsPage {
             subtitle: modelData.error
 
             IconButton {
-                visible: modelData.preset !== undefined
+                visible: modelData.preset !== undefined && !modelData.shipped
                 icon: Icons.forget
                 onClicked: Appearance.removePreset(modelData.preset)
             }

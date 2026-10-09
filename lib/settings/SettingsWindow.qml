@@ -45,6 +45,9 @@ FloatingWindow {
                 spacing: 0
 
                 ColumnLayout {
+                    // A layout inside a layout fills by default, and the page
+                    // reports no implicit width, so this would take it all.
+                    Layout.fillWidth: false
                     Layout.fillHeight: true
                     Layout.preferredWidth: Style.iconSize * 11
                     Layout.margins: Style.padding.larger

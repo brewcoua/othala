@@ -100,7 +100,7 @@ Variants {
             // OnDemand, not Exclusive: with Exclusive, Hyprland 0.56 clears
             // the focus grab below the moment a panel opens, which closed it
             // again mid-animation.
-            WlrLayershell.keyboardFocus: win.anyOpen && !refocus.running ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.anyOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
 

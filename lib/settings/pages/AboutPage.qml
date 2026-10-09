@@ -227,7 +227,8 @@ SettingsPage {
     }
 
     Fact {
-        title: quickshell.text.trim().split("\n")[0].replace(/, distributed.*/, "")
+        // "Quickshell 0.3.2 (revision , distributed by Arch Linux)"
+        title: quickshell.text.match(/\d+\.\d+\.\d+/)?.[0] ?? quickshell.text.trim()
         subtitle: "Quickshell"
     }
 
