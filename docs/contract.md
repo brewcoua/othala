@@ -96,7 +96,7 @@ Top level: `schema` (same const as theme.json), `generated_at`, `presets[]`, `sc
 | `presets[]` | a `State` without `applied_at` and `schema`; `wallpaper.thumb` (path or null) added (`index::entry`); `shipped: bool`. `preset` is the entry's own name: for a user preset its name, not its base's. Shipped ones first, sorted, then the user's |
 | `schemes[]` | `{scheme, variant, user, palette, colors}`: `user` is true for a scheme in `~/.config/othala/schemes/`, `palette` is key -> `#rrggbb`, `colors` is role -> `#rrggbb` resolved. Shipped ones and the user's are in one list, sorted by name |
 | `wallpapers[]` | `{id, path, thumb, themes[], attribution, tags[], colors, color_names}` (`index::build`) |
-| `broken[]` | `{preset, error}` |
+| `broken[]` | `{preset, error, shipped}`: a preset that does not resolve; only a user one (`shipped` false) can be removed |
 | `overrides` | merged `local.toml` overrides (tweak keys live here) |
 
 Rebuilt by `othala theme index` and after every preset/override change. Read by the shell's `Themes` service.

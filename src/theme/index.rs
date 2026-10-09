@@ -81,7 +81,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
             Err(e) => {
                 let err = e.to_string();
                 tracing::warn!("preset {name} is not usable: {err}");
-                broken.push(json!({ "preset": name, "error": err }));
+                broken.push(json!({ "preset": name, "error": err, "shipped": true }));
             }
         }
     }
@@ -105,7 +105,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
             Err(e) => {
                 let err = format!("{e:#}");
                 tracing::warn!("preset {name} is not usable: {err}");
-                broken.push(json!({ "preset": name, "error": err }));
+                broken.push(json!({ "preset": name, "error": err, "shipped": false }));
             }
         }
     }
