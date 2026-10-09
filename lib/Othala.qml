@@ -11,6 +11,7 @@ Singleton {
     id: root
 
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/othala"
+    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/othala"
 
     // OTHALA_BIN is set by the profile's start step. The fallback is by
     // path, not by name: a session started by greetd and uwsm never reads

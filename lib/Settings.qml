@@ -1,0 +1,63 @@
+pragma Singleton
+
+// The shell's own settings, <Othala.configDir>/<shell>.json: where the bar
+// sits, what it shows, density, the clock and notification limits. The CLI
+// neither reads nor writes it; a preset does not carry any of it.
+//
+// <shell> is the name of the config directory this shell runs from (`qs -c
+// astral` runs ~/.config/quickshell/astral), so two shells installed side by
+// side keep separate files. The file is written with the defaults below when
+// missing and on every change, and watched, so editing it by hand applies.
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.lib
+
+Singleton {
+    id: root
+
+    readonly property string shell: Quickshell.shellDir.split("/").filter(part => part !== "").pop()
+
+    property alias bar: adapter.bar
+    property alias density: adapter.density
+    property alias clock24h: adapter.clock24h
+    property alias notifications: adapter.notifications
+
+    FileView {
+        path: Othala.configDir + "/" + root.shell + ".json"
+        watchChanges: true
+        printErrors: false
+
+        onFileChanged: this.reload()
+        // A missing file is the first run: write the defaults.
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound)
+                this.writeAdapter();
+        }
+        onAdapterUpdated: this.writeAdapter()
+
+        adapter: JsonAdapter {
+            id: adapter
+
+            property JsonObject bar: JsonObject {
+                // left, right, top or bottom
+                property string edge: "left"
+                // "all", or "primary" for the one `othala display primary` names
+                property string screens: "all"
+                property list<string> modules: ["logo", "workspaces", "activeWindow", "tray", "mpris", "clock", "status", "power"]
+                // Module ids kept out of `modules` without losing their place
+                property list<string> hidden: []
+            }
+            // "comfortable" or "compact"
+            property string density: "comfortable"
+            property bool clock24h: true
+            property JsonObject notifications: JsonObject {
+                // Milliseconds a normal toast stays up; Notifs.qml
+                // decides the other urgencies
+                property int timeout: 7000
+                property int maxPopups: 4
+            }
+        }
+    }
+}

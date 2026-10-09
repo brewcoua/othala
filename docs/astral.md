@@ -35,6 +35,7 @@ Singletons, and the only things that talk to the outside world. No module reache
 | Service | Talks to |
 |---|---|
 | `Theme` | `~/.local/state/othala/theme.json`, the resolved state |
+| `Settings` | `~/.config/othala/<shell>.json`, the shell's own settings |
 | `Themes` | `themes.json`, the catalogue, and the only place the shell runs the CLI |
 | `Hypr`, `Monitors`, `GameMode` | `hyprctl` |
 | `Audio` | PipeWire |
@@ -67,6 +68,7 @@ Singletons, and the only things that talk to the outside world. No module reache
 
 `lib/components/` styles itself through `Style` (`import qs.services`) and the lib `Theme`, so every shell that uses it provides `services/Style.qml` with:
 
+- `edge` (`left`, `right`, `top` or `bottom`, from `Settings.bar.edge`) and `vertical` (`edge` is left or right)
 - `iconFont`, `iconSize`, `iconSizes.normal`, `ink(size)`, `innerRadius()`
 - `padding.{small,normal,larger}`, `spacing.{small,normal}`, `rounding.{small,normal}`, `fontSizes.small`
 - `anim.durations.{small,normal,expressiveFast,expressiveDefault,expressiveSlow}`
@@ -75,7 +77,7 @@ Singletons, and the only things that talk to the outside world. No module reache
 `modules/`, one directory per surface:
 
 - `drawers/`: one full-screen window per monitor, the frame, with panels such as the notification centre sliding out of it.
-- `bar/`: contents from `layout.bar_modules`, and the popouts that a click on the status icons, the active window, the player, the power button or a tray item's right click opens beside the bar. A popout near the top or bottom of the bar sits in that corner of the frame. Nothing opens on hover except the dashboard, and nothing closes when the pointer leaves: a click outside, Escape or the same click again does.
+- `bar/`: contents from `bar.modules` of the settings file, and the popouts that a click on the status icons, the active window, the player, the power button or a tray item's right click opens beside the bar. A popout near the top or bottom of the bar sits in that corner of the frame. Nothing opens on hover except the dashboard, and nothing closes when the pointer leaves: a click outside, Escape or the same click again does.
 - `dashboard/`: tabs for an overview (user, weather, time, month, load and what is playing, with `assets/bongocat.gif` drumming at the tempo `Cava` hears), media (a player picker, a spectrum ring and synced lyrics), CPU and GPU with temperatures, memory, disk, network and the busiest processes, every workspace with live window pictures (a window dragged onto another workspace moves there), and the week's weather. Opened from the clock or by hovering the middle of the top edge, on every monitor.
 - `utilities/`: the control centre, in the popout beside the bar. Sliders; tiles for network, Bluetooth and the power profile beside icon toggles for do not disturb, night light, keep awake, the microphone, airplane mode (every radio blocked through rfkill) and game mode (Hyprland's animations, blur and shadows off and windows opaque, until it is turned off or Hyprland reloads its configuration, a theme change included); pages for wired, VPN and Wi-Fi networks, Bluetooth with pairing, audio devices and power; a tile opening `displays/`; and the session actions at its foot. Opened from the power module or with its key, while a status icon opens one of its pages alone.
 - `displays/`: the displays settings, a modal over the focused monitor: drag-to-arrange, mode, refresh rate, scale, rotation, mirror, VRR, 10-bit, colour management, the primary, workspace bindings and Identify. Apply reverts after 15 seconds unless kept.
@@ -90,9 +92,24 @@ Singletons, and the only things that talk to the outside world. No module reache
 
 ## Theme state
 
-Colours, shape, layout and fonts arrive from `~/.local/state/othala/theme.json` at runtime through a `FileView` with `watchChanges`, so a theme switch needs no QML reload. `Theme` is the only service that reads it, and nothing else in the shell names a colour, a radius or a font. The one font the shell names itself is the icon font, Material Symbols Rounded: icons are its ligatures, so no other family could draw them, and it is installed by the `packages` of `shells/astral/profile.json`.
+Colours, shape and fonts arrive from `~/.local/state/othala/theme.json` at runtime through a `FileView` with `watchChanges`, so a preset switch needs no QML reload. The file is schema 2: `preset` names the shipped preset the look is based on, and there is no `layout` block. `Theme` is the only service that reads it, and nothing else in the shell names a colour, a radius or a font. The one font the shell names itself is the icon font, Material Symbols Rounded: icons are its ligatures, so no other family could draw them, and it is installed by the `packages` of `shells/astral/profile.json`.
 
 Every window maps transparent and draws its own background, because a surface that maps opaque can never become translucent afterwards, and the theme has not been read when the first window appears.
+
+## Settings
+
+What is the shell's own rather than the look's is `~/.config/othala/<shell>.json` (`$XDG_CONFIG_HOME/othala`), `astral.json` for astral: `<shell>` is the last component of `Quickshell.shellDir`, the config directory `qs -c astral` runs from. The `Settings` singleton (`lib/Settings.qml`) writes it with the defaults when it is missing, writes it back on every change and watches it, so editing it by hand applies at once. The CLI never touches it and a preset does not carry it.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `bar.edge` | `"left"` | `left`, `right`, `top` or `bottom` |
+| `bar.screens` | `"all"` | `"all"`, or `"primary"` for the monitor `othala display primary` names |
+| `bar.modules` | `["logo","workspaces","activeWindow","tray","mpris","clock","status","power"]` | order of the bar's modules; `spacer` fills the space left over |
+| `bar.hidden` | `[]` | module ids left out of the bar |
+| `density` | `"comfortable"` | `comfortable` or `compact` |
+| `clock24h` | `true` | 24-hour clock |
+| `notifications.timeout` | `7000` | milliseconds a normal-urgency toast stays |
+| `notifications.maxPopups` | `4` | toasts on screen at once |
 
 ## IPC and layers
 
@@ -121,10 +138,10 @@ The switcher is the launcher, not a CLI chore. It is the primary way a theme cha
 
 Typed after `>`. `>` alone lists them, and the rest of the line filters what a command offers.
 
-- **`>theme`**: a row per theme with its wallpaper thumbnail, its name, the scheme it resolves to and a row of swatches. Themes the engine could not resolve are listed after them with the reason it gave, rather than quietly dropped.
+- **`>theme`**: a row per shipped preset with its wallpaper thumbnail, its name, the scheme it resolves to and a row of swatches. Presets the engine could not resolve are listed with the reason it gave under `>preset`, rather than quietly dropped.
 - **`>wallpaper`**: a strip of every wallpaper installed on this machine, independent of themes, searched by id, tag and colour name, the selected one showing its main colours. Up opens them as a grid, five across; Down past its last row goes back to the strip. The six whose colourful swatches sit closest in hue to the applied scheme's primary and secondary colours, and whose lightness is nearest its ground, carry a palette badge and, while nothing is typed, lead; every other wallpaper follows by the same measure, filtered or not, and the ones the CLI found no colours in come last. For a theme that matches its wallpaper the scheme is redone on apply, so there the badge means close to the colours now on screen. Picking one is `othala theme wallpaper`: the active theme stays active, and a first entry puts its own wallpaper back. The mode (duplicate, split, stretch) is `>tweak`'s. Under one per screen a pick changes the screen the launcher is on (`--screen`), and the check marks that screen's picture.
 - **`>scheme`**: a swatch list. A theme names its own scheme in the config repository, so choosing one here is an override: it writes `scheme` into `[overrides]` and pins every theme to it until it is dropped again. A first row says so and drops it, because a setting that silently outlives the theme it was chosen for is the kind of thing one spends an evening hunting. Under a theme that matches its wallpaper, matugen redoes every colour but the terminal's on apply, so the schemes get no preview; a row says so, and Enter on it sets `match_wallpaper` to false, after which they preview and apply in full.
-- **`>tweak`** (or `>tweaks`): a panel rather than a list, one row per setting with its value as a stepper, a switch or a row of chips, grouped: shape (radius, gap, border width, blur, opacity), type and layout (density, font size), colours (from the wallpaper or the scheme), and the wallpaper mode with the stretch options, which show only while the mode, as applied or as drafted, is across the screens. A row overridden now carries an undo button. Each setting is an `[overrides…]` key in `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset. "Reset these tweaks" drops the panel's own keys only; an override set elsewhere, such as a scheme pinned with `>scheme`, stays.
+- **`>tweak`** (or `>tweaks`): a panel rather than a list, one row per setting with its value as a stepper, a switch or a row of chips, grouped: shape (radius, gap, border width, blur, opacity), type (font size), colours (from the wallpaper or the scheme), and the wallpaper mode with the stretch options, which show only while the mode, as applied or as drafted, is across the screens. A row overridden now carries an undo button. Each setting is an `[overrides…]` key in `~/.config/othala/local.toml`, so a tweak survives a theme switch until it is reset. "Reset these tweaks" drops the panel's own keys only; an override set elsewhere, such as a scheme pinned with `>scheme`, stays.
 - **`>preset`**: the presets, previewed like themes, each row with its wallpaper thumbnail, name, theme and swatches. Enter is `othala preset use`, Delete is `othala preset rm`. A valid name typed after the command adds a first row that saves the look as it is now under that name (`othala preset save`), or replaces the preset of that name.
 - **`>index`** rebuilds the catalogue. The launcher also carries `>calc` (qalc, from `libqalculate`; Enter copies the result) and the session actions `>lock`, `>sleep`, `>logout`, `>reboot` and `>shutdown`.
 
@@ -146,7 +163,7 @@ The shell resolves nothing and writes nothing. A click spawns the CLI, and the C
 
 ```
 click
- └─ spawn `othala theme use <name>`   (or theme wallpaper / theme set / theme unset)
+ └─ spawn `othala preset use <name>`   (or theme wallpaper / theme set / theme unset)
       ├─ resolve: theme → scheme → overrides → matugen
       ├─ write ~/.local/state/othala/theme.json
       │    → Theme FileView

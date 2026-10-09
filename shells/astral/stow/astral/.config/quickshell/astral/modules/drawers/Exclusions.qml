@@ -26,7 +26,7 @@ Scope {
 
         implicitWidth: 1
         implicitHeight: 1
-        exclusiveZone: Style.edge(zone.side, root.screen)
+        exclusiveZone: Style.inset(zone.side, root.screen)
 
         anchors {
             top: zone.side === "top"

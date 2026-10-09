@@ -9,7 +9,7 @@ shells/<name>/
   profile.json    packages, start/stop/reload steps, Hyprland programs and layer rules
   stow/           the shell's files, linked into $HOME
 .ci/              static checks
-othala.toml       which othala binary and layout schema this checkout needs
+othala.toml       which othala binary and shell schema this checkout needs
 ```
 
 othala finds this checkout at `OTHALA_SHELL_ROOT` (default `~/.local/share/othala/shell`) and

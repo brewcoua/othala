@@ -1,16 +1,16 @@
 pragma Singleton
 
-// The theme catalogue, and what the shell asks of the CLI about themes.
+// The preset catalogue, and what the shell asks of the CLI about looks.
 //
 // SPECS.md §4.3 keeps theme resolution out of the shell: matugen, scheme
 // merging and override precedence live in the othala binary and nowhere
 // else. The switcher still has to show what every theme would look like before
 // it is applied, so the CLI writes the answer down — ~/.local/state/othala/themes.json,
-// one fully resolved entry per theme, rebuilt by `othala theme index` and by
+// one fully resolved entry per preset, rebuilt by `othala theme index` and by
 // every apply. Reading it here makes a preview a binding rather than a
 // subprocess, over a file watched exactly the way Theme.qml watches theme.json.
 //
-// Applying is the other half. `othala theme use` writes theme.json, renders the
+// Applying is the other half. `othala preset use` writes theme.json, renders the
 // fragments and fires the reload hooks, and the shell repaints through
 // Theme.qml for free. The shell never writes a fragment itself.
 
@@ -28,16 +28,16 @@ Singleton {
     property var data: null
     readonly property bool ready: root.data !== null
 
-    // Entries are resolved themes, in the same shape as theme.json minus
+    // Entries are resolved presets, in the same shape as theme.json minus
     // applied_at, so any one of them can be handed straight to Theme.preview.
-    readonly property var themes: root.ready ? (root.data.themes || []) : []
-    // Saved looks, resolved the same way, each with its name as `preset`.
+    // `shipped` marks the repository's; a user preset's `preset` is its own
+    // name, a shipped one's is itself.
     readonly property var presets: root.ready ? (root.data.presets || []) : []
     readonly property var schemes: root.ready ? (root.data.schemes || []) : []
     readonly property var wallpapers: root.ready ? (root.data.wallpapers || []) : []
 
-    // Themes and presets the CLI could not resolve, each with the reason. Shown rather
-    // than hidden: a theme that quietly vanished from the switcher tells
+    // Presets the CLI could not resolve, each `{preset, error}`. Shown rather
+    // than hidden: a preset that quietly vanished from the switcher tells
     // nobody that its wallpaper is missing.
     readonly property var broken: root.ready ? (root.data.broken || []) : []
 
@@ -47,10 +47,10 @@ Singleton {
 
     property bool rebuilt: false
 
-    function themeFor(id: string): var {
-        for (let i = 0; i < root.themes.length; i++) {
-            if (root.themes[i].theme === id)
-                return root.themes[i];
+    function shippedFor(id: string): var {
+        for (let i = 0; i < root.presets.length; i++) {
+            if (root.presets[i].shipped && root.presets[i].preset === id)
+                return root.presets[i];
         }
         return null;
     }
@@ -67,10 +67,6 @@ Singleton {
     // undefined when that key is not overridden.
     function tweak(key: string): var {
         return Util.get(root.overrides, key);
-    }
-
-    function use(id: string): void {
-        Othala.request(["theme", "use", id]);
     }
 
     // `screen`, a monitor name, sets it on that monitor alone under split.

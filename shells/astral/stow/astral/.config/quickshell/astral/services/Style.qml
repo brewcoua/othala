@@ -5,6 +5,7 @@ pragma Singleton
 // shell measures itself against is here.
 
 import QtQuick
+import qs.lib
 import qs.lib.services
 
 QtObject {
@@ -15,11 +16,16 @@ QtObject {
     readonly property int barSize: Math.round(Theme.fontSize * (Theme.compact ? 2.1 : 2.6)) + 2 * root.pad
     readonly property int iconSize: Math.round(Theme.fontSize * (Theme.compact ? 1.35 : 1.65))
 
+    // The side the bar sits on (Settings.bar.edge). Only the left works so
+    // far: the frame below still reserves the bar's width on the left.
+    readonly property string edge: Settings.bar.edge
+    readonly property bool vertical: root.edge === "left" || root.edge === "right"
+
     // The frame around the screen (modules/drawers): this thick on every
     // side but the left, where it is the bar on a monitor that has one.
     readonly property int frame: Math.max(2, Theme.gap)
 
-    function edge(side: string, screen: var): int {
+    function inset(side: string, screen: var): int {
         return side === "left" && Theme.hasBar(screen) ? root.barSize : root.frame;
     }
 

@@ -149,29 +149,16 @@ Item {
     }
 
     function themeRows(): var {
-        const rows = Themes.themes.filter(t => Util.matches(t.name + " " + t.theme + " " + t.scheme, root.needle)).map(t => ({
+        return Themes.presets.filter(t => t.shipped && Util.matches(t.name + " " + t.preset + " " + t.scheme, root.needle)).map(t => ({
                     "image": t.wallpaper ? (t.wallpaper.thumb || t.wallpaper.path || "") : "",
                     "title": t.name,
                     "subtitle": t.match_wallpaper ? t.scheme + " · matches wallpaper" : t.scheme,
                     "colors": t.colors,
-                    "current": Theme.data !== null && Theme.data.theme === t.theme,
+                    "current": Theme.data !== null && Theme.data.preset === t.preset,
                     "keep": true,
                     "preview": t,
-                    "run": () => Themes.use(t.theme)
+                    "run": () => Themes.usePreset(t.preset)
                 }));
-        // Listed, not dropped: a theme that quietly vanished tells nobody
-        // its wallpaper is missing. The reason the CLI gave is the fix.
-        for (const b of Themes.broken) {
-            if (b.theme && Util.matches(b.theme, root.needle))
-                rows.push({
-                    "icon": "warning",
-                    "title": b.theme,
-                    "subtitle": b.error,
-                    "keep": true,
-                    "run": () => {}
-                });
-        }
-        return rows;
     }
 
     // Saved looks (`othala preset`), previewed like themes. A valid name
@@ -190,7 +177,7 @@ Item {
             });
         }
         for (const p of Themes.presets) {
-            if (Util.matches(p.preset + " " + p.name + " " + p.scheme, root.needle))
+            if (!p.shipped && Util.matches(p.preset + " " + p.name + " " + p.scheme, root.needle))
                 rows.push({
                     "image": p.wallpaper ? (p.wallpaper.thumb || p.wallpaper.path || "") : "",
                     "title": p.preset,
@@ -306,8 +293,8 @@ Item {
                 "icon": "undo",
                 "title": "The theme's own",
                 "keep": true,
-                "preview": Themes.themeFor(Theme.data.theme),
-                "run": () => Themes.use(Theme.data.theme)
+                "preview": Themes.shippedFor(Theme.data.preset),
+                "run": () => Themes.usePreset(Theme.data.preset)
             });
         // Searched by id, by the source's tags and by the colour names the
         // CLI worked out: `>wallpaper orange sunset`, still closest first.

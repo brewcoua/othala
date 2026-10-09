@@ -1,8 +1,8 @@
 // The bar: one per monitor, drawn as the frame's widest side (Drawers.qml
 // places it and paints its background).
 //
-// Which modules appear and in what order comes from the theme's `layout` block
-// (SPECS.md §3.1). A "spacer" entry expands to fill, which is how one flat
+// Which modules appear and in what order comes from `bar.modules` in the
+// shell's settings (lib Settings). A "spacer" entry expands to fill, which is how one flat
 // list produces a left group, a centre group and a right group without a
 // second schema.
 

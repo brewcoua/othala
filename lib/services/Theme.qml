@@ -2,9 +2,9 @@ pragma Singleton
 
 // The resolved theme, as the shell sees it.
 //
-// ~/.local/state/othala/theme.json is written by `othala theme use` and is the
+// ~/.local/state/othala/theme.json is written by `othala preset use` and is the
 // only thing a shell reads for appearance. A FileView watches it, so
-// applying a theme repaints the shell with no restart and no reload: every
+// applying a preset repaints the shell with no restart and no reload: every
 // colour, radius, font and gap below is a binding. What a shell derives from
 // them (scales, spacing, motion) is its own.
 //
@@ -12,7 +12,7 @@ pragma Singleton
 //
 // Until a theme is applied there is nothing to fall back to, so the shell
 // draws itself in greys built from Qt.rgba and the bar says so. That is
-// deliberately ugly: the fix is `othala theme use <name>`, and a shell that
+// deliberately ugly: the fix is `othala preset use <name>`, and a shell that
 // quietly looked fine would hide the fact that the theme engine never ran.
 
 import QtQuick
@@ -26,10 +26,10 @@ Singleton {
     readonly property string statePath: Othala.stateDir + "/theme.json"
 
     // The theme.json format this reads (`schema` in the file).
-    readonly property int schema: 1
+    readonly property int schema: 2
     property bool schemaWarned: false
 
-    // The committed state, as written by `othala theme use`.
+    // The committed state, as written by `othala preset use`.
     property var data: null
 
     // What the switcher (the launcher's `>theme` and `>scheme`) has
@@ -75,15 +75,14 @@ Singleton {
     readonly property string fontMono: ready ? root.d.fonts.mono : "monospace"
     readonly property int fontSize: ready ? root.d.fonts.size : 12
 
-    // Layout.
-    readonly property string density: ready ? root.d.layout.density : "comfortable"
+    // Layout is the shell's own (Settings), not the theme's.
+    readonly property string density: Settings.density
     readonly property bool compact: root.density === "compact"
-    readonly property var barModules: ready ? root.d.layout.bar_modules : ["workspaces", "clock"]
+    readonly property var barModules: ready ? Settings.bar.modules.filter(m => !Settings.bar.hidden.includes(m)) : ["workspaces", "clock"]
 
     // Which monitors show the bar: "all", or "primary" for the one set with
     // `othala display primary`, else the one at 0,0, else the first: the
     // monitor the CLI calls primary.
-    readonly property string barScreens: ready ? (root.d.layout.bar_screens ?? "all") : "all"
     readonly property var primaryScreen: {
         const screens = Quickshell.screens;
         for (let i = 0; i < screens.length; i++) {
@@ -98,7 +97,7 @@ Singleton {
     }
 
     function hasBar(screen: var): bool {
-        return root.barScreens !== "primary" || screen === root.primaryScreen;
+        return Settings.bar.screens !== "primary" || screen === root.primaryScreen;
     }
 
     // Emergency palette: readable, obviously wrong, and free of any colour
@@ -167,7 +166,7 @@ Singleton {
         }
 
         onLoadFailed: {
-            console.warn("othala: no theme applied yet (" + root.statePath + " unreadable); run `othala theme use <name>`");
+            console.warn("othala: no theme applied yet (" + root.statePath + " unreadable); run `othala preset use <name>`");
             root.data = null;
         }
     }

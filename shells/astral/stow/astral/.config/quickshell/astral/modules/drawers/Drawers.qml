@@ -94,7 +94,7 @@ Variants {
             // keyboard.
             readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
-            readonly property rect inner: Qt.rect(Style.edge("left", scope.modelData), Style.edge("top", scope.modelData), win.width - Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData), win.height - Style.edge("top", scope.modelData) - Style.edge("bottom", scope.modelData))
+            readonly property rect inner: Qt.rect(Style.inset("left", scope.modelData), Style.inset("top", scope.modelData), win.width - Style.inset("left", scope.modelData) - Style.inset("right", scope.modelData), win.height - Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
@@ -334,8 +334,8 @@ Variants {
                 }
             }
 
-            // Under `layout.bar_screens = "primary"` the other monitors keep
-            // only the frame; their popout, opened by a key, still hangs there.
+            // Under `bar.screens = "primary"` (Settings) the other monitors
+            // keep only the frame; their popout, opened by a key, still hangs there.
             Bar {
                 visible: Theme.hasBar(scope.modelData)
                 width: Style.barSize
@@ -351,7 +351,7 @@ Variants {
                 contentHeight: dashboardPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData)) / 2
+                anchors.horizontalCenterOffset: (Style.inset("left", scope.modelData) - Style.inset("right", scope.modelData)) / 2
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -373,7 +373,7 @@ Variants {
                 contentHeight: centrePanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Style.edge("right", scope.modelData)
+                anchors.rightMargin: Style.inset("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -395,7 +395,7 @@ Variants {
                 contentHeight: toastsPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Style.edge("right", scope.modelData)
+                anchors.rightMargin: Style.inset("right", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -415,9 +415,9 @@ Variants {
                 contentHeight: osdPanel.implicitHeight
 
                 anchors.right: parent.right
-                anchors.rightMargin: Style.edge("right", scope.modelData)
+                anchors.rightMargin: Style.inset("right", scope.modelData)
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: (Style.edge("top", scope.modelData) - Style.edge("bottom", scope.modelData)) / 2
+                anchors.verticalCenterOffset: (Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData)) / 2
 
                 Sliders {
                     id: osdPanel
@@ -445,7 +445,7 @@ Variants {
                 contentHeight: popoutPanel.implicitHeight
 
                 anchors.left: parent.left
-                anchors.leftMargin: Style.edge("left", scope.modelData)
+                anchors.leftMargin: Style.inset("left", scope.modelData)
                 y: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
                 Behavior on y {
@@ -507,9 +507,9 @@ Variants {
                 contentHeight: launcherPanel.implicitHeight
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: (Style.edge("left", scope.modelData) - Style.edge("right", scope.modelData)) / 2
+                anchors.horizontalCenterOffset: (Style.inset("left", scope.modelData) - Style.inset("right", scope.modelData)) / 2
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: Style.edge("bottom", scope.modelData)
+                anchors.bottomMargin: Style.inset("bottom", scope.modelData)
 
                 Launcher {
                     id: launcherPanel
