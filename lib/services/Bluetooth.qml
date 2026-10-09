@@ -37,6 +37,13 @@ Singleton {
     // A device being paired here, to connect once pairing succeeds.
     property var pairing: null
 
+    // A device being connected from here, to report if it falls back.
+    property var connecting: null
+
+    // Why the last pair or connect failed, or "". BlueZ reports no reason
+    // through Quickshell, only that the device went back to where it was.
+    property string error: ""
+
     function setEnabled(on: bool): void {
         if (root.available)
             root.adapter.enabled = on;
@@ -47,13 +54,20 @@ Singleton {
             root.adapter.discovering = on;
     }
 
+    function setDiscoverable(on: bool): void {
+        if (root.enabled)
+            root.adapter.discoverable = on;
+    }
+
     // Connect what is not connected, pairing first if it never was.
     function toggle(device: var): void {
+        root.error = "";
         if (device.connected)
             device.disconnect();
-        else if (device.paired)
+        else if (device.paired) {
+            root.connecting = device;
             device.connect();
-        else {
+        } else {
             root.pairing = device;
             device.trusted = true;
             device.pair();
@@ -73,17 +87,33 @@ Singleton {
         target: root.pairing
 
         function onPairedChanged(): void {
-            if (root.pairing.paired)
+            if (root.pairing.paired) {
+                root.connecting = root.pairing;
                 root.pairing.connect();
+            }
             root.pairing = null;
         }
 
         function onPairingChanged(): void {
             // Pairing ended without succeeding: refused, cancelled, timed out.
             if (!root.pairing.pairing && !root.pairing.paired) {
+                root.error = "Could not pair with " + root.pairing.name;
                 root.pairing = null;
                 root.request = null;
             }
+        }
+    }
+
+    Connections {
+        target: root.connecting
+
+        function onStateChanged(): void {
+            const state = root.connecting.state;
+            if (state === BluetoothDeviceState.Connecting)
+                return;
+            if (state === BluetoothDeviceState.Disconnected)
+                root.error = "Could not connect to " + root.connecting.name;
+            root.connecting = null;
         }
     }
 

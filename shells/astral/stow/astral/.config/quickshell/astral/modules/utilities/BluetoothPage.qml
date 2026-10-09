@@ -10,6 +10,7 @@ import Quickshell.Bluetooth as Bluez
 import qs.lib.services
 import qs.services
 import qs.lib.components
+import qs.lib.settings.bluetooth
 
 Flickable {
     id: root
@@ -56,98 +57,7 @@ Flickable {
         spacing: Style.spacing.small
 
         // The agent's question.
-        Rectangle {
-            Layout.fillWidth: true
-            visible: Bluetooth.request !== null
-            implicitHeight: ask.implicitHeight + 2 * Style.padding.large
-            radius: Style.rounding.normal
-            color: Theme.fade(Theme.c.primary, 0.16)
-
-            ColumnLayout {
-                id: ask
-
-                readonly property string kind: Bluetooth.request?.kind ?? ""
-                readonly property string value: Bluetooth.request?.value ?? ""
-
-                anchors.fill: parent
-                anchors.margins: Style.padding.large
-                spacing: Style.spacing.normal
-
-                StyledText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: {
-                        switch (ask.kind) {
-                        case "confirm":
-                            return "Does the device show this code?";
-                        case "display":
-                            return "Type this code on the device, then Enter";
-                        case "pin":
-                            return "Enter the device's PIN";
-                        case "passkey":
-                            return "Enter the code the device shows";
-                        default:
-                            return "Allow the device to connect?";
-                        }
-                    }
-                }
-
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: ask.kind === "confirm" || ask.kind === "display"
-                    text: ask.value
-                    font.pixelSize: Style.fontSizes.extraLarge
-                    font.bold: true
-                    font.letterSpacing: 4
-                    color: Theme.c.primary
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    visible: ask.kind === "pin" || ask.kind === "passkey"
-                    implicitHeight: Style.iconSize + 2 * Style.padding.small
-                    radius: Math.min(height / 2, Style.rounding.normal)
-                    color: Theme.layer(2)
-
-                    TextInput {
-                        id: code
-
-                        anchors.fill: parent
-                        anchors.leftMargin: Style.padding.larger
-                        anchors.rightMargin: Style.padding.larger
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.c.on_surface
-                        font.family: Theme.fontMono
-                        font.pixelSize: Theme.fontSize
-                        focus: parent.visible
-                        onAccepted: {
-                            Bluetooth.answer(code.text);
-                            code.text = "";
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    visible: ask.kind !== "display"
-                    spacing: Style.spacing.small
-
-                    Chip {
-                        text: "Cancel"
-                        onClicked: Bluetooth.answer(ask.kind === "pin" || ask.kind === "passkey" ? "" : "no")
-                    }
-
-                    Chip {
-                        text: ask.kind === "confirm" ? "Pair" : (ask.kind === "authorize" ? "Allow" : "Send")
-                        selected: true
-                        onClicked: {
-                            Bluetooth.answer(ask.kind === "pin" || ask.kind === "passkey" ? code.text : "yes");
-                            code.text = "";
-                        }
-                    }
-                }
-            }
-        }
+        PairingPrompt {}
 
         ListItem {
             Layout.fillWidth: true
