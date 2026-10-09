@@ -1,7 +1,9 @@
 // A Material 3 filled slider: a thick track, filled up to the value, with the
 // icon riding inside the filled part. Emits `moved` rather than setting
 // `value`, so `value` can stay bound to the service it shows. `vertical`
-// fills from the bottom up, with the icon at the bottom. `steps` above zero
+// fills from the bottom up, with the icon at the bottom. `released` follows a
+// drag's last `moved`, or the wheel once it rests, so an owner that writes
+// somewhere costly can write once per gesture. `steps` above zero
 // makes it choose among `steps + 1` stops, marked on the track, with the
 // fill's end resting just past the chosen one.
 
@@ -18,6 +20,7 @@ Rectangle {
     property int steps: 0
 
     signal moved(real value)
+    signal released
     signal iconClicked
 
     readonly property real shown: drag.pressed ? drag.at : Math.max(0, Math.min(1, root.value))
@@ -77,11 +80,21 @@ Rectangle {
 
         onPressed: event => drag.update(event)
         onPositionChanged: event => drag.update(event)
+        onReleased: root.released()
         onWheel: event => {
             const step = root.steps > 0 ? 1 / root.steps : 0.05;
             root.moved(Math.max(0, Math.min(1, root.value + (event.angleDelta.y > 0 ? step : -step))));
+            wheelRest.restart();
             event.accepted = true;
         }
+    }
+
+    // The wheel has no release: a pause in it stands for one.
+    Timer {
+        id: wheelRest
+
+        interval: 400
+        onTriggered: root.released()
     }
 
     // The stops past the icon, inked to read on the fill or the track.
