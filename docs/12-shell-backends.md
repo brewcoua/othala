@@ -7,19 +7,18 @@ the desktop looks like, a *backend* changes what draws it.
 ```sh
 othala shell list        # backends, marking the active one
 othala shell show        # what is active and what it provides
-othala shell use minimal
+othala shell use astral
 othala shell restart
 othala shell stop
 ```
 
-Two ship: `astral` (Quickshell, primary) and `minimal` (waybar, fuzzel, mako, hyprlock).
+One ships: `astral` (Quickshell).
 
 ## Anatomy
 
 ```
 shells/<name>/
 ├── profile.json     # what it is, what it needs, how to start it
-├── emit/<app>/      # optional: emitters only this backend needs
 └── stow/            # its own stow directory, one package per entry
 ```
 
@@ -142,40 +141,6 @@ zones), `astral-osd` (the lock-screen meter, its own window so it can show above
 No `caelestia-cli`, no caelestia IPC, no vendored QML. That constraint is why this project
 exists.
 
-## minimal
-
-waybar, fuzzel, mako and hyprlock: four separate programs, no shell of its own. Its purpose is
-to prove the abstraction is real, and it was built after astral worked, so it had to fit an
-existing design rather than shape one.
-
-It provides bar, launcher, notifications and lock. No OSD, no session menu, no switcher — under
-this backend a theme changes with `othala theme use` from a terminal, which is the same path the
-CLI already has to support headlessly.
-
-Three of its four programs are the ones every machine has anyway: `fuzzel`, `mako` and
-`hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
-emitters in `emit/` already render for every theme. So `minimal` declares no `programs` at all —
-its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
-contains only waybar's layer rule and its start hook.
-
-waybar is the genuinely new part, and what makes this a real test:
-
-- `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
-  but no `var()`, so a radius or a font size cannot be reached through a variable.
-- `~/.config/waybar/config.jsonc` is generated too, but holds only what the theme decides — edge,
-  height, spacing, margins — and pulls in the hand-written
-  `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
-  names no colour. waybar's `include` takes an absolute path, and a generated file is free to
-  spell one.
-- Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
-  `SIGUSR2`.
-- waybar's bar here is horizontal only: a theme whose bar is on the left or right, such as
-  `aurora`, gets it along the top.
-
-Adding this backend required no edit to `stow/hypr/`, `themes/`, `schemes/` or `emit/`. The one
-change outside `shells/` was to the theme engine, which learned that a backend may ship emitters —
-a generalisation of the mechanism, not a mention of `minimal`.
-
 ## Writing a new one
 
 1. `shells/<name>/profile.json`. Declare `components` honestly: a component you do not provide
@@ -183,13 +148,10 @@ a generalisation of the mechanism, not a mention of `minimal`.
 2. `shells/<name>/stow/<pkg>/…` mirroring `$HOME`, as in [`02-stow.md`](02-stow.md). No colour,
    radius or font in any of it.
 3. `packages/<name>.json` for what it needs.
-4. If it drives programs that need repainting, `shells/<name>/emit/<app>.sh` — the same emitter
-   contract as [`10-themes.md`](10-themes.md), and `.ci/render-themes.sh` will run it against every
-   theme automatically.
-5. `replaces` for anything that must not run alongside it. `othala doctor` reports a conflict;
+4. `replaces` for anything that must not run alongside it. `othala doctor` reports a conflict;
    two notification daemons is the case worth naming, because neither can detect the other and
    the only symptom is notifications going somewhere nobody is looking.
-6. `othala shell use <name>`, then `othala doctor`.
+5. `othala shell use <name>`, then `othala doctor`.
 
 If any step required editing something outside `shells/` and `packages/`, that is the finding —
 write it down rather than working around it.

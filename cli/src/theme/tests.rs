@@ -30,7 +30,6 @@ fn fixture() -> Fixture {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     std::fs::create_dir_all(home.join(".local/state/othala")).unwrap();
     std::fs::create_dir_all(home.join(".librewolf/othala.default")).unwrap();
-    std::fs::write(home.join(".local/state/othala/shell"), "minimal\n").unwrap();
     std::fs::write(
         home.join(".librewolf/profiles.ini"),
         "[Profile0]\nName=default\nIsRelative=1\nPath=othala.default\nDefault=1\n",
@@ -277,4 +276,24 @@ fn a_preset_whose_pictures_are_gone_falls_back_to_the_theme() {
     let gone = p.prune();
     assert_eq!(gone.len(), 3, "{gone:?}");
     assert!(p.wallpaper.is_none() && p.screens.is_empty());
+}
+
+#[test]
+fn state_files_carry_their_schema_and_a_file_without_one_is_rewritten_once() {
+    let f = fixture();
+    run(&f, plan(&f, "ember").ops);
+    let file = f.t.path().join("home/.local/state/othala/theme.json");
+    let mut doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(doc["schema"], super::model::SCHEMA);
+    let idx = index::build(&f.sys, &serde_json::json!({})).unwrap();
+    let cat: serde_json::Value = serde_json::from_slice(&idx.file.content).unwrap();
+    assert_eq!(cat["schema"], super::model::SCHEMA);
+    assert!(cat["themes"][0].get("schema").is_none(), "entries do not repeat it");
+
+    doc.as_object_mut().unwrap().remove("schema");
+    std::fs::write(&file, serde_json::to_string_pretty(&doc).unwrap() + "\n").unwrap();
+    let p = plan(&f, "ember");
+    assert!(p.pending.iter().any(|x| x.loc.rel_str() == "theme.json"), "the old file is brought up to date");
+    run(&f, p.ops);
+    assert!(plan(&f, "ember").pending.is_empty());
 }

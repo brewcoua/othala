@@ -113,7 +113,7 @@ repos:
         entry: .ci/render-themes.sh
         language: script
         pass_filenames: false
-        files: ^(themes|schemes|assets|emit|shells/[^/]+/emit|cli|stow/starship)/
+        files: ^(themes|schemes|assets|emit|cli|stow/starship)/
 
       # The Rust CLI (cli/). CI runs these in their own jobs with a pinned
       # toolchain, and skips them in the hook job above (SKIP in .gitlab-ci.yml).

@@ -4,8 +4,7 @@ The switcher is the launcher's `>` commands, inside the shell, not a CLI chore. 
 primary way a theme changes, and the seamlessness of that switch is the point of the project.
 
 `SUPER + o` opens the launcher on `>theme `; the bar's `theme` module and the control centre's
-Themes row do the same. It ships with `astral`; `minimal` has no switcher, and `othala theme use`
-from a terminal is how a theme changes there.
+Themes row do the same. It ships with `astral`.
 
 ## The commands
 
@@ -131,7 +130,7 @@ last `error:` line above the launcher's field.
 | hyprpaper | `hyprctl hyprpaper wallpaper` | immediately |
 | tmux | `tmux source-file` on every server | immediately |
 | Neovim | `--remote-expr` to each listening instance | immediately |
-| mako, waybar | `makoctl reload`, `SIGUSR2` | immediately |
+| mako | `makoctl reload` | immediately |
 | GTK applications | a `gsettings` poke the portal broadcasts | immediately, where the toolkit listens |
 | foot | nothing | next window |
 | starship | nothing | next prompt |

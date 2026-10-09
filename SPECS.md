@@ -5,7 +5,7 @@ dotfiles, configuration, scripts and documentation across every machine its owne
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
 **Status: implemented.** The CLI, the linker, the shell environment, the theme engine and its
-emitters, astral and its switcher, the theme library, the minimal backend, the documentation, the
+emitters, astral and its switcher, the theme library, the documentation, the
 static checks and `install.sh` all exist and work: `install.sh` puts one binary on a
 fresh Arch install, and `othala bootstrap` takes it from there to a desktop whose entire theme
 changes from inside the shell. The CLI is a Rust program in `cli/`; it replaced the bash one it
@@ -83,10 +83,6 @@ othala/
 │   │   ├── profile.json     # what it is, what it needs, how to start it
 │   │   └── stow/astral/.config/quickshell/astral/
 │   │       └── {shell.qml,services/,components/,modules/}
-│   └── minimal/
-│       ├── profile.json
-│       ├── emit/waybar/     # emitters only this backend needs (§6.2)
-│       └── stow/waybar/.config/waybar/modules.jsonc
 ├── system/                  # root-owned files, copied with sudo, never linked
 │   └── etc/
 │       ├── greetd/config.toml
@@ -187,16 +183,12 @@ Root-owned files are outside this classification too, for a different reason: th
 
 Shell backends are outside this classification. Their configuration lives in
 `shells/<name>/stow/` and their appearance comes from the resolved state directly (§4.3), so
-neither `stow/` nor the table above owns them. A backend that drives a program rather than
-drawing its own surfaces is the exception: `minimal` runs waybar, whose stylesheet is generated
-and whose `config.jsonc` is generated around a stowed `modules.jsonc`, by an emitter the
-backend ships itself (§6.2). The categories still hold; the files simply live under
-`shells/minimal/` instead of `stow/` and `emit/`.
+neither `stow/` nor the table above owns them.
 
 A backend may take over an application listed above. `astral` is its own notification daemon,
 its own launcher and its own lock screen, so `mako`, `fuzzel` and `hyprlock` must not run
-alongside it. Their emitters still render — they are the fallback when no backend is installed,
-and `othala shell use minimal` will want them — but the backend names what it replaces in
+alongside it. Their emitters still render — they are the fallback when no backend is installed —
+but the backend names what it replaces in
 `profile.json`, and `othala doctor` reports any of them found running. Two notification daemons
 is the case worth naming: neither can detect the other, the second to ask for the D-Bus name
 simply never receives anything, and the only symptom is notifications going somewhere nobody
@@ -546,13 +538,6 @@ resolved state as their context. Required emitters:
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 | `task` | `generated/taskrc`: Taskwarrior's `dark-16` or `light-16` theme, so its colours come from the terminal palette | none: read on every run |
 | `mpv` | `generated/mpv.conf`: the OSD font and colours, and uosc's | none: read at start |
-
-A shell backend may ship emitters of its own, in `shells/<name>/emit/<app>/`, and othala runs them
-only while that backend is installed. `minimal` ships one: `waybar`, writing
-`~/.config/waybar/config.jsonc` and `style.css`, reloaded with `SIGUSR2`. Nothing else here
-uses waybar, and `emit/` is meant to hold what every machine needs whatever shell it runs, so
-putting it there would make the global set depend on one backend's choices. This is also what
-lets a backend be added without editing `emit/`, which §6.2 requires.
 
 There is deliberately no emitter for hardware either. `generated/hypr-hardware.lua` changes when
 the machine's GPU does, not when the theme does, and emitters run on every theme switch; it is
@@ -977,7 +962,7 @@ holds three things: the `othala` table overrides, the layer rules, and one
 them. It is written by `othala shell use`, not by an emitter, because it changes when the
 backend changes and emitters run on every theme switch.
 
-### 6.1 astral (primary)
+### 6.1 astral
 
 Quickshell and QML, run as `qs -c astral`. Three directories under `shell.qml`:
 
@@ -1043,41 +1028,6 @@ still gated by `decoration:blur:enabled`, so the theme's `shape.blur` governs it
 
 Constraint restated because it is the reason this project exists: no `caelestia-cli`, no
 caelestia IPC, no vendored QML.
-
-### 6.2 minimal
-
-waybar, fuzzel, mako and hyprlock: four separate programs, no shell of its own. Its purpose is
-to prove the abstraction is real, and it was built after `astral` worked, so that it had to fit
-an existing design rather than shape it.
-
-It provides bar, launcher, notifications and lock. There is no OSD, no session menu and no
-switcher: `othala theme use` from a terminal is what switches a theme under this backend, which
-is the same path §4.3 already requires the CLI to support headlessly.
-
-Three of its four programs are the ones every machine has anyway — `fuzzel`, `mako` and
-`hyprlock` are what `othala.menu` and `othala.lock` run with no backend installed, and their
-emitters in `emit/` already render for every theme. So `minimal` declares no `programs` at all:
-its keybinds are the defaults in `hyprland.lua`, and the file `othala shell use` writes for it
-contains only waybar's layer rule and its start hook.
-
-waybar is the part that is genuinely new, and it is what makes the backend a real test rather
-than a formality:
-
-- `~/.config/waybar/style.css` is generated whole. It is GTK 3 CSS, which has `@define-color`
-  but no `var()`, so a radius or a font size cannot be reached through a variable the way
-  librewolf's can (§2.2).
-- `~/.config/waybar/config.jsonc` is generated too, but holds only what the theme decides —
-  edge, height, spacing, margins — and pulls in the hand-written
-  `shells/minimal/stow/waybar/.config/waybar/modules.jsonc`, which says what the bar shows and
-  names no colour. waybar's `include` takes an absolute path, and the generated file is free to
-  spell one.
-- Both are written by the emitter in `shells/minimal/emit/waybar/`, which reloads waybar with
-  `SIGUSR2`.
-
-The test this backend exists to pass: adding it required no edit to `stow/hypr/`, `themes/`,
-`schemes/` or `emit/`. The one change outside `shells/` was to the theme engine, which learned
-that a backend may ship emitters — a generalisation of the mechanism, not a mention of
-`minimal`.
 
 ## 7. The othala CLI
 
@@ -1298,7 +1248,7 @@ eza, fzf, ripgrep, fd, zoxide, yazi, bat, btop, jq, croc, task, pass.
 ### Dropped, and why
 chezmoi (replaced by a linker plus a CLI); fish, tide and fisher (replaced by zsh and starship);
 Sway, swaylock, swayidle and the nwg-* tools (replaced by Hyprland, hyprlock, hypridle);
-waybar as the default bar (moved to the deferred `minimal` backend); rofi (replaced by the
+waybar as the default bar (replaced by astral); rofi (replaced by the
 Quickshell launcher); the KDE and GNOME default-application scripts (no longer relevant);
 Flatpak provisioning (unused on this target); and the bespoke Helium and Zen portable-upgrade
 scripts with their systemd timers, since the AUR packages those browsers.
@@ -1306,7 +1256,7 @@ scripts with their systemd timers, since the AUR packages those browsers.
 ## 9. Packages and machine data
 
 `packages/*.json`, one file per set: `base`, `desktop`, `dev`, and one per shell backend
-(`shell-astral`, `shell-minimal`). Each splits `pacman` and `aur`. paru is the AUR helper,
+(`shell-astral`). Each splits `pacman` and `aur`. paru is the AUR helper,
 installed by `othala bootstrap` when no helper is; `OTHALA_AUR_HELPER` overrides which one is
 called.
 
@@ -1524,9 +1474,7 @@ the file is positional, so a short line recolours widgets at random rather than 
 both Lua fragments parse and that starship accepts the configuration. It creates a LibreWolf
 profile in the throwaway `HOME`, since that emitter writes nothing without one. A theme that
 matches its colours to a wallpaper is skipped, loudly, when matugen or the wallpaper file is
-absent. Every theme is applied once more under each backend that ships emitters (§6.2), so a
-theme cannot become unrenderable under a backend nobody has installed on the machine running the
-check; a generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both scripts
+absent. A generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both scripts
 drive the CLI itself (`cli/target/debug/othala`, built first, or `OTHALA_BIN`), so they check
 the engine that ships rather than a copy of its rules.
 
@@ -1543,7 +1491,6 @@ Each phase has an explicit completion condition.
 | 4. Switcher | A theme change from inside the shell repaints without a restart | done |
 | 5. Theme library | Three or four complete themes over the existing wallpaper collection | done |
 | 6. Browser, GTK, Qt | Application chrome follows the active theme | done |
-| 7. minimal backend | `othala shell use minimal` works with no edit outside `shells/` | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
 | 10. Rust CLI | One binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |

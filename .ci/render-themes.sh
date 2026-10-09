@@ -90,20 +90,8 @@ sandboxed() {
         "$@"
 }
 
-# A shell backend may ship emitters of its own, and othala runs those only
-# while that backend is active (SPECS.md §6.2). Render each theme once per
-# such backend: a theme is not allowed to be unrenderable under a backend
-# nobody happens to have installed on the machine running the check.
-backends=()
-for dir in "$OTHALA_ROOT"/shells/*/emit; do
-    [ -d "$dir" ] && backends+=("$(basename "$(dirname "$dir")")")
-done
-[ "${#backends[@]}" -gt 0 ] || backends=("")
-
 render() {
-    local theme="$1" backend="$2"
-    printf '%s\n' "$backend" >"$sandbox/.local/state/othala/shell"
-    sandboxed "$othala" theme use "$theme" >/dev/null 2>"$sandbox/err"
+    sandboxed "$othala" theme use "$1" >/dev/null 2>"$sandbox/err"
 }
 
 check_output() {
@@ -129,94 +117,92 @@ for theme_file in "$OTHALA_ROOT"/themes/*/theme.json; do
         fi
     fi
 
-    for backend in "${backends[@]}"; do
-        if ! render "$theme" "$backend"; then
-            fail "$theme: othala theme use failed${backend:+ under the $backend backend}"
-            sed 's/^/    /' "$sandbox/err" >&2
-            continue
-        fi
+    if ! render "$theme"; then
+        fail "$theme: othala theme use failed"
+        sed 's/^/    /' "$sandbox/err" >&2
+        continue
+    fi
 
-        generated="$sandbox/.local/state/othala/generated"
-        check_output "$theme" "$generated/foot.ini" "foot fragment" &&
-            for prefix in regular bright; do
-                count="$(grep -cE "^${prefix}[0-7]=" "$generated/foot.ini" || true)"
-                [ "$count" = 8 ] || fail "$theme: foot fragment has $count $prefix colours, expected 8"
-            done
-
-        check_output "$theme" "$generated/theme.lua" "Neovim fragment" && {
-            roles="$(grep -cE '^ +[a-z0-9_]+ = "#' "$generated/theme.lua" || true)"
-            [ "$roles" = 34 ] || fail "$theme: Neovim fragment has $roles roles, expected 34"
-        }
-
-        check_output "$theme" "$generated/tmux.conf" "tmux fragment"
-        check_output "$theme" "$generated/hypr-theme.lua" "Hyprland fragment"
-        check_output "$theme" "$generated/starship.toml" "starship configuration"
-        check_output "$theme" "$sandbox/.config/hypr/hyprpaper.conf" "hyprpaper configuration"
-
-        for version in 3 4; do
-            check_output "$theme" "$sandbox/.config/gtk-$version.0/settings.ini" "GTK $version settings"
-            check_output "$theme" "$sandbox/.config/gtk-$version.0/gtk.css" "GTK $version stylesheet"
+    generated="$sandbox/.local/state/othala/generated"
+    check_output "$theme" "$generated/foot.ini" "foot fragment" &&
+        for prefix in regular bright; do
+            count="$(grep -cE "^${prefix}[0-7]=" "$generated/foot.ini" || true)"
+            [ "$count" = 8 ] || fail "$theme: foot fragment has $count $prefix colours, expected 8"
         done
 
-        # The Qt palette is positional: twenty colours in QPalette::ColorRole
-        # order, with nothing in the file to say which is which. A line of the
-        # wrong length recolours widgets at random rather than failing.
-        for version in 5 6; do
-            check_output "$theme" "$sandbox/.config/qt${version}ct/qt${version}ct.conf" "qt${version}ct configuration"
-            palette="$sandbox/.config/qt${version}ct/colors/othala.conf"
-            check_output "$theme" "$palette" "qt${version}ct palette" && {
-                while IFS= read -r line; do
-                    count="$(printf '%s' "${line#*=}" | tr ',' '\n' | grep -c '^#[0-9a-f]\{8\}$' || true)"
-                    [ "$count" = 20 ] || fail "$theme: qt${version}ct ${line%%=*} has $count colours, expected 20"
-                done < <(grep -E '^(active|inactive|disabled)_colors=' "$palette")
-            }
-        done
+    check_output "$theme" "$generated/theme.lua" "Neovim fragment" && {
+        roles="$(grep -cE '^ +[a-z0-9_]+ = "#' "$generated/theme.lua" || true)"
+        [ "$roles" = 34 ] || fail "$theme: Neovim fragment has $roles roles, expected 34"
+    }
 
-        # btop and bat both find their theme by name in a directory they own, so
-        # what matters is that the file is there, complete, and called othala.
-        theme="$sandbox/.config/btop/themes/othala.theme"
-        check_output "$theme" "$theme" "btop theme" && {
-            keys="$(grep -cE '^theme\[[a-z_]+\]="#[0-9a-f]{6}"$' "$theme" || true)"
-            [ "$keys" = 42 ] || fail "$theme: btop theme has $keys keys, expected 42"
-        }
+    check_output "$theme" "$generated/tmux.conf" "tmux fragment"
+    check_output "$theme" "$generated/hypr-theme.lua" "Hyprland fragment"
+    check_output "$theme" "$generated/starship.toml" "starship configuration"
+    check_output "$theme" "$sandbox/.config/hypr/hyprpaper.conf" "hyprpaper configuration"
 
-        tmtheme="$sandbox/.config/bat/themes/othala.tmTheme"
-        check_output "$theme" "$tmtheme" "bat theme" && {
-            grep -q '<key>name</key><string>othala</string>' "$tmtheme" ||
-                fail "$theme: bat theme is not named othala, so --theme=othala finds nothing"
-            [ "$(tail -n 1 "$tmtheme")" = "</plist>" ] ||
-                fail "$theme: bat theme is truncated"
-            if [ "$have_xmllint" = 1 ]; then
-                xmllint --noout "$tmtheme" 2>"$sandbox/err" ||
-                    fail "$theme: bat theme is not well-formed XML"
-            fi
-        }
-
-        chrome="$sandbox/.librewolf/othala.default/chrome/userChrome.css"
-        check_output "$theme" "$chrome" "LibreWolf stylesheet" && {
-            roles="$(grep -cE '^  --othala-[a-z0-9-]+: #' "$chrome" || true)"
-            [ "$roles" = 34 ] || fail "$theme: LibreWolf stylesheet has $roles colours, expected 34"
-            grep -q "^@import url(\"file://$sandbox/.librewolf/chrome.css\");$" "$chrome" ||
-                fail "$theme: LibreWolf stylesheet does not import the hand-written chrome.css"
-        }
-
-        # jsoncpp reads // comments and jq does not, so drop the banner before
-        # asking whether the rest is well-formed JSON.
-        while IFS= read -r -d '' output; do
-            grep -v '^//' "$output" | jq -e . >/dev/null 2>&1 ||
-                fail "$theme: ${output#"$sandbox/"} is not valid JSON"
-        done < <(find "$sandbox/.config" -name '*.jsonc' -print0)
-
-        "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/theme.lua" "$generated/hypr-theme.lua" ||
-            fail "$theme: a generated Lua fragment does not parse"
-
-        if ensure_cmd starship; then
-            STARSHIP_CONFIG="$generated/starship.toml" starship print-config >/dev/null 2>&1 ||
-                fail "$theme: starship rejects the generated configuration"
-        fi
-
-        [ "$failures" -eq 0 ] && log_info "$theme: rendered${backend:+ ($backend)}"
+    for version in 3 4; do
+        check_output "$theme" "$sandbox/.config/gtk-$version.0/settings.ini" "GTK $version settings"
+        check_output "$theme" "$sandbox/.config/gtk-$version.0/gtk.css" "GTK $version stylesheet"
     done
+
+    # The Qt palette is positional: twenty colours in QPalette::ColorRole
+    # order, with nothing in the file to say which is which. A line of the
+    # wrong length recolours widgets at random rather than failing.
+    for version in 5 6; do
+        check_output "$theme" "$sandbox/.config/qt${version}ct/qt${version}ct.conf" "qt${version}ct configuration"
+        palette="$sandbox/.config/qt${version}ct/colors/othala.conf"
+        check_output "$theme" "$palette" "qt${version}ct palette" && {
+            while IFS= read -r line; do
+                count="$(printf '%s' "${line#*=}" | tr ',' '\n' | grep -c '^#[0-9a-f]\{8\}$' || true)"
+                [ "$count" = 20 ] || fail "$theme: qt${version}ct ${line%%=*} has $count colours, expected 20"
+            done < <(grep -E '^(active|inactive|disabled)_colors=' "$palette")
+        }
+    done
+
+    # btop and bat both find their theme by name in a directory they own, so
+    # what matters is that the file is there, complete, and called othala.
+    theme="$sandbox/.config/btop/themes/othala.theme"
+    check_output "$theme" "$theme" "btop theme" && {
+        keys="$(grep -cE '^theme\[[a-z_]+\]="#[0-9a-f]{6}"$' "$theme" || true)"
+        [ "$keys" = 42 ] || fail "$theme: btop theme has $keys keys, expected 42"
+    }
+
+    tmtheme="$sandbox/.config/bat/themes/othala.tmTheme"
+    check_output "$theme" "$tmtheme" "bat theme" && {
+        grep -q '<key>name</key><string>othala</string>' "$tmtheme" ||
+            fail "$theme: bat theme is not named othala, so --theme=othala finds nothing"
+        [ "$(tail -n 1 "$tmtheme")" = "</plist>" ] ||
+            fail "$theme: bat theme is truncated"
+        if [ "$have_xmllint" = 1 ]; then
+            xmllint --noout "$tmtheme" 2>"$sandbox/err" ||
+                fail "$theme: bat theme is not well-formed XML"
+        fi
+    }
+
+    chrome="$sandbox/.librewolf/othala.default/chrome/userChrome.css"
+    check_output "$theme" "$chrome" "LibreWolf stylesheet" && {
+        roles="$(grep -cE '^  --othala-[a-z0-9-]+: #' "$chrome" || true)"
+        [ "$roles" = 34 ] || fail "$theme: LibreWolf stylesheet has $roles colours, expected 34"
+        grep -q "^@import url(\"file://$sandbox/.librewolf/chrome.css\");$" "$chrome" ||
+            fail "$theme: LibreWolf stylesheet does not import the hand-written chrome.css"
+    }
+
+    # jsoncpp reads // comments and jq does not, so drop the banner before
+    # asking whether the rest is well-formed JSON.
+    while IFS= read -r -d '' output; do
+        grep -v '^//' "$output" | jq -e . >/dev/null 2>&1 ||
+            fail "$theme: ${output#"$sandbox/"} is not valid JSON"
+    done < <(find "$sandbox/.config" -name '*.jsonc' -print0)
+
+    "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/theme.lua" "$generated/hypr-theme.lua" ||
+        fail "$theme: a generated Lua fragment does not parse"
+
+    if ensure_cmd starship; then
+        STARSHIP_CONFIG="$generated/starship.toml" starship print-config >/dev/null 2>&1 ||
+            fail "$theme: starship rejects the generated configuration"
+    fi
+
+    [ "$failures" -eq 0 ] && log_info "$theme: rendered"
 done
 
 if [ "$failures" -gt 0 ]; then
