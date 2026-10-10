@@ -380,10 +380,10 @@ Variants {
                 contentWidth: Math.min(centrePanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: centrePanel.implicitHeight
 
-                anchors.right: win.side === "right" ? parent.right : undefined
-                anchors.rightMargin: Style.inset("right", scope.modelData)
-                anchors.left: win.side === "left" ? parent.left : undefined
-                anchors.leftMargin: Style.inset("left", scope.modelData)
+                // By x, not by swapping left and right anchors: when the bar
+                // changes sides, both anchors hold for a moment and stretch
+                // the shut drawer across the screen, where the frame draws it.
+                x: win.side === "right" ? win.width - Style.inset("right", scope.modelData) - centre.width : Style.inset("left", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -405,10 +405,7 @@ Variants {
                 contentWidth: Math.min(toastsPanel.implicitWidth, Math.round(win.width / 3))
                 contentHeight: toastsPanel.implicitHeight
 
-                anchors.right: win.side === "right" ? parent.right : undefined
-                anchors.rightMargin: Style.inset("right", scope.modelData)
-                anchors.left: win.side === "left" ? parent.left : undefined
-                anchors.leftMargin: Style.inset("left", scope.modelData)
+                x: win.side === "right" ? win.width - Style.inset("right", scope.modelData) - toasts.width : Style.inset("left", scope.modelData)
                 anchors.top: parent.top
                 anchors.topMargin: win.inner.y
 
@@ -428,10 +425,7 @@ Variants {
                 contentWidth: osdPanel.implicitWidth
                 contentHeight: osdPanel.implicitHeight
 
-                anchors.right: win.side === "right" ? parent.right : undefined
-                anchors.rightMargin: Style.inset("right", scope.modelData)
-                anchors.left: win.side === "left" ? parent.left : undefined
-                anchors.leftMargin: Style.inset("left", scope.modelData)
+                x: win.side === "right" ? win.width - Style.inset("right", scope.modelData) - osd.width : Style.inset("left", scope.modelData)
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.verticalCenterOffset: (Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData)) / 2
 
