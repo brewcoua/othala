@@ -128,8 +128,10 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 // "Display 1", then indented lines, among them
-                // "   Monitor:   DEL:DELL U2720Q:ABC123".
-                root.ddc = this.text.split(/^(?=Display \d+)/m).filter(b => /^Display \d+/.test(b)).map(b => ({
+                // "   Monitor:   DEL:DELL U2720Q:ABC123". Matched block by
+                // block rather than split on a lookahead: Qt's JS engine
+                // drops a character at each zero-width split point.
+                root.ddc = (this.text.match(/^Display \d+(\n[ \t].*)*/gm) ?? []).map(b => ({
                             "num": b.match(/^Display (\d+)/)[1],
                             "name": b.match(/^\s*Monitor:\s*[^:\n]*:([^:\n]*)/m)?.[1].trim() || "Display " + b.match(/^Display (\d+)/)[1],
                             "percent": 0
