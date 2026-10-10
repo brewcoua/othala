@@ -28,7 +28,9 @@ Rectangle {
     border.width: root.active ? 2 : Theme.border
     border.color: root.active ? Theme.c.primary : Theme.c.border
 
-    StateLayer {}
+    StateLayer {
+        onClicked: root.clicked()
+    }
 
     ColumnLayout {
         id: column
