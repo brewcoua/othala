@@ -46,6 +46,20 @@ Singleton {
     // othala writes.
     readonly property var overrides: root.ready ? (root.data.overrides || {}) : ({})
 
+    // The preset whose look is applied, the one `othala preset list` stars.
+    // A user preset applies as its base, so theme.json names the base; the
+    // user preset is the one whose catalogue entry, resolved as if applied,
+    // matches theme.json in all but names and stamps. Else the shipped one
+    // theme.json names.
+    readonly property string active: {
+        const now = Theme.data;
+        if (!now)
+            return "";
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const own = root.presets.find(p => !p.shipped && p.wallpaper?.path === now.wallpaper?.path && ["scheme", "variant", "match_wallpaper", "colors", "shape", "fonts"].every(k => same(p[k], now[k])));
+        return own?.preset ?? now.preset;
+    }
+
     property bool rebuilt: false
 
     function wallpaperFor(id: string): var {

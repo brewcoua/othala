@@ -170,7 +170,7 @@ SettingsPage {
 
                     Layout.preferredWidth: shippedGrid.tile
                     preset: modelData
-                    active: root.now?.preset === modelData.preset
+                    active: Appearance.active === modelData.preset
                     onClicked: Appearance.usePreset(modelData.preset)
                 }
             }
@@ -194,7 +194,7 @@ SettingsPage {
 
                     Layout.preferredWidth: ownGrid.tile
                     preset: modelData
-                    active: root.now?.preset === modelData.preset
+                    active: Appearance.active === modelData.preset
                     removable: true
                     onClicked: Appearance.usePreset(modelData.preset)
                     onRemoved: Appearance.removePreset(modelData.preset)
