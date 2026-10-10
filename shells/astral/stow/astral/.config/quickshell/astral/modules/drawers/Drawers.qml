@@ -101,9 +101,6 @@ Variants {
             readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
             readonly property rect inner: Qt.rect(Style.inset("left", scope.modelData), Style.inset("top", scope.modelData), win.width - Style.inset("left", scope.modelData) - Style.inset("right", scope.modelData), win.height - Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData))
-            // The inside of the frame as drawn: `inner`, but for the short
-            // bar's edge, where only the short bar is drawn deeper.
-            readonly property rect hole: Qt.rect(Style.frameInset("left", scope.modelData), Style.frameInset("top", scope.modelData), win.width - Style.frameInset("left", scope.modelData) - Style.frameInset("right", scope.modelData), win.height - Style.frameInset("top", scope.modelData) - Style.frameInset("bottom", scope.modelData))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
@@ -124,10 +121,10 @@ Variants {
             // Everything but the inside of the frame, then the short bar and
             // the open panels back in.
             mask: Region {
-                x: win.hole.x
-                y: win.hole.y
-                width: win.hole.width
-                height: win.hole.height
+                x: win.inner.x
+                y: win.inner.y
+                width: win.inner.width
+                height: win.inner.height
                 intersection: Intersection.Xor
 
                 Region {
@@ -225,16 +222,17 @@ Variants {
                             height: win.height
                         }
                         PathRectangle {
-                            x: win.hole.x
-                            y: win.hole.y
-                            width: win.hole.width
-                            height: win.hole.height
+                            x: win.inner.x
+                            y: win.inner.y
+                            width: win.inner.width
+                            height: win.inner.height
                             radius: Style.rounding.large
                         }
                     }
 
                     DrawerShape {
                         drawer: mini
+                        fillColor: Theme.fade(Theme.c.surface, 0.8)
                     }
 
                     DrawerShape {
@@ -329,24 +327,54 @@ Variants {
                 height: Style.vertical ? win.height : Style.barSize
             }
 
-            // The short bar under "split": centred on the edge facing the
-            // primary, bulging out of the frame like an open panel.
+            // The short bar under "split": folded into the start corner of
+            // the edge facing the primary, over the windows rather than
+            // reserving space. It slides out while the pointer is on that
+            // corner of the frame or on it, and for a moment after this
+            // monitor switches workspace.
             Drawer {
                 id: mini
 
                 edge: Theme.miniEdge(scope.modelData)
-                open: mini.edge !== ""
+                flushStart: true
+                open: mini.edge !== "" && (miniZone.containsMouse || mini.hovered || miniPulse.running)
                 contentWidth: mini.vertical ? Style.barSize : miniBar.implicitWidth
                 contentHeight: mini.vertical ? miniBar.implicitHeight : Style.barSize
 
-                x: mini.edge === "left" ? win.hole.x : mini.edge === "right" ? win.hole.x + win.hole.width - mini.width : win.hole.x + (win.hole.width - mini.width) / 2
-                y: mini.edge === "top" ? win.hole.y : mini.edge === "bottom" ? win.hole.y + win.hole.height - mini.height : win.hole.y + (win.hole.height - mini.height) / 2
+                x: mini.edge === "right" ? win.inner.x + win.inner.width - mini.width : win.inner.x
+                y: mini.edge === "bottom" ? win.inner.y + win.inner.height - mini.height : win.inner.y
 
                 Bar {
                     id: miniBar
 
                     anchors.fill: parent
+                    opacity: 0.85
                     modules: Theme.miniModules
+                }
+            }
+
+            MouseArea {
+                id: miniZone
+
+                visible: mini.edge !== ""
+                hoverEnabled: true
+                x: mini.edge === "right" ? win.inner.x + win.inner.width : mini.edge === "left" ? win.inner.x - Style.frame : win.inner.x
+                y: mini.edge === "bottom" ? win.inner.y + win.inner.height : mini.edge === "top" ? win.inner.y - Style.frame : win.inner.y
+                width: mini.vertical ? Style.frame : mini.contentWidth
+                height: mini.vertical ? mini.contentHeight : Style.frame
+            }
+
+            Timer {
+                id: miniPulse
+
+                interval: 2000
+            }
+
+            Connections {
+                target: Hyprland.monitorFor(win.screen)
+
+                function onActiveWorkspaceChanged(): void {
+                    miniPulse.restart();
                 }
             }
 

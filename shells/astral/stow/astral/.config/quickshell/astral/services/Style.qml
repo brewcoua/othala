@@ -24,18 +24,8 @@ QtObject {
     // side but the bar's, where it is the bar on a monitor that has one.
     readonly property int frame: Math.max(2, Theme.gap)
 
-    // What a side takes from the screen. The short bar's edge (Theme.miniEdge)
-    // takes the frame and the bar's depth, though only the short bar itself
-    // is drawn that deep.
     function inset(side: string, screen: var): int {
-        if (side === Theme.miniEdge(screen))
-            return root.frame + root.barSize;
         return side === root.edge && Theme.hasBar(screen) ? root.barSize : root.frame;
-    }
-
-    // What a side's frame draws: the thin frame on the short bar's edge.
-    function frameInset(side: string, screen: var): int {
-        return side === Theme.miniEdge(screen) ? root.frame : root.inset(side, screen);
     }
 
     // Scales for the redesigned surfaces. The steps keep caelestia's
