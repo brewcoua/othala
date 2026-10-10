@@ -289,7 +289,7 @@ SettingsPage {
                 visible: root.wallpaper?.override ?? false
                 glyph: Icons.undo
                 text: "The preset's own"
-                onClicked: Appearance.usePreset(root.now.preset)
+                onClicked: Appearance.ownWallpaper()
             }
         }
 

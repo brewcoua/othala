@@ -81,6 +81,11 @@ Singleton {
         Othala.request(["theme", "wallpaper", path].concat(screen ? ["--screen", screen] : []));
     }
 
+    // Back to the base preset's own wallpaper, keeping the overrides.
+    function ownWallpaper(): void {
+        Othala.request(["theme", "wallpaper", "--own"]);
+    }
+
     // `done(error)` as Othala.request gives it.
     function set(key: string, value: var, done: var): void {
         Othala.request(["theme", "set", key, String(value)], done);
