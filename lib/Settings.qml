@@ -55,9 +55,13 @@ Singleton {
             property JsonObject bar: JsonObject {
                 // left, right, top or bottom
                 property string edge: "left"
-                // "all", or "primary" for the one `othala display primary` names
+                // "all", "primary" for the one `othala display primary` names,
+                // or "split": the bar on the primary and `mini` on the others
                 property string screens: "all"
                 property list<string> modules: ["logo", "workspaces", "activeWindow", "tray", "mpris", "clock", "status", "power"]
+                // The other screens' short bar under "split", on their edge
+                // facing the primary
+                property list<string> mini: ["workspaces"]
                 // Module ids kept out of `modules` without losing their place
                 property list<string> hidden: []
             }

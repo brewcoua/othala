@@ -83,12 +83,14 @@ Variants {
                 popoutPanel.name = Ui.popout;
                 popoutPanel.about = Ui.popoutData;
                 const at = item ? item.mapToItem(null, item.width / 2, item.height / 2) : null;
-                popout.centre = Style.vertical ? (at ? at.y : win.height) : (at ? at.x : win.width);
+                popout.centre = popout.vertical ? (at ? at.y : win.height) : (at ? at.x : win.width);
             }
             // The side the centre, toasts and sliders hang from: the right,
-            // unless the bar is there, where they would grow out of the same
-            // edge as its popouts and cover them.
-            readonly property string side: Style.edge === "right" ? "left" : "right"
+            // unless the bar or the short bar is there, where they would grow
+            // out of the same edge as its popouts and cover them.
+            readonly property string side: Style.edge === "right" || Theme.miniEdge(scope.modelData) === "right" ? "left" : "right"
+            // The edge of this screen's bar, which its popouts hang from.
+            readonly property string barEdge: Theme.miniEdge(scope.modelData) || Style.edge
 
             // Toasts make way for the centre, which hangs where they do.
             readonly property bool toastsOpen: Notifs.hasPopups && win.focused && !Ui.centre
@@ -99,6 +101,9 @@ Variants {
             readonly property bool osdOpen: osd.hovered || (osdPulse.running && win.focused)
 
             readonly property rect inner: Qt.rect(Style.inset("left", scope.modelData), Style.inset("top", scope.modelData), win.width - Style.inset("left", scope.modelData) - Style.inset("right", scope.modelData), win.height - Style.inset("top", scope.modelData) - Style.inset("bottom", scope.modelData))
+            // The inside of the frame as drawn: `inner`, but for the short
+            // bar's edge, where only the short bar is drawn deeper.
+            readonly property rect hole: Qt.rect(Style.frameInset("left", scope.modelData), Style.frameInset("top", scope.modelData), win.width - Style.frameInset("left", scope.modelData) - Style.frameInset("right", scope.modelData), win.height - Style.frameInset("top", scope.modelData) - Style.frameInset("bottom", scope.modelData))
 
             screen: scope.modelData
             WlrLayershell.namespace: "astral-drawers"
@@ -116,13 +121,19 @@ Variants {
                 right: true
             }
 
-            // Everything but the inner area, then the open panels back in.
+            // Everything but the inside of the frame, then the short bar and
+            // the open panels back in.
             mask: Region {
-                x: win.inner.x
-                y: win.inner.y
-                width: win.inner.width
-                height: win.inner.height
+                x: win.hole.x
+                y: win.hole.y
+                width: win.hole.width
+                height: win.hole.height
                 intersection: Intersection.Xor
+
+                Region {
+                    item: mini
+                    intersection: Intersection.Subtract
+                }
 
                 Region {
                     item: centre
@@ -214,12 +225,16 @@ Variants {
                             height: win.height
                         }
                         PathRectangle {
-                            x: win.inner.x
-                            y: win.inner.y
-                            width: win.inner.width
-                            height: win.inner.height
+                            x: win.hole.x
+                            y: win.hole.y
+                            width: win.hole.width
+                            height: win.hole.height
                             radius: Style.rounding.large
                         }
+                    }
+
+                    DrawerShape {
+                        drawer: mini
                     }
 
                     DrawerShape {
@@ -312,6 +327,27 @@ Variants {
                 y: Style.edge === "bottom" ? win.height - Style.barSize : 0
                 width: Style.vertical ? Style.barSize : win.width
                 height: Style.vertical ? win.height : Style.barSize
+            }
+
+            // The short bar under "split": centred on the edge facing the
+            // primary, bulging out of the frame like an open panel.
+            Drawer {
+                id: mini
+
+                edge: Theme.miniEdge(scope.modelData)
+                open: mini.edge !== ""
+                contentWidth: mini.vertical ? Style.barSize : miniBar.implicitWidth
+                contentHeight: mini.vertical ? miniBar.implicitHeight : Style.barSize
+
+                x: mini.edge === "left" ? win.hole.x : mini.edge === "right" ? win.hole.x + win.hole.width - mini.width : win.hole.x + (win.hole.width - mini.width) / 2
+                y: mini.edge === "top" ? win.hole.y : mini.edge === "bottom" ? win.hole.y + win.hole.height - mini.height : win.hole.y + (win.hole.height - mini.height) / 2
+
+                Bar {
+                    id: miniBar
+
+                    anchors.fill: parent
+                    modules: Theme.miniModules
+                }
             }
 
             Drawer {
@@ -415,13 +451,13 @@ Variants {
                 property real centre: 0
                 // Along the bar: from the start of the inner area to where the
                 // popout's far end would meet its end.
-                readonly property real length: Style.vertical ? popoutPanel.implicitHeight : popoutPanel.implicitWidth
-                readonly property real first: Style.vertical ? win.inner.y : win.inner.x
-                readonly property real last: first + (Style.vertical ? win.inner.height : win.inner.width) - popout.length
+                readonly property real length: popout.vertical ? popoutPanel.implicitHeight : popoutPanel.implicitWidth
+                readonly property real first: popout.vertical ? win.inner.y : win.inner.x
+                readonly property real last: first + (popout.vertical ? win.inner.height : win.inner.width) - popout.length
                 readonly property real wanted: popout.centre - popout.length / 2
                 property real along: popout.flushStart ? popout.first : popout.flushEnd ? popout.last : popout.wanted
 
-                edge: Style.edge
+                edge: win.barEdge
                 flushStart: popout.wanted < popout.first + Style.rounding.large
                 flushEnd: !popout.flushStart && popout.wanted > popout.last - Style.rounding.large
                 open: win.popoutOpen
@@ -430,8 +466,8 @@ Variants {
 
                 // Against the bar's side of the inner area; the drawer grows
                 // away from it, so the far sides move as it opens.
-                x: Style.vertical ? (Style.edge === "left" ? win.inner.x : win.inner.x + win.inner.width - popout.width) : popout.along
-                y: Style.vertical ? popout.along : (Style.edge === "top" ? win.inner.y : win.inner.y + win.inner.height - popout.height)
+                x: popout.vertical ? (popout.edge === "left" ? win.inner.x : win.inner.x + win.inner.width - popout.width) : popout.along
+                y: popout.vertical ? popout.along : (popout.edge === "top" ? win.inner.y : win.inner.y + win.inner.height - popout.height)
 
                 Behavior on along {
                     enabled: popout.visible
@@ -440,13 +476,13 @@ Variants {
                 }
 
                 Behavior on contentHeight {
-                    enabled: Style.vertical
+                    enabled: popout.vertical
 
                     Anim {}
                 }
 
                 Behavior on contentWidth {
-                    enabled: !Style.vertical
+                    enabled: !popout.vertical
 
                     Anim {}
                 }

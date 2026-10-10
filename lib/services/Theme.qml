@@ -77,10 +77,11 @@ Singleton {
     readonly property string density: Settings.density
     readonly property bool compact: root.density === "compact"
     readonly property var barModules: ready ? Settings.bar.modules.filter(m => !Settings.bar.hidden.includes(m)) : ["workspaces", "clock"]
+    readonly property var miniModules: ready ? Settings.bar.mini.filter(m => !Settings.bar.hidden.includes(m)) : []
 
-    // Which monitors show the bar: "all", or "primary" for the one set with
-    // `othala display primary`, else the one at 0,0, else the first: the
-    // monitor the CLI calls primary.
+    // Which monitors show the full bar: "all", or under "primary" and
+    // "split" the one set with `othala display primary`, else the one at
+    // 0,0, else the first: the monitor the CLI calls primary.
     readonly property var primaryScreen: {
         const screens = Quickshell.screens;
         for (let i = 0; i < screens.length; i++) {
@@ -95,7 +96,19 @@ Singleton {
     }
 
     function hasBar(screen: var): bool {
-        return Settings.bar.screens !== "primary" || screen === root.primaryScreen;
+        return Settings.bar.screens === "all" || screen === root.primaryScreen;
+    }
+
+    // Under "split", the edge of a screen other than the primary that gets
+    // the short bar: the one facing the primary, across the bar's own axis,
+    // so the short bar runs parallel to the full one. "" elsewhere.
+    function miniEdge(screen: var): string {
+        const p = root.primaryScreen;
+        if (Settings.bar.screens !== "split" || !screen || !p || screen === p)
+            return "";
+        if (Settings.bar.edge === "left" || Settings.bar.edge === "right")
+            return screen.x + screen.width / 2 < p.x + p.width / 2 ? "right" : "left";
+        return screen.y + screen.height / 2 < p.y + p.height / 2 ? "bottom" : "top";
     }
 
     // Emergency palette: readable, obviously wrong, and free of any colour

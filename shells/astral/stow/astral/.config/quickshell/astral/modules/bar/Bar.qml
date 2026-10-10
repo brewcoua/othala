@@ -1,7 +1,8 @@
 // The bar: one per monitor, drawn as the frame's widest side (Drawers.qml
 // places it on the edge Style.edge names and paints its background). Its
 // modules run down it on the left and right edges, along it on the top and
-// bottom.
+// bottom. Under `bar.screens = "split"` the other monitors get a short one,
+// sized to its modules, from `bar.mini`.
 //
 // Which modules appear and in what order comes from `bar.modules` in the
 // shell's settings (lib Settings). A "spacer" entry expands to fill, which is how one flat
@@ -17,6 +18,11 @@ import qs.lib.components
 Item {
     id: bar
 
+    property var modules: Theme.barModules
+
+    implicitWidth: grid.implicitWidth + 2 * Style.pad
+    implicitHeight: grid.implicitHeight + 2 * Style.pad
+
     // No theme applied yet. Say so, rather than showing an empty grey
     // strip that reads as a bug in the bar.
     StyledText {
@@ -27,6 +33,8 @@ Item {
     }
 
     GridLayout {
+        id: grid
+
         anchors.fill: parent
         anchors.margins: Style.pad
         // One column down a vertical bar; on a horizontal one every module
@@ -37,7 +45,7 @@ Item {
         visible: Theme.ready
 
         Repeater {
-            model: Theme.ready ? Theme.barModules : []
+            model: Theme.ready ? bar.modules : []
 
             delegate: Loader {
                 id: slot

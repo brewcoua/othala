@@ -121,9 +121,10 @@ What is the shell's own rather than the look's is `~/.config/othala/<shell>.json
 | Key | Default | Meaning |
 |---|---|---|
 | `bar.edge` | `"left"` | `left`, `right`, `top` or `bottom` |
-| `bar.screens` | `"all"` | `"all"`, or `"primary"` for the monitor `othala display primary` names |
+| `bar.screens` | `"all"` | `"all"`, `"primary"` for the monitor `othala display primary` names, or `"split"`: the bar on the primary and a short bar on the others |
 | `bar.modules` | `["logo","workspaces","activeWindow","tray","mpris","clock","status","power"]` | order of the bar's modules; `spacer` fills the space left over |
-| `bar.hidden` | `[]` | module ids left out of the bar |
+| `bar.mini` | `["workspaces"]` | the short bar's modules under `"split"` |
+| `bar.hidden` | `[]` | module ids left out of both bars |
 | `density` | `"comfortable"` | `comfortable` or `compact` |
 | `clock24h` | `true` | 24-hour clock |
 | `notifications.timeout` | `7000` | milliseconds a normal-urgency toast stays |
@@ -132,7 +133,7 @@ What is the shell's own rather than the look's is `~/.config/othala/<shell>.json
 | `nightLight.enabled` | `false` | night light on |
 | `nightLight.temperature` | `4000` | colour temperature in kelvin |
 
-`bar.hidden` holds the ids of bar modules and of the status module's icons (`status.vpn` and the like, listed in `lib/settings/BarItems.qml`); a module hidden there keeps its place in `bar.modules`. `Settings.isHidden(id)` reads it and `Settings.setHidden(id, hidden)` writes it. A low-urgency toast stays 4/7 of `notifications.timeout` and a critical one until dismissed.
+`bar.hidden` holds the ids of bar modules and of the status module's icons (`status.vpn` and the like, listed in `lib/settings/BarItems.qml`); a module hidden there keeps its place in `bar.modules`. `Settings.isHidden(id)` reads it and `Settings.setHidden(id, hidden)` writes it. Under `"split"`, each other screen draws the short bar centred on its edge facing the primary, measured across the bar's own axis: with the bar on the left or right, a screen left of the primary gets it on its right edge and one to the right on its left edge. The short bar reserves the frame plus the bar's depth along that whole edge, so windows never sit under it. A low-urgency toast stays 4/7 of `notifications.timeout` and a critical one until dismissed.
 
 ## Settings app
 

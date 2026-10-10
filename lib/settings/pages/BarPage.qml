@@ -12,43 +12,117 @@ SettingsPage {
 
     title: "Bar & icons"
 
-    property bool adding: false
-
-    // Shown modules with their place in `bar.modules`: a hidden one keeps its
-    // place there but is listed under Hidden instead.
-    readonly property var shown: {
-        const out = [];
-        Settings.bar.modules.forEach((id, index) => {
-            if (!Settings.isHidden(id))
-                out.push({
-                    "id": id,
-                    "index": index
-                });
-        });
-        return out;
-    }
-
-    // Catalogue modules not on the bar yet; a spacer can be added again.
-    readonly property var available: BarItems.modules.filter(item => item.id === "spacer" || !Settings.bar.modules.includes(item.id))
-
     readonly property var hiddenIds: Array.from(Settings.bar.hidden)
 
-    // Swaps entry `k` of `shown` with the one `by` places further.
-    function move(k: int, by: int): void {
-        const a = root.shown[k].index;
-        const b = root.shown[k + by].index;
-        const list = Array.from(Settings.bar.modules);
-        [list[a], list[b]] = [list[b], list[a]];
-        Settings.bar.modules = list;
-    }
+    // One module list of Settings.bar by its key: "modules", or "mini" for
+    // the short bar. A hidden module keeps its place in the list but is
+    // listed under Hidden instead.
+    component ModuleList: ColumnLayout {
+        id: list
 
-    function remove(index: int): void {
-        Settings.bar.modules = Array.from(Settings.bar.modules).filter((id, i) => i !== index);
-    }
+        required property string key
+        required property string title
 
-    function add(id: string): void {
-        Settings.bar.modules = Array.from(Settings.bar.modules).concat([id]);
-        root.adding = false;
+        property bool adding: false
+
+        // Shown modules with their place in the list.
+        readonly property var shown: {
+            const out = [];
+            Settings.bar[list.key].forEach((id, index) => {
+                if (!Settings.isHidden(id))
+                    out.push({
+                        "id": id,
+                        "index": index
+                    });
+            });
+            return out;
+        }
+
+        // Catalogue modules not in the list yet; a spacer can be added again.
+        readonly property var available: BarItems.modules.filter(item => item.id === "spacer" || !Settings.bar[list.key].includes(item.id))
+
+        // Swaps entry `k` of `shown` with the one `by` places further.
+        function move(k: int, by: int): void {
+            const a = list.shown[k].index;
+            const b = list.shown[k + by].index;
+            const ids = Array.from(Settings.bar[list.key]);
+            [ids[a], ids[b]] = [ids[b], ids[a]];
+            Settings.bar[list.key] = ids;
+        }
+
+        function remove(index: int): void {
+            Settings.bar[list.key] = Array.from(Settings.bar[list.key]).filter((id, i) => i !== index);
+        }
+
+        function add(id: string): void {
+            Settings.bar[list.key] = Array.from(Settings.bar[list.key]).concat([id]);
+            list.adding = false;
+        }
+
+        Layout.fillWidth: true
+        spacing: Style.spacing.normal
+
+        SectionHeader {
+            text: list.title
+
+            IconButton {
+                icon: list.adding ? Icons.close : Icons.add
+                onClicked: list.adding = !list.adding
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            Layout.leftMargin: Style.padding.normal
+            visible: list.adding
+            spacing: Style.spacing.small
+
+            Repeater {
+                model: list.available
+
+                delegate: Chip {
+                    required property var modelData
+
+                    glyph: modelData.icon
+                    text: modelData.title
+                    onClicked: list.add(modelData.id)
+                }
+            }
+        }
+
+        Repeater {
+            model: list.shown
+
+            delegate: ListItem {
+                id: row
+
+                required property var modelData
+                required property int index
+
+                readonly property var item: BarItems.find(row.modelData.id)
+
+                Layout.fillWidth: true
+                icon: row.item.icon
+                title: row.item.title
+
+                IconButton {
+                    icon: Icons.collapse
+                    enabled: row.index > 0
+                    onClicked: list.move(row.index, -1)
+                }
+
+                IconButton {
+                    icon: Icons.expand
+                    enabled: row.index < list.shown.length - 1
+                    onClicked: list.move(row.index, 1)
+                }
+
+                IconButton {
+                    icon: Icons.close
+                    onClicked: list.remove(row.modelData.index)
+                }
+            }
+        }
     }
 
     SectionHeader {
@@ -80,68 +154,23 @@ SettingsPage {
             selected: Settings.bar.screens === "primary"
             onClicked: Settings.bar.screens = "primary"
         }
-    }
 
-    SectionHeader {
-        text: "Modules"
-
-        IconButton {
-            icon: root.adding ? Icons.close : Icons.add
-            onClicked: root.adding = !root.adding
+        Chip {
+            text: "Split"
+            selected: Settings.bar.screens === "split"
+            onClicked: Settings.bar.screens = "split"
         }
     }
 
-    Flow {
-        Layout.fillWidth: true
-        Layout.leftMargin: Style.padding.normal
-        visible: root.adding
-        spacing: Style.spacing.small
-
-        Repeater {
-            model: root.available
-
-            delegate: Chip {
-                required property var modelData
-
-                glyph: modelData.icon
-                text: modelData.title
-                onClicked: root.add(modelData.id)
-            }
-        }
+    ModuleList {
+        key: "modules"
+        title: "Modules"
     }
 
-    Repeater {
-        model: root.shown
-
-        delegate: ListItem {
-            id: row
-
-            required property var modelData
-            required property int index
-
-            readonly property var item: BarItems.find(row.modelData.id)
-
-            Layout.fillWidth: true
-            icon: row.item.icon
-            title: row.item.title
-
-            IconButton {
-                icon: Icons.collapse
-                enabled: row.index > 0
-                onClicked: root.move(row.index, -1)
-            }
-
-            IconButton {
-                icon: Icons.expand
-                enabled: row.index < root.shown.length - 1
-                onClicked: root.move(row.index, 1)
-            }
-
-            IconButton {
-                icon: Icons.close
-                onClicked: root.remove(row.modelData.index)
-            }
-        }
+    ModuleList {
+        visible: Settings.bar.screens === "split"
+        key: "mini"
+        title: "Other screens"
     }
 
     SectionHeader {
