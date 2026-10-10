@@ -31,7 +31,7 @@ const MODE: u32 = 0o644;
 /// Which wallpaper the preset gets.
 #[derive(Clone, Debug)]
 pub enum Wallpaper {
-    /// The preset's own (`preset use`).
+    /// The preset's own (`preset use`, `theme wallpaper --own`).
     Own,
     /// The one set with `theme wallpaper`, when there is one (`reapply`,
     /// `set`, `unset`).

@@ -50,6 +50,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
 | `othala theme show [--json]` | Print the resolved state: the current look. |
 | `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
+| `othala theme wallpaper --own` | Drop the wallpaper set by hand for the base preset's own; the overrides stay. |
 | `othala theme reapply` | Re-run emitters against the current state. Use after editing a scheme. |
 | `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `colors.primary`. `layout.*` is refused: the layout belongs to the shell. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |

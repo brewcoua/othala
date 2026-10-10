@@ -24,7 +24,8 @@ pub fn run(ctx: &Ctx, cmd: Option<ThemeCmd>) -> Result<ExitCode> {
     match cmd.unwrap_or(ThemeCmd::Show { json: false }) {
         ThemeCmd::Show { json } => show(ctx, json),
         ThemeCmd::Reapply => apply(ctx, default(ctx)?, Wallpaper::Carry, None, false),
-        ThemeCmd::Wallpaper { path, screen } => wallpaper(ctx, path, screen),
+        ThemeCmd::Wallpaper { own: true, .. } => apply(ctx, default(ctx)?, Wallpaper::Own, None, false),
+        ThemeCmd::Wallpaper { path, screen, .. } => wallpaper(ctx, path.context("a wallpaper path, or --own")?, screen),
         ThemeCmd::Set { pairs } => {
             let mut o = current_overrides(ctx)?;
             overrides::set(&mut o, &pairs)?;

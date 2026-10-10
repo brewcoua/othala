@@ -210,12 +210,16 @@ pub enum ThemeCmd {
     },
     /// Apply the current look again, keeping a wallpaper set with `theme wallpaper`.
     Reapply,
-    /// Apply the current look with another wallpaper.
+    /// Apply the current look with another wallpaper, or with `--own` the preset's own again.
     Wallpaper {
-        path: PathBuf,
+        #[arg(required_unless_present = "own")]
+        path: Option<PathBuf>,
         /// Only on this monitor, when the wallpaper mode is split.
         #[arg(long, value_name = "MONITOR")]
         screen: Option<String>,
+        /// Drop the wallpaper set by hand for the base preset's own; the overrides stay.
+        #[arg(long, conflicts_with_all = ["path", "screen"])]
+        own: bool,
     },
     /// Set overrides in local.toml, then reapply: `theme set shape.radius 4`.
     Set {

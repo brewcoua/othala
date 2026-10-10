@@ -179,6 +179,21 @@ fn split_starts_from_the_wallpaper_and_a_pick_changes_one_monitor() {
 }
 
 #[test]
+fn own_drops_the_wallpaper_set_by_hand_and_keeps_the_overrides() {
+    let f = fixture();
+    let own = plan(&f, "ember").state.wallpaper.path;
+    let red = picture(&f, "red.png", [255, 0, 0]);
+    let s = set(&f, &red, None, Some(serde_json::json!({ "shape": { "radius": 3 } })));
+    assert!(s.wallpaper.forced);
+
+    let p = plan(&f, "ember");
+    run(&f, p.ops);
+    assert!(!p.state.wallpaper.forced);
+    assert_eq!(p.state.wallpaper.path, own);
+    assert_eq!(p.state.shape.radius, 3, "the overrides stay");
+}
+
+#[test]
 fn stretch_cuts_a_piece_per_monitor_and_duplicate_clears_them() {
     let f = fixture();
     f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));

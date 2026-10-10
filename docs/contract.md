@@ -117,6 +117,7 @@ The shell calls the binary named by `OTHALA_BIN` in its environment (set by the 
 | Action | argv (after the binary) | Caller service (shell repository) |
 |---|---|---|
 | Appearance.wallpaper | `theme wallpaper <path> [--screen <monitor>]` | `Appearance` |
+| Appearance.ownWallpaper | `theme wallpaper --own`: the base preset's own wallpaper again; the overrides stay | `Appearance` |
 | Appearance.set | `theme set <key> <value>` | `Appearance` |
 | Appearance.use | `preset use <n>`: shipped, sets `preset = n` and clears `[overrides]`; user, its base and its overrides | `Appearance` |
 | preset save/rm | `preset save <n>` / `preset rm <n>`; both refuse a shipped name | `Appearance` |
