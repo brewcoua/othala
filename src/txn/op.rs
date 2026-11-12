@@ -177,6 +177,9 @@ ops_enum! {
     ReleaseFetch(ops::release::ReleaseFetch),
     FastForward(ops::git::FastForward),
     Clone(ops::git::Clone),
+    NpmInstall(ops::recipe::NpmInstall),
+    CloneInto(ops::recipe::CloneInto),
+    AddRepo(ops::recipe::AddRepo),
     SelfReplace(ops::bin::SelfReplace),
     #[cfg(test)]
     Fault(ops::fault::Fault),

@@ -15,6 +15,7 @@ use crate::error::hinted;
 use crate::names::{EmitterName, ModuleName};
 use crate::pkg::{Package, check_package};
 use crate::platform::{self, Distro};
+use crate::recipe;
 use crate::release;
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
@@ -73,13 +74,31 @@ pub struct Manifest {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Recipe {
-    /// Distribution packages, per distribution.
+    /// Distribution packages, per distribution. Applies where it lists any.
+    ///
+    /// Every other kind takes an optional `distros`: absent, it applies
+    /// everywhere.
     Pkg {
         #[serde(default)]
         arch: Vec<Package>,
         #[serde(default)]
         fedora: Vec<Package>,
     },
+    /// Global npm packages, installed under `~/.local`.
+    Npm {
+        packages: Vec<String>,
+        #[serde(default)]
+        distros: Vec<Distro>,
+    },
+    /// A shallow git clone of `url` at `dest` (under `~/`).
+    Git {
+        url: String,
+        dest: String,
+        #[serde(default)]
+        distros: Vec<Distro>,
+    },
+    /// A dnf repository, from the https URL of its `.repo` file. Fedora only.
+    Repo { fedora: String },
     /// A binary downloaded from its publisher and checked before it is placed.
     ///
     /// `version` is an https URL whose body is the current version, or a
@@ -94,7 +113,25 @@ pub enum Recipe {
         dest: String,
         link: String,
         verify: Verify,
+        #[serde(default)]
+        distros: Vec<Distro>,
     },
+}
+
+impl Recipe {
+    /// Whether this recipe is for `distro`.
+    pub fn applies(&self, distro: Distro) -> bool {
+        let listed = |d: &[Distro]| d.is_empty() || d.contains(&distro);
+        match self {
+            Self::Pkg { arch, fedora } => !match distro {
+                Distro::Arch => arch,
+                Distro::Fedora => fedora,
+            }
+            .is_empty(),
+            Self::Npm { distros, .. } | Self::Git { distros, .. } | Self::Release { distros, .. } => listed(distros),
+            Self::Repo { .. } => distro == Distro::Fedora,
+        }
+    }
 }
 
 /// How a `release` binary is checked before it is installed.
@@ -173,19 +210,19 @@ impl Module {
                     Distro::Arch => arch,
                     Distro::Fedora => fedora,
                 }),
-                Recipe::Release { .. } => None,
+                _ => None,
             })
             .find(|p| !p.is_empty())
             .cloned()
             .unwrap_or_default()
     }
 
-    /// Whether the module runs on this machine: its layer does, and it either
-    /// has no `pkg` recipe or lists packages for this distribution.
+    /// Whether the module runs on this machine: its layer does, and it has
+    /// either no recipes or one that applies to this distribution.
     pub fn runs_here(&self, sys: &Sys) -> bool {
         let Some(distro) = platform::distro(sys) else { return false };
-        let has_pkg = self.manifest.install.iter().any(|r| matches!(r, Recipe::Pkg { .. }));
-        self.layer.runs_here(sys) && (!has_pkg || !self.packages(distro).is_empty())
+        self.layer.runs_here(sys)
+            && (self.manifest.install.is_empty() || self.manifest.install.iter().any(|r| r.applies(distro)))
     }
 }
 
@@ -205,6 +242,9 @@ fn load(sys: &Sys, name: ModuleName, layer: Layer, dir: Loc) -> Result<Module> {
                 }
             }
             Recipe::Release { .. } => release::validate(recipe).with_context(|| format!("in {}", sys.show(&file)))?,
+            Recipe::Npm { .. } | Recipe::Git { .. } | Recipe::Repo { .. } => {
+                recipe::validate(recipe).with_context(|| format!("in {}", sys.show(&file)))?;
+            }
         }
     }
     Ok(Module { name, layer, dir, manifest })

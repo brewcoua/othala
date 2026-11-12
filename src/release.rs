@@ -76,7 +76,7 @@ fn is_version(s: &str) -> bool {
     parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn home_loc(what: &str, template: &str) -> Result<Loc> {
+pub(crate) fn home_loc(what: &str, template: &str) -> Result<Loc> {
     let rel = template.strip_prefix("~/").ok_or_else(|| anyhow!("{what} must be under ~/, not {template}"))?;
     Loc::new(Root::Home, rel).with_context(|| format!("{what} {template}"))
 }
@@ -87,10 +87,10 @@ fn fill(s: &str, version: &str, platform: &str) -> String {
 
 fn parts(recipe: &Recipe) -> Result<Parts<'_>> {
     match recipe {
-        Recipe::Release { version, url, platforms, dest, link, verify } => {
+        Recipe::Release { version, url, platforms, dest, link, verify, .. } => {
             Ok(Parts { version, url, platforms, dest, link, verify })
         }
-        Recipe::Pkg { .. } => bail!("not a release recipe"),
+        _ => bail!("not a release recipe"),
     }
 }
 

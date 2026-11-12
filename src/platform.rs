@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use serde::Deserialize;
+
 use crate::sys::fs::ambient_read;
 use crate::sys::{Cmd, Root, Sys};
 
@@ -29,7 +31,8 @@ fn parse_os_release_id(text: &str) -> Option<String> {
 }
 
 /// A distribution othala has package lists for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Distro {
     Arch,
     Fedora,
