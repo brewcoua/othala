@@ -1,9 +1,6 @@
 {
   "label": "Video player",
   "description": "mpv with the uosc interface, themed by othala.",
-  "requires": [
-    "theme"
-  ],
   "install": [
     {
       "kind": "pkg",

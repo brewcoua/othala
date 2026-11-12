@@ -1,9 +1,6 @@
 {
   "label": "Text editor",
   "description": "Neovim with LSP and treesitter, themed by othala.",
-  "requires": [
-    "theme"
-  ],
   "install": [
     {
       "kind": "pkg",

@@ -1,9 +1,6 @@
 {
   "label": "Terminal",
   "description": "The foot terminal, themed by othala.",
-  "requires": [
-    "theme"
-  ],
   "install": [
     {
       "kind": "pkg",

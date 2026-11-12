@@ -5,3 +5,4 @@
 [[output]]
 path = "{{ paths.generated }}/taskrc"
 template = "taskrc.j2"
+fallback = "taskrc"

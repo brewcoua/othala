@@ -4,3 +4,4 @@
 [[output]]
 path = "{{ paths.generated }}/foot.ini"
 template = "foot.ini.j2"
+fallback = "foot.ini"

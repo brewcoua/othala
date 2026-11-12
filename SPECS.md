@@ -560,6 +560,16 @@ There is deliberately no emitter for the shell. A backend reads
 `~/.local/state/othala/theme.json` itself, so a fragment rendered for it would be a second copy
 of the file it is already watching, stale between the two writes ([apply path](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#applying-a-look)).
 
+A tools module does not `requires` `theme`: it works on a machine without the theme module, where
+nothing renders its emitter. For the four whose generated file the application includes
+unconditionally (`foot`, `task`, `mpv`, `bat`), an `[[output]]` may name a `fallback`, a file in the
+same `emit/<app>/` directory. When `link` or `module add` finds the output path missing, it writes
+the fallback there and runs the emitter's reload hooks; a rendered theme overwrites it, and an
+existing output is never touched. The fallbacks are the default preset's (`nocturne`) rendering,
+committed with a header comment saying so. Regenerate one by hand: `othala preset use nocturne` in a
+throwaway HOME with that module enabled, copy the output over the fallback, and swap the generated
+header for the fallback's comment.
+
 Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
 switch is instant for them; document the restart.
 

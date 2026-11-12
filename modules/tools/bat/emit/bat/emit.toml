@@ -5,6 +5,7 @@
 [[output]]
 path = "{{ paths.config_home }}/bat/themes/othala.tmTheme"
 template = "othala.tmTheme.j2"
+fallback = "othala.tmTheme"
 
 [[reload]]
 hook = "bat-cache"

@@ -1,9 +1,6 @@
 {
   "label": "Tasks",
   "description": "Taskwarrior, themed by othala.",
-  "requires": [
-    "theme"
-  ],
   "install": [
     {
       "kind": "pkg",

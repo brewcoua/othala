@@ -4,3 +4,4 @@
 [[output]]
 path = "{{ paths.generated }}/mpv.conf"
 template = "mpv.conf.j2"
+fallback = "mpv.conf"

@@ -134,7 +134,8 @@ othala unlink --all          # every enabled module
 1. Decide the category above. If the config format has no include directive, it is generated and
    gets no `home/`: write an emitter instead ([`10-themes.md`](10-themes.md)).
 2. Create `modules/<layer>/<name>/module.json` with a `label`, a `description`, the `requires`
-   (`theme`, if it has an emitter) and an `install` recipe for its packages.
+   (not `theme`, even with an emitter; add a `fallback` to the output if the app includes the generated file
+   unconditionally, SPECS.md §3.5) and an `install` recipe for its packages.
 3. Create `modules/<layer>/<name>/home/` mirroring the target path from `$HOME` down.
 4. Put **no colour, radius or font** in it. If it needs them, add the include line pointing at
    `~/.local/state/othala/generated/<app>.<ext>` and write the emitter.
