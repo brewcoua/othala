@@ -193,7 +193,7 @@ An example of each of the last three, then the rules:
 | `version` | Where the latest version comes from: an https URL whose body is the version, or `{"github": "owner/repo"}` for that repository's latest GitHub release. |
 | `url` or `asset` | Exactly one. `url` is the download. `asset`, with a GitHub `version`, is the name of an asset of that release. Both are templates. |
 | `platforms` | Maps `uname -m` (`x86_64`, `aarch64`) to the publisher's name for it. An architecture with no entry fails with `no release for <arch>`. |
-| `dest` | Under `~/`; its last component contains `{version}`. A plain download is placed at `dest`; an archive (`.tar.gz`, `.tar.xz`, `.zip`) is unpacked into it. One directory per version. |
+| `dest` | Under `~/`; its last component contains `{version}`. A plain download is placed at `dest`, a gzipped binary (`.gz`, not `.tar.gz`) is decompressed to it, and an archive (`.tar.gz`, `.tar.xz`, `.zip`) is unpacked into it. One directory or file per version. The sha256 covers the download as published. |
 | `links` | Maps a path under `~/` to what it points at: `{dir}` (`dest`) or `{dir}/path` inside an unpacked archive. A plain file can only be linked as `{dir}`. At least one. |
 | `verify` | Where the sha256 comes from; see below. Optional. |
 | `distros` | As for the other kinds. |

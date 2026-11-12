@@ -286,7 +286,7 @@ Status: landed.
 
 ### Wave 2c, after 2.2, 2.11 and 2.12 (parallel)
 
-Status: 2.5, 2.6 and 2.8 landed; 2.13 open.
+Status: 2.5, 2.6, 2.8 and 2.13 landed, with bare `.gz` assets for taplo; 2.9 landed; 2.10 open.
 
 **2.5 `bootstrap`, `setup` and the picker** (cli)
 - Files: `src/cmd/bootstrap.rs`, `src/cmd/bootstrap/`, `src/cmd/setup.rs` (new), `src/cli.rs` (the
