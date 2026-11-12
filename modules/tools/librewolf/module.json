@@ -1,0 +1,19 @@
+{
+  "label": "Browser",
+  "description": "LibreWolf with a themed userChrome.",
+  "requires": [
+    "theme"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "librewolf"
+      ]
+    }
+  ],
+  "emit": [
+    "librewolf"
+  ],
+  "service": null
+}

@@ -1,0 +1,29 @@
+{
+  "label": "Zsh",
+  "description": "Zsh with its plugins and the command-line toolbelt.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "croc",
+        "eza",
+        "fd",
+        "fzf",
+        "inotify-tools",
+        "jq",
+        "less",
+        "man-db",
+        "ripgrep",
+        "unzip",
+        "zoxide",
+        "zsh",
+        "zsh-autosuggestions",
+        "zsh-completions",
+        "zsh-syntax-highlighting"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

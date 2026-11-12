@@ -1,0 +1,19 @@
+{
+  "label": "Coding agents",
+  "description": "Configuration for the claude-code and opencode coding agents.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        {
+          "name": "claude-code",
+          "aur": true
+        },
+        "opencode"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

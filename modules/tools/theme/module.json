@@ -1,0 +1,22 @@
+{
+  "label": "Theme",
+  "description": "matugen and the fonts the generated themes use.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "inter-font",
+        "matugen",
+        "noto-fonts-cjk",
+        {
+          "name": "ttf-rubik-vf",
+          "aur": true
+        },
+        "ttf-jetbrains-mono-nerd"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

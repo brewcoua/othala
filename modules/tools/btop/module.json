@@ -1,0 +1,19 @@
+{
+  "label": "System monitor",
+  "description": "btop, themed by othala.",
+  "requires": [
+    "theme"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "btop"
+      ]
+    }
+  ],
+  "emit": [
+    "btop"
+  ],
+  "service": null
+}

@@ -1,0 +1,19 @@
+{
+  "label": "File manager",
+  "description": "The yazi terminal file manager and the tools its previews call.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "7zip",
+        "ffmpeg",
+        "imagemagick",
+        "poppler",
+        "yazi"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

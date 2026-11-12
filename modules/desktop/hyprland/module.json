@@ -1,0 +1,61 @@
+{
+  "label": "Hyprland desktop",
+  "description": "The Hyprland session: compositor, lock, wallpaper, notifications, launcher, portals, file manager and the utilities the keybinds call.",
+  "requires": [
+    "theme"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "bluez",
+        "bluez-utils",
+        "brightnessctl",
+        "cliphist",
+        "ddcutil",
+        "desktop-file-utils",
+        "ffmpegthumbnailer",
+        "fuzzel",
+        "grim",
+        "gvfs",
+        "hypridle",
+        "hyprland",
+        "hyprlock",
+        "hyprpaper",
+        "hyprpolkitagent",
+        "libnotify",
+        "mako",
+        "networkmanager",
+        "papirus-icon-theme",
+        "playerctl",
+        "polkit",
+        "power-profiles-daemon",
+        "qt5-wayland",
+        "qt5ct",
+        "qt6-wayland",
+        "qt6ct",
+        "slurp",
+        "swayimg",
+        "thunar",
+        "tumbler",
+        "upower",
+        "uwsm",
+        "wl-clipboard",
+        "xdg-desktop-portal-gtk",
+        "xdg-desktop-portal-hyprland",
+        "xdg-utils",
+        "xorg-xwayland"
+      ]
+    }
+  ],
+  "emit": [
+    "hypr",
+    "hyprlock",
+    "hyprpaper",
+    "mako",
+    "fuzzel",
+    "gtk",
+    "qt"
+  ],
+  "service": null
+}

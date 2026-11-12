@@ -1,0 +1,24 @@
+{
+  "label": "Base system",
+  "description": "Kernel, bootloader, filesystem tools and the security and network basics every machine needs.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "btrfs-progs",
+        "curl",
+        "efibootmgr",
+        "gnupg",
+        "grub",
+        "linux-lts",
+        "openssh",
+        "os-prober",
+        "pass",
+        "pinentry"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

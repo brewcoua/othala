@@ -1,0 +1,19 @@
+{
+  "label": "Prompt",
+  "description": "The starship prompt, themed by othala.",
+  "requires": [
+    "theme"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "starship"
+      ]
+    }
+  ],
+  "emit": [
+    "starship"
+  ],
+  "service": null
+}
