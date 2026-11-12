@@ -171,10 +171,8 @@ fn migrate(ctx: &Ctx) -> Result<()> {
 /// `local.toml` with `[modules] enabled` set to `names`, as a transaction op.
 /// Everything else in the file stays as it was.
 pub(super) fn write_enabled(sys: &crate::sys::Sys, names: &[ModuleName]) -> Result<Op> {
-    let mut local = LocalToml::read(sys)?;
-    let list: Vec<&str> = names.iter().map(ModuleName::as_str).collect();
-    local.set_path(&["modules", "enabled"], &serde_json::json!(list))?;
-    Ok(WriteFile::new(local_toml::loc()?, local.render(), 0o644).into())
+    let text = module::set_enabled(&LocalToml::read(sys)?, names)?;
+    Ok(WriteFile::new(local_toml::loc()?, text, 0o644).into())
 }
 
 /// The stow package a module was before modules: `hyprland` was `hypr`.
