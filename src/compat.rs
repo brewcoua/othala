@@ -15,7 +15,7 @@ use crate::sys::{Loc, Sys};
 
 /// The layouts this binary reads, one per kind of checkout. Raise one with a
 /// change to that checkout's formats that an older binary would misread.
-pub const CONFIG_SCHEMA: u32 = 5;
+pub const CONFIG_SCHEMA: u32 = 6;
 pub const SHELL_SCHEMA: u32 = 2;
 
 fn schema(c: Checkout) -> u32 {
