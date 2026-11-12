@@ -42,3 +42,30 @@ vim.api.nvim_create_autocmd("FileType", {
         vim.opt_local.spell = true
     end,
 })
+
+-- Comment on a Pi plan (`/plan review`): the selected lines become a `>` quote with a
+-- `>> ` line under them to type into. Pi sends each comment with the lines it quotes.
+vim.api.nvim_create_autocmd("FileType", {
+    group = group,
+    pattern = "markdown",
+    callback = function(args)
+        if not vim.api.nvim_buf_get_name(args.buf):find("/.pi/plans/", 1, true) then
+            return
+        end
+        vim.keymap.set("x", "<localleader>c", function()
+            local from, to = vim.fn.line("v"), vim.fn.line(".")
+            if from > to then
+                from, to = to, from
+            end
+            local lines = vim.api.nvim_buf_get_lines(0, from - 1, to, false)
+            for i, line in ipairs(lines) do
+                lines[i] = (">" .. " " .. line):gsub("%s+$", "")
+            end
+            table.insert(lines, ">> ")
+            vim.cmd("normal! \27")
+            vim.api.nvim_buf_set_lines(0, from - 1, to, false, lines)
+            vim.api.nvim_win_set_cursor(0, { to + 1, 3 })
+            vim.cmd("startinsert!")
+        end, { buffer = args.buf, desc = "Comment on the selected plan lines" })
+    end,
+})
