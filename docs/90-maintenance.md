@@ -16,8 +16,9 @@ That is the whole loop, in one command:
 ```sh
 othala self update        # the binary, from the latest release
 othala repo pull          # the repository, fast-forward only
-paru -Syu                 # every package, repositories and AUR in one transaction
+paru -Syu                 # every package, repositories and AUR in one transaction (dnf upgrade on Fedora)
 othala sync pkg           # install anything the repository has started declaring
+                          # then: npm update and git pull for the npm and git recipes
 othala hardware           # this machine's CPU and GPU: packages, /etc drop-ins, session env
 othala link               # link anything new, relink anything moved
 othala theme reapply       # regenerate fragments against the current theme
@@ -69,8 +70,11 @@ othala system          # a root-owned file under system/ changed
 The six steps are separate because they answer different questions, and running the wrong one
 wastes time rather than causing harm:
 
-- **`othala sync pkg`** matters when a module's `install` recipe changed. It installs what is declared and
-  missing and removes nothing — it cannot tell a package the repository used to declare from one
+- **`othala sync pkg`** matters when a module's `install` recipe changed. It runs every recipe of the
+  enabled modules: it installs the packages that are declared and missing, reinstalls a `release`
+  recipe at the publisher's latest version (removing the one before it), and leaves an installed
+  `npm` or `git` recipe alone, which `othala update` brings up to date in its own step after
+  this one. It removes nothing — it cannot tell a package the repository used to declare from one
   installed by hand, so pruning would be guesswork with root privileges. `pacman -Qdtq` is the
   tool for that, by hand.
 - **`othala link`** matters when the set of *files* changed — a package was added, a file was
@@ -126,7 +130,7 @@ machine installs whatever is current.
 
 `othala sync plugins` does both sides non-interactively: it restores Neovim's plugins from the
 committed `lazy-lock.json` — restore, not update, so a machine reproduces the set that was known
-to work — and clones tpm and runs its installer. It is what bootstrap calls, and the right command
+to work — and clones tpm and runs its installer. It is what `othala setup` calls, and the right command
 after a pull that changed the lockfile.
 
 Everything else — zsh completions and highlighting, starship, the CLI toolbelt, Hyprland, the
@@ -369,7 +373,7 @@ entry claims.
 The repository is machine-agnostic; per-machine facts live in one untracked file.
 
 1. Follow [00-arch-install.md](00-arch-install.md) to a booted system.
-2. Bootstrap it ([01-bootstrap.md](01-bootstrap.md)).
+2. Bootstrap it and set it up with `othala setup` ([01-bootstrap.md](01-bootstrap.md)).
 3. Write `~/.config/othala/local.toml` — hostname, profile (`laptop` / `desktop`), the active theme,
    any overrides, extra packages. It is gitignored; nothing in it is ever committed.
 4. Write `~/.config/hypr/local.lua` for the monitor layout ([20-hyprland.md](20-hyprland.md)).
@@ -413,7 +417,7 @@ rebuilds all of it. Deleting it is a valid way to confirm every emitter still ru
 path, mtime and size, so a stale thumbnail regenerates itself. Deleting the cache costs one slow
 opening of the Appearance page.
 
-**Logs and transactions.** `bootstrap` and `update` also write a plain log to
+**Logs and transactions.** `bootstrap`, `setup` and `update` also write a plain log to
 `~/.local/state/othala/logs/`, and keep the last 10. Transaction journals under
 `~/.local/state/othala/txn/` keep the last 20. Both prune themselves.
 

@@ -48,7 +48,7 @@ What replaced what:
 | `.chezmoitemplates/common.tmpl` | the CLI's logging: the same `info:`/`warn:`/`error:` lines, coloured on a terminal |
 | `.chezmoidata/10-packages.yaml` | each module's `install` recipe in `module.json` |
 | `.chezmoi.yaml.tmpl` machine facts | `~/.config/othala/local.toml`, untracked |
-| `run_once_*` scripts | `othala bootstrap` steps ([01-bootstrap.md](01-bootstrap.md)) |
+| `run_once_*` scripts | `othala bootstrap` and `othala setup` steps ([01-bootstrap.md](01-bootstrap.md)) |
 | `run_onchange_*` scripts | emitters (a module's `emit/<app>/`, templates) and `othala sync` |
 | `chezmoi apply` | `othala link` for files, `othala preset use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
@@ -199,7 +199,7 @@ stopped needing them.
 | a GRUB entry per installed kernel, three kept (`dnf`'s `installonly_limit`) | pacman keeps one kernel per package, so this is `linux` + `linux-lts` plus a snapshot submenu ([90-maintenance.md](90-maintenance.md)) |
 
 **Prefer the official repositories.** othala's package lists flag each AUR package with `"aur": true`, and
-the AUR entries are meant to stay few — three at the time of writing. Verify before adding an
+the AUR entries are meant to stay few — two at the time of writing. Verify before adding an
 AUR entry: `https://archlinux.org/packages/search/json/?name=<pkg>`. An official package updates
 with the system and cannot break a bootstrap because an AUR build stopped compiling.
 

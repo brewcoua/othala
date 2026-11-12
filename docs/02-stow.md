@@ -20,8 +20,8 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
 Modules with a `home/` today: `hyprland` (the `hypr` application), `zsh`, `nvim`, `foot`, `tmux`,
-`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `agents` (opencode and Claude Code,
-[`24-agents.md`](24-agents.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
+`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `agents` (opencode and what it shares with
+Claude Code), `claude` (Claude Code's settings and subagents; [`24-agents.md`](24-agents.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
 `greeter`, `snapper`, `hardware`, `shell`, `theme`, `yazi`, `btop`) have nothing to link.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`

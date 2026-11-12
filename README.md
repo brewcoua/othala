@@ -47,7 +47,8 @@ Built on Arch with Hyprland, Quickshell, zsh, starship and Neovim. Inspired by
 Once `install.sh` has put `othala` on `PATH`:
 
 ```sh
-othala bootstrap            # provision this machine; run again, it resumes
+othala bootstrap            # Arch: the system layer; run again, it resumes
+othala setup                # choose the modules, install them, set up the desktop; on Arch and Fedora
 othala sync pkg             # install what the enabled modules declare and is missing
 othala hardware             # this machine's CPU and GPU: microcode, drivers, early KMS
 othala link                 # symlink the enabled modules' home/ into $HOME
@@ -72,10 +73,12 @@ othala unlink tmux          # remove one package's links again
 command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
-manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`
-and `agents` (opencode and Claude Code).
-Each module's `module.json` lists what it needs — 112 packages across all modules, three of them
-from the AUR — and `othala sync pkg` installs the ones a machine is missing. `othala module list`
+manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
+`agents` (opencode, and the rules and skills it shares with Claude Code) and `claude` (Claude Code).
+On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
+applies there run.
+Each module's `module.json` lists what it needs — 111 Arch packages across all modules, two of them
+from the AUR, and Fedora lists for the `tools` modules — and `othala sync pkg` installs the ones a machine is missing. `othala module list`
 shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
@@ -128,12 +131,14 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 
 That installs `git`, downloads the latest release, checks it against the release's checksum, and
 puts the binary at `~/.local/bin/othala`. Then `othala bootstrap` (the installer
-offers to start it) builds paru, clones this repository and the shell repository to `~/.local/share/othala/{config,shell}`, and runs packages, this
-machine's hardware, wallpapers, links, plugins, the theme, the shell backend, the root-owned files
-under `system/`, user services, and `chsh` last. Both refuse to run as root or on anything that is not Arch, and
-both are safe to re-run.
+offers to start it) builds paru, clones this repository and the shell repository to
+`~/.local/share/othala/{config,shell}`, and installs this machine's hardware support and the
+root-owned files under `system/`. Then `othala setup` asks which modules the machine uses and
+installs them, with the wallpapers, links, plugins, the theme, the shell backend, user services,
+and `chsh` last. All of them refuse to run as root and are safe to re-run. On Fedora, skip
+`othala bootstrap` (it is Arch only) and run `othala setup`; only the `tools` modules run there.
 Getting a machine to that point is documented in
-[`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap does with it, step by step, is
+[`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap and setup do with it, step by step, are
 in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).
 
 ## Documentation
@@ -145,7 +150,7 @@ documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/a
 | | |
 |---|---|
 | [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
-| [01-bootstrap.md](docs/01-bootstrap.md) | What the installer and bootstrap do, and how to do it by hand |
+| [01-bootstrap.md](docs/01-bootstrap.md) | What the installer, bootstrap and setup do, and how to do it by hand |
 | [02-stow.md](docs/02-stow.md) | The link layer: a module's `home/`, its three file categories and its traps |
 | [10-themes.md](docs/10-themes.md) | The preset schema, the role vocabulary, adding a preset or an emitter |
 | [11-settings.md](docs/11-settings.md) | The in-shell Settings app, and where a click lands |

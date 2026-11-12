@@ -190,7 +190,7 @@ snapshot can contain, and every snapshot entry in the boot menu would find no ke
 ## 5. pacstrap
 
 The kernel, firmware, an editor, the network stack, and `git` and `base-devel`,
-which the installer and the bootstrap would otherwise install on first boot. Everything else arrives with the bootstrap, so this list stays
+which the installer and the bootstrap would otherwise install on first boot. Everything else arrives with the bootstrap and `othala setup`, so this list stays
 short on purpose.
 
 ```sh
@@ -598,8 +598,10 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 ```
 
 That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
-offers to run `othala bootstrap`, which clones the config and shell repositories to `~/.local/share/othala/{config,shell}` and
-is documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
+offers to run `othala bootstrap`, which builds the AUR helper, clones the config and shell repositories to `~/.local/share/othala/{config,shell}`,
+installs this machine's hardware support and the root-owned files, and ends by naming `othala setup`. `othala setup` then asks which
+modules the machine uses and installs them, with the wallpapers, the theme and the shell. Both are
+documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
 Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper
 configuration and the `grub-mkconfig` pacman hook, and enables `greetd.service`,

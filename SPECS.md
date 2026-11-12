@@ -17,14 +17,15 @@ the repository that owns the thing it describes:
 
 **Status: implemented.** The binary, the linker, the shell environment, the theme engine and its
 emitters, astral and its Settings app, the preset library, the documentation, the static checks and
-`install.sh` all exist and work: `install.sh` puts one binary on a fresh Arch install, and
-`othala bootstrap` takes it from there to a desktop whose entire theme changes from inside the
-shell. §13 tracks what is done. Read this document before adding a file to this repository.
+`install.sh` all exist and work: `install.sh` puts one binary on a fresh Arch or Fedora install,
+`othala bootstrap` prepares an Arch machine's system layer, and `othala setup` takes it from there
+to a desktop whose entire theme changes from inside the shell. §13 tracks what is done. Read this document before adding a file to this repository.
 
 Sections that moved to another repository keep their number here, as a one-line link, so a
 reference such as "§2.2" means the same thing everywhere.
 
-Target platform is **Arch Linux with Hyprland**. The previous generation of this setup
+Target platform is **Arch Linux with Hyprland**. The `tools` layer (shell, editor, terminal tools,
+Claude Code) also runs on **Fedora**, without the desktop. The previous generation of this setup
 (chezmoi, Fedora, Sway, fish, at `codeberg.org/brewcoua/dotfiles`) is the migration source and
 is referenced throughout; it is not a supported target.
 
@@ -57,16 +58,17 @@ nothing and exits zero.
 `assets/` and `modules/`, and what each application is told lives in a template under a module's `emit/`.
 The binary only applies them: no preset, package or application is named in its code.
 
-**Everything preinstalled.** Bootstrap installs every preset, scheme, wallpaper and font. A preset
+**Everything preinstalled.** `othala setup` installs every preset, scheme, wallpaper and font. A preset
 switch never downloads, installs, or waits.
 
-**Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap`, with no
-toolchain prerequisite beyond what `pacman` provides. The binary is prebuilt by CI; nothing
+**Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap` and `othala setup`
+(on Fedora, `othala setup` alone), with no toolchain prerequisite beyond what the distribution's
+package manager provides. The binary is prebuilt by CI; nothing
 compiles on the machine being set up.
 
 **No secrets.** The repository commits none, ever. Secrets live in `pass` backed by GPG.
 
-Non-goals: this is not Nix, not a framework for other people, not multi-distro, and not a
+Non-goals: this is not Nix, not a framework for other people, not a general multi-distro tool (Arch, and Fedora for the `tools` layer), and not a
 secret store.
 
 ## 2. Repository layout and the link layer
@@ -104,12 +106,13 @@ shell repository, which is `OTHALA_SHELL_ROOT`. The binary is not in either chec
 linked from them: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. Each checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`, now 5); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 6); every command checks it, and the mechanics are in the
 [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
 
 A module is one directory holding everything one piece of configuration needs. The layer is a
-directory, not a field, and decides where a module runs; Arch is the only supported distribution
-today, so all three layers run there. A module's name is its identity across layers, so two modules with the
+directory, not a field, and decides where a module runs: `system` and `desktop` on Arch only,
+`tools` on Arch and Fedora. A module also runs only where one of its `install` recipes applies, so a
+`tools` module with an `arch` list and nothing for Fedora is not offered there. A module's name is its identity across layers, so two modules with the
 same name in different layers are an error.
 
 ```
@@ -126,9 +129,57 @@ modules/tools/nvim/
 | `label` | A few words, shown next to the name by `othala module list` |
 | `description` | Shown by `othala module show` |
 | `requires` | Other modules; enabling a module enables what it requires |
-| `install` | Recipes, tried in order. `{"kind": "pkg", "arch": […]}` lists Arch packages (§9) |
+| `install` | Recipes. Every one that applies on the machine runs, in list order; the kinds are below |
 | `emit` | The emitters under `emit/` this module owns, by directory name |
 | `service` | A user unit the module ships, or `null` |
+
+**Recipes.** An `install` entry is an object with a `kind`; unknown fields are refused. `distros`
+(`["arch"]`, `["fedora"]`) limits a recipe to those distributions; without it, a recipe applies
+everywhere. How each runs, and what is verified, is in the
+[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#recipes).
+
+| Kind | Fields |
+|---|---|
+| `pkg` | `arch` and `fedora`, each a list of a package name or `{"name": "…", "aur": true}`. Applies where its list for the machine's distribution is not empty. `aur` is Arch only; on a `fedora` entry the manifest is refused (§9) |
+| `npm` | `packages`: npm package names, no version. Installed under `~/.local`. `distros` |
+| `git` | `url` (https) and `dest` (under `~/`): a shallow clone. `distros` |
+| `repo` | `fedora`: the https URL of a dnf `.repo` file. Fedora only |
+| `release` | A binary or archive from its publisher; fields below |
+
+A `release` names the latest version, the download, where it lands and what points at it:
+
+| Field | Meaning |
+|---|---|
+| `version` | An https URL whose body is the version, or `{"github": "owner/repo"}` for that repository's latest release |
+| `url` or `asset` | Exactly one. `url` is the download; `asset`, with a GitHub `version`, names an asset of the release. Templates over `{version}` (without a leading `v`), `{tag}` and `{platform}` |
+| `platforms` | `uname -m` to the publisher's name for it: `{"x86_64": "linux-x64", "aarch64": "linux-arm64"}` |
+| `dest` | Under `~/`, ending in a name that contains `{version}`: one directory (an unpacked `.tar.gz`, `.tar.xz` or `.zip`) or file (a plain download, or a gzipped binary `.gz`) per version |
+| `links` | Path under `~/` to what it points at, `{dir}` (`dest`) or `{dir}/path` in an archive; at least one. The previous version is removed once they point at the new one |
+| `verify` | Where the sha256 comes from; omit it for a GitHub release that publishes a `digest`, which is then used |
+| `distros` | As above |
+
+`verify` is `{"manifest": {"url", "signature", "key", "fingerprint", "checksum"}}`, a JSON manifest
+with a detached gpg signature, checked against the pinned 40-digit `fingerprint` in a temporary
+keyring, with `checksum` the dotted path to this platform's sha256 in it; or `{"checksums": "<url>"}`,
+a checksum file published with the release. A recipe with neither and no GitHub digest installs, and
+othala warns that the download is unverified. Nothing is pinned to a version in a module: a new
+upstream release needs no commit here. The shape `tools/claude` uses:
+
+```json
+{
+  "kind": "release",
+  "version": "https://downloads.claude.ai/claude-code-releases/stable",
+  "url": "https://downloads.claude.ai/claude-code-releases/{version}/{platform}/claude",
+  "platforms": { "x86_64": "linux-x64", "aarch64": "linux-arm64" },
+  "dest": "~/.local/share/claude/versions/{version}",
+  "links": { "~/.local/bin/claude": "{dir}" },
+  "verify": { "manifest": { "url": "…/{version}/manifest.json", "signature": "…/{version}/manifest.json.sig",
+                            "key": "…/keys/claude-code.asc", "fingerprint": "<40 hex digits>",
+                            "checksum": "platforms.{platform}.checksum" } }
+}
+```
+
+The real file spells the URLs out and pins Anthropic's fingerprint.
 
 The enabled modules are `[modules] enabled` in `~/.config/othala/local.toml` (§9). While it is
 absent, every module the platform runs is enabled. `othala module list|show|add|rm` manages it;
@@ -625,7 +676,7 @@ data it presents.
 }
 ```
 
-Bootstrap downloads to `~/.local/share/othala/wallpapers/`, verifies every `sha256`, and skips
+`othala setup` downloads to `~/.local/share/othala/wallpapers/`, verifies every `sha256`, and skips
 files already present and matching. A checksum mismatch is a hard failure, not a warning: it
 means the file at the other end is not the file the manifest describes, and deciding which of
 the two is right is a person's job.
@@ -688,12 +739,11 @@ preset writes it, so no preset can render with fallback glyphs:
 }
 ```
 
-Fonts are installed as packages, not fetched: `othala bootstrap` installs them long before it
+Fonts are installed by the `theme` module's recipes, which `othala setup` runs long before it
 applies a theme. So the manifest records where a family comes from, and the check that matters is
 whether fontconfig can see it — not whether a package is recorded as installed. Every font in
-use is packaged for Arch today; the release-archive flow the previous repository used for Nerd
-Fonts (download, unzip into `~/.local/share/fonts`, `fc-cache`) is the documented fallback for a
-family that is not, and is deliberately not implemented until one is.
+use is packaged for Arch. On Fedora, which does not package the JetBrains Mono Nerd Font, a
+`release` recipe unpacks Nerd Fonts' own archive and links it into `~/.local/share/fonts`.
 
 A font a preset names and the manifest does not list is a check failure (§12.2), because the
 symptom on a fresh machine is a preset quietly rendering in the wrong face. `used_for` is checked
@@ -784,13 +834,17 @@ become plain aliases.
 Those files are symlinks into this repository, so an append edits tracked content. Three things
 keep that from happening, in order:
 
-1. every tool in a module's `install` recipe comes from `pacman`, so the installers are never run;
+1. a tool in a module's `install` comes from the package manager, npm, a git clone, or a `release` recipe that downloads the publisher's binary and checks it, so the installers are never run;
 2. `ZDOTDIR` means a naive append to `~/.zshrc` produces a stray file zsh does not read;
 3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `modules/`.
 
 When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
 --no-modify-path`, `fnm install --skip-shell`) and put the line it wanted into
 `~/.config/zsh/conf.d/99-local.zsh`, which is machine-local and outside the repository.
+As a last guard, every recipe other than `pkg` runs between two `GuardFiles` steps that record
+`~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.profile`, `~/.bash_profile` and `~/.config/fish/`
+(following the links into this repository) and put back whatever an installer changed, logging
+the lines it tried to add.
 
 ### starship
 Replaces tide: two lines, sparse, dotted connection to a right-hand side carrying the language
@@ -856,8 +910,10 @@ scripts with their systemd timers, since the AUR packages those browsers.
 ## 9. Packages and machine data
 
 A module's packages are its `install` recipes in `module.json`. A `pkg` recipe has an `arch`
-list: a name for a package in the repositories, `{"name": "claude-code", "aur": true}` for one
-from the AUR. The `base` module declares what every machine needs, `hyprland` the desktop, and
+and a `fedora` list: a name for a package in the repositories, `{"name": "mpv-uosc", "aur": true}`
+for an Arch one from the AUR. Fedora has no AUR, so an `aur` entry in a `fedora` list is an error,
+and a shell backend's inline packages are not installed there. What Fedora's repositories lack can be
+installed by the other recipe kinds (§2), `npm`, `git`, `repo` and `release`, rather than left out. The `base` module declares what every machine needs, `hyprland` the desktop, and
 the modules under `tools` what each tool needs, so enabling a module installs only its own
 packages. A shell backend's packages are not a module's: they sit inline in its
 `profile.json`, in the shell repository, as the same list. paru is the AUR helper,
@@ -873,8 +929,14 @@ A package listed in two modules is a mistake: it installs once, and removing it 
 silently keeps it from the other.
 
 Arch official repositories come first, and the AUR only when nothing official provides the
-software. Three entries are AUR today: `mpv-uosc` in the `mpv` module, `ttf-rubik-vf` in `theme` and
-`claude-code` in `agents`.
+software. Two entries are AUR today: `mpv-uosc` in the `mpv` module and `ttf-rubik-vf` in `theme`.
+Claude Code is not one of them: `tools/claude` downloads Anthropic's own release.
+
+The `fedora` lists cover the `tools` modules whose packages Fedora's official repositories carry.
+A repository other than the distribution's is one more party trusted with root, so a `repo`
+recipe names only a project's own, official repository, never a third party's rebuild. Before
+adding it, othala prints the file's sections and asks, and does nothing when a repository with the
+same id or `baseurl` is already under `/etc/yum.repos.d/`.
 
 `modules/system/hardware/hardware.json` sits beside the `hardware` module's manifest, which has
 no `install` recipe. It is keyed by
@@ -968,27 +1030,36 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
-`install.sh` puts one verified binary at `~/.local/bin/othala`, with `oth` a link to it, and offers
-to start `othala bootstrap`. It is kept small enough to read before piping it to `sh`; what it
-checks, and how releases and `othala self update` work, is in the
+`install.sh` puts one verified binary at `~/.local/bin/othala`, with `oth` a link to it, installs
+`git` through `pacman` or `dnf` when it is missing, and offers to start `othala bootstrap` on Arch
+or `othala setup` on any other distribution. It needs `curl`, `sha256sum` and `sudo`, and is kept
+small enough to read before piping it to `sh`; what it checks, and how releases and
+`othala self update` work, is in the
 [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#bootstrap-installer-and-releases).
 
-`othala bootstrap` then runs fifteen steps, each a command that exists on its own: `base`
-(`git`, `base-devel`), `helper` (paru, built from source in a temporary directory, unless a
-working AUR helper is installed), `checkout` (clone this repository to `OTHALA_ROOT`, default
-`~/.local/share/othala/config`, and the shell repository to `OTHALA_SHELL_ROOT`, default
-`~/.local/share/othala/shell`, or fast-forward both), `packages`, `hardware` (what this
-machine's CPU and GPU need, §9), `assets` (every wallpaper and font), `links`, `plugins` (Neovim
-and tmux), `index` (resolve every preset into the catalogue), `theme` (the default preset or the chosen one), `shell`
-(`astral` unless told otherwise), `system` (the root-owned files and system units, §2.4),
-`services` (user units), `defaults` (the default applications for pictures and video, in
-`~/.config/mimeapps.list`) and `login-shell` (`chsh` to zsh, last, so a failure never leaves an
-account with an unusable shell). On a terminal it asks for the preset and the backend and shows the
-plan before starting; `--preset`, `--shell` and `--yes` answer for it.
+`othala bootstrap` is Arch only and takes a machine to the point where `othala setup` can run. It
+runs five steps, each a command that exists on its own: `base` (`git`, `base-devel`), `helper`
+(paru, built from source in a temporary directory, unless a working AUR helper is installed),
+`checkout` (clone this repository to `OTHALA_ROOT`, default `~/.local/share/othala/config`, and the
+shell repository to `OTHALA_SHELL_ROOT`, default `~/.local/share/othala/shell`, or fast-forward
+both), `hardware` (what this machine's CPU and GPU need, §9) and `system` (the root-owned files and
+system units, §2.4). It ends by naming `othala setup`.
 
-Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at
-the first step that has not finished; `--from <step>` and `--only <step>` override that. Every
-step being idempotent is what makes that cheap.
+`othala setup` runs on Arch and Fedora. It runs ten steps, each only while the module it serves is
+enabled: `checkout`, `modules` (the picker, then `module add` for the choice, which installs each
+module's recipes and links its `home/`), `assets` (every wallpaper and font), `index` (resolve
+every preset into the catalogue) and `theme` (the default preset or the chosen one) for the `theme`
+module, `plugins` (Neovim and tmux) for `nvim`, `shell` (`astral` unless told otherwise) for
+`shell`, `services` (user units) and `defaults` (the default applications for pictures and video,
+in `~/.config/mimeapps.list`) for `hyprland`, and `login-shell` (`chsh` to zsh, last, so a failure
+never leaves an account with an unusable shell) for `zsh`. On a terminal the picker asks which
+modules to use, with the enabled ones ticked, and shows what each will install and link before
+asking to go ahead; `--modules a,b` names them instead, and `--preset`, `--shell` and `--yes` answer
+the other questions.
+
+Progress is kept in `~/.local/state/othala/bootstrap.json` and `setup.json`, so running either
+again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override
+that. Every step being idempotent is what makes that cheap.
 
 The greeter step is what makes the machine reachable without this repository: after the next
 reboot `greetd` presents `tuigreet` on tty1 and starts the session with
@@ -1007,7 +1078,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | File | Covers |
 |---|---|
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
-| `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
+| `docs/01-bootstrap.md` | What `install.sh`, `othala bootstrap` and `othala setup` do, environment variables, re-running, recovery. |
 | `docs/02-stow.md` | The link layer: a module's `home/`, the three file categories, conflicts and backups, adding and removing a module. |
 | `docs/10-themes.md` | Preset schema, role vocabulary, adding a preset, scheme or emitter, colours from the wallpaper, several monitors. |
 | `docs/11-settings.md` | Using the Settings app for the look, and how one click reaches every application. |
