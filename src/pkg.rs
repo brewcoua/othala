@@ -45,12 +45,14 @@ impl Package {
     }
 }
 
-/// Arch's rule for package names. It also keeps a name from reaching
-/// pacman's command line as an option.
+/// Arch's rule for package names, widened to uppercase for Fedora's
+/// (`NetworkManager`). It also keeps a name from reaching pacman's or dnf's
+/// command line as an option.
 pub fn check_package(name: &str) -> Result<()> {
-    let ok = name.bytes().enumerate().all(|(i, b)| {
-        b.is_ascii_lowercase() || b.is_ascii_digit() || b"@_+".contains(&b) || (i > 0 && b"-.".contains(&b))
-    });
+    let ok = name
+        .bytes()
+        .enumerate()
+        .all(|(i, b)| b.is_ascii_alphanumeric() || b"@_+".contains(&b) || (i > 0 && b"-.".contains(&b)));
     if name.is_empty() || !ok {
         bail!("{name:?} is not a valid package name");
     }
@@ -347,6 +349,14 @@ pub fn tmux_plugins(sys: &Sys) -> Result<Option<Exec>, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn package_names_follow_both_distributions() {
+        assert!(super::check_package("NetworkManager").is_ok());
+        assert!(super::check_package("gcc-c++").is_ok());
+        assert!(super::check_package("-Syu").is_err());
+        assert!(super::check_package("a b").is_err());
+    }
+
     use super::*;
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;
