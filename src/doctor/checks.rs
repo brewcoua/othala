@@ -166,9 +166,14 @@ pub fn hardware(sys: &Sys, s: &mut Section) -> Result<()> {
             let packages = crate::pkg::hardware_packages(&sets, &hw);
             if packages.is_empty() {
                 s.warn(format!("modules/system/hardware/hardware.json declares nothing for {hw}"));
+            } else if crate::platform::distro(sys) == Some(crate::platform::Distro::Fedora) {
+                // hardware.json lists pacman packages only.
+                s.ok("hardware packages are not checked on Fedora");
             } else if !sys.run.has("pacman") {
                 s.warn("pacman is missing; cannot tell whether the hardware packages are installed");
-            } else if crate::txn::ops::pkg::installed(sys, &packages).unwrap_or(false) {
+            } else if crate::txn::ops::pkg::installed(sys, &crate::txn::ops::pkg::Tool::Pacman, &packages)
+                .unwrap_or(false)
+            {
                 s.ok(format!("{} hardware package(s) installed", packages.len()));
             } else {
                 s.warn(format!("missing hardware package(s) from {}; run othala hardware", packages.join(" ")));

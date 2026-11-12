@@ -33,6 +33,7 @@ use crate::error::WithHint;
 use crate::link::{self, Change, StowDir, normalize, resolve};
 use crate::module::Module;
 use crate::names::{ModuleName, PackageName};
+use crate::platform::{self, Distro};
 use crate::repo::{self, Checkout};
 use crate::selfupdate::{self as su, GitLab};
 use crate::sys::{Cmd, Loc, Root};
@@ -297,15 +298,16 @@ fn self_update(ctx: &Ctx) -> Option<Outcome> {
     }
 }
 
-/// `-Syu` through the AUR helper, or pacman.
+/// `-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora.
 fn upgrade(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("pkg").entered();
     let sys = &ctx.sys;
-    if !sys.run.has("pacman") {
+    let tool = if platform::distro(sys) == Some(Distro::Fedora) {
+        Tool::Dnf
+    } else if !sys.run.has("pacman") {
         tracing::warn!("pacman is missing; skipping the system upgrade (config repo SPECS.md §9)");
         return Ok(());
-    }
-    let tool = if let Some(name) = pkg::helper(sys) {
+    } else if let Some(name) = pkg::helper(sys) {
         Tool::Helper { name }
     } else {
         tracing::warn!("no AUR helper found; AUR packages will not be upgraded");

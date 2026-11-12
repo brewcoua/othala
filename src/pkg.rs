@@ -133,6 +133,16 @@ fn installed(sys: &Sys) -> Result<BTreeSet<String>> {
     Ok(out.stdout_str().lines().map(str::to_owned).collect())
 }
 
+/// Which of `names` rpm has installed. `rpm -q` prints "package X is not
+/// installed" for the others, a line that is never a name in the list.
+fn installed_rpm(sys: &Sys, names: &BTreeSet<&str>) -> Result<BTreeSet<String>> {
+    if names.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    let out = sys.run.run(&Cmd::new("rpm").args(["-q", "--qf", "%{NAME}\\n"]).args(names.iter()))?;
+    Ok(out.stdout_str().lines().filter(|l| names.contains(l)).map(str::to_owned).collect())
+}
+
 /// paru by preference, yay if that is what the machine has.
 /// `OTHALA_AUR_HELPER` goes first. A helper that cannot run is not one:
 /// see `helper_broken`.
@@ -180,18 +190,38 @@ pub struct Plan {
 }
 
 /// What `modules` (and what they require) and `inline` (a shell profile's own
-/// packages) declare, less what is installed.
+/// packages) declare, less what is installed. Arch uses pacman and the AUR
+/// helper; Fedora uses dnf, and neither the AUR nor a shell's inline
+/// packages exist there.
 pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
     let modules = module::closure(all, modules)?;
-    // Arch until the dnf backend (the plan below is pacman only) picks by distro.
-    let distro = platform::distro(sys).unwrap_or(platform::Distro::Arch);
+    let distro = platform::distro(sys)
+        .ok_or_else(|| user(format!("othala supports Arch and Fedora; this is {}", platform::os_id(sys))))?;
     let mut declared = Vec::new();
     for n in &modules {
         declared.extend(module::find(all, n)?.packages(distro));
     }
-    declared.extend_from_slice(inline);
+    let mut p = Plan::default();
+    if !modules.is_empty() {
+        let names: Vec<&str> = modules.iter().map(ModuleName::as_str).collect();
+        p.info.push(format!("modules: {}", names.join(" ")));
+    }
+    match distro {
+        platform::Distro::Arch => {
+            declared.extend_from_slice(inline);
+            if !inline.is_empty() {
+                p.info.push("the shell's own packages".to_owned());
+            }
+            plan_pacman(sys, &declared, noconfirm, &mut p)?;
+        }
+        platform::Distro::Fedora => plan_dnf(sys, &declared, noconfirm, &mut p)?,
+    }
+    Ok(p)
+}
+
+fn plan_pacman(sys: &Sys, declared: &[Package], noconfirm: bool, p: &mut Plan) -> Result<()> {
     if !sys.run.has("pacman") {
-        return Err(user("pacman is missing; module packages are Arch-only (config repo SPECS.md §9)"));
+        return Err(user("pacman is missing; it is needed to install packages on Arch"));
     }
     let have = installed(sys)?;
     let missing = |names: &mut dyn Iterator<Item = &str>| -> Vec<String> {
@@ -201,14 +231,6 @@ pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package
     let aur = missing(&mut declared.iter().filter(|p| p.aur()).map(Package::name));
     let extra = missing(&mut extras(sys)?.iter().map(String::as_str));
 
-    let mut p = Plan::default();
-    if !modules.is_empty() {
-        let names: Vec<&str> = modules.iter().map(ModuleName::as_str).collect();
-        p.info.push(format!("modules: {}", names.join(" ")));
-    }
-    if !inline.is_empty() {
-        p.info.push("the shell's own packages".to_owned());
-    }
     let pacman = |packages: Vec<String>| PackageInstall { tool: Tool::Pacman, packages, noconfirm };
     if !repo.is_empty() {
         p.info.push(format!("installing {} package(s) from the repositories", repo.len()));
@@ -234,7 +256,26 @@ pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package
     if repo.is_empty() && aur.is_empty() && extra.is_empty() {
         p.info.push("every declared package is installed".into());
     }
-    Ok(p)
+    Ok(())
+}
+
+fn plan_dnf(sys: &Sys, declared: &[Package], noconfirm: bool, p: &mut Plan) -> Result<()> {
+    if !sys.run.has("dnf") {
+        return Err(user("dnf is missing; it is needed to install packages on Fedora"));
+    }
+    let extra = extras(sys)?;
+    // An AUR entry has no Fedora meaning: never sent to dnf.
+    let names: BTreeSet<&str> =
+        declared.iter().filter(|p| !p.aur()).map(Package::name).chain(extra.iter().map(String::as_str)).collect();
+    let have = installed_rpm(sys, &names)?;
+    let missing: Vec<String> = names.into_iter().filter(|n| !have.contains(*n)).map(str::to_owned).collect();
+    if missing.is_empty() {
+        p.info.push("every declared package is installed".into());
+    } else {
+        p.info.push(format!("installing {} package(s) with dnf", missing.len()));
+        p.ops.push(PackageInstall { tool: Tool::Dnf, packages: missing, noconfirm });
+    }
+    Ok(())
 }
 
 // --- plugins ---------------------------------------------------------------
@@ -321,6 +362,7 @@ mod tests {
     }
 
     fn sets(s: &Sandbox) {
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
         module(s, "system", "base", &[], r#""git","zsh",{"name":"paru-bin","aur":true}"#);
         module(s, "tools", "dev", &["base"], r#""git","rustup""#);
     }
@@ -399,12 +441,68 @@ mod tests {
     }
 
     #[test]
-    fn no_pacman_is_arch_only() {
+    fn no_pacman_is_an_error_on_arch() {
         let s = Sandbox::new();
         sets(&s);
         s.missing(&["pacman"]);
         let e = plan_of(&s, &["base"], &[], false).unwrap_err();
-        assert!(e.to_string().contains("Arch-only"));
+        assert!(e.to_string().contains("pacman is missing"));
+    }
+
+    #[test]
+    fn an_unknown_distribution_is_refused() {
+        let s = Sandbox::new();
+        sets(&s);
+        s.put(&s.etc().join("os-release"), "ID=debian\n");
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        let e = plan_of(&s, &["base"], &[], false).unwrap_err();
+        assert!(e.to_string().contains("supports Arch and Fedora"), "{e}");
+        assert!(s.commands().is_empty());
+    }
+
+    fn fedora(s: &Sandbox) {
+        module(s, "system", "base", &[], r#""git","zsh",{"name":"paru-bin","aur":true}"#);
+        s.put(
+            &s.repo().join("modules/tools/dev/module.json"),
+            r#"{"label":"dev","description":"d","requires":["base"],"install":[{"kind":"pkg","arch":["rustup"],"fedora":["git","rust","cargo"]}]}"#,
+        );
+        s.put(&s.etc().join("os-release"), "ID=fedora\n");
+    }
+
+    #[test]
+    fn fedora_installs_the_fedora_lists_with_dnf() {
+        let s = Sandbox::new();
+        fedora(&s);
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        s.put(&s.home().join(".config/othala/local.toml"), "[packages]\nextra = [\"btop\"]\n");
+        s.fake.on(
+            "rpm -q",
+            FakeRunner::stdout(1, "git\npackage cargo is not installed\npackage rust is not installed\n"),
+        );
+        let inline = [Package::Repo("quickshell".into())];
+        let p = plan_of(&s, &["dev"], &inline, true).unwrap();
+        let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
+        assert_eq!(cmds, ["sudo dnf install --assumeyes btop cargo rust"]);
+        let all = s.commands().join("\n");
+        assert!(!all.contains("pacman") && !all.contains("paru") && !all.contains("yay"), "{all}");
+        assert!(all.contains(r"rpm -q --qf '%{NAME}\n' btop cargo git rust"), "{all}");
+    }
+
+    #[test]
+    fn fedora_with_everything_installed_does_nothing() {
+        let s = Sandbox::new();
+        fedora(&s);
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        s.fake.on("rpm -q", FakeRunner::stdout(0, "git\n"));
+        let p = plan_of(&s, &["base"], &[], false).unwrap();
+        assert!(p.ops.is_empty());
+        assert_eq!(p.info.last().unwrap(), "every declared package is installed");
     }
 
     #[test]
