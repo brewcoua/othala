@@ -88,6 +88,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 5`, `SHELL_SC
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
 | `othala repo pull\|status` | See Checkouts and environment. |
 | `othala txn list\|show <id>\|rollback <id>` | What othala changed, and undoing it. `othala history` is `txn list`. |
+| `othala heal` | Rolls back every unfinished transaction without asking, for a machine where nothing can prompt. |
 | `othala root` | Print the config checkout's path. |
 | `othala cd` | A zsh function; see Checkouts and environment. |
 | `othala completions <shell>` | Print shell completions. |

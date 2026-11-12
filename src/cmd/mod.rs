@@ -65,6 +65,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Repo(c) => repo::run(ctx, c),
         Command::SelfCmd(c) => meta::self_cmd(ctx, &c),
         Command::Txn(c) => txn::run(ctx, c),
+        Command::Heal => txn::heal(ctx),
         Command::History { json } => txn::list(ctx, json),
     }
 }

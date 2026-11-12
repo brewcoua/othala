@@ -199,6 +199,8 @@ pub enum Command {
     /// Transactions: what othala changed, and undoing it.
     #[command(subcommand)]
     Txn(TxnCmd),
+    /// Roll back every unfinished transaction, without asking.
+    Heal,
     /// The latest transactions (txn list).
     History {
         #[arg(long)]
@@ -537,6 +539,7 @@ impl Command {
                 | Self::Doctor { .. }
                 | Self::SelfCmd(_)
                 | Self::Txn(_)
+                | Self::Heal
                 | Self::History { .. }
         )
     }
