@@ -155,3 +155,17 @@ fn shell_backends_come_from_the_shell_root() {
         .success()
         .stdout(predicate::str::contains("right").and(predicate::str::contains("wrong").not()));
 }
+
+#[test]
+fn module_list_json_and_the_mod_alias() {
+    let e = Env::new();
+    let dir = e.t.path().join("repo/modules/tools/theme");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("module.json"), r#"{"label":"Theme","description":"d"}"#).unwrap();
+    let out = e.othala().args(["mod", "list", "--json"]).assert().success().get_output().stdout.clone();
+    let rows: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(rows[0]["name"], "theme");
+    assert_eq!(rows[0]["layer"], "tools");
+    assert_eq!(rows[0]["requires"], serde_json::json!([]));
+    assert!(rows[0]["enabled"].is_boolean() && rows[0]["runs_here"].is_boolean());
+}

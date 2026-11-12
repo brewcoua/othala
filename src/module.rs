@@ -7,6 +7,7 @@
 
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::error::hinted;
 use crate::names::{EmitterName, ModuleName};
@@ -24,7 +25,7 @@ pub enum Layer {
 }
 
 impl Layer {
-    const ALL: [Self; 3] = [Self::System, Self::Desktop, Self::Tools];
+    pub const ALL: [Self; 3] = [Self::System, Self::Desktop, Self::Tools];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -210,6 +211,15 @@ pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
     closure(all, &names)
 }
 
+/// `local.toml` with `[modules] enabled` set to `names`; the rest of the
+/// file, comments included, stays as it is.
+pub fn set_enabled(local: &LocalToml, names: &[ModuleName]) -> Result<String> {
+    let mut local = LocalToml { doc: local.doc.clone(), exists: local.exists };
+    let list = Value::Array(names.iter().map(|n| Value::from(n.as_str())).collect());
+    local.set_path(&["modules", "enabled"], &list)?;
+    Ok(local.render())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,5 +361,15 @@ mod tests {
         assert!(enabled(&s.sys, &all).is_err());
         s.put(&local, "[modules]\nenabled = [\"../x\"]\n");
         assert!(enabled(&s.sys, &all).is_err());
+    }
+
+    #[test]
+    fn set_enabled_keeps_the_rest_of_the_file() {
+        let list = [mn("a"), mn("b")];
+        let fresh = set_enabled(&LocalToml::parse("").unwrap(), &list).unwrap();
+        assert_eq!(fresh, "\n[modules]\nenabled = [\"a\", \"b\"]\n");
+        let text = "# mine\npreset = \"ember\"\n\n[modules]\nenabled = [\"z\"] # old\n\n[input]\nkb_layout = \"fr\"\n";
+        let out = set_enabled(&LocalToml::parse(text).unwrap(), &list).unwrap();
+        assert_eq!(out, text.replace("[\"z\"]", "[\"a\", \"b\"]"));
     }
 }

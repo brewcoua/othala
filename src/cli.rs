@@ -81,6 +81,12 @@ pub enum Command {
         #[arg(long, conflicts_with = "packages")]
         all: bool,
     },
+    /// Modules: what this machine uses (default: list).
+    #[command(alias = "mod")]
+    Module {
+        #[command(subcommand)]
+        cmd: Option<ModuleCmd>,
+    },
     /// Install what the modules declare, and the editor and tmux plugins.
     Sync {
         #[arg(value_enum, default_value = "all")]
@@ -342,6 +348,38 @@ pub enum DisplayCmd {
     /// Remove the saved layout and the primary, back to the fallback in
     /// 20-monitors.lua and local.lua.
     Reset,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ModuleCmd {
+    /// Every module by layer; `*` marks the enabled ones.
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// What a module holds: requirements, packages, emitters and links.
+    Show { name: ModuleName },
+    /// Enable modules and what they require: install their packages, link
+    /// their home/ and render their emitters.
+    Add {
+        #[arg(required = true)]
+        names: Vec<ModuleName>,
+    },
+    /// Disable modules: unlink their home/; packages stay installed.
+    Rm {
+        #[arg(required = true)]
+        names: Vec<ModuleName>,
+    },
+    /// Start a module's service.
+    Start { name: ModuleName },
+    /// Stop a module's service.
+    Stop { name: ModuleName },
+    /// Show a module's service status.
+    Status { name: ModuleName },
+    /// Start a module's service at login.
+    Enable { name: ModuleName },
+    /// Do not start a module's service at login.
+    Disable { name: ModuleName },
 }
 
 #[derive(Debug, Subcommand)]

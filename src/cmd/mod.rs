@@ -11,6 +11,7 @@ pub mod doctor;
 pub mod hardware;
 pub mod link;
 pub mod meta;
+pub mod module;
 pub mod preset;
 pub mod repo;
 pub mod scheme;
@@ -45,6 +46,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Completions { shell } => meta::completions(shell),
         Command::Link { packages } => link::link(ctx, packages),
         Command::Unlink { packages, all } => link::unlink(ctx, packages, all),
+        Command::Module { cmd } => module::run(ctx, cmd),
         Command::Sync { target, modules } => sync::run(ctx, target, modules),
         Command::Assets { cmd } => assets::run(ctx, cmd),
         Command::Shell { cmd } => shell::run(ctx, cmd),

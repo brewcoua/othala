@@ -15,7 +15,7 @@ fn names(pkgs: &[PackageName]) -> String {
 }
 
 /// Say what will be backed up before it is, as the bash pre-pass did.
-fn warn_conflicts(ctx: &Ctx, plan: &Plan) {
+pub(super) fn warn_conflicts(ctx: &Ctx, plan: &Plan) {
     for c in &plan.changes {
         if let Change::Conflict { link, backup, .. } = c {
             let shown = ctx.sys.show(link);
