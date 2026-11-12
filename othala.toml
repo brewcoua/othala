@@ -6,5 +6,5 @@
 # Raise `cli` when the checkout starts relying on something a release added;
 # raise `schema` (with CONFIG_SCHEMA in the cli repo, src/compat.rs) when a data format changes in
 # a way an older binary would misread.
-cli = ">=0.11.0"
-schema = 5
+cli = ">=0.12.0"
+schema = 6
