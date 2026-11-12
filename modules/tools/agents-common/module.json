@@ -1,0 +1,7 @@
+{
+  "label": "Agent rules",
+  "description": "The rules file and skills that opencode and Claude Code share.",
+  "requires": [],
+  "emit": [],
+  "service": null
+}

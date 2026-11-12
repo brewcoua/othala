@@ -1,7 +1,6 @@
 ---
 description: Applies one mechanical change across several files - a rename, a signature change and its call sites, extracting a shared helper, moving code between modules. Use when a change is well-specified and repeats across files. Refuses open-ended redesign, and hands back rather than expanding its own scope.
 mode: subagent
-model: futhark/ollama/deepseek-v4-flash:0731
 temperature: 1.0
 steps: 40
 permission:

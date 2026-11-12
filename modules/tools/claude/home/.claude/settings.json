@@ -101,26 +101,6 @@
   "worktree": {
     "baseRef": "fresh"
   },
-  "enabledPlugins": {
-    "rust-analyzer-lsp@claude-plugins-official": true,
-    "honey@greenpt": true,
-    "caveman@caveman": true,
-    "lua-lsp@claude-plugins-official": true
-  },
-  "extraKnownMarketplaces": {
-    "greenpt": {
-      "source": {
-        "source": "github",
-        "repo": "Green-PT/honey-for-devs"
-      }
-    },
-    "caveman": {
-      "source": {
-        "source": "github",
-        "repo": "JuliusBrussee/caveman"
-      }
-    }
-  },
   "effortLevel": "medium",
   "autoCompactWindow": 300000,
   "askUserQuestionTimeout": "never",

@@ -1,7 +1,6 @@
 ---
 description: Executes one well-specified subtask. Does it directly if small, otherwise splits into smaller subtasks and delegates each to the smallest agent that can do it. Hands back if it needs a design decision beyond its scope. Use for implementation work delegated by plan or build, or by itself when a subtask is too big for one pass.
 mode: subagent
-model: futhark/ollama/deepseek-v4-flash:0731
 temperature: 1.0
 steps: 40
 permission:

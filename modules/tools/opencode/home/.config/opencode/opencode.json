@@ -5,8 +5,7 @@
     "port": 4096
   },
 
-  "model": "futhark/ollama/glm-5.2",
-  "small_model": "futhark/ollama/gpt-oss:20b",
+  "disabled_providers": ["futhark"],
 
   "lsp": true,
   "formatter": true,
@@ -173,7 +172,6 @@
     "general": { "disable": true },
 
     "build": {
-      "model": "futhark/ollama/glm-5.2",
       "temperature": 1.0,
       "steps": 60,
       "prompt": "{file:./prompts/system.md}\n\n{file:./prompts/orchestrator.md}\n\n{file:./prompts/build.md}",
@@ -182,7 +180,6 @@
       }
     },
     "plan": {
-      "model": "futhark/ollama/deepseek-v4-pro:0813",
       "temperature": 1.0,
       "steps": 40,
       "prompt": "{file:./prompts/system.md}\n\n{file:./prompts/orchestrator.md}\n\n{file:./prompts/plan.md}",

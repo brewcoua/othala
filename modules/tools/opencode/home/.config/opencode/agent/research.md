@@ -1,7 +1,6 @@
 ---
 description: Answers a broad question that needs several independent perspectives, by delegating every search to parallel scout subagents and synthesizing what they return. Has no web access of its own. Use for open-ended questions where one search would give a one-sided answer - technology comparisons, design tradeoffs, "what is the current state of X".
 mode: subagent
-model: futhark/ollama/deepseek-v4-flash:0731
 temperature: 1.0
 steps: 30
 permission:

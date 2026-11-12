@@ -1,7 +1,6 @@
 ---
 description: Read-only code locator. Finds where a symbol is defined, what calls it, every use of a pattern, or the shape of a directory. Returns a file:line table and nothing else. Use instead of grepping in the main context when the search may touch more than two or three files. Does not review, explain, or propose fixes.
 mode: subagent
-model: futhark/ollama/nemotron-3-nano:30b
 temperature: 1.0
 steps: 15
 permission:

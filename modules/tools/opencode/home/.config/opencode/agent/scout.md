@@ -1,7 +1,6 @@
 ---
 description: Answers one narrow external question from documentation or the web, and reports back objectively. Use one scout per sub-question, spawned in parallel, when a broader question needs several independent perspectives. Reports findings with sources; never concludes, recommends, or answers the caller's overall question.
 mode: subagent
-model: futhark/ollama/nemotron-3-nano:30b
 temperature: 1.0
 steps: 12
 permission:

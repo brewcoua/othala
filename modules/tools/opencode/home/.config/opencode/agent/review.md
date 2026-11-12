@@ -1,7 +1,6 @@
 ---
 description: Reviews a diff, a branch, or a set of files for correctness bugs, over-engineering, and things the request did not ask for. Read-only. One line per finding, severity-tagged, no praise. Use before opening a pull request, or to check whether a change is more complicated than it needs to be.
 mode: subagent
-model: futhark/ollama/minimax-m3
 temperature: 1.0
 steps: 20
 permission:

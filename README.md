@@ -74,7 +74,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`agents` (opencode, and the rules and skills it shares with Claude Code) and `claude` (Claude Code).
+`agents-common` (the rules and skills opencode and Claude Code share), `opencode` and `claude` (Claude Code).
 On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
 applies there run.
 Each module's `module.json` lists what it needs — 110 Arch packages across all modules, one of them
