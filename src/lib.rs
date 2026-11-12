@@ -20,6 +20,7 @@ pub mod names;
 pub mod paths;
 pub mod pkg;
 pub mod platform;
+pub mod release;
 pub mod repo;
 pub mod selfupdate;
 pub mod shell;

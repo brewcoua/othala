@@ -174,6 +174,7 @@ ops_enum! {
     Chsh(ops::system::Chsh),
     GuardFiles(ops::guard::GuardFiles),
     Fetch(ops::net::Fetch),
+    ReleaseFetch(ops::release::ReleaseFetch),
     FastForward(ops::git::FastForward),
     Clone(ops::git::Clone),
     SelfReplace(ops::bin::SelfReplace),

@@ -35,6 +35,14 @@ fn check_url(url: &str) -> Result<()> {
 /// A small body, in memory: API responses, checksum lists, signatures.
 pub fn get(url: &str, cap: u64, timeout: Duration) -> Result<Vec<u8>> {
     check_url(url)?;
+    #[cfg(test)]
+    if let Some(body) = fake::lookup(url) {
+        return if body.len() as u64 > cap {
+            Err(anyhow!("{url} is larger than the {cap} bytes allowed"))
+        } else {
+            Ok(body)
+        };
+    }
     let mut resp = agent(timeout).get(url).call().with_context(|| format!("fetching {url}"))?;
     let mut buf = Vec::new();
     resp.body_mut().as_reader().take(cap + 1).read_to_end(&mut buf).with_context(|| format!("reading {url}"))?;
@@ -63,8 +71,6 @@ pub fn fetch(
     timeout: Duration,
 ) -> Result<Digest256> {
     check_url(url)?;
-    let mut resp = agent(timeout).get(url).call().with_context(|| format!("fetching {url}"))?;
-    let mut reader = resp.body_mut().as_reader();
     let accept = |d: &Digest256, n: u64| -> Result<()> {
         if let Some(want) = expect.bytes
             && want != n
@@ -79,7 +85,36 @@ pub fn fetch(
         }
         Ok(())
     };
+    #[cfg(test)]
+    if let Some(body) = fake::lookup(url) {
+        return fs.write_stream(dest, &mut body.as_slice(), cap, mode, &accept);
+    }
+    let mut resp = agent(timeout).get(url).call().with_context(|| format!("fetching {url}"))?;
+    let mut reader = resp.body_mut().as_reader();
     fs.write_stream(dest, &mut reader, cap, mode, &accept)
+}
+
+/// Bodies served from memory in tests, by URL: no test touches the network.
+#[cfg(test)]
+pub mod fake {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
+
+    static BODIES: Mutex<Option<HashMap<String, Vec<u8>>>> = Mutex::new(None);
+
+    /// Answer `url` with `body` for the rest of the test run; tests use URLs
+    /// of their own, so they do not clash.
+    pub fn serve(url: &str, body: &[u8]) {
+        BODIES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_default()
+            .insert(url.to_owned(), body.to_vec());
+    }
+
+    pub(super) fn lookup(url: &str) -> Option<Vec<u8>> {
+        BODIES.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(url).cloned()
+    }
 }
 
 #[cfg(test)]

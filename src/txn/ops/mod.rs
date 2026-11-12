@@ -9,5 +9,6 @@ pub mod git;
 pub mod guard;
 pub mod net;
 pub mod pkg;
+pub mod release;
 pub mod reload;
 pub mod system;

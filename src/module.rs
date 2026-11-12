@@ -5,6 +5,8 @@
 //! directory it sits in and decides where it can run; its name is its id
 //! across layers.
 
+use std::collections::BTreeMap;
+
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use serde_json::Value;
@@ -13,6 +15,7 @@ use crate::error::hinted;
 use crate::names::{EmitterName, ModuleName};
 use crate::pkg::{Package, check_package};
 use crate::platform::{self, Distro};
+use crate::release;
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
 
@@ -77,6 +80,68 @@ pub enum Recipe {
         #[serde(default)]
         fedora: Vec<Package>,
     },
+    /// A binary downloaded from its publisher and checked before it is placed.
+    ///
+    /// `version` is an https URL whose body is the current version, or a
+    /// literal `X.Y.Z` to pin. `url`, `dest`, `link` and the `verify` URLs may
+    /// use `{version}` and `{platform}`; `platforms` maps `uname -m` to the
+    /// publisher's name for it. `dest` and `link` sit under `~/`: the binary
+    /// is installed at `dest` and `link` points at it.
+    Release {
+        version: String,
+        url: String,
+        platforms: BTreeMap<String, String>,
+        dest: String,
+        link: String,
+        verify: Verify,
+    },
+}
+
+/// How a `release` binary is checked before it is installed.
+///
+/// In JSON: `{"manifest": {...}}`, `{"sha256": "<hex>"}` or `"none"`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum Verify {
+    /// A detached gpg signature over a manifest that lists the binary's sha256.
+    Manifest(ManifestCheck),
+    /// A sha256 pinned in the module; needs a pinned `version`.
+    Sha256(String),
+    /// No check; installing needs `--yes`.
+    None,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestCheck {
+    /// The manifest, a JSON file.
+    pub url: String,
+    /// Its detached signature.
+    pub signature: String,
+    /// The public key, armored.
+    pub key: String,
+    /// The key's full fingerprint, 40 hex digits: what the key and the
+    /// signature must both be.
+    pub fingerprint: String,
+    /// Dotted path in the manifest to this platform's sha256.
+    pub checksum: String,
+}
+
+impl Verify {
+    pub fn method(&self) -> &'static str {
+        match self {
+            Self::Manifest(_) => "signed manifest",
+            Self::Sha256(_) => "pinned sha256",
+            Self::None => "none",
+        }
+    }
+
+    pub fn fingerprint(&self) -> Option<&str> {
+        match self {
+            Self::Manifest(m) => Some(&m.fingerprint),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -103,11 +168,12 @@ impl Module {
         self.manifest
             .install
             .iter()
-            .map(|r| match r {
-                Recipe::Pkg { arch, fedora } => match distro {
+            .filter_map(|r| match r {
+                Recipe::Pkg { arch, fedora } => Some(match distro {
                     Distro::Arch => arch,
                     Distro::Fedora => fedora,
-                },
+                }),
+                Recipe::Release { .. } => None,
             })
             .find(|p| !p.is_empty())
             .cloned()
@@ -129,12 +195,16 @@ fn load(sys: &Sys, name: ModuleName, layer: Layer, dir: Loc) -> Result<Module> {
     let manifest: Manifest =
         serde_json::from_str(&text).with_context(|| format!("{} is not a module manifest", sys.show(&file)))?;
     for recipe in &manifest.install {
-        let Recipe::Pkg { arch, fedora } = recipe;
-        for p in arch.iter().chain(fedora) {
-            check_package(p.name()).with_context(|| format!("in {}", sys.show(&file)))?;
-        }
-        if fedora.iter().any(Package::aur) {
-            bail!("{}: fedora packages cannot be aur", sys.show(&file));
+        match recipe {
+            Recipe::Pkg { arch, fedora } => {
+                for p in arch.iter().chain(fedora) {
+                    check_package(p.name()).with_context(|| format!("in {}", sys.show(&file)))?;
+                }
+                if fedora.iter().any(Package::aur) {
+                    bail!("{}: fedora packages cannot be aur", sys.show(&file));
+                }
+            }
+            Recipe::Release { .. } => release::validate(recipe).with_context(|| format!("in {}", sys.show(&file)))?,
         }
     }
     Ok(Module { name, layer, dir, manifest })
