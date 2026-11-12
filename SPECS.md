@@ -910,7 +910,7 @@ scripts with their systemd timers, since the AUR packages those browsers.
 ## 9. Packages and machine data
 
 A module's packages are its `install` recipes in `module.json`. A `pkg` recipe has an `arch`
-and a `fedora` list: a name for a package in the repositories, `{"name": "mpv-uosc", "aur": true}`
+and a `fedora` list: a name for a package in the repositories, `{"name": "ttf-rubik-vf", "aur": true}`
 for an Arch one from the AUR. Fedora has no AUR, so an `aur` entry in a `fedora` list is an error,
 and a shell backend's inline packages are not installed there. What Fedora's repositories lack can be
 installed by the other recipe kinds (§2), `npm`, `git`, `repo` and `release`, rather than left out. The `base` module declares what every machine needs, `hyprland` the desktop, and
@@ -929,7 +929,7 @@ A package listed in two modules is a mistake: it installs once, and removing it 
 silently keeps it from the other.
 
 Arch official repositories come first, and the AUR only when nothing official provides the
-software. Two entries are AUR today: `mpv-uosc` in the `mpv` module and `ttf-rubik-vf` in `theme`.
+software. One entry is AUR today: `ttf-rubik-vf` in `theme`. uosc, for `mpv`, comes from its own GitHub release.
 Claude Code is not one of them: `tools/claude` downloads Anthropic's own release.
 
 The `fedora` lists cover the `tools` modules whose packages Fedora's official repositories carry.

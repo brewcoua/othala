@@ -8,11 +8,7 @@
     {
       "kind": "pkg",
       "arch": [
-        "mpv",
-        {
-          "name": "mpv-uosc",
-          "aur": true
-        }
+        "mpv"
       ],
       "fedora": [
         "mpv"
@@ -32,10 +28,7 @@
       "links": {
         "~/.config/mpv/fonts": "{dir}/fonts",
         "~/.config/mpv/scripts/uosc": "{dir}/scripts/uosc"
-      },
-      "distros": [
-        "fedora"
-      ]
+      }
     }
   ],
   "emit": [
