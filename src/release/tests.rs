@@ -504,6 +504,61 @@ fn tar_xz_and_zip_unpack() {
     assert_eq!(std::fs::read(s.home().join(".local/share/tool/1.0.0/bin/tool")).unwrap(), TOOL);
 }
 
+fn gz(body: &[u8]) -> Vec<u8> {
+    let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    e.write_all(body).unwrap();
+    e.finish().unwrap()
+}
+
+fn gz_recipe(s: &Sandbox, repo: &str, asset: &str, body: &[u8], digest: &str) -> (module::Module, Recipe) {
+    serve_github(repo, "v1.0.0", asset, body, Some(digest));
+    install(
+        s,
+        &format!(
+            r#""version":{{"github":"{repo}"}},"asset":"{}",
+            "dest":"~/.local/share/tool/{{version}}","links":{{"~/.local/bin/tool":"{{dir}}"}}"#,
+            asset.replace("plat", "{platform}")
+        ),
+    )
+}
+
+#[test]
+fn a_bare_gz_installs_an_executable() {
+    let s = Sandbox::new();
+    let body = gz(TOOL);
+    let (m, r) = gz_recipe(&s, "o/gz", "tool-plat.gz", &body, &hex(&body));
+    let ops = plan(&s.sys, &m, &r, &no_terminal()).unwrap();
+    apply(&s.sys, &ops).unwrap();
+    let file = s.home().join(".local/share/tool/1.0.0");
+    assert_eq!(std::fs::read(&file).unwrap(), TOOL);
+    assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o755);
+    assert_eq!(std::fs::read_link(s.home().join(".local/bin/tool")).unwrap(), file);
+    for op in plan(&s.sys, &m, &r, &no_terminal()).unwrap() {
+        assert_eq!(op.action().precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+    }
+}
+
+#[test]
+fn a_bare_gz_with_a_wrong_digest_installs_nothing() {
+    let s = Sandbox::new();
+    let (m, r) = gz_recipe(&s, "o/badgz", "tool-plat.gz", &gz(TOOL), &hex(b"other"));
+    let ops = plan(&s.sys, &m, &r, &no_terminal()).unwrap();
+    assert!(format!("{:#}", apply(&s.sys, &ops).unwrap_err()).contains("checksum mismatch"));
+    nothing_installed_at(&s, ".local/bin/tool", ".local/share/tool");
+}
+
+#[test]
+fn a_tar_gz_is_still_an_archive() {
+    let s = Sandbox::new();
+    let (m, r) = github(&s, "o/stillarchive", "tool-{platform}.tar.gz", TOOL_LINK, "");
+    let body = tar_gz(&[("bin/tool", TOOL, 0o755)], &[]);
+    serve_github("o/stillarchive", "v1.0.0", "tool-plat.tar.gz", &body, Some(&hex(&body)));
+    let ops = plan(&s.sys, &m, &r, &no_terminal()).unwrap();
+    assert!(!fetch_of(&ops).gunzip && fetch_of(&ops).format == Some(Format::TarGz));
+    apply(&s.sys, &ops).unwrap();
+    assert_eq!(std::fs::read(s.home().join(".local/share/tool/1.0.0/bin/tool")).unwrap(), TOOL);
+}
+
 #[test]
 fn an_entry_escaping_the_directory_installs_nothing() {
     let escapes: Vec<(&str, Vec<u8>)> = vec![

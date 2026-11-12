@@ -24,7 +24,8 @@ const CAP: u64 = 1 << 30;
 /// hashed the same way into the cache, then unpacked into a staging directory
 /// beside `dest` that is renamed into place when complete, so `dest` is
 /// either absent or whole. With no `sha256` (nothing to check against)
-/// nothing is checked. `needs` are paths inside `dest` that must exist
+/// nothing is checked. A `gunzip` download is hashed into the cache the same
+/// way and then decompressed to `dest` (mode 0755). `needs` are paths inside `dest` that must exist
 /// afterwards, the targets of the links that follow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReleaseFetch {
@@ -34,6 +35,9 @@ pub struct ReleaseFetch {
     pub dest: Loc,
     pub sha256: Option<String>,
     pub format: Option<Format>,
+    /// The download is a bare `.gz` of the binary; `sha256` covers the `.gz`.
+    #[serde(default)]
+    pub gunzip: bool,
     pub needs: Vec<String>,
 }
 
@@ -45,6 +49,20 @@ impl ReleaseFetch {
             }
         }
         Ok(None)
+    }
+
+    fn gunzip(&self, sys: &Sys, expect: &Expect<'_>) -> Result<()> {
+        let tmp = Loc::new(Root::Cache, &format!("release/download-{}", std::process::id()))?;
+        let run = || -> Result<()> {
+            if let Some(p) = tmp.parent() {
+                sys.fs.create_dir_all(&p, 0o700)?;
+            }
+            net::fetch(&sys.fs, &self.url, &tmp, CAP, 0o600, expect, TIMEOUT)?;
+            archive::gunzip(&sys.fs, &tmp, &self.dest, 0o755)
+        };
+        let done = run();
+        let _ = sys.fs.remove_file(&tmp);
+        done
     }
 
     fn unpack(&self, sys: &Sys, format: Format, expect: &Expect<'_>) -> Result<()> {
@@ -91,7 +109,8 @@ impl Action for ReleaseFetch {
                 )),
             });
         }
-        let Some(sha) = &self.sha256 else {
+        // The checksum covers the `.gz`, not the file placed from it.
+        let Some(sha) = self.sha256.as_ref().filter(|_| !self.gunzip) else {
             return Ok(if sys.fs.lstat(&self.dest)?.is_some() { Precheck::AlreadyDone } else { Precheck::Ready });
         };
         Ok(match local(sys, &self.dest, sha)? {
@@ -121,6 +140,7 @@ impl Action for ReleaseFetch {
         let expect = Expect { sha256: self.sha256.as_deref(), bytes: None };
         match self.format {
             Some(format) => self.unpack(sys, format, &expect),
+            None if self.gunzip => self.gunzip(sys, &expect),
             None => net::fetch(&sys.fs, &self.url, &self.dest, CAP, 0o755, &expect, TIMEOUT).map(|_| ()),
         }
         .with_context(|| format!("downloading {} {} from {}", self.name, self.version, self.url))?;
@@ -137,7 +157,7 @@ impl Action for ReleaseFetch {
                 _ => bail!("{} is missing", sys.show(&self.dest)),
             };
         }
-        match &self.sha256 {
+        match self.sha256.as_ref().filter(|_| !self.gunzip) {
             Some(sha) if local(sys, &self.dest, sha)? != Local::Ok => {
                 bail!("{} does not match its checksum", sys.show(&self.dest))
             }

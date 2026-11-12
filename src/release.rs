@@ -21,7 +21,7 @@ use serde_json::Value;
 
 use crate::error::hinted;
 use crate::module::{ManifestCheck, Module, Recipe, Verify, Version};
-use crate::sys::archive::Format;
+use crate::sys::archive::{Format, is_gz};
 use crate::sys::net;
 use crate::sys::path::check_rel;
 use crate::sys::{Cmd, Loc, Root, Sys};
@@ -51,6 +51,8 @@ pub struct Release {
     /// The sha256 GitHub records for the asset, when the release has one.
     pub digest: Option<String>,
     pub format: Option<Format>,
+    /// A bare `.gz` of one binary, decompressed on download.
+    pub gunzip: bool,
     pub dest: Loc,
     /// Each link, and the path inside `dest` it points at (empty: `dest`).
     pub links: Vec<(Loc, String)>,
@@ -305,6 +307,7 @@ pub fn resolve(recipe: &Recipe) -> Result<Release> {
     https("asset", &url)?;
     let asset = url.split(['?', '#']).next().and_then(|u| u.rsplit('/').next()).unwrap_or_default().to_owned();
     let format = Format::of(&asset);
+    let gunzip = is_gz(&asset);
     let mut links = Vec::new();
     for (link, target) in p.links {
         let inner = inside("link target", &vars.fill(target))?;
@@ -318,6 +321,7 @@ pub fn resolve(recipe: &Recipe) -> Result<Release> {
         asset,
         digest,
         format,
+        gunzip,
         dest: home_loc("dest", &vars.fill(p.dest))?,
         links,
         version,
@@ -395,6 +399,7 @@ fn ops(sys: &Sys, name: &str, rel: &Release, sha256: Option<String>) -> Vec<Op> 
             dest: rel.dest.clone(),
             sha256,
             format: rel.format,
+            gunzip: rel.gunzip,
             needs,
         }
         .into(),

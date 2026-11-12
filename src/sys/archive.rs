@@ -52,6 +52,20 @@ impl Format {
     }
 }
 
+/// Whether a file name is a bare gzip of one file (`.gz` but not `.tar.gz`).
+pub fn is_gz(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    Path::new(&name).extension().is_some_and(|e| e == "gz") && !name.ends_with(".tar.gz")
+}
+
+/// Decompress the gzip at `src` to the single file `dest`, atomically.
+pub fn gunzip(fs: &Fs, src: &Loc, dest: &Loc, mode: u32) -> Result<()> {
+    let file = fs.open(src)?.ok_or_else(|| anyhow!("{} is missing", fs.abs(src).display()))?;
+    let mut body = flate2::read::GzDecoder::new(BufReader::new(file));
+    fs.write_stream(dest, &mut body, TOTAL_CAP, mode, &|_, _| Ok(()))?;
+    Ok(())
+}
+
 /// Unpack `archive` into `dest`, which is created.
 pub fn unpack(fs: &Fs, archive: &Loc, format: Format, dest: &Loc) -> Result<()> {
     let file = fs.open(archive)?.ok_or_else(|| anyhow!("{} is missing", fs.abs(archive).display()))?;

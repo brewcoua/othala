@@ -101,19 +101,22 @@ pub enum Recipe {
     },
     /// A dnf repository, from the https URL of its `.repo` file. Fedora only.
     Repo { fedora: String },
-    /// A binary or archive downloaded from its publisher and checked before
-    /// it is placed.
+    /// A binary, a bare `.gz` of one binary, or an archive downloaded from its
+    /// publisher and checked before it is placed.
     ///
     /// The asset is named by `url` or, for a GitHub `version`, by `asset`,
     /// a name looked up in the release. Both are templates over `{version}`
     /// (the tag without a leading `v`), `{tag}` and `{platform}`; `platforms`
     /// maps `uname -m` to the publisher's name for it. `dest` sits under `~/`
     /// and its last component contains `{version}`: it is the directory an
-    /// archive unpacks into, or the file a plain download is placed at.
+    /// archive unpacks into, or the file a plain download or a `.gz` (not
+    /// `.tar.gz`) is placed at; a `.gz` is decompressed to that file, and its
+    /// checksum is the `.gz`'s.
     ///
     /// `links` maps a path under `~/` to what it points at, a path starting
     /// with `{dir}`: `{dir}` is `dest` (the placed file, for a plain
-    /// download) and `{dir}/bin/tool` a path inside the unpacked archive.
+    /// download or `.gz`) and `{dir}/bin/tool` a path inside the unpacked
+    /// archive.
     /// When a newer version has been linked, the version `links` pointed at
     /// before is removed.
     Release {
