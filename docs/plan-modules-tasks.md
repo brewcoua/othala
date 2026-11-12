@@ -12,7 +12,7 @@ built from the CLI at the same step.
 
 ## Phase 1: modules (Arch only)
 
-Status: tasks 1.1 to 1.8 have landed; 1.9, the integration and the 0.11.0 release, remains.
+Status: landed, released as 0.11.0.
 
 Decisions taken for this phase, beyond the plan:
 
@@ -125,7 +125,7 @@ Status: landed (1.6, 1.7).
 
 ### Wave 1d, after 1.6 and 1.7
 
-Status: 1.8 landed in the CLI repository; 1.9 remains for the parent.
+Status: landed in both repositories.
 
 **1.8 Documentation** (cli, config)
 - Files: `docs/cli.md`, `docs/contract.md`, `docs/plan-modules.md`, `README.md`; in config
@@ -137,6 +137,8 @@ Status: 1.8 landed in the CLI repository; 1.9 remains for the parent.
 - Build the binary; against the real config checkout in a throwaway `HOME`, run `module list`,
   `module show nvim`, `--dry-run link` and `--dry-run sync pkg`; run the config gate.
 - Release: version 0.11.0.
+
+Status: done. All four commands behaved against the real checkout and the config gate passed.
 
 ## Phase 2: portable setup
 
