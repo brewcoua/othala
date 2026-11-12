@@ -1,0 +1,355 @@
+//! Modules: the unit `othala` links, installs and themes (`modules/<layer>/<name>/`).
+//!
+//! A module is a directory with a `module.json` manifest, an optional `home/`
+//! linked into `$HOME` and an optional `emit/` of emitters. Its layer is the
+//! directory it sits in and decides where it can run; its name is its id
+//! across layers.
+
+use anyhow::{Context, Result, bail};
+use serde::Deserialize;
+
+use crate::error::hinted;
+use crate::names::{EmitterName, ModuleName};
+use crate::pkg::{Package, check_package};
+use crate::platform;
+use crate::sys::{Kind, Loc, Root, Sys};
+use crate::theme::local_toml::LocalToml;
+
+/// Where a module sits, and so which machines it can run on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Layer {
+    System,
+    Desktop,
+    Tools,
+}
+
+impl Layer {
+    const ALL: [Self; 3] = [Self::System, Self::Desktop, Self::Tools];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Desktop => "desktop",
+            Self::Tools => "tools",
+        }
+    }
+
+    fn parse(dir: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.as_str() == dir)
+    }
+
+    /// Whether this machine can run the layer's modules. Arch is the only
+    /// supported distro, so every layer asks for it; a second distro changes
+    /// `tools` here.
+    pub fn runs_here(self, sys: &Sys) -> bool {
+        match self {
+            Self::System | Self::Desktop | Self::Tools => platform::is_arch(sys),
+        }
+    }
+}
+
+/// `module.json`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub label: String,
+    pub description: String,
+    #[serde(default)]
+    pub requires: Vec<ModuleName>,
+    #[serde(default)]
+    pub install: Vec<Recipe>,
+    #[serde(default)]
+    pub emit: Vec<EmitterName>,
+    #[serde(default)]
+    pub service: Option<String>,
+}
+
+/// One way a module puts software on the machine.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Recipe {
+    /// Distribution packages, per distribution.
+    Pkg {
+        #[serde(default)]
+        arch: Vec<Package>,
+    },
+}
+
+#[derive(Debug)]
+pub struct Module {
+    pub name: ModuleName,
+    pub layer: Layer,
+    pub dir: Loc,
+    pub manifest: Manifest,
+}
+
+impl Module {
+    /// The directory linked into `$HOME`.
+    pub fn home(&self) -> Result<Loc> {
+        Ok(self.dir.join("home")?)
+    }
+
+    /// The directory of this module's emitters.
+    pub fn emit_dir(&self) -> Result<Loc> {
+        Ok(self.dir.join("emit")?)
+    }
+
+    /// The Arch packages of the first `pkg` recipe that lists any.
+    pub fn packages(&self) -> Vec<Package> {
+        self.manifest
+            .install
+            .iter()
+            .map(|r| match r {
+                Recipe::Pkg { arch } => arch,
+            })
+            .find(|p| !p.is_empty())
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+fn load(sys: &Sys, name: ModuleName, layer: Layer, dir: Loc) -> Result<Module> {
+    let file = dir.join("module.json")?;
+    let text = sys.fs.read_string(&file)?.with_context(|| format!("{} is missing", sys.show(&file)))?;
+    let manifest: Manifest =
+        serde_json::from_str(&text).with_context(|| format!("{} is not a module manifest", sys.show(&file)))?;
+    for recipe in &manifest.install {
+        let Recipe::Pkg { arch } = recipe;
+        for p in arch {
+            check_package(p.name()).with_context(|| format!("in {}", sys.show(&file)))?;
+        }
+    }
+    Ok(Module { name, layer, dir, manifest })
+}
+
+/// Every module, sorted by name.
+pub fn all(sys: &Sys) -> Result<Vec<Module>> {
+    let root = Loc::new(Root::Repo, "modules")?;
+    let mut out: Vec<Module> = Vec::new();
+    for l in sys.fs.list(&root)? {
+        let dir = root.join(&l)?;
+        if !sys.fs.lstat(&dir)?.is_some_and(|m| m.kind == Kind::Dir) {
+            continue;
+        }
+        let Some(layer) = Layer::parse(&l) else {
+            let known: Vec<_> = Layer::ALL.iter().map(|l| l.as_str()).collect();
+            return Err(hinted(
+                format!("{} is not a module layer", sys.show(&dir)),
+                format!("layers: {}", known.join(" ")),
+            ));
+        };
+        for n in sys.fs.list(&dir)? {
+            let mdir = dir.join(&n)?;
+            if !sys.fs.exists(&mdir.join("module.json")?)? {
+                continue;
+            }
+            let name = ModuleName::try_from(n.as_str()).with_context(|| sys.show(&mdir))?;
+            if let Some(prev) = out.iter().find(|m| m.name == name) {
+                bail!("module {name} is in both {} and {}", sys.show(&prev.dir), sys.show(&mdir));
+            }
+            out.push(load(sys, name, layer, mdir)?);
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+/// One module by name.
+pub fn find<'a>(all: &'a [Module], name: &ModuleName) -> Result<&'a Module> {
+    all.iter().find(|m| &m.name == name).ok_or_else(|| {
+        let known: Vec<_> = all.iter().map(|m| m.name.as_str()).collect();
+        hinted(format!("no module named {name}"), format!("modules: {}", known.join(" ")))
+    })
+}
+
+/// `names` and everything they require, transitively, each module after the
+/// ones it requires.
+pub fn closure(all: &[Module], names: &[ModuleName]) -> Result<Vec<ModuleName>> {
+    fn visit(all: &[Module], name: &ModuleName, stack: &mut Vec<ModuleName>, done: &mut Vec<ModuleName>) -> Result<()> {
+        if done.contains(name) {
+            return Ok(());
+        }
+        if let Some(at) = stack.iter().position(|n| n == name) {
+            let cycle: Vec<_> = stack[at..].iter().chain([name]).map(ModuleName::as_str).collect();
+            bail!("modules require each other in a cycle: {}", cycle.join(" -> "));
+        }
+        let module = find(all, name)?;
+        stack.push(name.clone());
+        for r in &module.manifest.requires {
+            visit(all, r, stack, done)?;
+        }
+        stack.pop();
+        done.push(name.clone());
+        Ok(())
+    }
+
+    let mut done = Vec::new();
+    for n in names {
+        visit(all, n, &mut Vec::new(), &mut done)?;
+    }
+    Ok(done)
+}
+
+/// The modules this machine uses: `[modules] enabled` of `local.toml`, or
+/// every module whose layer runs here when the file has none, plus what they
+/// require.
+pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
+    let local = LocalToml::read(sys)?;
+    let names: Vec<ModuleName> = match local.doc.get("modules").and_then(|m| m.get("enabled")) {
+        Some(item) => {
+            let arr = item.as_array().context("[modules] enabled in local.toml is not a list")?;
+            arr.iter()
+                .map(|v| {
+                    let s = v.as_str().context("[modules] enabled in local.toml holds a non-string")?;
+                    Ok(ModuleName::try_from(s)?)
+                })
+                .collect::<Result<_>>()?
+        }
+        None => all.iter().filter(|m| m.layer.runs_here(sys)).map(|m| m.name.clone()).collect(),
+    };
+    closure(all, &names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Sandbox;
+
+    fn put(s: &Sandbox, layer: &str, name: &str, body: &str) {
+        s.put(&s.repo().join("modules").join(layer).join(name).join("module.json"), body);
+    }
+
+    fn simple(s: &Sandbox, layer: &str, name: &str, requires: &[&str]) {
+        let req = requires.iter().map(|r| format!("\"{r}\"")).collect::<Vec<_>>().join(",");
+        put(s, layer, name, &format!(r#"{{"label":"{name}","description":"d","requires":[{req}]}}"#));
+    }
+
+    fn names(v: &[ModuleName]) -> Vec<&str> {
+        v.iter().map(ModuleName::as_str).collect()
+    }
+
+    fn mn(s: &str) -> ModuleName {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn discovers_modules_sorted_with_their_layer() {
+        let s = Sandbox::new();
+        put(
+            &s,
+            "tools",
+            "nvim",
+            r#"{"label":"Editor","description":"d","requires":["theme"],"emit":["nvim"],"service":"x.service",
+                "install":[{"kind":"pkg","arch":["neovim",{"name":"qs","aur":true}]}]}"#,
+        );
+        simple(&s, "desktop", "hyprland", &[]);
+        simple(&s, "tools", "theme", &[]);
+        s.put(&s.repo().join("modules/tools/stray/notes.txt"), "no manifest");
+        let all = all(&s.sys).unwrap();
+        let found: Vec<_> = all.iter().map(|m| m.name.as_str()).collect();
+        assert_eq!(found, ["hyprland", "nvim", "theme"]);
+        let nvim = find(&all, &mn("nvim")).unwrap();
+        assert_eq!(nvim.layer, Layer::Tools);
+        assert_eq!(nvim.manifest.emit[0].as_str(), "nvim");
+        assert_eq!(nvim.manifest.service.as_deref(), Some("x.service"));
+        assert_eq!(nvim.packages().iter().map(Package::name).collect::<Vec<_>>(), ["neovim", "qs"]);
+        assert!(nvim.home().unwrap().to_string().ends_with("nvim/home"));
+        assert!(nvim.emit_dir().unwrap().to_string().ends_with("nvim/emit"));
+        assert!(find(&all, &mn("nope")).unwrap_err().to_string().contains("no module named nope"));
+    }
+
+    #[test]
+    fn a_bad_manifest_is_an_error() {
+        for body in [
+            r#"{"label":"x"}"#,
+            r#"{"label":"x","description":"d","extra":1}"#,
+            r#"{"label":"x","description":"d","install":[{"kind":"pkg","arch":["-bad"]}]}"#,
+            r#"{"label":"x","description":"d","install":[{"kind":"nope"}]}"#,
+        ] {
+            let s = Sandbox::new();
+            put(&s, "tools", "a", body);
+            assert!(all(&s.sys).is_err(), "{body}");
+        }
+    }
+
+    #[test]
+    fn unknown_layer_is_an_error() {
+        let s = Sandbox::new();
+        simple(&s, "misc", "a", &[]);
+        let err = all(&s.sys).err().unwrap();
+        assert!(err.to_string().contains("not a module layer"), "{err}");
+    }
+
+    #[test]
+    fn same_name_in_two_layers_is_an_error() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "dup", &[]);
+        simple(&s, "system", "dup", &[]);
+        let err = all(&s.sys).err().unwrap().to_string();
+        assert!(err.contains("dup") && err.contains("system") && err.contains("tools"), "{err}");
+    }
+
+    #[test]
+    fn closure_adds_requirements_first() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "a", &["b"]);
+        simple(&s, "tools", "b", &["c"]);
+        simple(&s, "tools", "c", &[]);
+        let all = all(&s.sys).unwrap();
+        assert_eq!(names(&closure(&all, &[mn("a"), mn("c")]).unwrap()), ["c", "b", "a"]);
+    }
+
+    #[test]
+    fn unknown_requirement_names_the_known_modules() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "a", &["ghost"]);
+        let all = all(&s.sys).unwrap();
+        let err = closure(&all, &[mn("a")]).unwrap_err();
+        assert!(err.to_string().contains("no module named ghost"));
+        assert_eq!(crate::error::find_hint(&err).as_deref(), Some("modules: a"));
+    }
+
+    #[test]
+    fn cycle_is_an_error() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "a", &["b"]);
+        simple(&s, "tools", "b", &["a"]);
+        let all = all(&s.sys).unwrap();
+        let err = closure(&all, &[mn("a")]).unwrap_err().to_string();
+        assert!(err.contains("a -> b -> a"), "{err}");
+    }
+
+    #[test]
+    fn absent_table_enables_every_runnable_module() {
+        let s = Sandbox::new();
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        simple(&s, "tools", "a", &[]);
+        simple(&s, "system", "b", &[]);
+        let all = all(&s.sys).unwrap();
+        assert!(enabled(&s.sys, &all).unwrap().is_empty());
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["a", "b"]);
+        s.put(&s.sys.paths.config.join("local.toml"), "preset = \"x\"\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["a", "b"]);
+    }
+
+    #[test]
+    fn explicit_table_is_closed_under_requires() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "a", &["b"]);
+        simple(&s, "tools", "b", &[]);
+        simple(&s, "tools", "c", &[]);
+        let all = all(&s.sys).unwrap();
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(&local, "[modules]\nenabled = [\"a\"]\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["b", "a"]);
+        s.put(&local, "[modules]\nenabled = []\n");
+        assert!(enabled(&s.sys, &all).unwrap().is_empty());
+        s.put(&local, "[modules]\nenabled = [\"ghost\"]\n");
+        assert!(enabled(&s.sys, &all).is_err());
+        s.put(&local, "[modules]\nenabled = [\"../x\"]\n");
+        assert!(enabled(&s.sys, &all).is_err());
+    }
+}

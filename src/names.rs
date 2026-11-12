@@ -96,6 +96,8 @@ name_type!(/// A stow package under `stow/`.
     PackageName, "stow package");
 name_type!(/// An emitter under `emit/`.
     EmitterName, "emitter");
+name_type!(/// A module under `modules/<layer>/`.
+    ModuleName, "module");
 name_type!(/// A preset: shipped under `presets/`, or a user's under `~/.config/othala/presets/`.
     PresetName, "preset");
 
