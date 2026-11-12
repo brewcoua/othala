@@ -100,7 +100,13 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
     check(&steps, "run othala link, then othala update", super::link::link(ctx, Vec::new()))?;
 
     steps.next("theme");
-    check(&steps, "run othala theme reapply", super::theme::run(ctx, Some(ThemeCmd::Reapply)))?;
+    // A machine without the theme module has no preset to reapply; its
+    // modules run on their fallback colours.
+    if theme_enabled(ctx)? {
+        check(&steps, "run othala theme reapply", super::theme::run(ctx, Some(ThemeCmd::Reapply)))?;
+    } else {
+        tracing::info!("the theme module is not enabled; nothing to reapply");
+    }
 
     steps.next("system files");
     check(&steps, "run othala system", super::system::system(ctx))?;
@@ -110,6 +116,11 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
     // the steps above reported.
     steps.next("doctor");
     super::doctor::doctor(ctx, false)
+}
+
+fn theme_enabled(ctx: &Ctx) -> Result<bool> {
+    let all = module::all(&ctx.sys)?;
+    Ok(module::enabled(&ctx.sys, &all)?.iter().any(|n| n.as_str() == "theme"))
 }
 
 /// The data used to live in one checkout, `<data>/repo`; it is now the config
@@ -452,6 +463,18 @@ mod tests {
         s.symlink("../repo/stow/zsh/.zshenv", &home.join(".zshenv"));
         s.symlink("../../../repo/stow/hypr/.config/hypr/hyprland.conf", &home.join(".config/hypr/hyprland.conf"));
         s.symlink("../../../repo/stow/hypr/.config/hypr/gone.conf", &home.join(".config/hypr/gone.conf"));
+    }
+
+    #[test]
+    fn the_theme_step_needs_the_theme_module() {
+        let s = Sandbox::new();
+        old_layout(&s);
+        let local = s.sys.paths.config.join("local.toml");
+        let ctx = s.ctx("othala update");
+        s.put(&local, "[modules]\nenabled = [\"zsh\"]\n");
+        assert!(!theme_enabled(&ctx).unwrap());
+        s.put(&local, "[modules]\nenabled = [\"nvim\", \"theme\"]\n");
+        assert!(theme_enabled(&ctx).unwrap());
     }
 
     #[test]
