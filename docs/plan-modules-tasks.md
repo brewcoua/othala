@@ -420,7 +420,7 @@ plan-modules.md sections 4 and 5 trimmed to pointers, the config gate, a throwaw
 
 ## Phase 5: Pi
 
-Decisions taken, beyond the plan:
+Done in 0.14.0. Decisions taken, beyond the plan:
 
 - Pi is `@earendil-works/pi-coding-agent` (1.5.x, Node 22.19 or later); `@mariozechner/pi-coding-agent`
   is deprecated, and the bridge and rpiv do not load on it. MCP is built in (`~/.pi/agent/mcp.json`).

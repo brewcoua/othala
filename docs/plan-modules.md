@@ -1,6 +1,6 @@
 # Plan: modules, portable setup, and Pi
 
-Status: steps 1 to 4 of section 8 are implemented; the rest is planned. This page records the decisions taken
+Status: steps 1 to 5 of section 8 are implemented; the rest is planned. This page records the decisions taken
 so far and what is still open or unverified. It spans all three repositories; when a part lands, its contract moves to
 [cli.md](cli.md), [contract.md](contract.md) or the config repository's SPECS.md, and the part is
 removed from here. Sections 2 (the picker) and 3 (installing) have landed and are gone; the others
@@ -27,9 +27,7 @@ and `install.sh` on any distribution ([cli.md](cli.md#bootstrap-installer-and-re
 `CONFIG_SCHEMA` 6 ([contract.md](contract.md) section 2). What is not implemented:
 
 - The layout holds no `install/` directory for recipe data (keys, unit files, settings templates),
-  and the modules of later phases are not there: `system/aur-helper`, `agents-common`, `opencode`,
-  `pi` and `searxng`. `tools/agents` is what is left of the former `stow/agents`, minus Claude Code's
-  files, which are `tools/claude`.
+  and two planned modules are not there: `system/aur-helper` and `searxng`.
 - Services: `module add` never starts a service, as planned, but it does not enable one either,
   even when the module says so. A manifest has no field for that yet.
 - Debian and Ubuntu: an `apt` backend, official repositories only. A third `Distro`, a `debian`
@@ -63,122 +61,22 @@ file ships a fallback, and none requires `theme` any more. See [cli.md](cli.md#t
 
 Done in 0.13.0: `agents` split into `agents-common`, `opencode` and `claude`; the plugins and the
 futhark default are gone, and the commit rule is in `AGENTS.md`. See the config repository's
-`docs/24-agents.md`, and [cli.md](cli.md#modules) (Renamed modules) for the migration. The `pi`
-module of section 6 requires `agents-common` like the others, and lists futhark as a disabled
-provider. Its guardrails extension enforces the commit rule: it refuses a `git commit` whose message
-has a `Co-Authored-By`, "Generated with", or a mention of Claude, Pi or AI.
+`docs/24-agents.md`, and [cli.md](cli.md#modules) (Renamed modules) for the migration.
 
 ## 6. Pi
 
-Configuration lives in `modules/tools/pi/home/.pi/agent/`: `settings.json`, `models.json`,
-`AGENTS.md` (a link to `agents-common`'s), `skills/`, `prompts/`, `themes/`, `extensions/`.
+Done in 0.14.0: the `pi` module (Pi 1.5, the Claude bridge, the question UI, offline by default),
+and the `guardrails`, `lsp`, `memory`, `btw`, `simplify`, `models-discovery`, `budget` and `tasks`
+extensions. See the config repository's `docs/25-pi.md`, and [cli.md](cli.md) for merged JSON files
+and the npm `prefix` the module relies on. Decisions are in
+[plan-modules-tasks.md](plan-modules-tasks.md) (Phase 5). What is not done:
 
-### Built into Pi
-
-From Pi's documentation: context compaction (automatic and `/compact`, configured under
-`compaction`), pasting images (`ctrl+v`), usage and cost in the footer and `/session`, and MCP
-(`.pi/mcp.json`, `pi.registerMcpServer()`). Absent by design: subagents, plan mode, permissions, a
-todo list, an ask-the-user tool, web access and LSP.
-
-### Providers
-
-| Provider | How |
-|---|---|
-| Claude | [pi-claude-bridge](https://github.com/elidickinson/pi-claude-bridge) (MIT) runs Claude through the Agent SDK inside the real `claude` binary; requires the `claude` module and `claude auth login` |
-| Codex, Gemini | Pi's own `/login` |
-| ollama | `models.json`, `openai-completions` at `http://localhost:11434/v1` |
-
-Through the bridge, Pi executes the tools, and the bridge's README says permissions belong on the Pi
-side, so our guardrails apply. Images reach Claude, compaction works, and usage is recorded in Pi's
-messages. Hooks in `~/.claude/settings.json` also fire inside bridge turns, so that file stays lean.
-The bridge's `strictMcpConfig` stays on: it stops the Claude child from loading Claude Code's own MCP
-servers; ours are Pi's, and reach every provider.
-
-### Third-party packages
-
-Pinned in `settings.json` (`"packages": ["npm:<name>@<version>"]`) and installed by the module:
-
-- `pi-claude-bridge`
-- `@juicesharp/rpiv-ask-user-question`: the question UI; no network, MIT. Replaceable later.
-
-Considered and not used: billion-context (proxies all model traffic, polls for updates every three
-minutes; Pi already compacts), context-mode (Elastic-2.0, runs code on the host), openwiki (telemetry
-on by default), browser-loop (needs Kernel's cloud), pi-pretty (patches non-public Pi API), vision
-(Pi already pastes images), pi-usage (reads undocumented endpoints with `auth.json` credentials,
-which do not hold the bridge's login), plannotator (browser UI, a release check with no opt-out).
-
-### Our extensions
-
-| Extension | Does | Ideas from |
-|---|---|---|
-| `guardrails` | allow, ask, deny rules for bash, paths and tools, ported from `opencode.json`; refuses unparseable bash; hides denied tools; caps large tool output; the commit rule; confines a task's edits to its `files` | pi-permission-system, cc-safety-net |
-| `lsp` | diagnostics after edits, from language servers on PATH only | pi-lens |
-| `memory` | markdown memory, written before compaction; no LLM call on exit | pi-memory |
-| `web` | `web_search` against the local SearXNG, `web_fetch` to markdown; registered only when the `searxng` module is enabled | pi-web-access |
-| `btw` | a side session while the main one runs | pi-btw |
-| `simplify` | the simplicity skill plus a `/simplify` command over `git diff` | ponytail, pi-simplify |
-| `tasks` | plan, review and the task scheduler below | pi-subagents, gentle-pi, rpiv-todo |
-| `models-discovery`, `budget` | ports of the opencode plugins | |
-
-A `pi` emitter writes a Pi theme from the othala palette into `themes/`.
-
-### Workflow
-
-```text
-request
-  1 PLAN      plan-tier model, read-only (guardrails refuse edits)
-              read-only scouts on the small tier, in parallel
-              questions through ask_user_question
-              writes .pi/plans/<slug>.md
-  2 REVIEW    the user comments, the agent revises, until approved
-  3 COMPILE   the plan becomes .pi/plans/<slug>.json, the task tree
-  4 EXECUTE   ready = tasks whose deps are done
-              batch = ready tasks with disjoint files, up to maxConcurrent
-              each: a child pi process on its tier's model, in its own worktree,
-                    fresh context with only the task; edits, runs verify, commits there
-  5 CHECK     the parent reads the diff and the verify output
-              pass: step 6
-              fail: back to the child with notes; after two failures to the large tier, then the user
-  6 LAND      the parent cherry-picks onto the current branch, one task at a time,
-              then removes the worktree and its branch
-  7 FINISH    the full test suite, a summary, the plan marked done
-```
-
-A task:
-
-```json
-{ "id": "3.1", "parent": "3", "title": "dnf backend", "deps": ["2"],
-  "files": ["src/pkg.rs"], "tier": "small",
-  "verify": "cargo test pkg::", "accept": "dnf installs the listed packages",
-  "status": "pending" }
-```
-
-`status` is one of `pending`, `running`, `review`, `done`, `failed`.
-
-- Tiers are named in `settings.json`, for example `plan` Opus, `large` Sonnet, `small` Haiku, all
-  through the bridge, or ollama models. A `large` task may split itself into `small` subtasks, two
-  levels deep at most.
-- `files` is enforced: the land step refuses a diff that touches anything else.
-- Worktrees live in `.pi/worktrees/<task>`. Their branches exist only because git needs one per
-  worktree, and are deleted once the task lands; the commits end up on the current branch. Disjoint
-  `files` mean the cherry-picks do not conflict.
-- Build caches: Go, pnpm and uv share theirs across worktrees. Cargo keeps `target/` per worktree,
-  so the Rust modules set `RUSTC_WRAPPER=sccache`; a shared `CARGO_TARGET_DIR` would serialise the
-  builds on Cargo's lock.
-- The task file is the state. After an interruption, `running` tasks go back to `pending`, and their
-  worktrees are shown to the user, never deleted unasked.
-- A small change skips steps 3 to 6: plan, approve, done in one session.
-- The children are our own runner, `pi` processes the parent starts and reads.
-
-`.pi/plans/` and `.pi/worktrees/` are in the `git` module's global ignore
-(`~/.config/git/ignore`), so no project's `.gitignore` changes.
-
-### Reviewing a plan
-
-In the terminal. The plan opens in `$EDITOR`. A comment is a line starting with `>>` under the text
-it is about; in nvim, a visual-mode mapping wraps the selected lines as a quote with a comment under
-them. On save, the extension sends each comment with the lines it quotes. An in-Pi view (`j`/`k`,
-`v` to select, `c` to comment, `a` to approve) comes later, if leaving Pi gets in the way.
+- An in-Pi plan view (`j`/`k`, `v` to select, `c` to comment, `a` to approve), if reviewing in
+  `$EDITOR` gets in the way.
+- `/tasks` has no abort; killing Pi stops a run, may leave child `pi` processes running, and
+  `/tasks run` resumes. Pi 1.5 does not run extension commands in print mode, so `/tasks` needs the
+  TUI or RPC.
+- The `web` extension, with SearXNG (section 7).
 
 ## 7. SearXNG
 
@@ -213,17 +111,14 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 3. Done: the picker and `othala setup`. See [cli.md](cli.md#setup).
 4. Done: the agents split and cleanup; the `theme` module off Hyprland; renamed modules and
    fallback outputs. See [cli.md](cli.md#modules).
-5. Pi: configuration, bridge, guardrails, then the other extensions, `tasks` last.
+5. Done: Pi, its configuration and extensions. See the config repository's `docs/25-pi.md`.
 6. SearXNG and the `web` extension.
 
 ## 9. Open and unverified
 
-- Whether pi-claude-bridge passes tools registered by extensions, such as MCP tools, to Claude, and
-  whether Pi's `tool_call` hooks fire for bridged calls. The source suggests both; test before
-  relying on the guardrails.
-- Whether Pi reads `~/.claude/skills`. If not, `agents-common` links the skills into Pi's `skills/`
-  too.
-- Pi's headless or RPC flags for the child runner.
+- That Pi's `tool_call` hooks fire for calls Claude makes through the bridge. The bridge's source
+  says so (it hands Pi's active tools to Claude and Pi runs every call); not yet seen with a
+  Claude login.
 - SearXNG's memory use at idle and its cold start time.
 - Whether SearXNG is packaged for Fedora; the container makes it irrelevant for now.
 - The Agent SDK billing change Anthropic announced and reportedly withdrew; today bridge usage counts
