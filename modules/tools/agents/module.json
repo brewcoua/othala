@@ -1,15 +1,11 @@
 {
   "label": "Coding agents",
-  "description": "Configuration for the claude-code and opencode coding agents.",
+  "description": "Configuration for the opencode coding agent and the rules and skills it shares with Claude Code.",
   "requires": [],
   "install": [
     {
       "kind": "pkg",
       "arch": [
-        {
-          "name": "claude-code",
-          "aur": true
-        },
         "opencode"
       ]
     }
