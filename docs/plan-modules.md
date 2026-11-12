@@ -77,32 +77,53 @@ Modules a platform cannot run are not offered.
 | Distribution | Backend | Sources |
 |---|---|---|
 | Arch | pacman, paru | official repositories and the AUR |
-| Fedora | dnf | official repositories only |
+| Fedora | dnf | official repositories, and a project's own repository when a module declares it |
 | Debian, Ubuntu | apt | later; official repositories only |
 
-Third-party repositories are not used: each is one more party trusted with root.
+A repository other than the distribution's is one more party trusted with root, so only a
+project's own, official repository is used (LibreWolf's `https://repo.librewolf.net/librewolf.repo`
+on Fedora), never a third party's rebuild. A `repo` recipe adds it after printing its URL and gpg
+key and asking. Before adding, othala looks for a repository with the same id or `baseurl` under
+`/etc/yum.repos.d/`; if one is there, it adds nothing, so re-running never duplicates it.
 
 ### Recipes
 
-A module's `install` list is tried in order, and the first recipe that applies on this platform is
-used.
+Every recipe in a module's `install` list that applies on this platform runs, in list order. `pkg`
+applies when it has a list for this distribution; every other kind applies everywhere unless it
+names `distros`. So `nvim` installs neovim with dnf, then its language servers with npm and
+lua-language-server from a release, on Fedora only, while Arch gets all of them from `pkg`.
 
 | Kind | Example | Verified by |
 |---|---|---|
+| `repo` | LibreWolf's repository on Fedora | dnf, with the repository's gpg key |
 | `pkg` | neovim | the package manager |
 | `aur` | an AUR-only package on Arch | paru and the PKGBUILD |
-| `npm`, `cargo` | pi | the registry, at a pinned version |
-| `release` | a release binary placed under `~/.local` | a signature or checksum, see below |
+| `npm` | pyright, into `~/.local` | the registry's integrity hashes |
+| `git` | zsh-completions, a shallow clone | the https origin |
+| `release` | a binary or archive from its publisher | a signature or checksum, see below |
+
+Nothing is pinned in the module: `othala update` installs the publisher's latest version, so a new
+upstream version needs no commit to the config repository.
 
 There is no recipe that runs an upstream install script. If a module ever has no other way, the kind
 is added then.
 
-`release` takes a `verify` block. In order of preference:
+A `release` resolves its version from a URL whose body is the version (Claude Code's `stable`) or
+from GitHub's latest release (`{"github": "owner/repo"}`). It downloads one file, a binary or a
+`.tar.gz`, `.tar.xz` or `.zip` archive, and places it under a directory per version. `verify` says
+where the sha256 comes from, in order of preference:
 
-1. a gpg or minisign signature, checked against a fingerprint pinned in the module;
-2. a sha256 read from a signed manifest;
-3. a sha256 pinned in the module;
-4. none, which needs `--yes` and prints a warning.
+1. `manifest`: a manifest with a detached gpg signature, checked against a fingerprint pinned in
+   the module, that lists the sha256;
+2. `checksums`: a checksum file published with the release (`SHA256SUMS`, or `<asset>.sha256`);
+3. for a GitHub release, the `digest` GitHub records for each asset, when the release has one;
+4. nothing: othala prints that the download is unverified and installs it.
+
+A module that declares `manifest` or `checksums` expects a sha256. When the manifest, its
+signature or the checksum file cannot be downloaded, or does not list the asset, othala stops and
+asks whether to install anyway; the default is no, `--yes` does not answer it, and without a
+terminal it refuses. Evidence of tampering always refuses: a signature that is bad or made by
+another key, or a sha256 that differs from the download.
 
 gpg runs with a temporary `GNUPGHOME`, so the user's keyring is never touched. Before anything is
 downloaded, othala prints the origin, the version, the verification method and the fingerprint, and

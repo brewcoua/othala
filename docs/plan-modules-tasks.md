@@ -161,6 +161,11 @@ Decisions taken, beyond the plan:
   `~/.claude` files moved out of `tools/agents` and installed from Anthropic's signed release.
   The rest of the agents split stays in phase 4.
 - `CONFIG_SCHEMA` goes to 6: a 0.11 binary would refuse a manifest with `fedora` or `release`.
+- The packages Fedora's repositories lack are installed by other recipes rather than left out
+  (plan section 3): every applicable recipe runs, not the first; new kinds `npm`, `git` and
+  `repo`; `release` gains GitHub's latest release, checksum files and archives. Nothing is pinned
+  in a module, so `verify: {"sha256": …}` from 2.3 goes. LibreWolf comes from its own repository
+  on Fedora.
 
 ### Wave 2a (parallel)
 
@@ -233,7 +238,47 @@ Decisions taken, beyond the plan:
 - Verify: `cargo test release` against local fixtures (a test key, a signed manifest), no network.
 - Accept: a manifest signed by another key, or a binary whose sha256 differs, installs nothing.
 
-### Wave 2c, after 2.2 and 2.3 (parallel)
+### Wave 2b', after 2.3 (parallel, beside 2.2)
+
+**2.11 `release`: GitHub, checksum files, archives** (cli)
+- Files: `src/release.rs`, `src/release/tests.rs`, `src/txn/ops/release.rs`, `src/module.rs` (the
+  `Release` variant and `Verify` only), `Cargo.toml`, `Cargo.lock`.
+- `version` is a URL or `{"github": "owner/repo"}` (`/repos/{repo}/releases/latest`; `{tag}` is
+  `tag_name`, `{version}` the tag without a leading `v`). `url` names the asset; for GitHub it may
+  instead be `asset`, an asset name template looked up in the release. Archives (`.tar.gz`,
+  `.tar.xz`, `.zip`) unpack into the version directory, refusing absolute paths, `..` and links
+  that leave it; a plain file is placed as is. `link` becomes `links`, a map from a path under `~/`
+  to a path inside the version directory (`{dir}`), so one release can link several binaries or
+  a font directory. `verify`: `manifest` (2.3), `{"checksums": "<url>"}` (a `SHA256SUMS`-style
+  file, or one with a bare digest), or absent: then a GitHub asset's `digest` (`sha256:…`) is used
+  when present, else a warning and the install goes on. `{"sha256": …}` and `"none"` go. Missing
+  manifest, signature or checksum file, or no line for the asset: ask, default no, `--yes` does not
+  answer, no terminal refuses. Bad signature or sha256 mismatch: refuse. After a newer version is
+  linked, the previous version directory is removed.
+- Verify: `cargo test release` with local fixtures (no network): a tarball, a zip with `..`, a
+  checksum file with and without the asset, a GitHub API response with and without `digest`.
+- Accept: a mismatching sha256 installs nothing; a missing checksum file prompts and refuses
+  without a terminal; an archive entry escaping the directory installs nothing.
+
+**2.12 Recipes add up; `npm`, `git`, `repo`** (cli)
+- Files: `src/module.rs` (the `Recipe` enum apart from `Release`, `runs_here`), `src/recipe.rs`
+  (new), `src/txn/ops/recipe.rs` (new), `src/txn/ops/mod.rs`, `src/txn/op.rs`.
+- Every applicable recipe runs, in order; non-`pkg` kinds take an optional `distros` list.
+  `Module::runs_here` is true when any recipe applies (fixes 2.3's note: a module with an empty
+  `pkg` list here and a `release` recipe runs). `npm`: `{"kind": "npm", "packages": [...]}`,
+  `npm install --global --prefix ~/.local`; skipped when every package is already under
+  `~/.local/lib/node_modules`. `git`: `{"kind": "git", "url": "https://…", "dest": "~/…"}`, a shallow
+  clone, skipped when `dest` is a clone of that URL. `repo`: `{"kind": "repo", "fedora": "<url of a
+  .repo file>"}`; fetch the file, print its URL, `baseurl` and `gpgkey`, and ask (plan section 3);
+  skipped when a repository with the same section id or `baseurl` exists in any
+  `/etc/yum.repos.d/*.repo`; added with `sudo dnf config-manager addrepo --from-repofile=<url>`.
+  `recipe::plan(sys, module, assume_yes)` returns the ops of all applicable recipes in order, `pkg`
+  excluded (2.2 batches those across modules), and calls `release::plan` for `release`.
+- Verify: `cargo test recipe module::`.
+- Accept: a sandbox with a `librewolf` section already in `/etc/yum.repos.d/` plans no `repo` op;
+  a module with `pkg` for Arch and `npm` with `distros: ["fedora"]` plans npm only on Fedora.
+
+### Wave 2c, after 2.2, 2.11 and 2.12 (parallel)
 
 **2.5 `bootstrap`, `setup` and the picker** (cli)
 - Files: `src/cmd/bootstrap.rs`, `src/cmd/bootstrap/`, `src/cmd/setup.rs` (new), `src/cli.rs` (the
@@ -248,12 +293,14 @@ Decisions taken, beyond the plan:
 
 **2.6 Recipes in sync, module add and update** (cli)
 - Files: `src/cmd/sync.rs`, `src/cmd/module.rs`, `src/cmd/update.rs`.
-- `sync pkg` and `module add` install a module's first applicable recipe: `pkg` through 2.2,
-  `release` through 2.3 inside a `GuardFiles`; `update` reinstalls a `release` module when a newer
-  version is published; `module show` prints the recipe that applies.
+- `sync pkg` and `module add` run every applicable recipe of each module, in order (2.12's
+  `recipe::plan`), non-`pkg` ones inside one `GuardFiles`; `update` reinstalls a `release` when a
+  newer version is published, and runs `npm update` and `git pull` for those kinds; `module show`
+  prints each applicable recipe with its method (and fingerprint for a manifest).
 - Verify: `cargo test sync module update`.
 - Accept: `module add claude` on a sandbox plans the release install inside a guard; `module show
-  claude` names the method and the fingerprint.
+  claude` names the method and the fingerprint; on `OTHALA_OS_ID=fedora` a module with `pkg` and
+  `npm` recipes plans both, in order.
 
 **2.8 Config: Fedora lists and `tools/claude`** (config)
 - Files: `modules/tools/*/module.json`, `modules/tools/claude/` (new), `modules/tools/agents/`,
@@ -265,6 +312,20 @@ Decisions taken, beyond the plan:
 - Verify: the config gate with a binary from 2.6.
 - Accept: every Fedora package name checked against Fedora's repositories (`dnf info` or
   packages.fedoraproject.org), the result in the commit message.
+
+**2.13 Config: recipes for what Fedora lacks** (config), after 2.11 and 2.12
+- Files: `modules/tools/*/module.json`, `modules/desktop/*/module.json` where needed,
+  `modules/tools/zsh/` (the `fpath` for zsh-completions), `modules/tools/claude/module.json`
+  (`link` becomes `links`).
+- On Fedora: npm for pyright, typescript-language-server, yaml-language-server,
+  svelte-language-server and opencode-ai (with `nodejs-npm` in the `pkg` list); `release` from
+  GitHub for lua-language-server, taplo, fnm, croc, starship, yazi (and `ya`), the JetBrains Mono
+  Nerd Font and uosc (check the asset names and whether each publishes checksums); `git` for
+  zsh-completions; `repo` plus `pkg` for librewolf. Check whether a link into `~/.config/mpv` would
+  land inside the checkout before choosing where uosc goes.
+- Verify: the config gate with a binary from 2.11 and 2.12.
+- Accept: each recipe's asset URL, checksum source and digest presence checked against the live
+  release, recorded in the commit message.
 
 ### Wave 2d
 
