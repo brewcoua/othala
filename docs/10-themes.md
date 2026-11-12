@@ -203,6 +203,7 @@ application is told, and the templates those files are rendered from.
 | `hyprlock` | `~/.config/hypr/hyprlock.conf` | none: read at launch |
 | `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup |
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build` |
+| `pi` | `~/.pi/agent/themes/othala.json` | none: Pi hot-reloads it |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile | none: restart |
 
 Applications that cannot live-reload are listed as such on purpose. Do not claim a theme switch

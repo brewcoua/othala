@@ -80,6 +80,7 @@ config/                          # OTHALA_ROOT
 ├── modules/<layer>/<name>/  # the unit a user selects; layers: system, desktop, tools
 │   ├── module.json          # label, description, requires, install recipes, emitters, service
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
+│   ├── merge/               # JSON files merged into $HOME's, key by key, for programs that rewrite their own
 │   └── emit/<app>/          # emitters, rendered only while the module is enabled
 ├── presets/<name>/preset.json   # the switchable unit
 ├── presets/defaults.json     # optional: keys every preset shares (§3.1)
@@ -141,7 +142,7 @@ everywhere. How each runs, and what is verified, is in the
 | Kind | Fields |
 |---|---|
 | `pkg` | `arch` and `fedora`, each a list of a package name or `{"name": "…", "aur": true}`. Applies where its list for the machine's distribution is not empty. `aur` is Arch only; on a `fedora` entry the manifest is refused (§9) |
-| `npm` | `packages`: npm package names, no version. Installed under `~/.local`. `distros` |
+| `npm` | `packages`: npm package names, no version. `prefix`: where to install, under `~/`, default `~/.local`. `distros` |
 | `git` | `url` (https) and `dest` (under `~/`): a shallow clone. `distros` |
 | `repo` | `fedora`: the https URL of a dnf `.repo` file. Fedora only |
 | `release` | A binary or archive from its publisher; fields below |
@@ -204,7 +205,7 @@ the contract.
 | Category | Meaning | Applications |
 |---|---|---|
 | **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents-common`, `opencode`, `claude`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
 The table names applications, not modules. An application's `home/` is in the module of the same
@@ -551,6 +552,7 @@ resolved state as their context. Required emitters:
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 | `task` | `generated/taskrc`: Taskwarrior's `dark-16` or `light-16` theme, so its colours come from the terminal palette | none: read on every run |
 | `mpv` | `generated/mpv.conf`: the OSD font and colours, and uosc's | none: read at start |
+| `pi` | `~/.pi/agent/themes/othala.json`, the theme the `pi` module's settings select by name | none: Pi hot-reloads it |
 
 There is deliberately no emitter for hardware either. `generated/hypr-hardware.lua` changes when
 the machine's GPU does, not when the theme does, and emitters run on every theme switch; it is
@@ -561,14 +563,15 @@ There is deliberately no emitter for the shell. A backend reads
 of the file it is already watching, stale between the two writes ([apply path](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#applying-a-look)).
 
 A tools module does not `requires` `theme`: it works on a machine without the theme module, where
-nothing renders its emitter. For the four whose generated file the application includes
-unconditionally (`foot`, `task`, `mpv`, `bat`), an `[[output]]` may name a `fallback`, a file in the
+nothing renders its emitter. For the five whose generated file the application includes
+or selects unconditionally (`foot`, `task`, `mpv`, `bat`, `pi`), an `[[output]]` may name a `fallback`, a file in the
 same `emit/<app>/` directory. When `link` or `module add` finds the output path missing, it writes
 the fallback there and runs the emitter's reload hooks; a rendered theme overwrites it, and an
 existing output is never touched. The fallbacks are the default preset's (`nocturne`) rendering,
 committed with a header comment saying so. Regenerate one by hand: `othala preset use nocturne` in a
 throwaway HOME with that module enabled, copy the output over the fallback, and swap the generated
-header for the fallback's comment.
+header for the fallback's comment. `pi`'s fallback is JSON, which has no comments, so it has no header and
+its `emit.toml` says what it is.
 
 Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
 switch is instant for them; document the restart.
@@ -1098,6 +1101,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
 | `docs/24-agents.md` | opencode and Claude Code: shared rules and skills, subagents, permissions. |
+| `docs/25-pi.md` | Pi: the install, the offline switches, the merged settings, providers, the theme. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |

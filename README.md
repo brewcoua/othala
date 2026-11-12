@@ -74,7 +74,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`agents-common` (the rules and skills opencode and Claude Code share), `opencode` and `claude` (Claude Code).
+`agents-common` (the rules and skills opencode and Claude Code share), `opencode`, `claude` (Claude Code) and `pi`.
 On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
 applies there run.
 Each module's `module.json` lists what it needs — 110 Arch packages across all modules, one of them
@@ -155,7 +155,7 @@ documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/a
 | [10-themes.md](docs/10-themes.md) | The preset schema, the role vocabulary, adding a preset or an emitter |
 | [11-settings.md](docs/11-settings.md) | The in-shell Settings app, and where a click lands |
 | [12-shell-backends.md](docs/12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |
-| [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
+| [20-hyprland.md](docs/20-hyprland.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) · [25-pi.md](docs/25-pi.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
 | [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables |
 
