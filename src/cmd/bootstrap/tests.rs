@@ -147,3 +147,25 @@ fn a_missing_mimeapps_gets_the_section() {
     assert_eq!(fresh.lines().count(), 1 + IMAGE_TYPES.len() + VIDEO_TYPES.len());
     assert_eq!(with_defaults(&fresh, &[]), fresh);
 }
+
+#[test]
+fn links_write_the_default_modules_once() {
+    let s = arch();
+    let m = |layer: &str, name: &str, req: &str| {
+        s.put(
+            &s.repo().join(format!("modules/{layer}/{name}/module.json")),
+            &format!(r#"{{"label":"{name}","description":"d","requires":[{req}]}}"#),
+        );
+    };
+    m("tools", "zsh", "");
+    m("desktop", "hyprland", r#""zsh""#);
+    let local = s.sys.paths.config.join("local.toml");
+
+    enable_default(&s.ctx("othala bootstrap")).unwrap();
+    let text = s.read(&local).unwrap();
+    assert!(text.contains("[modules]") && text.contains(r#"enabled = ["zsh", "hyprland"]"#), "{text}");
+
+    s.put(&local, "[modules]\nenabled = [\"zsh\"]\n");
+    enable_default(&s.ctx("othala bootstrap")).unwrap();
+    assert_eq!(s.read(&local).unwrap(), "[modules]\nenabled = [\"zsh\"]\n");
+}

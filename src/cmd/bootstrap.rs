@@ -46,7 +46,7 @@ use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{PackageInstall, Tool};
 use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
-use crate::{compat, paths, pkg, platform, repo, shell, theme};
+use crate::{compat, module, paths, pkg, platform, repo, shell, theme};
 
 /// Every step, in order.
 pub const ORDER: [Step; 15] = [
@@ -204,7 +204,10 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Packages => super::sync::packages(ctx, Vec::new(), &[]),
         Step::Hardware => ok(super::hardware::hardware(ctx)),
         Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
-        Step::Links => ok(super::link::link(ctx, Vec::new())),
+        Step::Links => {
+            enable_default(ctx)?;
+            ok(super::link::link(ctx, Vec::new()))
+        }
         Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
         Step::Index => ok(super::theme::run(ctx, Some(ThemeCmd::Index))),
         Step::Theme => {
@@ -224,6 +227,21 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// A machine with no `[modules]` table gets the default written out, every
+/// module whose layer runs here, so the choice is explicit from now on.
+fn enable_default(ctx: &Ctx) -> Result<()> {
+    let sys = &ctx.sys;
+    if LocalToml::read(sys)?.doc.contains_key("modules") {
+        return Ok(());
+    }
+    let all = module::all(sys)?;
+    let here: Vec<_> = all.iter().filter(|m| m.layer.runs_here(sys)).map(|m| m.name.clone()).collect();
+    let mut txn = ctx.txn("modules");
+    txn.push(super::update::write_enabled(sys, &module::closure(&all, &here)?)?);
+    txn.run()?;
+    Ok(())
 }
 
 fn ok(r: Result<ExitCode>) -> Result<()> {

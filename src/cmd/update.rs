@@ -30,11 +30,15 @@ use super::steps::{Steps, open_log};
 use crate::cli::ThemeCmd;
 use crate::context::Ctx;
 use crate::error::WithHint;
-use crate::link::{self, StowDir};
+use crate::link::{self, Change, StowDir, normalize, resolve};
+use crate::module::Module;
+use crate::names::{ModuleName, PackageName};
 use crate::repo::{self, Checkout};
 use crate::selfupdate::{self as su, GitLab};
 use crate::sys::{Cmd, Loc, Root};
+use crate::theme::local_toml::{self, LocalToml};
 use crate::txn::Op;
+use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{SystemUpgrade, Tool};
 use crate::{compat, module, paths, pkg, shell};
@@ -70,6 +74,7 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
         tracing::warn!("could not update the checkout ({e:#}); updating from it as it is");
     }
     steps.must("run othala self update, or othala repo pull", crate::compat::require(&ctx.sys))?;
+    steps.must("run othala update again", migrate_modules(ctx))?;
 
     steps.next("system upgrade");
     steps.must("run othala update again", upgrade(ctx))?;
@@ -160,6 +165,101 @@ fn migrate(ctx: &Ctx) -> Result<()> {
     txn.extend(ops);
     txn.run()?;
     tracing::info!("the old checkout is still at {}; delete it once othala doctor passes", sys.show(&old));
+    Ok(())
+}
+
+/// `local.toml` with `[modules] enabled` set to `names`, as a transaction op.
+/// Everything else in the file stays as it was.
+pub(super) fn write_enabled(sys: &crate::sys::Sys, names: &[ModuleName]) -> Result<Op> {
+    let mut local = LocalToml::read(sys)?;
+    let list: Vec<&str> = names.iter().map(ModuleName::as_str).collect();
+    local.set_path(&["modules", "enabled"], &serde_json::json!(list))?;
+    Ok(WriteFile::new(local_toml::loc()?, local.render(), 0o644).into())
+}
+
+/// The stow package a module was before modules: `hyprland` was `hypr`.
+fn old_package(name: &ModuleName) -> &str {
+    if name.as_str() == "hyprland" { "hypr" } else { name.as_str() }
+}
+
+/// Whether a link under `$HOME` for a file of the module's `home/` points
+/// into it, or into the module's old stow package `old/<pkg>` (dangling once
+/// the pull removed that directory).
+fn linked(sys: &crate::sys::Sys, m: &Module, old: &std::path::Path) -> Result<bool> {
+    let dir = StowDir::modules(sys, std::slice::from_ref(&m.name))?;
+    let pkg = PackageName::try_from(m.name.as_str())?;
+    if !dir.has(sys, &pkg)? {
+        return Ok(false);
+    }
+    let home = normalize(&sys.fs.abs(&m.home()?));
+    let stow = old.join(old_package(&m.name));
+    for rel in dir.tree(sys, &pkg)?.files {
+        let link = Loc::new(Root::Home, &rel)?;
+        if let Some(contents) = sys.fs.read_link(&link)? {
+            let to = resolve(&normalize(&sys.fs.abs(&link)), &contents);
+            if to.starts_with(&home) || to.starts_with(&stow) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// The first update on modules: a machine with no `[modules]` table gets
+/// `enabled` written as the modules it has links for, plus what they require,
+/// so nothing it uses is unlinked. The pull has just replaced `stow/<pkg>/`
+/// with `modules/*/*/home/`, so the old links are dangling: link relinks the
+/// ones that have a counterpart, and the strays are removed. One transaction;
+/// the table it writes makes the next run a no-op. A machine with no links
+/// into the checkout keeps the default (every module that runs here).
+fn migrate_modules(ctx: &Ctx) -> Result<()> {
+    let sys = &ctx.sys;
+    if LocalToml::read(sys)?.doc.contains_key("modules") {
+        return Ok(());
+    }
+    let all = module::all(sys)?;
+    let old = normalize(&sys.paths.root.join("stow"));
+    let mut used = Vec::new();
+    for m in &all {
+        if linked(sys, m, &old)? {
+            used.push(m.name.clone());
+        }
+    }
+    if used.is_empty() {
+        return Ok(());
+    }
+    let mut names = module::closure(&all, &used)?;
+    names.sort();
+    tracing::info!(
+        "enabling the modules this machine is linked to: {}",
+        names.iter().map(ModuleName::as_str).collect::<Vec<_>>().join(" ")
+    );
+
+    let dir = StowDir::modules(sys, &names)?;
+    let pkgs = dir.packages(sys)?;
+    let plan = link::plan::link(sys, &dir, &pkgs, &super::link::stamp())?;
+    let mut ops = vec![write_enabled(sys, &names)?];
+    ops.extend(plan.ops());
+
+    // Links into the old stow/ whose file has no module counterpart.
+    let planned: Vec<&Loc> = plan.changes.iter().map(Change::link).collect();
+    for pkg in &pkgs {
+        for d in dir.tree(sys, pkg)?.dirs {
+            let here = Loc::new(Root::Home, &d)?;
+            for name in sys.fs.list(&here)? {
+                let link = here.join(&name)?;
+                let Some(contents) = sys.fs.read_link(&link)? else { continue };
+                let to = resolve(&normalize(&sys.fs.abs(&link)), &contents);
+                let gone = sys.fs.locate(&to).is_some_and(|l| sys.fs.lstat(&l).ok().flatten().is_none());
+                if to.starts_with(&old) && gone && !planned.contains(&&link) {
+                    ops.push(Change::Stale { link, was: contents }.op());
+                }
+            }
+        }
+    }
+    let mut txn = ctx.txn("link");
+    txn.extend(ops);
+    txn.run()?;
     Ok(())
 }
 
@@ -271,6 +371,71 @@ mod tests {
         let cmds = s.commands().join("\n");
         assert!(cmds.contains("clone --quiet -- https://gitlab.com/futharkd/othala/config.git"), "{cmds}");
         assert!(cmds.contains("clone --quiet -- https://gitlab.com/futharkd/othala/shell.git"), "{cmds}");
+    }
+
+    fn old_layout(s: &Sandbox) {
+        let m = |layer: &str, name: &str, req: &str, file: &str| {
+            let d = s.repo().join(format!("modules/{layer}/{name}"));
+            s.put(&d.join("module.json"), &format!(r#"{{"label":"{name}","description":"d","requires":[{req}]}}"#));
+            if !file.is_empty() {
+                s.put(&d.join("home").join(file), &format!("{name}\n"));
+            }
+        };
+        m("tools", "zsh", "", ".zshenv");
+        m("tools", "nvim", "", ".config/nvim/init.lua");
+        m("tools", "theme", "", ".config/theme/x");
+        m("desktop", "hyprland", r#""theme""#, ".config/hypr/hyprland.conf");
+        let home = s.home();
+        s.put(&home.join(".config/hypr/.keep"), "");
+        // The pull removed stow/, so these dangle.
+        s.symlink("../repo/stow/zsh/.zshenv", &home.join(".zshenv"));
+        s.symlink("../../../repo/stow/hypr/.config/hypr/hyprland.conf", &home.join(".config/hypr/hyprland.conf"));
+        s.symlink("../../../repo/stow/hypr/.config/hypr/gone.conf", &home.join(".config/hypr/gone.conf"));
+    }
+
+    #[test]
+    fn a_machine_linked_from_stow_enables_what_it_has_linked() {
+        let s = Sandbox::new();
+        old_layout(&s);
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(&local, "# mine\n[update]\nrequire_signed = false\n");
+        let home = s.home();
+
+        migrate_modules(&s.ctx("othala update")).unwrap();
+        let text = s.read(&local).unwrap();
+        assert!(text.starts_with("# mine\n"), "{text}");
+        assert!(text.contains(r#"enabled = ["hyprland", "theme", "zsh"]"#), "{text}");
+        assert_eq!(s.read(&home.join(".zshenv")).unwrap(), "zsh\n");
+        assert_eq!(s.read(&home.join(".config/hypr/hyprland.conf")).unwrap(), "hyprland\n");
+        assert_eq!(s.read(&home.join(".config/theme/x")).unwrap(), "theme\n");
+        assert!(home.join(".config/nvim").symlink_metadata().is_err(), "nvim was never linked");
+        assert!(home.join(".config/hypr/gone.conf").symlink_metadata().is_err(), "the stray is removed");
+        let target = s.sys.fs.read_link(&Loc::new(Root::Home, ".zshenv").unwrap()).unwrap().unwrap();
+        assert!(target.to_string_lossy().contains("modules/tools/zsh/home"), "{target:?}");
+
+        // Nothing is left to do the second time.
+        migrate_modules(&s.ctx("othala update")).unwrap();
+        assert_eq!(s.read(&local).unwrap(), text);
+    }
+
+    #[test]
+    fn an_explicit_modules_table_is_left_alone() {
+        let s = Sandbox::new();
+        old_layout(&s);
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(&local, "[modules]\nenabled = [\"nvim\"]\n");
+        migrate_modules(&s.ctx("othala update")).unwrap();
+        assert_eq!(s.read(&local).unwrap(), "[modules]\nenabled = [\"nvim\"]\n");
+        assert!(s.home().join(".zshenv").symlink_metadata().unwrap().file_type().is_symlink());
+        assert!(!s.home().join(".zshenv").exists(), "still dangling: not touched");
+    }
+
+    #[test]
+    fn a_machine_with_no_links_keeps_the_default() {
+        let s = Sandbox::new();
+        s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"z","description":"d"}"#);
+        migrate_modules(&s.ctx("othala update")).unwrap();
+        assert!(s.read(&s.sys.paths.config.join("local.toml")).is_none());
     }
 
     #[test]
