@@ -204,8 +204,9 @@ fn linked(sys: &crate::sys::Sys, m: &Module, old: &std::path::Path) -> Result<bo
 }
 
 /// The first update on modules: a machine with no `[modules]` table gets
-/// `enabled` written as the modules it has links for, plus what they require,
-/// so nothing it uses is unlinked. The pull has just replaced `stow/<pkg>/`
+/// `enabled` written as the modules it has links for, the modules with no
+/// `home/` that run here, and what they require, so nothing it uses is
+/// dropped. The pull has just replaced `stow/<pkg>/`
 /// with `modules/*/*/home/`, so the old links are dangling: link relinks the
 /// ones that have a counterpart, and the strays are removed. One transaction;
 /// the table it writes makes the next run a no-op. A machine with no links
@@ -225,6 +226,13 @@ fn migrate_modules(ctx: &Ctx) -> Result<()> {
     }
     if used.is_empty() {
         return Ok(());
+    }
+    // A module with no home/ leaves no link to find, and was in use before
+    // modules all the same (its packages, its emitters): keep it.
+    for m in &all {
+        if m.layer.runs_here(sys) && sys.fs.lstat(&m.home()?)?.is_none() {
+            used.push(m.name.clone());
+        }
     }
     let mut names = module::closure(&all, &used)?;
     names.sort();
@@ -414,6 +422,18 @@ mod tests {
         // Nothing is left to do the second time.
         migrate_modules(&s.ctx("othala update")).unwrap();
         assert_eq!(s.read(&local).unwrap(), text);
+    }
+
+    #[test]
+    fn a_module_with_no_home_is_kept() {
+        let s = Sandbox::new();
+        old_layout(&s);
+        s.put(&s.repo().join("modules/tools/yazi/module.json"), r#"{"label":"y","description":"d"}"#);
+        s.put(&s.repo().join("modules/system/base/module.json"), r#"{"label":"b","description":"d"}"#);
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
+        migrate_modules(&s.ctx("othala update")).unwrap();
+        let text = s.read(&s.sys.paths.config.join("local.toml")).unwrap();
+        assert!(text.contains(r#"enabled = ["base", "hyprland", "theme", "yazi", "zsh"]"#), "{text}");
     }
 
     #[test]
