@@ -1,7 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "env": {
-    "DISABLE_AUTOUPDATER": "1"
+    "DISABLE_AUTOUPDATER": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1"
   },
   "attribution": {
     "commit": "",
@@ -97,7 +99,7 @@
       "Bash(chown -R:*)"
     ]
   },
-  "model": "opus",
+  "model": "opus[1m]",
   "worktree": {
     "baseRef": "fresh"
   },
