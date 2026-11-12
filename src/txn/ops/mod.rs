@@ -6,6 +6,7 @@ pub mod exec;
 pub mod fault;
 pub mod fs;
 pub mod git;
+pub mod guard;
 pub mod net;
 pub mod pkg;
 pub mod reload;

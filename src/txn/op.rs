@@ -87,6 +87,9 @@ pub enum Undo {
     Trashed { trash: Loc },
     /// A setting was changed from `prev` (absent: it was unset).
     Value { prev: Option<String> },
+    /// Shell rc files were recorded in the manifest at `manifest`
+    /// (`GuardFiles`).
+    Guard { manifest: Loc },
 }
 
 /// Where an op keeps what it saved: `state/txn/<id>/{stash,trash}/<n>`.
@@ -169,10 +172,13 @@ ops_enum! {
     InstallSystemFile(ops::system::InstallSystemFile),
     EnableUnit(ops::system::EnableUnit),
     Chsh(ops::system::Chsh),
+    GuardFiles(ops::guard::GuardFiles),
     Fetch(ops::net::Fetch),
     FastForward(ops::git::FastForward),
     Clone(ops::git::Clone),
     SelfReplace(ops::bin::SelfReplace),
     #[cfg(test)]
     Fault(ops::fault::Fault),
+    #[cfg(test)]
+    Append(ops::guard::tests::Append),
 }

@@ -35,7 +35,7 @@ pub fn missing_dirs(sys: &Sys, loc: &Loc) -> Result<Vec<Loc>> {
 }
 
 /// What is at `loc` now, saving a file's bytes to the stash.
-fn capture(sys: &Sys, loc: &Loc, stash: &Stash) -> Result<Prev> {
+pub(super) fn capture(sys: &Sys, loc: &Loc, stash: &Stash) -> Result<Prev> {
     Ok(match sys.fs.lstat(loc)? {
         None => Prev::Absent,
         Some(m) => match m.kind {
@@ -51,7 +51,7 @@ fn capture(sys: &Sys, loc: &Loc, stash: &Stash) -> Result<Prev> {
 }
 
 /// Put back what `capture` saw. Idempotent.
-fn restore(sys: &Sys, loc: &Loc, prev: &Prev) -> Result<()> {
+pub(super) fn restore(sys: &Sys, loc: &Loc, prev: &Prev) -> Result<()> {
     let now = sys.fs.lstat(loc)?;
     match prev {
         Prev::Absent => {
