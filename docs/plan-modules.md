@@ -1,7 +1,7 @@
 # Plan: modules, portable setup, and Pi
 
-Status: planned, nothing implemented. This page records the decisions taken so far and what is still
-open or unverified. It spans all three repositories; when a part lands, its contract moves to
+Status: step 1 of section 8 is implemented; the rest is planned. This page records the decisions taken
+so far and what is still open or unverified. It spans all three repositories; when a part lands, its contract moves to
 [cli.md](cli.md), [contract.md](contract.md) or the config repository's SPECS.md, and the part is
 removed from here.
 
@@ -16,99 +16,35 @@ Goals:
 
 ## 1. Modules
 
-A module is the unit a user selects. It owns its packages, its dotfiles, its emitters, its install
-recipes and its services. Today these are separate and unrelated: every directory in `stow/` is
-linked, every set in `packages/` is installed, and `dev.json` installs opencode, claude-code and the
-LSP servers whether or not `stow/agents` or `stow/nvim` is linked.
+Landed: the layout (`modules/<layer>/<name>/{module.json,home,emit}`), the manifest, the
+`[modules] enabled` selection, `othala module` (`list`, `show`, `add`, `rm`, and the service verbs),
+`link`, `sync pkg`, `theme reapply` and `doctor` acting on enabled modules only, and the migration
+with `CONFIG_SCHEMA` 5. [cli.md](cli.md#modules) describes them; contract.md section 2 records the
+schema. What is not implemented:
 
-### Layout
+- The layout holds no `install/` directory for recipe data (keys, unit files, settings templates),
+  and the modules of later phases are not there: `system/aur-helper`, `agents-common`, `opencode`,
+  `claude`, `pi` and `searxng`. `tools/agents` is the whole of the former `stow/agents`.
+- The manifest has no per-distribution lists beyond `arch` (`fedora` below), and `install` has the
+  `pkg` kind only; the other kinds are section 3.
+- `othala setup`, the picker, section 2:
 
-One self-contained directory per module, grouped by layer, in the config repository:
+  | Command | Does |
+  |---|---|
+  | `othala setup` | the picker, then `module add` for the selection |
 
-```text
-config/modules/
-├── system/    base  aur-helper  hardware  greeter  snapper     # Arch only
-├── desktop/   hyprland  shell                                  # Arch + Hyprland
-└── tools/     zsh starship tmux git nvim bat yazi librewolf theme
-               agents-common opencode claude pi searxng          # any supported distro
-    └── <name>/
-        ├── module.json
-        ├── home/       # linked into $HOME, the current stow semantics
-        ├── emit/       # emitters, rendered only while the module is enabled
-        └── install/    # recipe data: keys, unit files, settings templates
-```
-
-The layer is a directory, not a field, and decides the platforms a module can run on. The module's
-name is its id across layers: `othala module add nvim`, not `tools/nvim`. Two modules with the same
-name in different layers are an error. `stow/`, `emit/` and `packages/*.json` are folded into
-modules; `packages/hardware.json` moves into `system/hardware`.
-
-The `shell` module points at the shell repository; the shell checkout and its profiles stay as they
-are (contract.md section 3).
-
-### Manifest
-
-```json
-{
-  "label": "Text editor",
-  "description": "Neovim with LSP and treesitter, themed by othala.",
-  "requires": ["theme"],
-  "install": [
-    { "kind": "pkg", "arch": ["neovim", "ripgrep"], "fedora": ["neovim", "ripgrep"] }
-  ],
-  "emit": ["nvim"],
-  "service": null
-}
-```
-
-- `label` is a few words, shown next to the name in the picker.
-- `description` is shown by `othala module show` and in the confirmation summary.
-- `requires` names other modules. Selecting a module selects what it requires.
-- `install` is tried in order; see section 3.
-- `service` names a user unit the module ships; see section 1.3.
-
-The selection is stored in `local.toml`:
-
-```toml
-[modules]
-enabled = ["zsh", "nvim", "theme", "agents-common", "pi"]
-```
-
-### Commands
-
-`othala module`, with the alias `mod` (so `oth mod add nvim`):
-
-| Command | Does |
-|---|---|
-| `othala module list [--json]` | every module, by layer, with its label; `*` marks enabled ones, and modules this platform cannot run are listed as such |
-| `othala module show <name>` | description, requirements, what would be installed and how, which files would be linked |
-| `othala module add <name>…` | enable, install, link, emit, in one transaction per module |
-| `othala module rm <name>…` | unlink and disable; packages stay installed |
-| `othala module start\|stop\|status <name>` | the module's user service, through `systemctl --user` |
-| `othala module enable\|disable <name>` | start the service at login, or not |
-| `othala setup` | the picker (section 2), then `module add` for the selection |
-
-Existing commands act on enabled modules only: `link`, `sync pkg`, `theme reapply`, `update`,
-`doctor`.
-
-`bootstrap` becomes the system layer only: base packages, the AUR helper, hardware, `system/`,
-services, the greeter and the login shell. It ends with `next: othala setup`. Installing Arch itself
-(from the ISO to the first boot) stays manual, in the config repository's `docs/00-arch-install.md`.
-
-`install.sh` drops its Arch check, needs only `git`, `curl` and `sha256sum`, installs `git` through
-the distribution's package manager, and offers `othala bootstrap` on Arch and `othala setup`
-elsewhere.
-
-### Services
-
-A module with `service` gets the `start`, `stop`, `status`, `enable` and `disable` commands above.
-othala never starts a service from `module add`; it enables it only when the module says so.
-
-### Migration
-
-The first `othala update` on an existing machine writes `[modules] enabled` as every module whose
-files are linked now, so nothing is unlinked. `CONFIG_SCHEMA` goes from 4 to 5, and contract.md
-section 2 records it.
+- `bootstrap` is not yet the system layer only. Today it runs fifteen steps, including the
+  desktop's. It becomes: base packages, the AUR helper, hardware, `system/`, services, the greeter
+  and the login shell, and ends with `next: othala setup`. Installing Arch itself (from the ISO to
+  the first boot) stays manual, in the config repository's `docs/00-arch-install.md`.
+- `install.sh` still checks for Arch. It drops that check, needs only `git`, `curl` and
+  `sha256sum`, installs `git` through the distribution's package manager, and offers
+  `othala bootstrap` on Arch and `othala setup` elsewhere.
+- Services: `module add` never starts a service, as planned, but it does not enable one either,
+  even when the module says so. A manifest has no field for that yet.
+- The Fedora recipe lists, `"fedora": [...]` beside `arch`, and the modules that need them, so the
+  layer rule "`tools` runs on any supported distribution" has a second distribution to apply to
+  (`Layer::runs_here` asks for Arch in every layer).
 
 ## 2. The picker
 
@@ -203,15 +139,16 @@ before the recipe runs.
 ## 4. The theme off Hyprland
 
 `nvim`, `foot`, `starship`, `tmux` and `bat` read colour files the theme engine generates under
-`~/.local/state/othala/generated/`. `theme` becomes a module in the tools layer, so the laptop gets
-the same palette. It renders only the emitters of enabled modules. Matching colours to the wallpaper
+`~/.local/state/othala/generated/`. The `theme` module exists in the tools layer, and `theme reapply`
+renders only the emitters of enabled modules (cli.md, Modules). What remains is making the laptop get
+the same palette. Matching colours to the wallpaper
 needs matugen; without it, a preset that matches its wallpaper is refused. Each emitting module also
 ships a static fallback colour file, used when `theme` is not enabled, so an include never points at
 nothing.
 
 ## 5. Coding agents
 
-`stow/agents` splits into four modules:
+`tools/agents` (formerly `stow/agents`) splits into four modules:
 
 | Module | Holds |
 |---|---|
@@ -374,8 +311,8 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 
 ## 8. Order of work
 
-1. Module manifests, `othala module` and its alias, `link` and `sync pkg` per module, the
-   migration, schema 5. Arch only.
+1. Done: module manifests, `othala module` and its alias, `link` and `sync pkg` per module, the
+   migration, schema 5. Arch only. See [cli.md](cli.md#modules).
 2. Split `bootstrap` from `setup`; `install.sh` on any distribution; the dnf backend; `release`
    recipes with verification, `GuardFiles`, `othala heal`.
 3. The picker and `othala setup`.

@@ -15,7 +15,7 @@ Then `othala bootstrap`, which clones the two data repositories and applies them
 | Repository | Holds |
 |---|---|
 | `othala/cli` (this one) | the binary, `install.sh`, [`docs/contract.md`](docs/contract.md) |
-| [`othala/config`](https://gitlab.com/futharkd/othala/config) | dotfiles, packages, themes, schemes, emitters, documentation (`OTHALA_ROOT`) |
+| [`othala/config`](https://gitlab.com/futharkd/othala/config) | modules (dotfiles, packages and emitters), presets, schemes, documentation (`OTHALA_ROOT`) |
 | [`othala/shell`](https://gitlab.com/futharkd/othala/shell) | the Quickshell desktop (`OTHALA_SHELL_ROOT`) |
 
 [`docs/contract.md`](docs/contract.md) is the interface between the binary and the other two:

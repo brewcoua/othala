@@ -1,6 +1,6 @@
 # The othala CLI
 
-How the `othala` binary behaves: its commands, output and exit codes, transactions, the linker, the maintenance loop, the installer and self update, and how it decides a checkout is compatible. For the interface between the binary and the shell, see [contract.md](contract.md); this page does not repeat it.
+How the `othala` binary behaves: its commands, output and exit codes, transactions, modules, the linker, the maintenance loop, the installer and self update, and how it decides a checkout is compatible. For the interface between the binary and the shell, see [contract.md](contract.md); this page does not repeat it.
 
 The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, presets, emitters, assets, packages, system files). The Quickshell desktop lives in the [shell repository](https://gitlab.com/futharkd/othala/shell) ([docs/astral.md](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md)).
 
@@ -32,26 +32,31 @@ It runs while `repo` exists, so an update that stopped halfway is finished by th
 The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. Each checkout has an `othala.toml` at its root:
 
 ```toml
-cli = ">=0.9.0"   # a semver requirement on the binary
-schema = 4        # the layout of this checkout's data
+cli = ">=0.11.0"  # a semver requirement on the binary
+schema = 5        # the layout of this checkout's data
 ```
 
-The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 5`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
+`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. A binary that reads 4 or older cannot find the dotfiles, emitters or package lists in a schema 5 checkout. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
 
 ## Commands
 
 | Command | Contract |
 |---|---|
 | `othala bootstrap [--preset P] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. Composition only; see Bootstrap below. |
-| `othala link [pkg…]` | Link packages into `$HOME`, backing up whatever is in the way. Defaults to every package. See The linker. |
-| `othala unlink <pkg…>\|--all` | Remove a package's links. Leaves generated files and state alone. |
+| `othala module [list [--json]]` | Every module by layer; `*` marks the enabled ones, and a layer that does not run on this machine is labelled. Alias `mod`. See Modules. |
+| `othala module show <name>` | A module's description, status, requirements, service, emitters, packages and the files it would link. |
+| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, install the packages, link `home/`, render the emitters. Refuses a module whose layer does not run here. |
+| `othala module rm <name>…` | Disable modules and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
+| `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. |
+| `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
+| `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
 | `othala theme show [--json]` | Print the resolved state: the current look. |
 | `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
 | `othala theme wallpaper --own` | Drop the wallpaper set by hand for the base preset's own; the overrides stay. |
-| `othala theme reapply` | Re-run emitters against the current state. Use after editing a scheme. |
+| `othala theme reapply` | Re-run the enabled modules' emitters against the current state. Use after editing a scheme. |
 | `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `colors.primary`. `layout.*` is refused: the layout belongs to the shell. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the catalogue (see The catalogue). |
@@ -67,7 +72,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala desktop show [--json]` | The `[input]` and `[idle]` settings that are set in `local.toml`; `--json` is `{"input": {…}, "idle": {…}}` with touchpad's keys under `input.touchpad`. |
 | `othala desktop set <key> <value>…` | Write `[input]`/`[idle]` keys into `local.toml`, then regenerate `generated/hypr-input.lua` and `generated/hypridle.conf`. See Desktop settings. |
 | `othala desktop unset <key>…` | Drop keys from `local.toml`, back to Hyprland's default or, for a timeout, to never; regenerate the same two files. |
-| `othala emit <app> [--stdout [--stdin]]` | Render one emitter against the current look, or with `--stdin` against a state read from stdin, which is how the shell previews Hyprland. |
+| `othala emit <app> [--stdout [--stdin]]` | Render one emitter, found in any module whether or not it is enabled, against the current look, or with `--stdin` against a state read from stdin, which is how the shell previews Hyprland. |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the presets' fonts. See Assets. |
 | `othala wallpaper add <url>\|rm <id>…\|tag\|list [word…]` | Grow, shrink and search the wallpaper collection. See Assets. |
 | `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, `hypr-input.lua` and `hypridle.conf` (the idle config locks with the backend's `lock` program), reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
@@ -77,7 +82,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 4`, `SHELL_SC
 | `othala display primary <output>` | Record the primary monitor in `display.json`. |
 | `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` installs the Arch `pkg` packages of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module, plus the active backend's inline packages. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
-| `othala update` | `self update` → `repo` (pull, and the migration above) → system upgrade → `sync pkg` → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
+| `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
 | `othala doctor [--json]` | Verify the binary, both checkouts, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
@@ -111,9 +116,46 @@ Some changes cannot be undone and are ordered last within their step: a package 
 
 Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in the Settings app and a command in a terminal run one after the other.
 
+## Modules
+
+A module is the unit `othala` links, installs and themes. The config repository holds one directory per module, grouped by layer:
+
+```text
+modules/<layer>/<name>/
+├── module.json   # the manifest, required
+├── home/         # linked into $HOME
+└── emit/<app>/   # emitters, each an emit.toml and its templates
+```
+
+A directory under a layer without a `module.json` is not a module. `modules/system/hardware/` is one: it holds only `hardware.json`, which `othala hardware` reads.
+
+**Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. A layer decides where its modules run. Arch is the only supported distribution, so all three layers run on Arch and none elsewhere (`Layer::runs_here`). The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
+
+**Manifest.** `module.json`, with unknown fields refused:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `label` | string | Required. A few words, shown by `module list`. |
+| `description` | string | Required. Shown by `module show`. |
+| `requires` | [module name] | Enabling a module enables what it requires, and `module rm` refuses to remove one that an enabled module requires. A cycle or an unknown name is an error. |
+| `install` | [recipe] | Today one kind: `{"kind": "pkg", "arch": [...]}`. An entry is a package name, or `{"name": "...", "aur": true}`. The first `pkg` recipe that lists any packages is the module's list. |
+| `emit` | [emitter name] | The emitters in the module's `emit/`. The list must match the directories there that hold an `emit.toml`, or loading fails. An emitter name in two modules is an error. |
+| `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` never starts or enables it. |
+
+**Enabled modules.** `local.toml` holds the choice:
+
+```toml
+[modules]
+enabled = ["zsh", "nvim"]
+```
+
+Every command that acts on modules uses the enabled list plus what it requires, transitively, each module after the ones it requires. With no `[modules]` table, the enabled list is every module whose layer runs on this machine, so a machine that never chose gets everything on Arch and nothing elsewhere. An `enabled = []` is an explicit empty list. `module add` and `module rm` rewrite the list in place, leaving the rest of the file and its comments alone; the first `rm` on a machine with no table writes the default list less the module. The commands that read the list are `link`, `unlink`, `sync pkg`, `theme reapply` (through the emitters), `doctor`, `diff` and `update`.
+
+**Migration.** The first `othala update` after the pull that brings schema 5 runs once, right after the checkout compatibility check. A machine with no `[modules]` table gets `enabled` set to the modules it has links for, plus what they require, so nothing it uses is unlinked. A module counts as linked when a link at one of its `home/` paths points into that `home/` or, for a pull that has just deleted `stow/<package>/`, into the old stow package of that name (`hyprland` was `hypr`). The same transaction relinks those modules from `home/`, and removes links into the old `stow/` whose target no longer exists and which no module replaces. A machine with no such links keeps the default and no table is written. Writing the table is what makes the next run a no-op; a machine that already has one is left alone.
+
 ## The linker
 
-`othala link` is a native linker with the semantics of `stow --dir stow --target "$HOME" --no-folding --restow`, so a tree stow linked is already in the state it plans. Every directory in a stow directory is a package, and no package is named in the code. The stow directories are the config checkout's `stow/` and, for the active backend, `<shell_root>/shells/<name>/stow`; the backend's `lib` is linked per file the same way. Four constraints apply, each because the alternative causes a specific failure.
+`othala link` is a native linker with the semantics of `stow --target "$HOME" --no-folding --restow`, so a tree stow linked is already in the state it plans. A package is a directory whose contents mirror `$HOME`. In the config checkout a module's `home/` is its package, named after the module, and a module without a `home/` has nothing to link; there is no `stow/` directory. A backend of the shell checkout is still a stow directory, `<shell_root>/shells/<name>/stow`, each directory in it a package, and the backend's `lib` is linked per file the same way. No package is named in the code. `link` and `unlink` with no module name act on the enabled modules; a name that is not a module is an error. Four constraints apply, each because the alternative causes a specific failure.
 
 **Never fold.** Stow's default "tree folding" replaces a missing target directory with a single symlink, so `~/.config/hypr` becomes a link into the checkout. Anything written into that directory afterwards, including a generated fragment, lands inside the working tree and shows up as an untracked file. The linker creates real directories and links individual files, with a relative link computed from the link's own directory, exactly as stow wrote them. Stow's default ignore list is honoured and nothing else: version-control names and editor backups anywhere, `README*`, `LICENSE*` and `COPYING` at a package's top level.
 
@@ -219,7 +261,7 @@ A download lands in a `.part` file and is moved into place only once its checksu
 `othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in five places:
 
 - the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it cannot loop, so every later step runs the code the release shipped;
-- the pull comes next, because everything after it acts on what it brought; the migration above runs here, and both checkouts' `othala.toml` are checked against the binary right after;
+- the pull comes next, because everything after it acts on what it brought; the migration above runs here, both checkouts' `othala.toml` are checked against the binary right after, and the `[modules]` migration (see Modules) follows, so every later step acts on the enabled modules;
 - the upgrade comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
 - `link` comes before the theme, because fragments are only read through configs that are already linked;
 - `doctor` is last and its status is the command's: an update that leaves the machine in a state doctor calls a problem has not succeeded.
@@ -237,7 +279,7 @@ The one-line install, and what the user sees, is in the config repository's SPEC
 5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory, refusing a path pacman owns;
 6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
 
-`othala bootstrap` runs fifteen steps, each a command that exists on its own: `base`, `helper`, `checkout` (clone both checkouts, or fast-forward them), `packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `theme`, `shell`, `system`, `services`, `defaults` and `login-shell`. Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override that. The file records the version that wrote it, and another version discards it, since its steps are not these steps.
+`othala bootstrap` runs fifteen steps, each a command that exists on its own: `base`, `helper`, `checkout` (clone both checkouts, or fast-forward them), `packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `theme`, `shell`, `system`, `services`, `defaults` and `login-shell`. The `links` step first writes `[modules] enabled` to `local.toml` when there is no `[modules]` table, as every module whose layer runs here plus what they require, so the choice is explicit from then on, and then runs `link`. The `packages` step, before it, installs the same default. Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override that. The file records the version that wrote it, and another version discards it, since its steps are not these steps.
 
 **Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and publishes them as a GitLab release. `SHA256SUMS` comes from the same release as the binary, so it catches a corrupted or half-published download, not a tampered one: the binary is trusted as far as the GitLab release is.
 

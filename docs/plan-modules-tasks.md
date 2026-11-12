@@ -12,6 +12,8 @@ built from the CLI at the same step.
 
 ## Phase 1: modules (Arch only)
 
+Status: tasks 1.1 to 1.8 have landed; 1.9, the integration and the 0.11.0 release, remains.
+
 Decisions taken for this phase, beyond the plan:
 
 - A `pkg` recipe's per-distribution list holds the same entries as `packages/*.json` today: a name,
@@ -26,6 +28,8 @@ Decisions taken for this phase, beyond the plan:
 - Emitters render only for enabled modules from this phase on.
 
 ### Wave 1a (parallel)
+
+Status: landed (1.1, 1.2).
 
 **1.1 Config repository into modules** (config)
 - Files: `stow/`, `emit/`, `packages/`, `modules/`, `.ci/`, `othala.toml`.
@@ -70,6 +74,8 @@ Decisions taken for this phase, beyond the plan:
 
 ### Wave 1b, after 1.2 (parallel)
 
+Status: landed (1.3 to 1.5).
+
 **1.3 Link per module** (cli)
 - Files: `src/link/`, `src/cmd/link.rs`, `src/paths.rs`, `src/doctor/checks.rs`.
 - A module's `home/` is one package. `othala link [module…]` and `unlink` take module names and
@@ -96,6 +102,8 @@ Decisions taken for this phase, beyond the plan:
 
 ### Wave 1c, after 1.3 to 1.5 (parallel)
 
+Status: landed (1.6, 1.7).
+
 **1.6 `othala module`** (cli)
 - Files: `src/cli.rs` (the `Module` command, alias `mod`), `src/cmd/mod.rs`, `src/cmd/module.rs`
   (new), `tests/cli.rs`.
@@ -116,6 +124,8 @@ Decisions taken for this phase, beyond the plan:
   linked packages and loses no link.
 
 ### Wave 1d, after 1.6 and 1.7
+
+Status: 1.8 landed in the CLI repository; 1.9 remains for the parent.
 
 **1.8 Documentation** (cli, config)
 - Files: `docs/cli.md`, `docs/contract.md`, `docs/plan-modules.md`, `README.md`; in config
