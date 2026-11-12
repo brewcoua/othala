@@ -38,7 +38,7 @@ is section 3 of the [contract](https://gitlab.com/futharkd/othala/cli/-/blob/mas
 |---|---|
 | `name`, `description` | What `othala shell list` prints |
 | `components` | Which of bar, launcher, notifications, osd, lock, session, settings, dashboard, utilities, clipboard, capture it provides. Informational |
-| `packages` | What it needs, inline: a list as in `packages/*.json`: names, or `{"name": …, "aur": true}`, installed by `othala shell use` |
+| `packages` | What it needs, inline: a list as in a module's `install` recipe: names, or `{"name": …, "aur": true}`, installed by `othala shell use` |
 | `stow` | Its stow packages. Defaults to every directory in its `stow/` |
 | `lib` | A `$HOME`-relative directory the shell repository's `lib/` is linked into, file by file |
 | `start`, `stop`, `reload` | Lists of steps, each an argv run without a shell: `["qs", "-c", "astral"]`, or `{"run": [...], "may_fail": true}` for one whose failure is expected and not worth a warning. Best-effort: none of them may fail a switch |
@@ -65,7 +65,7 @@ so the shell calls the same binary that started it.
 5. runs the new backend's `start`.
 
 Its `packages` are installed first. `othala sync pkg` installs the active backend's inline
-packages along with the sets under `packages/`, and no other backend's.
+packages along with the enabled modules' packages, and no other backend's.
 
 `hypr-shell.lua` is the **only** place Hyprland learns which shell is running, which keeps
 `hyprland.lua` and `conf.d/` backend-agnostic. It is written from `profile.json` and holds three
@@ -76,14 +76,14 @@ keeps a vector of callbacks per event and runs all of them.
 It is written by `othala shell use`, not by an emitter, because it changes when the backend
 changes and emitters run on every theme switch.
 
-Nothing in `stow/hypr/`, `presets/`, `schemes/` or `emit/` changes when the backend does. If a
+Nothing in the `hyprland` module, `presets/`, `schemes/` or the emitters changes when the backend does. If a
 backend needs one of them edited, the abstraction has sprung a leak.
 
 ## Writing a new one
 
 1. `shells/<name>/profile.json` in the shell repository. Declare `components` honestly: a component you do not provide
    falls back to the default program, and one you claim and do not have is a dead keybind.
-2. `shells/<name>/stow/<pkg>/…` mirroring `$HOME`, as in [`02-stow.md`](02-stow.md). No colour,
+2. `shells/<name>/stow/<pkg>/…` mirroring `$HOME`, laid out like a module's `home/` ([`02-stow.md`](02-stow.md)). No colour,
    radius or font in any of it.
 3. The `packages` field of the profile, for what it needs.
 4. `replaces` for anything that must not run alongside it. `othala doctor` reports a conflict;

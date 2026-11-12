@@ -144,7 +144,7 @@ choose between candidate source colours when it has no terminal to ask.
 Emitters never learn which source was used, and none of them branches on it.
 
 matugen is the only extra dependency in the theme path — `extra/matugen`, listed in
-`packages/desktop.json` — so `aurora` is the preset that fails first when it is missing. That is
+the `theme` module's `module.json` — so `aurora` is the preset that fails first when it is missing. That is
 deliberate: the other three are unaffected, and the Settings app lists `aurora` as broken rather
 than refusing to open.
 
@@ -185,7 +185,7 @@ preset missing `shape` or `fonts` each abort before anything is written.
 
 ## Emitters
 
-`emit/<app>/` holds one emitter: an `emit.toml` saying which files it writes and how the running
+`emit/<app>/` in a module (`modules/<layer>/<module>/emit/<app>/`) holds one emitter: an `emit.toml` saying which files it writes and how the running
 application is told, and the templates those files are rendered from.
 
 | Emitter | Output | Reload |
@@ -217,7 +217,7 @@ An emitter is data: an `emit.toml` and [minijinja](https://docs.rs/minijinja) te
 it. `mako`'s is the whole pattern:
 
 ```toml
-# emit/mako/emit.toml
+# modules/desktop/hyprland/emit/mako/emit.toml
 [[output]]
 path = "{{ paths.config_home }}/mako/config"
 template = "config.j2"
@@ -287,8 +287,9 @@ exists in `assets/wallpapers.json`, and add the preset to that entry's `themes` 
 it names must be in `assets/fonts.json`. Then `othala preset use <name>`.
 
 **Add an application.** Decide its category ([`02-stow.md`](02-stow.md)). If hybrid, add the
-include line to the stowed config and the package under `stow/`. Write `emit/<app>/emit.toml`
-and its templates, and check them with `othala emit <app> --stdout`. Add it to the emitter table
+include line to the linked config in the application's module (`home/`). Write
+`emit/<app>/emit.toml` and its templates in that module, list the emitter under `emit` in its
+`module.json`, and check them with `othala emit <app> --stdout`. Add it to the emitter table
 above and to SPECS.md §3.5.
 
 ## Wallpapers

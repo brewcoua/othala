@@ -17,7 +17,7 @@ everything below has been checked off. Nothing in othala reads it.
 | Distribution | Fedora | Arch Linux |
 | Compositor | Sway | Hyprland |
 | Shell | fish + tide + fisher | zsh + starship |
-| Dotfile manager | chezmoi (templates, `apply`) | git + `othala` (a stow-style symlink layer, themes, provisioning) |
+| Dotfile manager | chezmoi (templates, `apply`) | git + `othala` (a stow-style symlink layer over modules, themes, provisioning) |
 
 They are independent in principle and were done together in practice, because each one's
 replacement made the next easier: pacman made Hyprland current, Hyprland's Lua configuration made
@@ -41,15 +41,15 @@ What replaced what:
 | chezmoi | othala |
 |---|---|
 | `~/.local/share/chezmoi` | `~/.local/share/othala/config` — a plain git checkout, not a state store you drive through subcommands |
-| `home/dot_config/foo` | `stow/foo/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
+| `home/dot_config/foo` | `modules/<layer>/foo/home/.config/foo` — real filenames, no `dot_` or `private_` prefixes |
 | `*.tmpl` with Go templates | hand-written file + generated fragment it includes ([02-stow.md](02-stow.md)) |
 | `.chezmoidata/20-themes.yaml` | `presets/<name>/preset.json` + `schemes/<name>.json` |
 | `.chezmoitemplates/theme_resolver.json.tmpl` | the theme engine in `cli/src/theme/`, resolving into `~/.local/state/othala/theme.json` |
 | `.chezmoitemplates/common.tmpl` | the CLI's logging: the same `info:`/`warn:`/`error:` lines, coloured on a terminal |
-| `.chezmoidata/10-packages.yaml` | `packages/*.json` |
+| `.chezmoidata/10-packages.yaml` | each module's `install` recipe in `module.json` |
 | `.chezmoi.yaml.tmpl` machine facts | `~/.config/othala/local.toml`, untracked |
 | `run_once_*` scripts | `othala bootstrap` steps ([01-bootstrap.md](01-bootstrap.md)) |
-| `run_onchange_*` scripts | emitters (`emit/<app>/`, templates) and `othala sync` |
+| `run_onchange_*` scripts | emitters (a module's `emit/<app>/`, templates) and `othala sync` |
 | `chezmoi apply` | `othala link` for files, `othala preset use` for appearance |
 | `chezmoi diff` | `git diff` in the checkout, plus `othala diff` |
 | `chezmoi edit <file>` | just edit the file; it is a symlink |

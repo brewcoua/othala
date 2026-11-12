@@ -10,7 +10,7 @@ and time, apps, about) are the shell's and the machine's, not the look's.
 or a plain search such as `wifi`, which lists the pages that match) and
 `qs ipc -c astral call settings open appearance/wallpaper`, which takes a page and, after a slash,
 one of its tabs. The window floats, centred, 1100 by 720 (the `float-settings` rule in
-`stow/hypr/.config/hypr/conf.d/50-rules.lua`). The page list, the window and the shell's own
+`modules/desktop/hyprland/home/.config/hypr/conf.d/50-rules.lua`). The page list, the window and the shell's own
 settings are in the
 [astral specification](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app).
 

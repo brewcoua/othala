@@ -201,7 +201,7 @@ pacstrap -K /mnt base linux linux-lts linux-firmware \
 ```
 
 `linux-lts` alongside `linux` is one always-bootable kernel that a bad `linux` build cannot
-break. It is cheap insurance independent of snapshots, and `packages/base.json` declares it too,
+break. It is cheap insurance independent of snapshots, and the `base` module's `module.json` declares it too,
 so the bootstrap will not try to install it again.
 
 `btrfs-progs`, `grub` and `efibootmgr` are needed *in this chroot* — by sections 4, 11 and 12 —
@@ -218,7 +218,7 @@ pacstrap /mnt intel-ucode          # or: pacstrap /mnt amd-ucode
 ```
 
 Section 14's bootstrap installs the right one anyway — its `hardware` step reads the CPU vendor
-and installs `amd-ucode` or `intel-ucode` from `packages/hardware.json` — but it is cheap to do
+and installs `amd-ucode` or `intel-ucode` from `modules/system/hardware/hardware.json` — but it is cheap to do
 here, and it means the first boot after this install already loads it.
 
 With LUKS, add `cryptsetup` as well, so the installed system can open its own disk from a
@@ -510,7 +510,7 @@ os-prober                          # confirm it finds the other install first
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-`os-prober` is in `packages/base.json`, so the bootstrap installs it anyway; the `pacman -S` above
+`os-prober` is in the `base` module's `module.json`, so the bootstrap installs it anyway; the `pacman -S` above
 is only for doing this before section 14. Doing it before section 14 also means setting the key by
 hand, the same way `GRUB_ENABLE_CRYPTODISK` was set above.
 

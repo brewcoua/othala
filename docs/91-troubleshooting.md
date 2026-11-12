@@ -73,7 +73,7 @@ overwritten rather than backed up.
 ### The desktop is slow, or there is no hardware video decoding
 
 The hardware step has probably not run. It installs the microcode and the GPU's drivers from
-`packages/hardware.json`:
+`modules/system/hardware/hardware.json`:
 
 ```sh
 othala hardware          # or: othala bootstrap --only hardware
@@ -291,7 +291,7 @@ permanent — the exact opposite of what a conflict should do. othala has no suc
 
 ### A whole directory became a symlink into the repository
 
-`~/.config/hypr` is a link to `~/.local/share/othala/config/stow/hypr/.config/hypr`, and files
+`~/.config/hypr` is a link to `~/.local/share/othala/config/modules/desktop/hyprland/home/.config/hypr`, and files
 written by applications are landing inside the checkout — `git status` shows files you never
 created.
 
@@ -303,20 +303,20 @@ link` reports the directory link as a path it does not own rather than linking t
 ```sh
 rm ~/.config/hypr          # the link, not the directory it points at — check with ls -l first
 git -C ~/.local/share/othala/config status # rescue anything that was written into the repo
-othala link hypr
+othala link hyprland
 ```
 
 Verify with `ls -l ~/.config/` that the entry is a real directory afterwards.
 
-### Files under `stow/` have changes I did not make
+### Files under `modules/` have changes I did not make
 
 Every tracked config in `$HOME` is a symlink into the checkout, so anything that *appends* to a
 config file edits tracked content. The usual culprits are vendor installers: `rustup`, `bun`,
 `deno`, `nvm`, and every `curl … | sh` that helpfully adds a line to your shell rc.
 
 ```sh
-git -C ~/.local/share/othala/config diff -- stow    # see what was added
-git -C ~/.local/share/othala/config checkout -- stow # discard it
+git -C ~/.local/share/othala/config diff -- modules    # see what was added
+git -C ~/.local/share/othala/config checkout -- modules # discard it
 ```
 
 Anything worth keeping goes in `~/.config/zsh/conf.d/99-local.zsh`, which is untracked and exists
@@ -379,7 +379,7 @@ If it is *not* in that table and it did not change, the emitter failed. Run it b
 ### `matugen` is not installed
 
 Themes with `match_wallpaper` cannot resolve their colours. `othala doctor` warns when any theme
-needs it and it is absent. It is in `extra`, and in `packages/desktop.json`:
+needs it and it is absent. It is in `extra`, and in the `theme` module's `install` recipe:
 
 ```sh
 sudo pacman -S matugen
@@ -755,6 +755,6 @@ othala shell use astral                   # reinstall the backend
 ```
 
 If the checkout itself is suspect, `git status` then `git checkout -- .`, remembering that a dirty
-`stow/` may be someone else's installer rather than your own work. And if a machine is beyond
+`modules/` may be someone else's installer rather than your own work. And if a machine is beyond
 saving, that is what [00-arch-install.md](00-arch-install.md) is for — the whole point of the
 repository is that a reset costs an afternoon, not a weekend.

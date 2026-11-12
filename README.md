@@ -2,14 +2,12 @@
 
 ᛟ Ancestral estate, inheritance, the homestead.
 
-The data checkout: the dotfiles, package lists, presets, schemes, emitters and documentation that
+The data checkout: the modules (dotfiles, package lists and emitters), presets, schemes and documentation that
 `othala` applies to a machine. Everything declarative lives here; nothing executable does.
 
 ```
-stow/       dotfile packages, symlinked into $HOME
-packages/   package lists, AUR packages flagged
+modules/    one directory per module: its packages, dotfiles and emitters
 system/     root-owned files
-emit/       emitters: one directory per application the theme is rendered into
 schemes/    colour schemes
 presets/    shipped presets
 assets/     wallpaper manifest (images are fetched, never committed)
@@ -50,9 +48,9 @@ Once `install.sh` has put `othala` on `PATH`:
 
 ```sh
 othala bootstrap            # provision this machine; run again, it resumes
-othala sync pkg             # install what packages/*.json declares and is missing
+othala sync pkg             # install what the enabled modules declare and is missing
 othala hardware             # this machine's CPU and GPU: microcode, drivers, early KMS
-othala link                 # symlink every package in stow/ into $HOME
+othala link                 # symlink the enabled modules' home/ into $HOME
 othala diff                 # what link and the theme would change, changing nothing
 othala preset list            # presets on this machine, shipped and yours, marking the active one
 othala preset use aurora
@@ -76,8 +74,9 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`
 and `agents` (opencode and Claude Code).
-`packages/{base,desktop,dev}.json` list what they need — 112 packages, three of them from the AUR —
-and `othala sync pkg` installs the ones a machine is missing. No vendor install script ever runs,
+Each module's `module.json` lists what it needs — 112 packages across all modules, three of them
+from the AUR — and `othala sync pkg` installs the ones a machine is missing. `othala module list`
+shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
 No tracked config holds a colour. `othala preset use <name>` resolves the look into
@@ -106,7 +105,7 @@ writes a catalogue of every resolved preset to `~/.local/state/othala/themes.jso
 makes selecting a preset a repaint rather than a subprocess, and applying one runs the same
 `othala preset use` a terminal would. It is a shell *backend*: `othala shell use <name>` unlinks
 the old one, links the new one and rewrites the single generated file that tells Hyprland which
-shell is running — nothing in `stow/hypr/`, `presets/` or `emit/` changes. Hyprland drives it over
+shell is running — nothing in the `hyprland` module, `presets/` or the emitters changes. Hyprland drives it over
 Quickshell's IPC (`qs ipc show -c astral` lists what it can call). No `caelestia-cli`, no
 caelestia IPC, no vendored QML.
 
@@ -147,7 +146,7 @@ documented in `othala/cli` (`docs/cli.md`), the shell in `othala/shell` (`docs/a
 |---|---|
 | [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
 | [01-bootstrap.md](docs/01-bootstrap.md) | What the installer and bootstrap do, and how to do it by hand |
-| [02-stow.md](docs/02-stow.md) | The symlink layer, its three file categories and its traps |
+| [02-stow.md](docs/02-stow.md) | The link layer: a module's `home/`, its three file categories and its traps |
 | [10-themes.md](docs/10-themes.md) | The preset schema, the role vocabulary, adding a preset or an emitter |
 | [11-settings.md](docs/11-settings.md) | The in-shell Settings app, and where a click lands |
 | [12-shell-backends.md](docs/12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |

@@ -58,9 +58,9 @@ Pull, then make the checkout's new state real:
 
 ```sh
 othala repo pull
-othala sync pkg        # a package set gained an entry
-othala hardware        # packages/hardware.json changed, or the GPU did
-othala link            # a new package under stow/, or a file that moved between packages
+othala sync pkg        # a module gained a package
+othala hardware        # modules/system/hardware/hardware.json changed, or the GPU did
+othala link            # a new module, or a file that moved between modules
 othala theme reapply    # an emitter or a scheme changed
 othala shell restart   # a shell backend's QML or config changed
 othala system          # a root-owned file under system/ changed
@@ -69,7 +69,7 @@ othala system          # a root-owned file under system/ changed
 The six steps are separate because they answer different questions, and running the wrong one
 wastes time rather than causing harm:
 
-- **`othala sync pkg`** matters when `packages/*.json` changed. It installs what is declared and
+- **`othala sync pkg`** matters when a module's `install` recipe changed. It installs what is declared and
   missing and removes nothing — it cannot tell a package the repository used to declare from one
   installed by hand, so pruning would be guesswork with root privileges. `pacman -Qdtq` is the
   tool for that, by hand.
@@ -82,7 +82,7 @@ wastes time rather than causing harm:
   edited, a scheme's colours were adjusted, a role was added. It re-runs every emitter against the
   state already in `~/.local/state/othala/theme.json` and fires the reload hooks — it does not
   re-resolve the theme, so overrides set with `othala theme set` survive.
-- **`othala hardware`** matters when `packages/hardware.json` changed, and after a GPU is
+- **`othala hardware`** matters when `modules/system/hardware/hardware.json` changed, and after a GPU is
   swapped. It re-detects the CPU and GPU, installs the matching groups, rewrites
   `/etc/mkinitcpio.conf.d/00-othala-hardware.conf` and `/etc/default/grub.hardware` when
   detection says something different, and regenerates the initramfs or the boot menu only then.
@@ -111,7 +111,7 @@ Two plugin sets are not managed by `pacman`, and both are deliberately manual:
 **Neovim** — `:Lazy update` inside Neovim, then commit the lockfile:
 
 ```sh
-git -C ~/.local/share/othala/config add stow/nvim/.config/nvim/lazy-lock.json
+git -C ~/.local/share/othala/config add modules/tools/nvim/home/.config/nvim/lazy-lock.json
 git -C ~/.local/share/othala/config commit -m 'chore: update nvim plugins'
 ```
 
@@ -299,7 +299,7 @@ What it checks, in order:
 | Platform | — | not Arch: package and service commands will not work; no `openat2` |
 | Hardware | — | nothing detected; a hardware package missing; an `/etc` drop-in missing or stale; an initramfs older than the drop-in |
 | Links | a link points at a missing file; a path is occupied by something othala does not own | files not linked yet |
-| Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `stow/` |
+| Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `modules/` |
 | Theme | the active theme no longer exists; a fragment is missing; the theme does not render | no theme applied; `matugen` absent |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the themes name is missing |
 | Shell backend | recorded backend is gone; files not linked; `generated/hypr-shell.lua` missing; a replaced daemon is running alongside | no backend installed |
@@ -313,7 +313,7 @@ Five of those deserve a note, because they catch things nothing else reports.
 vendor installer that appends to a shell rc file — `rustup`, `bun`, `deno`, `nvm`, the usual
 `curl … | sh` crowd — edits *tracked content*. `doctor` surfaces this twice: as a stray
 `~/.zshrc` that zsh never reads (because `ZDOTDIR` points at `~/.config/zsh`), and as
-`git status --porcelain -- stow` output listing changes you did not make. If `stow/` is dirty and
+`git status --porcelain -- modules` output listing changes you did not make. If `modules/` is dirty and
 the diff is not yours, something wrote through a link. Move anything worth keeping into
 `conf.d/99-local.zsh` and `git checkout` the rest.
 

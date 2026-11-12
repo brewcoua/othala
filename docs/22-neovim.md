@@ -7,13 +7,13 @@ drives the rest of othala: a distribution owns the structure, and every deviatio
 fight. Nine plugin specs and four core files are small enough to read end to end, which means a
 surprising behaviour can always be traced to a line someone wrote on purpose.
 
-The config is a stowed package (`stow/nvim/.config/nvim/`) in the *hybrid* category: everything is
+The config is the `nvim` module's `home/` (`modules/tools/nvim/home/.config/nvim/`) in the *hybrid* category: everything is
 hand-written except the colours, which arrive from the active theme through a generated Lua file.
 
 ## Layout
 
 ```
-stow/nvim/.config/nvim/
+modules/tools/nvim/home/.config/nvim/
 ├── init.lua                  # leader keys, lazy.nvim bootstrap, plugin import, theme setup
 ├── lazy-lock.json            # committed: the exact plugin revisions a reset restores
 └── lua/
@@ -138,7 +138,7 @@ othala uses everywhere.
 
 **Language servers are system packages, not something Neovim installs.** There is no Mason, no
 `:LspInstall`, no second package manager living inside the editor. Servers come from `pacman`
-through `packages/dev.json`, for the same reason zsh plugins come from `pacman` rather than a
+through the `nvim` module's `install` recipe, for the same reason zsh plugins come from `pacman` rather than a
 plugin manager: one upgrade path, one place to look when a version is wrong, and nothing that
 needs network access on first launch.
 
@@ -227,7 +227,7 @@ group.
 
 ## Adding a language
 
-1. Install the server (`pacman -S <server>`), and add it to `packages/dev.json` so a reset gets it.
+1. Install the server (`pacman -S <server>`), and add it to the `nvim` module's `install` recipe in `module.json` so a reset gets it.
 2. Add its lspconfig name to the server list in `lua/plugins/lsp.lua`.
 3. If it needs settings beyond the defaults, add a `vim.lsp.config("<name>", …)` block next to the
    `lua_ls` one.

@@ -45,7 +45,7 @@ QML. Every dependency must be replaceable without touching an unrelated componen
 **Modular.** Components swap independently. The shell backend, the preset, the terminal and the
 launcher are separate axes.
 
-**Shape is hand-written and stowed; appearance is generated and included.** No tracked config
+**Shape is hand-written and linked; appearance is generated and included.** No tracked config
 file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 
 **One resolved theme state, two front-ends.** See §3 and the [Settings app](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app).
@@ -54,7 +54,7 @@ file contains a hex colour, a corner radius, or a font name. See §2 and §3.
 nothing and exits zero.
 
 **Declarative data, dumb templates.** Behaviour lives in JSON under `presets/`, `schemes/`,
-`assets/` and `packages/`, and what each application is told lives in a template under `emit/`.
+`assets/` and `modules/`, and what each application is told lives in a template under a module's `emit/`.
 The binary only applies them: no preset, package or application is named in its code.
 
 **Everything preinstalled.** Bootstrap installs every preset, scheme, wallpaper and font. A preset
@@ -75,15 +75,13 @@ secret store.
 config/                          # OTHALA_ROOT
 ├── SPECS.md  README.md
 ├── othala.toml              # which binary versions this checkout needs
-├── stow/                    # the packages; one per top-level entry
-│   ├── hypr/.config/hypr/…
-│   ├── zsh/{.zshenv,.config/zsh/…}
-│   ├── nvim/.config/nvim/…
-│   └── foot/ tmux/ git/ starship/ bat/ librewolf/ mpv/ task/ agents/
+├── modules/<layer>/<name>/  # the unit a user selects; layers: system, desktop, tools
+│   ├── module.json          # label, description, requires, install recipes, emitters, service
+│   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
+│   └── emit/<app>/          # emitters, rendered only while the module is enabled
 ├── presets/<name>/preset.json   # the switchable unit
 ├── presets/defaults.json     # optional: keys every preset shares (§3.1)
 ├── schemes/<name>.json      # colour schemes, shared between presets
-├── emit/<app>/              # one emitter per app: emit.toml plus its *.j2 templates
 ├── assets/
 │   ├── wallpapers.json
 │   └── fonts.json
@@ -96,7 +94,6 @@ config/                          # OTHALA_ROOT
 │       ├── conf.d/snapper
 │       ├── snap-pac.ini
 │       └── pacman.d/hooks/95-grub-mkconfig.hook
-├── packages/*.json
 ├── docs/
 ├── .pre-commit-config.yaml  # the static checks, and the hooks that run them
 └── .ci/                     # check.sh plus one script per repository-specific check
@@ -107,15 +104,43 @@ shell repository, which is `OTHALA_SHELL_ROOT`. The binary is not in either chec
 linked from them: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. Each checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`, now 4); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 5); every command checks it, and the mechanics are in the
 [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
+
+A module is one directory holding everything one piece of configuration needs. The layer is a
+directory, not a field, and decides where a module runs; Arch is the only supported distribution
+today, so all three layers run there. A module's name is its identity across layers, so two modules with the
+same name in different layers are an error.
+
+```
+modules/tools/nvim/
+├── module.json
+├── home/.config/nvim/…
+└── emit/nvim/{emit.toml,theme.lua.j2}
+```
+
+`module.json` has these fields; `home/` and `emit/` are optional:
+
+| Field | Meaning |
+|---|---|
+| `label` | A few words, shown next to the name by `othala module list` |
+| `description` | Shown by `othala module show` |
+| `requires` | Other modules; enabling a module enables what it requires |
+| `install` | Recipes, tried in order. `{"kind": "pkg", "arch": […]}` lists Arch packages (§9) |
+| `emit` | The emitters under `emit/` this module owns, by directory name |
+| `service` | A user unit the module ships, or `null` |
+
+The enabled modules are `[modules] enabled` in `~/.config/othala/local.toml` (§9). While it is
+absent, every module the platform runs is enabled. `othala module list|show|add|rm` manages it;
+`link`, `unlink`, `sync pkg` and `theme reapply` act on the enabled modules, and `link` and
+`sync pkg` also take module names.
 
 The checks under `.ci/` need an `othala` binary: set `OTHALA_BIN` or put one on `PATH`. They print
 the same `info:`, `warn:` and `error:` prefixes as the binary, through `.ci/lib.sh`.
 
 ### 2.1 How linking works
 
-How `othala link` links `stow/` into `$HOME` (never folding, never adopting, idempotent,
+How `othala link` links each enabled module's `home/` into `$HOME` (never folding, never adopting, idempotent,
 `unlink` removing exactly its own links) is specified in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#the-linker).
 What this repository owes the linker is §2.2: every application in exactly one category.
 
@@ -127,33 +152,39 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked, never rewritten by othala | `git`, `zsh`, `agents`, `wireplumber` |
-| **Hybrid** | Hand-written and stowed, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and stow owns no package for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents`, `wireplumber` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
+| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
+
+The table names applications, not modules. An application's `home/` is in the module of the same
+name, except `hypr`, whose files are in the `hyprland` module; its emitters are in the module
+that lists them under `emit`. `hyprland` owns the `hypr`, `hyprlock`, `hyprpaper`, `mako`,
+`fuzzel`, `gtk` and `qt` emitters; every other emitter sits in the module of its application.
+`yazi`, `theme`, `shell` and the `system` layer have no `home/`.
 
 Several entries have moved since this table was first written, all for the same reason — the
 category follows what the application's own configuration can do, not what would be tidy.
 `.ci/check-categories.sh` holds the repository to the table: it fails when an application
-appears twice, when a stowed or hybrid one has no package in `stow/`, when a package in `stow/`
-is not named here, or when a generated one has a package — which would mean an emitter writing
+appears twice, when a stowed or hybrid one has no module with a `home/`, when a module's
+`home/` is not named here, or when a generated one has a `home/` — which would mean an emitter writing
 straight through a symlink into this repository.
 
 `librewolf` is hybrid with the inclusion running backwards. A LibreWolf profile directory is
-named `<random>.<profile>`, so nothing inside it has a path stow could target: the generated
+named `<random>.<profile>`, so nothing inside it has a path a module's `home/` could target: the generated
 `userChrome.css` is what lands in the profile, and it `@import`s the hand-written
-`~/.librewolf/chrome.css` that stow does own. Shape stays tracked and appearance stays
+`~/.librewolf/chrome.css` that the module's `home/` does own. Shape stays tracked and appearance stays
 generated, which is what §1's rule asks for; only the direction differs.
 
 Kvantum was listed as generated and is not managed at all. A Kvantum theme is a palette *and*
 an SVG sheet, so generating one from a theme would mean vendoring SVGs to recolour — the kind of
 dependency this repository exists without (§1). qt5ct and qt6ct with the Fusion style give full
-palette control and carry no asset, which is what `emit/qt/` writes.
+palette control and carry no asset, which is what the `qt` emitter writes.
 
 `btop` and `bat` both find their theme by name in a directory of their own rather than by a
 path in a config file, so their emitters write into `~/.config/btop/themes/othala.theme` and
 `~/.config/bat/themes/othala.tmTheme`. That difference in mechanism is not what separates them.
-`bat` is hybrid: its configuration is hand-written, stowed, and says `--theme="othala"` — an
-include by name. `btop` is generated and owns no stow package at all, because btop rewrites its
+`bat` is hybrid: its configuration is hand-written, linked, and says `--theme="othala"` — an
+include by name. `btop` is generated and its module has no `home/` at all, because btop rewrites its
 entire configuration file when it exits: a symlinked `btop.conf` would write every setting
 changed in its menu back into this repository. `color_theme = "othala"` is set once, by hand,
 and btop preserves it across its own rewrites.
@@ -166,7 +197,7 @@ Root-owned files are outside this classification too, for a different reason: th
 
 Shell backends are outside this classification. Their configuration lives in the shell
 repository, under `shells/<name>/stow/`, and their appearance comes from the resolved state
-directly ([Settings app](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app)), so neither `stow/` nor the table above owns them.
+directly ([Settings app](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md#settings-app)), so neither a module's `home/` nor the table above owns them.
 
 A backend may take over an application listed above. `astral` is its own notification daemon,
 its own launcher and its own lock screen, so `mako`, `fuzzel` and `hyprlock` must not run
@@ -238,8 +269,8 @@ to be reloaded when a theme changes — which is why `system/etc/greetd/config.t
 hand-written, contains no colour, and is not a category in §2.2.
 
 Nothing in `system/` is a §2.2 category, and that is deliberate rather than an omission.
-`.ci/check-categories.sh` cross-checks every row of that table against a package in `stow/`, so
-a category for the boot stack would fail the check, correctly: these files are not stowed, do
+`.ci/check-categories.sh` cross-checks every row of that table against the modules' `home/` directories, so
+a category for the boot stack would fail the check, correctly: these files are not linked, do
 not live in `$HOME`, and are not generated from a theme. They are a fourth kind, and this section
 is the whole specification of it.
 
@@ -447,7 +478,7 @@ preset missing `shape` or `fonts` each abort before anything is written.
 
 ### 3.5 Emitters
 
-`emit/<app>/` holds one emitter: an `emit.toml` naming the files it writes and how the running
+`modules/<layer>/<module>/emit/<app>/` holds one emitter: an `emit.toml` naming the files it writes and how the running
 application is told, and the minijinja templates those files are rendered from, with the
 resolved state as their context. Required emitters:
 
@@ -497,7 +528,7 @@ The spec is data, and a typo in it is an error rather than a default:
 ```toml
 [[input]]                                  # optional: a repository file the templates read
 name = "base"
-path = "stow/starship/.config/starship.toml"
+path = "modules/tools/starship/home/.config/starship.toml"
 until = "# othala:palette"                 # only the lines before this one
 
 [[output]]
@@ -561,7 +592,7 @@ exists in `assets/wallpapers.json`, and add the preset to that entry's `themes`.
 names must be in `assets/fonts.json`. Run `othala preset use <name>`.
 
 **Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
-stowed config and a package under `stow/`. Write `emit/<app>/emit.toml` with its outputs and, if
+linked config in the application's module (`modules/<layer>/<module>/home/`). Write `emit/<app>/emit.toml` in that module, list the emitter under `emit` in its `module.json`, and give it outputs and, if
 the application can be told, a built-in reload hook, and the templates it names; a reload the binary
 does not have yet is a change to `src/emit/` in the cli repository. Check the result with `othala emit <app>`. Add
 it to the emitter table above and to `docs/10-themes.md`.
@@ -753,9 +784,9 @@ become plain aliases.
 Those files are symlinks into this repository, so an append edits tracked content. Three things
 keep that from happening, in order:
 
-1. every tool in `packages/*.json` comes from `pacman`, so the installers are never run;
+1. every tool in a module's `install` recipe comes from `pacman`, so the installers are never run;
 2. `ZDOTDIR` means a naive append to `~/.zshrc` produces a stray file zsh does not read;
-3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `stow/`.
+3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `modules/`.
 
 When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
 --no-modify-path`, `fnm install --skip-shell`) and put the line it wanted into
@@ -763,7 +794,7 @@ When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
 
 ### starship
 Replaces tide: two lines, sparse, dotted connection to a right-hand side carrying the language
-versions and a 12-hour clock. Style strings name roles from §3.2, never colours. The stowed
+versions and a 12-hour clock. Style strings name roles from §3.2, never colours. The linked
 config ends with a fallback `[palettes.othala]` mapping each role to a terminal colour, so the
 prompt is themed by the terminal palette before any theme is applied; from the `# othala:palette`
 marker down is what the emitter replaces.
@@ -778,8 +809,8 @@ Keep the habits from the current `init.vim`: `;` opens the file finder, `<C-h/j/
 between windows, relative numbers on, `F11` toggles spell. Drop vim-plug, NERDTree, lightline
 and the manual gruvbox pinning.
 
-`lazy-lock.json` is stowed, so `:Lazy update` writes straight into the working tree. That is
-the point, and it is also why `othala doctor` reports uncommitted changes under `stow/` as a
+`lazy-lock.json` is linked, so `:Lazy update` writes straight into the working tree. That is
+the point, and it is also why `othala doctor` reports uncommitted changes under `modules/` as a
 note rather than a problem: after updating plugins, commit the lockfile.
 
 ### Terminal
@@ -795,13 +826,13 @@ Port `config` verbatim. The alias set is long and deliberate. Keep GPG signing a
 `includeIf gitdir:~/cwd/tud/` identity split.
 
 ### librewolf
-Two stowed files, both at fixed paths in `~/.librewolf`, because a profile directory is named
-`<random>.<profile>` and nothing inside it can be stowed. `librewolf.overrides.cfg` carries the
+Two linked files, both at fixed paths in `~/.librewolf`, because a profile directory is named
+`<random>.<profile>` and nothing inside it can be linked. `librewolf.overrides.cfg` carries the
 preferences LibreWolf's own `librewolf.cfg` reads at startup — portal file dialogs, hardware
 video decoding, a new tab that is not a feed, and the
 `toolkit.legacyUserProfileCustomizations.stylesheets` toggle the next file needs. It replaces
 the `user.js` this section used to call for, which has nowhere to live. `chrome.css` is the
-browser chrome itself, written entirely in `var(--othala-*)`; `emit/librewolf/` generates the
+browser chrome itself, written entirely in `var(--othala-*)`; the `librewolf` emitter generates the
 `userChrome.css` that defines those properties and imports it, into every profile
 `profiles.ini` names (§2.2).
 
@@ -824,29 +855,32 @@ scripts with their systemd timers, since the AUR packages those browsers.
 
 ## 9. Packages and machine data
 
-`packages/*.json`, one file per set: `base`, `desktop` and `dev`. Each has a `description` and
-a `packages` list: a name for a package in the repositories, `{"name": "claude-code", "aur": true}`
-for one from the AUR. A shell backend's packages are not a set: they sit inline in its
+A module's packages are its `install` recipes in `module.json`. A `pkg` recipe has an `arch`
+list: a name for a package in the repositories, `{"name": "claude-code", "aur": true}` for one
+from the AUR. The `base` module declares what every machine needs, `hyprland` the desktop, and
+the modules under `tools` what each tool needs, so enabling a module installs only its own
+packages. A shell backend's packages are not a module's: they sit inline in its
 `profile.json`, in the shell repository, as the same list. paru is the AUR helper,
 installed by `othala bootstrap` when no helper is; `OTHALA_AUR_HELPER` overrides which one is
 called.
 
 `othala sync pkg` installs what is declared and missing, and never removes anything: it cannot
 tell a package this repository used to declare from one installed by hand, so pruning would be
-guesswork with root privileges. Given no set names it installs every set under `packages/` (but `hardware`, below), plus the
-installed backend's inline packages. `othala shell use` installs those too, when it switches,
+guesswork with root privileges. Given no module names it installs the packages of every enabled module, plus the
+installed backend's inline packages; given names, those modules' and what they require. `othala shell use` installs those too, when it switches,
 because installing every backend's dependencies would defeat the point of having backends (§6).
-A package listed in two sets is a mistake: it installs once, and removing it from one set
+A package listed in two modules is a mistake: it installs once, and removing it from one module
 silently keeps it from the other.
 
 Arch official repositories come first, and the AUR only when nothing official provides the
-software. Three entries are AUR today: `mpv-uosc` and `ttf-rubik-vf` in `desktop`, and
-`claude-code` in `dev`.
+software. Three entries are AUR today: `mpv-uosc` in the `mpv` module, `ttf-rubik-vf` in `theme` and
+`claude-code` in `agents`.
 
-`packages/hardware.json` is the one file under `packages/` that is **not** a set. It is keyed by
+`modules/system/hardware/hardware.json` sits beside the `hardware` module's manifest, which has
+no `install` recipe. It is keyed by
 vendor — `cpu.amd`, `cpu.intel`, `gpu.amd`, `gpu.intel`, `gpu.nvidia` — and `othala hardware`
-installs the groups that match what it detected, which is why `othala sync pkg` never names it
-and `sync pkg hardware` is refused. Official repositories only: a group that needed the AUR
+installs the groups that match what it detected, which is why `othala sync pkg` installs
+nothing for that module. Official repositories only: a group that needed the AUR
 could not be installed before a machine has a helper, so an `aur` key there is an error.
 
 Detection reads `/proc/cpuinfo` for the CPU vendor and `/sys/bus/pci/devices/*` for every
@@ -880,6 +914,9 @@ kb_layout = "fr"
 
 [idle]                       # minutes; the Settings app's Power page
 lock = 5
+
+[modules]                    # absent: every module this platform runs
+enabled = ["zsh", "nvim", "theme"]
 
 [packages]
 extra = []
@@ -971,7 +1008,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 |---|---|
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
 | `docs/01-bootstrap.md` | What `install.sh` and `othala bootstrap` do, environment variables, re-running, recovery. |
-| `docs/02-stow.md` | Package layout, the three file categories, conflicts and backups, adding and removing a package. |
+| `docs/02-stow.md` | The link layer: a module's `home/`, the three file categories, conflicts and backups, adding and removing a module. |
 | `docs/10-themes.md` | Preset schema, role vocabulary, adding a preset, scheme or emitter, colours from the wallpaper, several monitors. |
 | `docs/11-settings.md` | Using the Settings app for the look, and how one click reaches every application. |
 | `docs/12-shell-backends.md` | Backend anatomy, switching, writing a new one. |
@@ -1030,7 +1067,7 @@ the latest release with `install.sh`, which has to satisfy the `cli` requirement
 | `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
 | `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every preset names a scheme, a wallpaper and fonts that exist; the manifest and the presets agree about each other |
 | `.ci/render-themes.sh` | Every emitter renders every preset, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
-| `.ci/check-categories.sh` | §2.2's table and `stow/` agree: no application in two categories, every stowed or hybrid one has a package, every package is named by the table, and no generated one has a package. A stowed file an emitter also writes is a theme switch clobbering tracked content |
+| `.ci/check-categories.sh` | §2.2's table and the modules' `home/` directories agree: no application in two categories, every stowed or hybrid one has a module with a `home/`, every `home/` is named by the table, and no generated one has a `home/`. A stowed file an emitter also writes is a theme switch clobbering tracked content |
 | `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists, and so does every link to the cli and shell docs when those checkouts sit next to this one. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
 `.ci/render-themes.sh` is the smoke test. It checks that every
@@ -1051,7 +1088,7 @@ Each phase has an explicit completion condition.
 
 | Phase | Done when | Status |
 |---|---|---|
-| 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial stow package | done |
+| 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial module | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
 | 2. Hyprland and theme engine | `othala preset use` changes colours across Hyprland, foot, tmux and Neovim | done |
 | 3. astral | Bar, launcher, notifications and lock run as the daily shell | done |

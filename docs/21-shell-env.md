@@ -45,9 +45,9 @@ content.
 
 Three things keep that from happening, in order:
 
-1. every tool in `packages/*.json` comes from `pacman`, so the installers are never run;
+1. every tool in a module's `install` recipe comes from `pacman`, so the installers are never run;
 2. `ZDOTDIR` means a naive append to `~/.zshrc` produces a stray file zsh does not read;
-3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `stow/`.
+3. `othala doctor` reports both a stray `~/.zshrc` and any uncommitted change under `modules/`.
 
 When a vendor installer is genuinely unavoidable, pass its opt-out (`rustup-init
 --no-modify-path`, `fnm install --skip-shell`) and put the line it wanted into
@@ -101,7 +101,7 @@ gets a working shell.
 | `zoxide` | `eval "$(zoxide init zsh)"`, after fzf because interactive `zi` needs it |
 | `yazi` | the `y` function: runs yazi, then `cd`s to wherever it exited |
 | `ripgrep` `fd` `jq` `croc` `pass` | no shell integration; they are just on PATH |
-| `task` | no shell integration. `stow/task` holds its `taskrc`: data under `~/.local/share/task`, ISO dates, Monday weeks, case-insensitive search, and the theme's `dark-16` or `light-16` colours |
+| `task` | no shell integration. the `task` module's `home/` holds its `taskrc`: data under `~/.local/share/task`, ISO dates, Monday weeks, case-insensitive search, and the theme's `dark-16` or `light-16` colours |
 
 `y` is the only thing othala supplies for yazi. yazi itself runs on its defaults and is not a
 managed package.
@@ -118,7 +118,7 @@ added to `~/.gnupg/sshcontrol` is then an ssh key with no second agent involved.
 Replaces tide. Two lines, sparse, with a dotted connection to a right-hand side carrying the
 language versions and a 12-hour clock. Finished prompts redraw in their short form, as tide did.
 
-Style strings name **roles**, never colours. The stowed `starship.toml` ends with a fallback
+Style strings name **roles**, never colours. The linked `starship.toml` ends with a fallback
 `[palettes.othala]` mapping each role to a terminal colour, so the prompt is themed by the
 terminal's own palette before any theme is applied. From the `# othala:palette` marker down is
 what the emitter replaces: the `starship` emitter copies everything above the marker into
@@ -126,7 +126,7 @@ what the emitter replaces: the `starship` emitter copies everything above the ma
 `50-prompt.zsh` points `STARSHIP_CONFIG` at that file when it exists.
 
 starship has no include mechanism, which is why the whole config is regenerated rather than a
-fragment. Edit the stowed file, not the generated one.
+fragment. Edit the linked file, not the generated one.
 
 ## Terminal
 

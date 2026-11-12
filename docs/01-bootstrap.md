@@ -51,10 +51,10 @@ steps it will run, and asks before starting; `--preset`, `--shell` and `--yes` a
 | `base` | `pacman -S --needed base-devel git` | What building from the AUR needs |
 | `helper` | `makepkg -si` on `paru` | Skipped when a working AUR helper is installed. From source, not `paru-bin`: a binary package is linked against the libalpm that existed when it was built, so a pacman soname bump leaves it unable to run. `makepkg -s` pulls the `cargo` makedepend itself. A helper that is installed and will not run counts as absent, so this step is also the rebuild. A failed build warns and continues: the only AUR package is a font |
 | `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` over https into `OTHALA_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
-| Packages | `othala sync pkg` | `packages/*.json` plus `local.toml`'s extras, pacman then AUR |
-| `hardware` | `othala hardware` | What this machine's CPU and GPU need: the matching groups of `packages/hardware.json`, the two generated `/etc` drop-ins, and the session's environment fragment. Asks for a password, like the system files step |
+| Packages | `othala sync pkg` | The `install` recipes of the enabled modules plus `local.toml`'s extras, pacman then AUR. On a fresh machine every module is enabled |
+| `hardware` | `othala hardware` | What this machine's CPU and GPU need: the matching groups of `modules/system/hardware/hardware.json`, the two generated `/etc` drop-ins, and the session's environment fragment. Asks for a password, like the system files step |
 | Assets | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone |
-| Links | `othala link` | Every stow package, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
+| Links | `othala link` | Every enabled module's `home/`, conflicts backed up first ([`02-stow.md`](02-stow.md)) |
 | Plugins | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
 | Catalogue | `othala theme index` | Resolves every preset; builds thumbnails |
 | Preset | `othala preset use <local.toml `preset`>` | Renders fragments, fires reload hooks |
@@ -85,8 +85,8 @@ Two of the steps decide something for themselves, and say so in the log:
 - **the preset.** `--preset` or `OTHALA_PRESET` wins, then `local.toml`'s `preset` key, then a choice
   on a terminal. A machine with no `local.toml` and no terminal — an unattended first boot — has
   none of those, so bootstrap warns and applies `nocturne` rather than stopping.
-- **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' package
-  sets, because installing every backend's dependencies would defeat the point of having
+- **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' inline
+  packages, because installing every backend's dependencies would defeat the point of having
   backends. `othala shell use` installs the one it is switching to, which is why `quickshell`
   arrives at the `shell` step and not with the other packages.
 
@@ -247,10 +247,10 @@ what to do when a step failed, or when only part of it is wanted:
 othala bootstrap --only base       # base-devel and git
 othala bootstrap --only helper     # paru
 othala bootstrap --only checkout   # clone the repository
-othala sync pkg                    # packages/*.json, pacman then the AUR
+othala sync pkg                    # the enabled modules' packages, pacman then the AUR
 othala hardware                    # this machine's CPU and GPU
 othala assets fetch                # wallpapers, verified against assets/wallpapers.json
-othala link                        # symlink every package in stow/ into $HOME
+othala link                        # symlink the enabled modules' home/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
 othala theme index                  # the catalogue the Settings app reads, and its thumbnails
 othala preset use nocturne           # render every fragment, fire every reload hook

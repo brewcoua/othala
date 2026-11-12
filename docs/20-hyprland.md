@@ -29,7 +29,7 @@ own require tests. Each `require` is its own Lua scope, so an error in one file 
 the session down with it.
 
 ```
-stow/hypr/.config/hypr/
+modules/desktop/hyprland/home/.config/hypr/
 ├── hyprland.lua        # the othala table, then the load order above
 └── conf.d/
     ├── 10-env.lua        environment for every process Hyprland starts
@@ -216,7 +216,7 @@ Their palette is generated regardless.
 
 ## What the theme controls
 
-`generated/hypr-theme.lua` is written by the `hypr` emitter (`emit/hypr/`) on every theme switch and sets:
+`generated/hypr-theme.lua` is written by the `hypr` emitter (`modules/desktop/hyprland/emit/hypr/`) on every theme switch and sets:
 `general:gaps_in`/`gaps_out` from `shape.gap`, `general:border_size` from `shape.border`,
 `decoration:rounding` from `shape.radius`, `decoration:blur:enabled` from `shape.blur`,
 `decoration:active_opacity`/`inactive_opacity` from `shape.opacity`, and the active and inactive

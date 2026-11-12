@@ -14,7 +14,7 @@ Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 |---|---|
 | [00-arch-install.md](00-arch-install.md) | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line |
 | [01-bootstrap.md](01-bootstrap.md) | What that script does, environment variables, re-running, recovery |
-| [02-stow.md](02-stow.md) | Package layout, the three file categories, conflicts and backups, adding and removing a package |
+| [02-stow.md](02-stow.md) | The link layer: a module's `home/`, the three file categories, conflicts and backups, adding and removing a module |
 
 The greeter — greetd and tuigreet, the one thing othala installs outside `$HOME` — is covered in
 [01-bootstrap.md](01-bootstrap.md), and its failure modes in
