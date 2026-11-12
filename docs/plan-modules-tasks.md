@@ -140,12 +140,140 @@ Status: landed in both repositories.
 
 Status: done. All four commands behaved against the real checkout and the config gate passed.
 
-## Phase 2: portable setup
+## Phases 2 and 3: portable setup, the picker and `othala setup`
 
-`bootstrap` limited to the system layer; `install.sh` on any distribution; the dnf backend; `release`
-recipes with verification; `GuardFiles`; `othala heal`. Cut when phase 1 lands.
+The two phases land as one release: a `bootstrap` cut down to the system layer leaves a fresh
+machine without a desktop until `othala setup` exists.
 
-## Phase 3: the picker and `othala setup`
+Decisions taken, beyond the plan:
+
+- `platform::Distro` is `arch` or `fedora`, from `ID` in `/etc/os-release` (`OTHALA_OS_ID` still
+  overrides). `system` and `desktop` run on Arch, `tools` on both.
+- A `pkg` recipe holds one list per distribution, `arch` and `fedora`. An entry flagged `aur` is
+  Arch only. A module with no list for this distribution and no other recipe that applies cannot run
+  here, and is not offered.
+- `bootstrap` keeps the steps a machine needs before any module: `base`, `helper`, `checkout`,
+  `hardware`, `system`. `setup` runs the rest, each only while the module it serves is enabled:
+  `checkout` (always), the picker, `module add` for the selection, then `assets`, `index` and
+  `theme` (`theme`), `plugins` (`nvim`), `shell` (`shell`), `services` and `defaults` (`hyprland`),
+  `login-shell` (`zsh`). Its progress is kept like bootstrap's, in `setup.json`.
+- `release` recipes ship in phase 2 with one real user: a new `tools/claude` module, Claude Code's
+  `~/.claude` files moved out of `tools/agents` and installed from Anthropic's signed release.
+  The rest of the agents split stays in phase 4.
+- `CONFIG_SCHEMA` goes to 6: a 0.11 binary would refuse a manifest with `fedora` or `release`.
+
+### Wave 2a (parallel)
+
+**2.1 Distributions** (cli)
+- Files: `src/platform.rs`, `src/module.rs`.
+- `Distro`; `Layer::runs_here` per the decision; `Recipe::Pkg { arch, fedora }`; `Module::packages`
+  takes the distro; a module whose recipes give nothing on this distro does not run here
+  (`Module::runs_here`).
+- Verify: `cargo test platform:: module::`.
+- Accept: a tools module with only an `arch` list does not run on Fedora; one with `fedora` does.
+
+**2.4 `GuardFiles` and `othala heal`** (cli)
+- Files: `src/txn/ops/guard.rs` (new), `src/txn/ops/mod.rs`, `src/txn/op.rs`, `src/cli.rs` (the
+  `Heal` command), `src/cmd/mod.rs`, `src/cmd/txn.rs`.
+- `GuardFiles` records the bytes of `~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.profile`,
+  `~/.bash_profile` and every file under `~/.config/fish/`, following links to the real file; after
+  the guarded ops it restores what changed and logs the lines that were added; on undo it restores
+  too. `othala heal` rolls back every unfinished transaction without prompting.
+- Verify: `cargo test guard heal txn::`.
+- Accept: a fake installer that appends to `~/.zshrc` (a link into the checkout) leaves the
+  checkout's file byte-identical and the added line in the log.
+
+**2.7 `install.sh` on any distribution** (cli)
+- Files: `install.sh`.
+- No Arch check; needs `curl` and `sha256sum` (fails naming the missing one); installs `git` with
+  `pacman` or `dnf` when missing; offers `othala bootstrap` on Arch and `othala setup` elsewhere.
+- Verify: `sh -n install.sh`, `shellcheck` and `shfmt -d` if present; a run with `OTHALA_OS_ID=fedora`
+  and a fake `PATH` that stops before the download.
+- Accept: no `arch`-only refusal left; the offered command follows the distribution.
+
+### Wave 2b, after 2.1 (parallel)
+
+**2.2 dnf backend** (cli)
+- Files: `src/pkg.rs`, `src/txn/ops/pkg.rs`, `src/cmd/sync.rs`.
+- `Tool::Dnf` (`sudo dnf install --assumeyes` under `--noconfirm`, else interactive); installed
+  check with `rpm -q`; `sync pkg` picks the backend from the distro; AUR entries and the helper only
+  on Arch; the system upgrade step in `update` uses `dnf upgrade` on Fedora.
+- Verify: `cargo test pkg:: sync`.
+- Accept: on a sandbox with `OTHALA_OS_ID=fedora`, `sync pkg` runs `sudo dnf install` with the
+  modules' `fedora` lists and never calls pacman or paru.
+
+**2.3 `release` recipes** (cli)
+- Files: `src/release.rs` (new), `src/txn/ops/release.rs` (new), `src/txn/ops/mod.rs`,
+  `src/module.rs` (the `Release` variant only).
+- The recipe, as `tools/claude` will use it (URLs, fingerprint and manifest shape checked against
+  Anthropic's servers on 2026-11-12: `stable` is a bare version, `manifest.json` has
+  `platforms.<platform>.{binary,checksum,size}`, `manifest.json.sig` is a detached gpg signature):
+
+  ```json
+  { "kind": "release",
+    "version": "https://downloads.claude.ai/claude-code-releases/stable",
+    "url": "https://downloads.claude.ai/claude-code-releases/{version}/{platform}/claude",
+    "platforms": { "x86_64": "linux-x64", "aarch64": "linux-arm64" },
+    "dest": "~/.local/share/claude/versions/{version}",
+    "link": "~/.local/bin/claude",
+    "verify": { "manifest": {
+      "url": "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json",
+      "signature": "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json.sig",
+      "key": "https://downloads.claude.ai/keys/claude-code.asc",
+      "fingerprint": "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
+      "checksum": "platforms.{platform}.checksum" } } }
+  ```
+
+  `verify` is one of `manifest` (above), `sha256` (a pinned hex digest, which needs a pinned
+  version: `version` is then a literal, not a URL) or `none`. A signature on the binary itself waits
+  for a module that has one. `release::plan(sys, module)` returns the ops: download to a `.part` file in
+  the cache, verify, place under the module's prefix, link the binary into `~/.local/bin`; before
+  downloading, print origin, version, method and fingerprint; after, the result. gpg runs with a
+  temporary `GNUPGHOME`. No verification needs `--yes`.
+- Verify: `cargo test release` against local fixtures (a test key, a signed manifest), no network.
+- Accept: a manifest signed by another key, or a binary whose sha256 differs, installs nothing.
+
+### Wave 2c, after 2.2 and 2.3 (parallel)
+
+**2.5 `bootstrap`, `setup` and the picker** (cli)
+- Files: `src/cmd/bootstrap.rs`, `src/cmd/bootstrap/`, `src/cmd/setup.rs` (new), `src/cli.rs` (the
+  `Setup` command), `src/cmd/mod.rs`, `src/ui/prompt.rs` (a multi-select, if it has none).
+- As decided above. The picker is `inquire::MultiSelect`, rows `name  label` with the label dimmed,
+  enabled modules preselected, only modules that run here; then the summary of plan section 2
+  (install method per recipe, links count, what is required) and one confirmation. With no terminal,
+  `setup` takes `--modules a,b,…` or the enabled list.
+- Verify: `cargo test bootstrap setup`.
+- Accept: bootstrap's step list is the five steps and ends with `next: othala setup`; setup on a
+  sandbox with `--modules nvim` enables `nvim` and `theme` and runs only the steps they gate.
+
+**2.6 Recipes in sync, module add and update** (cli)
+- Files: `src/cmd/sync.rs`, `src/cmd/module.rs`, `src/cmd/update.rs`.
+- `sync pkg` and `module add` install a module's first applicable recipe: `pkg` through 2.2,
+  `release` through 2.3 inside a `GuardFiles`; `update` reinstalls a `release` module when a newer
+  version is published; `module show` prints the recipe that applies.
+- Verify: `cargo test sync module update`.
+- Accept: `module add claude` on a sandbox plans the release install inside a guard; `module show
+  claude` names the method and the fingerprint.
+
+**2.8 Config: Fedora lists and `tools/claude`** (config)
+- Files: `modules/tools/*/module.json`, `modules/tools/claude/` (new), `modules/tools/agents/`,
+  `othala.toml`.
+- `fedora` lists for the tools modules whose packages Fedora's official repositories carry;
+  `tools/claude` with `home/.claude/` (moved from `tools/agents`), the `release` recipe, and
+  `"env": {"DISABLE_AUTOUPDATER": "1"}` in its `settings.json`; `claude-code` leaves `tools/agents`.
+  `schema = 6`, `cli = ">=0.12.0"`.
+- Verify: the config gate with a binary from 2.6.
+- Accept: every Fedora package name checked against Fedora's repositories (`dnf info` or
+  packages.fedoraproject.org), the result in the commit message.
+
+### Wave 2d
+
+**2.9 Documentation** (cli, config): cli.md (setup, bootstrap, recipes, distributions, guard,
+heal, schema 6), contract.md, plan-modules.md trimmed, the config repository's SPECS.md and
+`docs/01-bootstrap.md`.
+
+**2.10 Integration** (parent): the binary against the real checkout in a throwaway `HOME` with
+`OTHALA_OS_ID=arch` and `fedora`; `module show claude`; the config gate; release 0.12.0.
 
 ## Phase 4: the agents split and the theme off Hyprland
 
