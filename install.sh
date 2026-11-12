@@ -7,10 +7,13 @@
 #
 # It installs one file: the othala binary of the latest release, into
 # ~/.local/bin, after checking it against the release's SHA256SUMS and
-# running it once. Everything else, the checkout included, is `othala bootstrap`,
-# which this offers to run at the end. Keep it that way: this is the one piece
-# of othala that runs unverified, so it stays small enough to read in full
-# before trusting it.
+# running it once. Everything else is `othala bootstrap` on Arch and
+# `othala setup` elsewhere, which this offers to run at the end. Keep it that
+# way: this is the one piece of othala that runs unverified, so it stays small
+# enough to read in full before trusting it.
+#
+# Any distribution with curl and sha256sum. git is installed when missing, with
+# pacman on Arch and dnf on Fedora; anywhere else it has to be there already.
 #
 # POSIX sh, because /bin/sh is what the pipe above runs. Safe to re-run: it
 # replaces the binary, including the link the shell othala left in its place.
@@ -98,9 +101,6 @@ fetch() {
 [ "$(id -u)" != 0 ] ||
     die "do not run this as root: othala lives in your \$HOME, and bootstrap refuses root too"
 
-[ "$(os_id)" = arch ] ||
-    die "othala targets Arch Linux (this is $(os_id)); see docs/00-arch-install.md"
-
 command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages"
 
 case "$OTHALA_RELEASES" in
@@ -110,10 +110,26 @@ esac
 
 # --- 2. what the check needs -----------------------------------------------
 
-# git is for bootstrap, which clones the checkout. curl and sha256sum come
-# with every Arch install.
-info "installing git"
-with_tty sudo pacman -S --needed git
+# git is for the checkout. curl and sha256sum fetch and check the release, and
+# are not worth installing blind on a distribution this does not know.
+for _tool in curl sha256sum; do
+    command -v "$_tool" >/dev/null 2>&1 || die "$_tool is required"
+done
+
+os="$(os_id)"
+if ! command -v git >/dev/null 2>&1; then
+    case "$os" in
+    arch)
+        info "installing git"
+        with_tty sudo pacman -S --needed git
+        ;;
+    fedora)
+        info "installing git"
+        with_tty sudo dnf install git
+        ;;
+    *) die "git is required; install it and run this again (this is $os)" ;;
+    esac
+fi
 
 # --- 3. the release --------------------------------------------------------
 
@@ -177,13 +193,18 @@ esac
 
 # --- 6. hand over ----------------------------------------------------------
 
+if [ "$os" = arch ]; then
+    next=bootstrap
+else
+    next=setup
+fi
 if has_tty && [ -t 2 ]; then
-    printf 'run othala bootstrap now? [Y/n] ' >&2
+    printf 'run othala %s now? [Y/n] ' "$next" >&2
     read -r answer </dev/tty || answer=n
     case "$answer" in
     '' | y | Y | yes)
-        exec "$target" bootstrap </dev/tty
+        exec "$target" "$next" </dev/tty
         ;;
     esac
 fi
-info "next: othala bootstrap"
+info "next: othala $next"
