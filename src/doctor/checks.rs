@@ -17,7 +17,7 @@ use crate::sys::{Cmd, Fs, Kind, Loc, Root, Sys};
 use crate::theme::apply::{self, Request, Wallpaper};
 use crate::theme::local_toml::{self, LocalToml};
 use crate::txn::Journal;
-use crate::{assets, platform, repo, shell, system, theme};
+use crate::{assets, module, platform, repo, shell, system, theme};
 
 /// A backup stamp for plans doctor makes and never runs.
 const STAMP: &str = "doctor";
@@ -215,7 +215,8 @@ fn initramfs(sys: &Sys, s: &mut Section) {
 }
 
 pub fn links(sys: &Sys, s: &mut Section) -> Result<()> {
-    let dir = StowDir::main();
+    let all = module::all(sys)?;
+    let dir = StowDir::modules(sys, &module::enabled(sys, &all)?)?;
     for pkg in dir.packages(sys)? {
         let c = match count_links(sys, &dir, &pkg) {
             Ok(c) => c,
@@ -265,10 +266,10 @@ pub fn installer(sys: &Sys, s: &mut Section) -> Result<()> {
         }
     }
     if repo::is_checkout(sys, Checkout::Config) && sys.run.has("git") {
-        let changes = repo::changes(sys, Checkout::Config, &["stow"])?;
+        let changes = repo::changes(sys, Checkout::Config, &["modules"])?;
         if !changes.is_empty() {
-            s.warn("stow/ has uncommitted changes. If they are not yours, something wrote through a link:").details =
-                changes;
+            s.warn("modules/ has uncommitted changes. If they are not yours, something wrote through a link:")
+                .details = changes;
         }
     }
     Ok(())

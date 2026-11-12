@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use super::plan::{self, Change};
 use super::{StowDir, ignored, normalize, relative, stow_target};
-use crate::names::PackageName;
+use crate::names::{ModuleName, PackageName};
 use crate::paths::Paths;
 use crate::sys::proc::FakeRunner;
 use crate::sys::{Kind, Loc, Root, Sys};
@@ -25,7 +25,7 @@ impl Fixture {
         self.sys.paths.home.clone()
     }
     fn stow(&self) -> PathBuf {
-        self.sys.paths.stow()
+        self.sys.paths.root.join("modules/tools")
     }
 }
 
@@ -44,17 +44,20 @@ fn fixture_at(checkout: &str) -> Fixture {
     crate::ui::log::init_for_tests();
     let t = tempfile::tempdir().unwrap();
     let root = t.path().join(checkout);
-    let stow = root.join("stow");
-    put(&stow.join("zsh/.zshenv"), "env\n");
-    put(&stow.join("zsh/.config/zsh/.zshrc"), "rc\n");
-    put(&stow.join("zsh/.config/zsh/conf.d/10-a.zsh"), "a\n");
-    put(&stow.join("zsh/README.md"), "ignored: top-level README\n");
-    put(&stow.join("zsh/.config/zsh/README.md"), "linked: README below the top\n");
-    put(&stow.join("zsh/.config/zsh/old.zsh~"), "ignored: backup\n");
-    put(&stow.join("zsh/.git/HEAD"), "ignored: .git\n");
-    put(&stow.join("zsh/.gitignore"), "ignored\n");
-    put(&stow.join("bin/.local/bin/tool"), "#!/bin/sh\n");
-    symlink("tool", stow.join("bin/.local/bin/t")).unwrap();
+    let stow = root.join("modules/tools");
+    for m in ["zsh", "bin"] {
+        put(&stow.join(m).join("module.json"), &format!(r#"{{"label":"{m}","description":"d"}}"#));
+    }
+    put(&stow.join("zsh/home/.zshenv"), "env\n");
+    put(&stow.join("zsh/home/.config/zsh/.zshrc"), "rc\n");
+    put(&stow.join("zsh/home/.config/zsh/conf.d/10-a.zsh"), "a\n");
+    put(&stow.join("zsh/home/README.md"), "ignored: top-level README\n");
+    put(&stow.join("zsh/home/.config/zsh/README.md"), "linked: README below the top\n");
+    put(&stow.join("zsh/home/.config/zsh/old.zsh~"), "ignored: backup\n");
+    put(&stow.join("zsh/home/.git/HEAD"), "ignored: .git\n");
+    put(&stow.join("zsh/home/.gitignore"), "ignored\n");
+    put(&stow.join("bin/home/.local/bin/tool"), "#!/bin/sh\n");
+    symlink("tool", stow.join("bin/home/.local/bin/t")).unwrap();
     let home = t.path().join("home");
     std::fs::create_dir_all(home.join(".local/state")).unwrap();
     let sys = Sys::new(Paths::under(&home, &root), Arc::new(FakeRunner::new()));
@@ -69,19 +72,27 @@ fn pkgs(names: &[&str]) -> Vec<PackageName> {
     names.iter().map(|n| PackageName::try_from(*n).unwrap()).collect()
 }
 
+fn mods(names: &[&str]) -> Vec<ModuleName> {
+    names.iter().map(|n| ModuleName::try_from(*n).unwrap()).collect()
+}
+
+fn dir(f: &Fixture) -> StowDir {
+    StowDir::modules(&f.sys, &mods(&["bin", "zsh"])).unwrap()
+}
+
 fn all(f: &Fixture) -> Vec<PackageName> {
-    StowDir::main().packages(&f.sys).unwrap()
+    dir(f).packages(&f.sys).unwrap()
 }
 
 fn run_link(f: &Fixture) -> txn::Summary {
-    let plan = plan::link(&f.sys, &StowDir::main(), &all(f), "stamp").unwrap();
+    let plan = plan::link(&f.sys, &dir(f), &all(f), "stamp").unwrap();
     let mut t = Txn::new(&f.sys, "link", "test", false);
     t.extend(plan.ops());
     t.run().unwrap()
 }
 
 fn run_unlink(f: &Fixture, names: &[&str]) -> txn::Summary {
-    let plan = plan::unlink(&f.sys, &StowDir::main(), &pkgs(names)).unwrap();
+    let plan = plan::unlink(&f.sys, &dir(f), &pkgs(names)).unwrap();
     let mut t = Txn::new(&f.sys, "unlink", "test", false);
     t.extend(plan.ops());
     t.run().unwrap()
@@ -145,14 +156,14 @@ fn links_everything_then_nothing_to_do() {
     {
         ".config": "dir",
         ".config/zsh": "dir",
-        ".config/zsh/.zshrc": "-> ../../../repo/stow/zsh/.config/zsh/.zshrc",
-        ".config/zsh/README.md": "-> ../../../repo/stow/zsh/.config/zsh/README.md",
+        ".config/zsh/.zshrc": "-> ../../../repo/modules/tools/zsh/home/.config/zsh/.zshrc",
+        ".config/zsh/README.md": "-> ../../../repo/modules/tools/zsh/home/.config/zsh/README.md",
         ".config/zsh/conf.d": "dir",
-        ".config/zsh/conf.d/10-a.zsh": "-> ../../../../repo/stow/zsh/.config/zsh/conf.d/10-a.zsh",
+        ".config/zsh/conf.d/10-a.zsh": "-> ../../../../repo/modules/tools/zsh/home/.config/zsh/conf.d/10-a.zsh",
         ".local/bin": "dir",
-        ".local/bin/t": "-> ../../../repo/stow/bin/.local/bin/t",
-        ".local/bin/tool": "-> ../../../repo/stow/bin/.local/bin/tool",
-        ".zshenv": "-> ../repo/stow/zsh/.zshenv",
+        ".local/bin/t": "-> ../../../repo/modules/tools/bin/home/.local/bin/t",
+        ".local/bin/tool": "-> ../../../repo/modules/tools/bin/home/.local/bin/tool",
+        ".zshenv": "-> ../repo/modules/tools/zsh/home/.zshenv",
     }
     "#);
     let again = run_link(&f);
@@ -163,8 +174,8 @@ fn links_everything_then_nothing_to_do() {
 fn a_link_spelled_differently_is_in_place() {
     let f = fixture();
     // Absolute, as another tool might have written it.
-    symlink(f.stow().join("zsh/.zshenv"), f.home().join(".zshenv")).unwrap();
-    let plan = plan::link(&f.sys, &StowDir::main(), &pkgs(&["zsh"]), "s").unwrap();
+    symlink(f.stow().join("zsh/home/.zshenv"), f.home().join(".zshenv")).unwrap();
+    let plan = plan::link(&f.sys, &dir(&f), &pkgs(&["zsh"]), "s").unwrap();
     let c = plan.changes.iter().find(|c| c.link().rel_str() == ".zshenv").unwrap();
     assert!(matches!(c, Change::InPlace { .. }), "{c:?}");
 }
@@ -192,15 +203,15 @@ fn stale_links_of_ours_are_relinked_and_dangling_ones_removed() {
     run_link(&f);
     // Ours, pointing at the wrong file of the checkout.
     std::fs::remove_file(f.home().join(".zshenv")).unwrap();
-    symlink("../repo/stow/zsh/.config/zsh/.zshrc", f.home().join(".zshenv")).unwrap();
+    symlink("../repo/modules/tools/zsh/home/.config/zsh/.zshrc", f.home().join(".zshenv")).unwrap();
     // The file behind a link left the package.
-    std::fs::remove_file(f.stow().join("zsh/.config/zsh/conf.d/10-a.zsh")).unwrap();
-    let plan = plan::link(&f.sys, &StowDir::main(), &all(&f), "s").unwrap();
+    std::fs::remove_file(f.stow().join("zsh/home/.config/zsh/conf.d/10-a.zsh")).unwrap();
+    let plan = plan::link(&f.sys, &dir(&f), &all(&f), "s").unwrap();
     let kinds: Vec<_> = plan.pending().map(|c| (c.kind(), c.link().rel_str().to_owned())).collect();
     assert_eq!(kinds, [("relink", ".zshenv".to_owned()), ("stale", ".config/zsh/conf.d/10-a.zsh".to_owned())]);
     run_link(&f);
     let t = tree(&f.home());
-    assert_eq!(t[".zshenv"], "-> ../repo/stow/zsh/.zshenv");
+    assert_eq!(t[".zshenv"], "-> ../repo/modules/tools/zsh/home/.zshenv");
     assert!(!t.contains_key(".config/zsh/conf.d/10-a.zsh"));
 }
 
@@ -208,8 +219,8 @@ fn stale_links_of_ours_are_relinked_and_dangling_ones_removed() {
 fn a_folded_directory_is_refused() {
     let f = fixture();
     std::fs::create_dir_all(f.home().join(".config")).unwrap();
-    symlink("../../repo/stow/zsh/.config/zsh", f.home().join(".config/zsh")).unwrap();
-    let err = plan::link(&f.sys, &StowDir::main(), &pkgs(&["zsh"]), "s").unwrap_err();
+    symlink("../../repo/modules/tools/zsh/home/.config/zsh", f.home().join(".config/zsh")).unwrap();
+    let err = plan::link(&f.sys, &dir(&f), &pkgs(&["zsh"]), "s").unwrap_err();
     assert!(err.to_string().contains("folded stow directory"), "{err}");
     assert!(crate::error::find_hint(&err).unwrap().contains("rm ~/.config/zsh"));
 }
@@ -217,17 +228,20 @@ fn a_folded_directory_is_refused() {
 #[test]
 fn a_path_in_two_packages_is_refused() {
     let f = fixture();
-    put(&f.stow().join("bin/.zshenv"), "dup\n");
-    let err = plan::link(&f.sys, &StowDir::main(), &all(&f), "s").unwrap_err();
+    put(&f.stow().join("bin/home/.zshenv"), "dup\n");
+    let err = plan::link(&f.sys, &dir(&f), &all(&f), "s").unwrap_err();
     assert_eq!(err.to_string(), "~/.zshenv is in two stow packages: bin and zsh");
 }
 
 #[test]
-fn unknown_package_names_the_known_ones() {
+fn unknown_module_names_the_known_ones_and_one_without_home_is_skipped() {
     let f = fixture();
-    let err = StowDir::main().require(&f.sys, &pkgs(&["nope"])).unwrap_err();
-    assert!(err.to_string().starts_with("unknown stow package: nope (in "), "{err}");
-    assert_eq!(crate::error::find_hint(&err).unwrap(), "the packages are: bin, zsh");
+    let err = StowDir::modules(&f.sys, &mods(&["nope"])).unwrap_err();
+    assert!(err.to_string().contains("no module named nope"), "{err}");
+    assert_eq!(crate::error::find_hint(&err).unwrap(), "modules: bin zsh");
+    put(&f.stow().join("btop/module.json"), r#"{"label":"b","description":"d"}"#);
+    let dir = StowDir::modules(&f.sys, &mods(&["btop", "zsh"])).unwrap();
+    assert_eq!(dir.packages(&f.sys).unwrap(), pkgs(&["zsh"]));
 }
 
 #[test]
@@ -275,21 +289,24 @@ fn same_tree_as_gnu_stow(checkout: &str) {
     let twin = f.t.path().join("twin");
     let cp = std::process::Command::new("cp").arg("-a").arg(f.home()).arg(&twin).status().unwrap();
     assert!(cp.success());
-    let twin_stow = if checkout == INSIDE { twin.join(".local/share/othala/repo/stow") } else { f.stow() };
+    let twin_stow = if checkout == INSIDE { twin.join(".local/share/othala/repo/modules/tools") } else { f.stow() };
     // A dangling link into the stow directory, which a restow cleans up.
     for (home, stow_dir) in [(f.home(), f.stow()), (twin.clone(), twin_stow.clone())] {
         std::fs::create_dir_all(home.join(".config/zsh")).unwrap();
-        let rel = relative(&home.join(".config/zsh"), &stow_dir.join("zsh/.config/zsh/gone.zsh"));
+        let rel = relative(&home.join(".config/zsh"), &stow_dir.join("zsh/home/.config/zsh/gone.zsh"));
         symlink(rel, home.join(".config/zsh/gone.zsh")).unwrap();
     }
 
+    // A module's `home/` is the one package of a stow directory of its own.
     let stow_run = |flag: &str| {
-        let st = std::process::Command::new(&stow)
-            .args(["--dir", twin_stow.to_str().unwrap(), "--target", twin.to_str().unwrap(), "--no-folding", flag])
-            .args(["bin", "zsh"])
-            .status()
-            .unwrap();
-        assert!(st.success());
+        for m in ["bin", "zsh"] {
+            let st = std::process::Command::new(&stow)
+                .args(["--dir", twin_stow.join(m).to_str().unwrap(), "--target", twin.to_str().unwrap()])
+                .args(["--no-folding", flag, "home"])
+                .status()
+                .unwrap();
+            assert!(st.success());
+        }
     };
 
     run_link(&f);

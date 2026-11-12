@@ -117,9 +117,6 @@ impl Paths {
         }
     }
 
-    pub fn stow(&self) -> PathBuf {
-        self.root.join("stow")
-    }
     pub fn generated(&self) -> PathBuf {
         self.state.join("generated")
     }
@@ -135,7 +132,6 @@ impl Paths {
         vec![
             ("OTHALA_ROOT", self.root.clone().into_os_string()),
             ("OTHALA_SHELL_ROOT", self.shell_root.clone().into_os_string()),
-            ("OTHALA_STOW_DIR", self.stow().into_os_string()),
             ("OTHALA_CONFIG_DIR", self.config.clone().into_os_string()),
             ("OTHALA_STATE_DIR", self.state.clone().into_os_string()),
             ("OTHALA_DATA_DIR", self.data.clone().into_os_string()),

@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::context::Ctx;
 use crate::link::{self, Change, StowDir};
+use crate::module;
 use crate::theme::apply::{self, Request, Wallpaper};
 use crate::theme::local_toml::LocalToml;
 use crate::ui::style::{Mark, paint};
@@ -23,7 +24,7 @@ struct Row {
 
 fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
     let sys = &ctx.sys;
-    let dir = StowDir::main();
+    let dir = StowDir::modules(sys, &module::enabled(sys, &module::all(sys)?)?)?;
     let pkgs = dir.packages(sys)?;
     let plan = link::plan::link(sys, &dir, &pkgs, &super::link::stamp())?;
     let abs = |l| sys.fs.abs(l).display().to_string();

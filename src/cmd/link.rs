@@ -7,7 +7,8 @@ use anyhow::Result;
 use crate::context::Ctx;
 use crate::error::hinted;
 use crate::link::{self, Change, Plan, StowDir};
-use crate::names::PackageName;
+use crate::module;
+use crate::names::{ModuleName, PackageName};
 
 fn names(pkgs: &[PackageName]) -> String {
     pkgs.iter().map(PackageName::as_str).collect::<Vec<_>>().join(" ")
@@ -28,19 +29,16 @@ pub(super) fn stamp() -> String {
     jiff::Zoned::now().strftime("%Y%m%d-%H%M%S").to_string()
 }
 
-pub fn link(ctx: &Ctx, pkgs: Vec<PackageName>) -> Result<ExitCode> {
+/// `names`, or the enabled modules when none are given.
+fn modules_or_enabled(ctx: &Ctx, names: Vec<ModuleName>) -> Result<Vec<ModuleName>> {
+    if names.is_empty() { module::enabled(&ctx.sys, &module::all(&ctx.sys)?) } else { Ok(names) }
+}
+
+pub fn link(ctx: &Ctx, mods: Vec<ModuleName>) -> Result<ExitCode> {
     let _span = tracing::info_span!("link").entered();
     let _lock = ctx.mutating()?;
-    let dir = StowDir::main();
-    let pkgs = if pkgs.is_empty() {
-        dir.packages(&ctx.sys)?
-    } else {
-        dir.require(&ctx.sys, &pkgs)?;
-        pkgs
-    };
-    if pkgs.is_empty() {
-        anyhow::bail!("no stow packages found in {}", ctx.sys.show(&dir.loc));
-    }
+    let dir = StowDir::modules(&ctx.sys, &modules_or_enabled(ctx, mods)?)?;
+    let pkgs = dir.packages(&ctx.sys)?;
     let plan = link::plan::link(&ctx.sys, &dir, &pkgs, &stamp())?;
     warn_conflicts(ctx, &plan);
     let mut txn = ctx.txn("link");
@@ -52,17 +50,16 @@ pub fn link(ctx: &Ctx, pkgs: Vec<PackageName>) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-pub fn unlink(ctx: &Ctx, pkgs: Vec<PackageName>, all: bool) -> Result<ExitCode> {
+pub fn unlink(ctx: &Ctx, mods: Vec<ModuleName>, all: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("link").entered();
-    let dir = StowDir::main();
-    let pkgs = if all { dir.packages(&ctx.sys)? } else { pkgs };
-    if pkgs.is_empty() {
+    if mods.is_empty() && !all {
         return Err(hinted(
-            "unlink needs package names, or --all to remove every link",
-            "run othala unlink <package>… or othala unlink --all",
+            "unlink needs module names, or --all to remove every link",
+            "run othala unlink <module>… or othala unlink --all",
         ));
     }
-    dir.require(&ctx.sys, &pkgs)?;
+    let dir = StowDir::modules(&ctx.sys, &modules_or_enabled(ctx, mods)?)?;
+    let pkgs = dir.packages(&ctx.sys)?;
     let _lock = ctx.mutating()?;
     let plan = link::plan::unlink(&ctx.sys, &dir, &pkgs)?;
     let mut txn = ctx.txn("unlink");

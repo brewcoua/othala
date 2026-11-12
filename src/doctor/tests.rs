@@ -30,8 +30,15 @@ fn an_empty_machine_is_reported_not_crashed_on() {
 #[test]
 fn links_are_counted_per_package() {
     let s = Sandbox::new();
-    s.put(&s.repo().join("stow/zsh/.zshenv"), "export ZDOTDIR\n");
-    s.put(&s.repo().join("stow/git/.gitconfig"), "[user]\n");
+    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"zsh\", \"git\"]\n");
+    for m in ["zsh", "git"] {
+        s.put(
+            &s.repo().join(format!("modules/tools/{m}/module.json")),
+            &format!(r#"{{"label":"{m}","description":"d"}}"#),
+        );
+    }
+    s.put(&s.repo().join("modules/tools/zsh/home/.zshenv"), "export ZDOTDIR\n");
+    s.put(&s.repo().join("modules/tools/git/home/.gitconfig"), "[user]\n");
     s.put(&s.home().join(".gitconfig"), "mine\n");
     let got = section(&s.sys, checks::links);
     assert_eq!(
@@ -41,7 +48,7 @@ fn links_are_counted_per_package() {
             (Level::Warn, "zsh: 1 file(s) not linked; run othala link zsh".to_owned()),
         ]
     );
-    s.symlink("../repo/stow/zsh/.zshenv", &s.home().join(".zshenv"));
+    s.symlink("../repo/modules/tools/zsh/home/.zshenv", &s.home().join(".zshenv"));
     let got = section(&s.sys, checks::links);
     assert_eq!(got[1], (Level::Ok, "zsh: linked".to_owned()));
 }
@@ -49,10 +56,10 @@ fn links_are_counted_per_package() {
 #[test]
 fn stray_rc_files_are_noticed_once_zdotdir_is_ours() {
     let s = Sandbox::new();
-    s.put(&s.repo().join("stow/zsh/.zshenv"), "export ZDOTDIR\n");
+    s.put(&s.repo().join("modules/tools/zsh/home/.zshenv"), "export ZDOTDIR\n");
     s.put(&s.home().join(".zshrc"), "export PATH=$HOME/.bun/bin:$PATH\n");
     assert!(section(&s.sys, checks::installer).is_empty());
-    s.symlink("../repo/stow/zsh/.zshenv", &s.home().join(".zshenv"));
+    s.symlink("../repo/modules/tools/zsh/home/.zshenv", &s.home().join(".zshenv"));
     let got = section(&s.sys, checks::installer);
     assert_eq!(got.len(), 1);
     assert!(got[0].1.starts_with("~/.zshrc exists, and zsh never reads it"), "{got:?}");
@@ -105,7 +112,7 @@ fn a_root_that_is_not_btrfs_skips_the_snapshot_checks() {
 fn plain_output_keeps_the_bash_shape() {
     let mut a = Section::new("links");
     a.ok("zsh: linked");
-    a.warn("stow/ has changes").details = vec![" M stow/zsh/.zshenv".into()];
+    a.warn("modules/ has changes").details = vec![" M modules/tools/zsh/home/.zshenv".into()];
     let mut b = Section::new("installer");
     b.findings.clear();
     let r = Report::new(vec![a, b]);
@@ -115,8 +122,8 @@ fn plain_output_keeps_the_bash_shape() {
         [
             "links",
             "  ok: zsh: linked",
-            "  warn: stow/ has changes",
-            "       M stow/zsh/.zshenv",
+            "  warn: modules/ has changes",
+            "       M modules/tools/zsh/home/.zshenv",
             "info: no problems, 1 warning(s)",
         ]
     );

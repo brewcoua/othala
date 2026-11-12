@@ -83,6 +83,13 @@ fn completions_render() {
 }
 
 impl Env {
+    /// A `zsh` module with one file in its `home/`, enabled.
+    fn module_zsh(&self) {
+        self.put("repo/modules/tools/zsh/module.json", r#"{"label":"zsh","description":"d"}"#);
+        self.put("repo/modules/tools/zsh/home/.zshenv", "env\n");
+        self.put("home/.config/othala/local.toml", "[modules]\nenabled = [\"zsh\"]\n");
+    }
+
     fn put(&self, rel: &str, content: &str) {
         let p = self.t.path().join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -91,32 +98,32 @@ impl Env {
 }
 
 #[test]
-fn unlink_without_packages_says_so() {
+fn unlink_without_modules_says_so() {
     let e = Env::new();
-    e.put("repo/stow/zsh/.zshenv", "env\n");
+    e.module_zsh();
     e.othala()
         .arg("unlink")
         .assert()
         .code(1)
-        .stderr("error: unlink needs package names, or --all to remove every link\nhint: run othala unlink <package>… or othala unlink --all\n");
+        .stderr("error: unlink needs module names, or --all to remove every link\nhint: run othala unlink <module>… or othala unlink --all\n");
 }
 
 #[test]
 fn link_diff_and_unlink_end_to_end() {
     let e = Env::new();
-    e.put("repo/stow/zsh/.zshenv", "env\n");
+    e.module_zsh();
     e.put("home/.zshenv", "mine\n");
     e.othala()
         .arg("link")
         .arg("nope")
         .assert()
         .code(1)
-        .stderr(predicate::str::starts_with("error: unknown stow package: nope (in "));
+        .stderr(predicate::str::starts_with("error: no module named nope"));
 
     let diff = e.othala().args(["diff", "--json"]).assert().success().get_output().stdout.clone();
     let rows: serde_json::Value = serde_json::from_slice(&diff).unwrap();
     assert_eq!(rows[0]["change"], "conflict");
-    assert_eq!(rows[0]["target"], "../repo/stow/zsh/.zshenv");
+    assert_eq!(rows[0]["target"], "../repo/modules/tools/zsh/home/.zshenv");
 
     e.othala().args(["link", "--dry-run"]).assert().success().stderr(predicate::str::contains("plan: link ~/.zshenv"));
     assert!(e.t.path().join("home/.zshenv").is_file());
@@ -129,7 +136,7 @@ fn link_diff_and_unlink_end_to_end() {
         .stderr(predicate::str::contains("info: linked: zsh"));
     assert_eq!(
         std::fs::read_link(e.t.path().join("home/.zshenv")).unwrap(),
-        std::path::Path::new("../repo/stow/zsh/.zshenv")
+        std::path::Path::new("../repo/modules/tools/zsh/home/.zshenv")
     );
     e.othala().arg("diff").assert().success().stdout("").stderr(predicate::str::contains("no drift"));
 

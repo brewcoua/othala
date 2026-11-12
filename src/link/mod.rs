@@ -1,7 +1,7 @@
 //! The native linker: what `stow --no-folding` did, as planned ops.
 //!
-//! A stow directory (`stow/`, or `shells/<name>/stow/`) holds packages; a
-//! package mirrors `$HOME`. Every file and symlink in it gets a symlink at the
+//! A stow directory (a shell's `shells/<name>/stow/`) holds packages, and a
+//! module's `home/` is a package of its own; a package mirrors `$HOME`. Every file and symlink in it gets a symlink at the
 //! same place under `$HOME`, and every directory a real directory (no
 //! folding: a directory is never replaced by one link). The links are
 //! relative, computed from the link's own directory, exactly as stow wrote
@@ -18,12 +18,14 @@ pub mod plan;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Result, bail};
 
 use crate::error::hinted;
-use crate::names::PackageName;
+use crate::module;
+use crate::names::{ModuleName, PackageName};
 use crate::sys::{Kind, Loc, Root, Sys};
 
 pub use plan::{Change, Plan};
@@ -35,6 +37,9 @@ pub struct StowDir {
     /// Where under `$HOME` a package's files go: empty for a real stow
     /// directory, whose packages mirror `$HOME` themselves.
     pub home: String,
+    /// Where each package is, when they are not directories of `loc`: the
+    /// modules' `home/`.
+    homes: Option<BTreeMap<PackageName, Loc>>,
 }
 
 /// What a package holds, relative to the package (and so to `$HOME`).
@@ -47,19 +52,31 @@ pub struct Tree {
 }
 
 impl StowDir {
-    /// The machine's configuration: `stow/`.
-    pub fn main() -> Self {
-        Self::at(Loc::root_of(Root::Repo).join("stow").unwrap_or_else(|_| Loc::root_of(Root::Repo)))
+    /// The `home/` of each of `names` that has one, as packages named after
+    /// their module; the rest have nothing to link. An unknown name is an
+    /// error.
+    pub fn modules(sys: &Sys, names: &[ModuleName]) -> Result<Self> {
+        let all = module::all(sys)?;
+        let mut homes = BTreeMap::new();
+        for name in names {
+            let home = module::find(&all, name)?.home()?;
+            if sys.fs.lstat(&home)?.is_some_and(|m| m.kind == Kind::Dir) {
+                homes.insert(PackageName::try_from(name.as_str())?, home);
+            }
+        }
+        let mut dir = Self::at(Loc::new(Root::Repo, "modules")?);
+        dir.homes = Some(homes);
+        Ok(dir)
     }
 
     pub fn at(loc: Loc) -> Self {
-        Self { loc, home: String::new() }
+        Self { loc, home: String::new(), homes: None }
     }
 
     /// A directory whose packages are linked below `home` instead of at the
     /// top of `$HOME`: a shell's `lib/`, as the package `lib`.
     pub fn below(loc: Loc, home: &str) -> Self {
-        Self { loc, home: home.to_owned() }
+        Self { loc, home: home.to_owned(), homes: None }
     }
 
     /// The path under `$HOME` for `rel`, a path inside a package.
@@ -72,11 +89,17 @@ impl StowDir {
     }
 
     fn package(&self, pkg: &PackageName) -> Result<Loc> {
-        Ok(self.loc.join(pkg.as_str())?)
+        match &self.homes {
+            Some(homes) => homes.get(pkg).cloned().ok_or_else(|| anyhow::anyhow!("{pkg} has no home/")),
+            None => Ok(self.loc.join(pkg.as_str())?),
+        }
     }
 
     /// Every package, sorted.
     pub fn packages(&self, sys: &Sys) -> Result<Vec<PackageName>> {
+        if let Some(homes) = &self.homes {
+            return Ok(homes.keys().cloned().collect());
+        }
         if !sys.fs.lstat(&self.loc)?.is_some_and(|m| m.kind == Kind::Dir) {
             bail!("no stow directory at {}", sys.show(&self.loc));
         }
@@ -90,6 +113,9 @@ impl StowDir {
     }
 
     pub fn has(&self, sys: &Sys, pkg: &PackageName) -> Result<bool> {
+        if let Some(homes) = &self.homes {
+            return Ok(homes.contains_key(pkg));
+        }
         Ok(sys.fs.lstat(&self.package(pkg)?)?.is_some_and(|m| m.kind == Kind::Dir))
     }
 

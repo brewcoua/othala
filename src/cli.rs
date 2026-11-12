@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, ModuleName, PackageName, PresetName, SchemeName, WallpaperId};
+use crate::names::{BackendName, EmitterName, ModuleName, PresetName, SchemeName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -71,13 +71,13 @@ pub enum Command {
         #[arg(value_enum)]
         shell: Shell,
     },
-    /// Link stow packages into $HOME, backing up whatever is in the way.
-    /// With no package, every one in stow/.
-    Link { packages: Vec<PackageName> },
-    /// Remove packages' links.
+    /// Link modules' home/ into $HOME, backing up whatever is in the way.
+    /// With no module, every enabled one.
+    Link { packages: Vec<ModuleName> },
+    /// Remove modules' links.
     Unlink {
-        packages: Vec<PackageName>,
-        /// Every package in stow/.
+        packages: Vec<ModuleName>,
+        /// Every enabled module.
         #[arg(long, conflicts_with = "packages")]
         all: bool,
     },

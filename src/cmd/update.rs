@@ -37,7 +37,7 @@ use crate::sys::{Cmd, Loc, Root};
 use crate::txn::Op;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{SystemUpgrade, Tool};
-use crate::{compat, paths, pkg, shell};
+use crate::{compat, module, paths, pkg, shell};
 
 const STEPS: usize = 9;
 
@@ -143,7 +143,7 @@ fn migrate(ctx: &Ctx) -> Result<()> {
     }
 
     let stamp = super::link::stamp();
-    let main = StowDir::main();
+    let main = StowDir::modules(sys, &module::enabled(sys, &module::all(sys)?)?)?;
     ops.extend(link::plan::link(sys, &main, &main.packages(sys)?, &stamp)?.ops());
     if let Some(name) = &active {
         if let Some(profile) = shell::try_read(sys, name)? {
@@ -228,7 +228,9 @@ mod tests {
         let old = s.sys.paths.data.join("repo");
         s.put(&old.join("stow/zsh/.zshenv"), "old\n");
         s.put(&old.join("shells/astral/stow/astral/.config/qs/shell.qml"), "old\n");
-        s.put(&s.repo().join("stow/zsh/.zshenv"), "new\n");
+        s.put(&s.repo().join("modules/tools/zsh/home/.zshenv"), "new\n");
+        s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"zsh","description":"d"}"#);
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"zsh\"]\n");
         s.put(&s.shell().join("shells/astral/stow/astral/.config/qs/shell.qml"), "new\n");
         s.put(&s.shell().join("shells/astral/profile.json"), r#"{"name": "astral", "stow": ["astral"]}"#);
         s.put(&s.sys.paths.state.join("shell"), "astral\n");

@@ -175,7 +175,7 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
 
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
-        let top = dir.loc.join(pkg.as_str())?;
+        let top = dir.package(pkg)?;
         dirs.extend(tree.dirs.iter().map(|d| dir.home_rel(d)));
         for src in tree.files {
             let rel = dir.home_rel(&src);
@@ -238,7 +238,7 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
     let mut plan = Plan::default();
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
-        let top = dir.loc.join(pkg.as_str())?;
+        let top = dir.package(pkg)?;
         let pkg_abs = f.abs(&top);
         let mut files = BTreeSet::new();
         for src in tree.files {
