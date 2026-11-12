@@ -420,6 +420,79 @@ plan-modules.md sections 4 and 5 trimmed to pointers, the config gate, a throwaw
 
 ## Phase 5: Pi
 
-Configuration, the bridge, guardrails, then the other extensions, `tasks` last.
+Decisions taken, beyond the plan:
+
+- Pi is `@earendil-works/pi-coding-agent` (1.5.x, Node 22.19 or later); `@mariozechner/pi-coding-agent`
+  is deprecated, and the bridge and rpiv do not load on it. MCP is built in (`~/.pi/agent/mcp.json`).
+- Pi rewrites `~/.pi/agent/settings.json` as it runs (`defaultModel` on `/model`, `deviceId`,
+  `lastChangelogVersion`), through a symlink into the checkout. So a module may hold `merge/`, a tree
+  of JSON files mirroring `home/`: `link` sets each top-level key of the module's file in the real file
+  in `$HOME` and keeps every other key. The repository leaves out the keys Pi owns.
+- No unrequested network traffic. Pi runs with `PI_OFFLINE=1`, `PI_SKIP_VERSION_CHECK=1` and
+  `PI_TELEMETRY=0`, plus `enableInstallTelemetry: false` and `enableAnalytics: false`. It cannot then
+  install its own packages, so the module installs Pi, `pi-claude-bridge` and
+  `@juicesharp/rpiv-ask-user-question` in one npm recipe under `~/.local/share/pi` (Pi satisfies the
+  bridge's peer dependency) and lists them in `packages` as local paths. `fd` and `ripgrep` come from
+  the distribution, so Pi never downloads them. `~/.local/bin/pi` is a script in the module that sets
+  the environment and runs that install, so the switches hold however Pi is started. The Claude Code
+  child also gets `DISABLE_TELEMETRY=1` and `DISABLE_ERROR_REPORTING=1`; the bridge already sets
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
+- No provider named futhark exists in Pi and Pi cannot disable one; nothing to list.
+- Pi reads `~/.agents/skills` and `~/.pi/agent/AGENTS.md`, not `~/.claude/`.
+- The bridge hands Pi's active tools to Claude and Pi runs every call, so `tool_call` hooks fire for
+  bridged calls (from its source; confirmed in 5.3). A guardrail must use `tool_call`, since
+  codemode scripts can call tools outside the active set.
+
+### Wave 5a (parallel)
+
+**5.1 Merged JSON files** (cli)
+- Files: a new `src/merge.rs`, `src/cmd/link.rs`, `src/cmd/module.rs` (`show`), `src/cmd/diff.rs`,
+  `src/doctor/checks.rs` (links section), `docs/cli.md`.
+- `modules/<layer>/<name>/merge/<path>.json`: `link`, and so `module add` and `setup`, read the target
+  `~/<path>.json` (missing is `{}`), set every top-level key of the module's file, and write it back
+  when that changes anything, through the transaction with a backup. A target that is not a JSON
+  object, or is a symlink, is refused with a hint. `unlink` leaves the file. `diff` shows pending
+  merges; doctor warns about them under links.
+- Verify: `cargo test merge link`.
+- Accept: a target with `defaultModel` keeps it after `link`; a changed key in the module is written;
+  a second `link` changes nothing.
+
+**5.2 npm prefix** (cli)
+- Files: `src/module.rs` (`Recipe::Npm`), `src/recipe.rs`, `src/txn/ops/recipe.rs`, `src/cmd/update.rs`,
+  `src/cmd/module.rs` (`show`), `docs/cli.md`.
+- An optional `prefix`, a path under `~/` with no `..`, default `~/.local`. Install, the
+  already-installed check and update use it.
+- Verify: `cargo test recipe npm`.
+- Accept: `prefix = "~/.local/share/pi"` runs `npm install --global --prefix <home>/.local/share/pi`
+  and checks `<prefix>/lib/node_modules/<name>`.
+
+### Wave 5b, after 5.1 and 5.2
+
+**5.3 Config: the pi module** (config)
+- Files: `modules/tools/pi/`, `modules/tools/claude/home/.claude/settings.json` (`env`),
+  `modules/tools/git/` (global ignore: `.pi/plans/`, `.pi/worktrees/`), `docs/25-pi.md`, SPECS.md,
+  README, `othala.toml` (`cli` requirement).
+- `requires: ["agents-common", "claude"]`. Packages: Node, npm, `fd`, `ripgrep`. The npm recipe and
+  the wrapper above. `merge/.pi/agent/settings.json` (telemetry off, `packages`, `skills`, `theme`,
+  `compaction`), `models.json` with ollama, `AGENTS.md` linked to `agents-common`'s, and a `pi`
+  emitter for the theme, with a fallback.
+- Verify: the config gate; in a throwaway HOME, `module add pi` with stubs, then the real install
+  and `pi -p` under `strace -f -e trace=connect` with no provider, showing no connection.
+- Accept: no outbound connection at start; the bridge and rpiv load; `/model` leaves the checkout
+  clean.
+
+### Wave 5c, after 5.3
+
+**5.4 Config: the guardrails extension.** As the plan's table, rules ported from `opencode.json`.
+Tests run under `node --test` from the config gate.
+
+### Wave 5d, after 5.4 (parallel)
+
+`lsp`, `memory`, `btw`, `simplify`, `models-discovery` and `budget`, one task each, cut when 5.4
+lands.
+
+### Wave 5e
+
+`tasks`, then the release.
 
 ## Phase 6: SearXNG and the `web` extension
