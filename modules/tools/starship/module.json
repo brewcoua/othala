@@ -10,6 +10,27 @@
       "arch": [
         "starship"
       ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "starship/starship"
+      },
+      "asset": "starship-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "x86_64-unknown-linux-musl",
+        "aarch64": "aarch64-unknown-linux-musl"
+      },
+      "dest": "~/.local/share/starship/{version}",
+      "links": {
+        "~/.local/bin/starship": "{dir}/starship"
+      },
+      "verify": {
+        "checksums": "https://github.com/starship/starship/releases/download/{tag}/starship-{platform}.tar.gz.sha256"
+      },
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [

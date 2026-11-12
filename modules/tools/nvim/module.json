@@ -42,6 +42,55 @@
         "rustup",
         "uv"
       ]
+    },
+    {
+      "kind": "npm",
+      "packages": [
+        "pyright",
+        "svelte-language-server",
+        "typescript",
+        "typescript-language-server",
+        "yaml-language-server"
+      ],
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "LuaLS/lua-language-server"
+      },
+      "asset": "lua-language-server-{version}-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "linux-x64",
+        "aarch64": "linux-arm64"
+      },
+      "dest": "~/.local/share/lua-language-server/{version}",
+      "links": {
+        "~/.local/bin/lua-language-server": "{dir}/bin/lua-language-server"
+      },
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "Schniz/fnm"
+      },
+      "asset": "fnm-{platform}.zip",
+      "platforms": {
+        "x86_64": "linux",
+        "aarch64": "arm64"
+      },
+      "dest": "~/.local/share/fnm/{version}",
+      "links": {
+        "~/.local/bin/fnm": "{dir}/fnm"
+      },
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [

@@ -17,6 +17,25 @@
       "fedora": [
         "mpv"
       ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "tomasklaen/uosc"
+      },
+      "asset": "uosc.zip",
+      "platforms": {
+        "x86_64": "any",
+        "aarch64": "any"
+      },
+      "dest": "~/.local/share/uosc/{version}",
+      "links": {
+        "~/.config/mpv/fonts": "{dir}/fonts",
+        "~/.config/mpv/scripts/uosc": "{dir}/scripts/uosc"
+      },
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [

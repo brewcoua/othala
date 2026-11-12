@@ -37,6 +37,35 @@
         "zsh-autosuggestions",
         "zsh-syntax-highlighting"
       ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "schollz/croc"
+      },
+      "asset": "croc_{tag}_Linux-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "64bit",
+        "aarch64": "ARM64"
+      },
+      "dest": "~/.local/share/croc/{version}",
+      "links": {
+        "~/.local/bin/croc": "{dir}/croc"
+      },
+      "verify": {
+        "checksums": "https://github.com/schollz/croc/releases/download/{tag}/croc_{tag}_checksums.txt"
+      },
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/zsh-users/zsh-completions.git",
+      "dest": "~/.local/share/zsh-completions",
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [],

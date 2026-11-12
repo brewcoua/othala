@@ -26,6 +26,8 @@ setopt no_flow_control # frees C-s and C-q for the line editor
 [[ -d $ZDOTDIR/completions ]] && fpath=("$ZDOTDIR/completions" $fpath)
 # Arch ships extra completions here; harmless when the directory is absent.
 [[ -d /usr/share/zsh/site-functions ]] && fpath=(/usr/share/zsh/site-functions $fpath)
+# Fedora has no zsh-completions package; the module clones it here. Absent on Arch.
+[[ -d $XDG_DATA_HOME/zsh-completions/src ]] && fpath=($XDG_DATA_HOME/zsh-completions/src $fpath)
 
 autoload -Uz compinit
 compinit -d "$XDG_CACHE_HOME/zsh/zcompdump"

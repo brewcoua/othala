@@ -23,6 +23,27 @@
         "rsms-inter-fonts",
         "matugen"
       ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "ryanoasis/nerd-fonts"
+      },
+      "asset": "JetBrainsMono.tar.xz",
+      "platforms": {
+        "x86_64": "any",
+        "aarch64": "any"
+      },
+      "dest": "~/.local/share/jetbrains-mono-nerd-font/{version}",
+      "links": {
+        "~/.local/share/fonts/JetBrainsMonoNerdFont": "{dir}"
+      },
+      "verify": {
+        "checksums": "https://github.com/ryanoasis/nerd-fonts/releases/download/{tag}/SHA-256.txt"
+      },
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [],

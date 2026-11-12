@@ -6,8 +6,15 @@
   ],
   "install": [
     {
+      "kind": "repo",
+      "fedora": "https://repo.librewolf.net/librewolf.repo"
+    },
+    {
       "kind": "pkg",
       "arch": [
+        "librewolf"
+      ],
+      "fedora": [
         "librewolf"
       ]
     }

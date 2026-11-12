@@ -14,7 +14,9 @@
         "aarch64": "linux-arm64"
       },
       "dest": "~/.local/share/claude/versions/{version}",
-      "link": "~/.local/bin/claude",
+      "links": {
+        "~/.local/bin/claude": "{dir}"
+      },
       "verify": {
         "manifest": {
           "url": "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json",
