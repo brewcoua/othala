@@ -1,7 +1,9 @@
 {
   "label": "Claude Code",
   "description": "Claude Code from Anthropic's signed release, with its settings and subagents.",
-  "requires": [],
+  "requires": [
+    "agents"
+  ],
   "install": [
     {
       "kind": "release",
