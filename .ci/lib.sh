@@ -8,7 +8,7 @@
 
 # Read by the scripts that source this.
 # shellcheck disable=SC2034
-OTHALA_STOW_DIR="$OTHALA_ROOT/stow"
+OTHALA_MODULES_DIR="$OTHALA_ROOT/modules"
 # shellcheck disable=SC2034
 OTHALA_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/othala"
 

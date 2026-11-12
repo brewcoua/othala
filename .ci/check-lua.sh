@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Syntax-check Lua. Hyprland reads stow/hypr/**.lua and Neovim reads
-# stow/nvim/**.lua, and in both cases a syntax error is only discovered when
+# Syntax-check Lua. Hyprland reads modules/desktop/hyprland/home/**.lua and
+# Neovim reads modules/tools/nvim/home/**.lua, and in both cases a syntax error is only discovered when
 # the session or the editor next starts, which is the worst moment for it.
 #
 # Takes files as arguments (pre-commit passes them) or checks every tracked
@@ -11,7 +11,7 @@ set -eu
 root="$(dirname "$(dirname "$(readlink -f "$0")")")"
 
 # The first of these that exists, or whatever OTHALA_LUA names. Neovim is the
-# fallback because it is in packages/base.json, so a machine running othala
+# fallback because it is in the nvim module's packages, so a machine running othala
 # always has one of them.
 lua_tool="${OTHALA_LUA:-}"
 for candidate in ${lua_tool:+"$lua_tool"} luac luac5.4 luac5.1 lua luajit nvim; do

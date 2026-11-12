@@ -17,7 +17,7 @@ cd "$root"
 pattern='#[0-9a-fA-F]{3}\b|#[0-9a-fA-F]{6}\b|rgba?\([0-9a-fA-F]{3,8}\)|0x[0-9a-fA-F]{8}\b'
 
 targets=()
-for dir in stow system; do
+for dir in modules/*/*/home system; do
     [ -d "$dir" ] && targets+=("$dir")
 done
 [ "${#targets[@]}" -gt 0 ] || exit 0

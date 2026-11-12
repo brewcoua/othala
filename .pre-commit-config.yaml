@@ -27,7 +27,7 @@ repos:
       - id: check-case-conflict
       - id: check-json
       - id: check-merge-conflict
-      # A symlink under stow/ is linked into $HOME as it is; a broken one
+      # A symlink under a module home/ is linked into $HOME as it is; a broken one
       # would put a dead path there on the next othala link.
       - id: check-symlinks
       - id: destroyed-symlinks
@@ -83,11 +83,11 @@ repos:
 
       - id: categories-consistent
         name: every application is in exactly one SPECS.md 2.2 category
-        description: A generated app with a stow package is an emitter writing through a symlink.
+        description: A generated app with a module home/ is an emitter writing through a symlink.
         entry: .ci/check-categories.sh
         language: script
         pass_filenames: false
-        files: ^(SPECS\.md|stow/)
+        files: ^(SPECS\.md|modules/)
 
       - id: markdown-links
         name: relative links point at files that exist
@@ -108,4 +108,4 @@ repos:
         entry: .ci/render-themes.sh
         language: script
         pass_filenames: false
-        files: ^(presets|schemes|assets|emit|stow/starship)/
+        files: ^(presets|schemes|assets|modules)/

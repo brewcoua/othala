@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # SPECS.md §2.2: every managed application falls into exactly one of three
-# categories, and the category decides whether stow owns a package for it.
+# categories, and the category decides whether a module's home/ owns files for it.
 # Getting that wrong is not a documentation slip — a stowed file an emitter
 # also writes is a theme switch clobbering a tracked file, and a generated app
 # with a stow package is a symlink the emitter writes straight through.
@@ -9,8 +9,8 @@
 # So this check reads the table in SPECS.md and holds the repository to it:
 #
 #   * no application appears in two categories;
-#   * every stowed or hybrid application has a directory in stow/;
-#   * every directory in stow/ is named by the table;
+#   * every stowed or hybrid application has a module with a home/;
+#   * every module home/ is named by the table;
 #   * no generated application has one.
 set -eu
 
@@ -53,6 +53,19 @@ mapfile -t generated < <(category Generated)
 
 log_info "§2.2 names ${#stowed[@]} stowed, ${#hybrid[@]} hybrid and ${#generated[@]} generated applications"
 
+# The applications that have a home/, one per line: the module's name, except
+# that the hyprland module's home/ is the hypr application's.
+homes() {
+    local dir name
+    for dir in "$OTHALA_MODULES_DIR"/*/*/home; do
+        [ -d "$dir" ] || continue
+        name="$(basename "$(dirname "$dir")")"
+        [ "$name" = hyprland ] && name=hypr
+        printf '%s\n' "$name"
+    done | sort
+}
+mapfile -t with_home < <(homes)
+
 contains() {
     local needle="$1" item
     shift
@@ -71,25 +84,25 @@ for app in "${hybrid[@]}"; do
     contains "$app" "${generated[@]}" && fail "$app is both hybrid and generated"
 done
 
-# The table and stow/ describe the same thing from two sides, so they have to
+# The table and the modules' home/ directories describe the same thing from two sides, so they have to
 # agree in both directions.
 for app in "${stowed[@]}" "${hybrid[@]}"; do
-    [ -d "$OTHALA_STOW_DIR/$app" ] ||
-        fail "$app is stowed or hybrid in §2.2 but stow/$app does not exist"
+    contains "$app" "${with_home[@]}" ||
+        fail "$app is stowed or hybrid in §2.2 but no module has a home/ for it"
 done
 
 for app in "${generated[@]}"; do
-    [ -d "$OTHALA_STOW_DIR/$app" ] &&
-        fail "$app is generated in §2.2 but stow/$app exists; an emitter would write through the symlink"
+    contains "$app" "${with_home[@]}" &&
+        fail "$app is generated in §2.2 but a module has a home/ for it; an emitter would write through the symlink"
 done
 
 while IFS= read -r pkg; do
     contains "$pkg" "${stowed[@]}" "${hybrid[@]}" ||
-        fail "stow/$pkg is not named by the §2.2 table; classify it before linking it"
-done < <(find "$OTHALA_STOW_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+        fail "the home/ of $pkg is not named by the §2.2 table; classify it before linking it"
+done < <(printf '%s\n' "${with_home[@]}")
 
 if [ "$failures" -gt 0 ]; then
     log_error "$failures problem(s) against SPECS.md §2.2"
     exit 1
 fi
-log_info "every application is in exactly one category, and stow/ agrees"
+log_info "every application is in exactly one category, and the module homes agree"
