@@ -346,21 +346,51 @@ pub fn closure(all: &[Module], names: &[ModuleName]) -> Result<Vec<ModuleName>> 
     Ok(done)
 }
 
-/// The modules this machine uses: `[modules] enabled` of `local.toml`, or
-/// every module whose layer runs here when the file has none, plus what they
-/// require.
-pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
-    let local = LocalToml::read(sys)?;
-    let names: Vec<ModuleName> = match local.doc.get("modules").and_then(|m| m.get("enabled")) {
-        Some(item) => {
-            let arr = item.as_array().context("[modules] enabled in local.toml is not a list")?;
-            arr.iter()
-                .map(|v| {
-                    let s = v.as_str().context("[modules] enabled in local.toml holds a non-string")?;
-                    Ok(ModuleName::try_from(s)?)
-                })
-                .collect::<Result<_>>()?
+/// Modules split or renamed in the config repo, with what replaces each. A
+/// `local.toml` that still lists the old name keeps working: see [`renamed`].
+pub const RENAMED: &[(&str, &[&str])] = &[("agents", &["agents-common", "opencode"])];
+
+/// `names` with each one the checkout no longer has but [`RENAMED`] knows
+/// replaced by the successors the checkout has. Any other name stays, for
+/// `find` to refuse.
+pub fn renamed(all: &[Module], names: &[ModuleName]) -> Vec<ModuleName> {
+    let mut out: Vec<ModuleName> = Vec::new();
+    for n in names {
+        let successors = RENAMED.iter().find(|(old, _)| *old == n.as_str() && all.iter().all(|m| &m.name != n));
+        let mapped: Vec<ModuleName> = match successors {
+            Some((_, new)) => {
+                new.iter().filter_map(|s| all.iter().find(|m| m.name.as_str() == *s)).map(|m| m.name.clone()).collect()
+            }
+            None => vec![n.clone()],
+        };
+        for m in mapped {
+            if !out.contains(&m) {
+                out.push(m);
+            }
         }
+    }
+    out
+}
+
+/// `[modules] enabled` of `local.toml` as written, if the file has the list.
+pub fn listed(local: &LocalToml) -> Result<Option<Vec<ModuleName>>> {
+    let Some(item) = local.doc.get("modules").and_then(|m| m.get("enabled")) else { return Ok(None) };
+    let arr = item.as_array().context("[modules] enabled in local.toml is not a list")?;
+    arr.iter()
+        .map(|v| {
+            let s = v.as_str().context("[modules] enabled in local.toml holds a non-string")?;
+            Ok(ModuleName::try_from(s)?)
+        })
+        .collect::<Result<_>>()
+        .map(Some)
+}
+
+/// The modules this machine uses: `[modules] enabled` of `local.toml`
+/// (renamed modules mapped), or every module whose layer runs here when the
+/// file has none, plus what they require.
+pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
+    let names = match listed(&LocalToml::read(sys)?)? {
+        Some(names) => renamed(all, &names),
         None => all.iter().filter(|m| m.runs_here(sys)).map(|m| m.name.clone()).collect(),
     };
     closure(all, &names)
@@ -543,6 +573,35 @@ mod tests {
         assert!(enabled(&s.sys, &all).is_err());
         s.put(&local, "[modules]\nenabled = [\"../x\"]\n");
         assert!(enabled(&s.sys, &all).is_err());
+    }
+
+    #[test]
+    fn a_renamed_module_reads_as_its_successors() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "agents-common", &[]);
+        simple(&s, "tools", "opencode", &["agents-common"]);
+        simple(&s, "tools", "zsh", &[]);
+        let all = all(&s.sys).unwrap();
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(&local, "[modules]\nenabled = [\"agents\", \"zsh\"]\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["agents-common", "opencode", "zsh"]);
+        assert_eq!(names(&renamed(&all, &[mn("agents"), mn("zsh")])), ["agents-common", "opencode", "zsh"]);
+
+        // Successors the checkout lacks are dropped; an unknown name stays for find to refuse.
+        let only: Vec<Module> = all.into_iter().filter(|m| m.name.as_str() != "opencode").collect();
+        assert_eq!(names(&renamed(&only, &[mn("agents")])), ["agents-common"]);
+        assert_eq!(names(&renamed(&only, &[mn("ghost")])), ["ghost"]);
+        s.put(&local, "[modules]\nenabled = [\"ghost\"]\n");
+        assert!(enabled(&s.sys, &only).is_err());
+    }
+
+    #[test]
+    fn a_module_that_exists_is_not_renamed() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "agents", &[]);
+        simple(&s, "tools", "opencode", &[]);
+        let all = all(&s.sys).unwrap();
+        assert_eq!(names(&renamed(&all, &[mn("agents")])), ["agents"]);
     }
 
     #[test]

@@ -82,6 +82,7 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
     }
     steps.must("run othala self update, or othala repo pull", crate::compat::require(&ctx.sys))?;
     steps.must("run othala update again", migrate_modules(ctx))?;
+    steps.must("run othala update again", migrate_renamed(ctx))?;
 
     steps.next("system upgrade");
     steps.must("run othala update again", upgrade(ctx))?;
@@ -275,6 +276,27 @@ fn migrate_modules(ctx: &Ctx) -> Result<()> {
     }
     let mut txn = ctx.txn("link");
     txn.extend(ops);
+    txn.run()?;
+    Ok(())
+}
+
+/// A `[modules] enabled` that names a module the pull renamed gets the
+/// successors written in its place. The links step that follows relinks: the
+/// old module's links dangle and are removed, the new modules' are made.
+fn migrate_renamed(ctx: &Ctx) -> Result<()> {
+    let sys = &ctx.sys;
+    let Some(listed) = module::listed(&LocalToml::read(sys)?)? else { return Ok(()) };
+    let mapped = module::renamed(&module::all(sys)?, &listed);
+    if mapped == listed {
+        return Ok(());
+    }
+    for (old, new) in module::RENAMED {
+        if listed.iter().any(|n| n.as_str() == *old) {
+            tracing::info!("renamed {old} to {}", new.join(", "));
+        }
+    }
+    let mut txn = ctx.txn("modules");
+    txn.push(write_enabled(sys, &mapped)?);
     txn.run()?;
     Ok(())
 }
@@ -487,6 +509,42 @@ mod tests {
         s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"z","description":"d"}"#);
         migrate_modules(&s.ctx("othala update")).unwrap();
         assert!(s.read(&s.sys.paths.config.join("local.toml")).is_none());
+    }
+
+    #[test]
+    fn a_renamed_module_is_rewritten_and_relinked() {
+        let s = Sandbox::new();
+        let m = |name: &str, file: &str| {
+            let d = s.repo().join(format!("modules/tools/{name}"));
+            s.put(&d.join("module.json"), &format!(r#"{{"label":"{name}","description":"d"}}"#));
+            s.put(&d.join("home").join(file), &format!("{name}\n"));
+        };
+        m("agents-common", ".config/agents/AGENTS.md");
+        m("opencode", ".config/opencode/opencode.json");
+        m("zsh", ".zshenv");
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(&local, "# mine\n[modules]\nenabled = [\"agents\", \"zsh\"]\n");
+        let home = s.home();
+        s.put(&home.join(".config/agents/.keep"), "");
+        s.symlink(
+            "../../.local/share/othala/config/modules/tools/agents/home/.config/agents/AGENTS.md",
+            &home.join(".config/agents/AGENTS.md"),
+        );
+
+        migrate_renamed(&s.ctx("othala update")).unwrap();
+        let text = s.read(&local).unwrap();
+        assert!(text.starts_with("# mine\n"), "{text}");
+        assert!(text.contains(r#"enabled = ["agents-common", "opencode", "zsh"]"#), "{text}");
+
+        super::super::link::link(&s.ctx("othala update"), Vec::new()).unwrap();
+        assert_eq!(s.read(&home.join(".config/agents/AGENTS.md")).unwrap(), "agents-common\n");
+        assert_eq!(s.read(&home.join(".config/opencode/opencode.json")).unwrap(), "opencode\n");
+        let t = s.sys.fs.read_link(&Loc::new(Root::Home, ".config/agents/AGENTS.md").unwrap()).unwrap().unwrap();
+        assert!(t.to_string_lossy().contains("modules/tools/agents-common/home"), "{t:?}");
+
+        // Nothing is left to do the second time.
+        migrate_renamed(&s.ctx("othala update")).unwrap();
+        assert_eq!(s.read(&local).unwrap(), text);
     }
 
     #[test]
