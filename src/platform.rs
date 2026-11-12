@@ -28,6 +28,21 @@ fn parse_os_release_id(text: &str) -> Option<String> {
         .find(|v| !v.is_empty())
 }
 
+/// A distribution othala has package lists for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Distro {
+    Arch,
+    Fedora,
+}
+
+pub fn distro(sys: &Sys) -> Option<Distro> {
+    match os_id(sys).as_str() {
+        "arch" => Some(Distro::Arch),
+        "fedora" => Some(Distro::Fedora),
+        _ => None,
+    }
+}
+
 pub fn is_arch(sys: &Sys) -> bool {
     os_id(sys) == "arch"
 }
@@ -69,6 +84,19 @@ mod tests {
         assert_eq!(os_id(&s.sys), "unknown");
         s.put(&s.etc().join("os-release"), "ID=arch\n");
         assert!(is_arch(&s.sys));
+    }
+
+    #[test]
+    fn distro_follows_os_release() {
+        let s = Sandbox::new();
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        assert_eq!(distro(&s.sys), None);
+        for (id, want) in [("arch", Some(Distro::Arch)), ("fedora", Some(Distro::Fedora)), ("debian", None)] {
+            s.put(&s.etc().join("os-release"), &format!("ID={id}\n"));
+            assert_eq!(distro(&s.sys), want, "{id}");
+        }
     }
 
     #[test]

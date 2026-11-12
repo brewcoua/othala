@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::error::hinted;
 use crate::names::{EmitterName, ModuleName};
 use crate::pkg::{Package, check_package};
-use crate::platform;
+use crate::platform::{self, Distro};
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
 
@@ -39,12 +39,13 @@ impl Layer {
         Self::ALL.into_iter().find(|l| l.as_str() == dir)
     }
 
-    /// Whether this machine can run the layer's modules. Arch is the only
-    /// supported distro, so every layer asks for it; a second distro changes
-    /// `tools` here.
+    /// Whether this machine can run the layer's modules: `system` and
+    /// `desktop` are Arch only, `tools` runs on Arch and Fedora.
     pub fn runs_here(self, sys: &Sys) -> bool {
-        match self {
-            Self::System | Self::Desktop | Self::Tools => platform::is_arch(sys),
+        match (self, platform::distro(sys)) {
+            (_, None) => false,
+            (Self::System | Self::Desktop, Some(d)) => d == Distro::Arch,
+            (Self::Tools, Some(_)) => true,
         }
     }
 }
@@ -73,6 +74,8 @@ pub enum Recipe {
     Pkg {
         #[serde(default)]
         arch: Vec<Package>,
+        #[serde(default)]
+        fedora: Vec<Package>,
     },
 }
 
@@ -95,17 +98,28 @@ impl Module {
         Ok(self.dir.join("emit")?)
     }
 
-    /// The Arch packages of the first `pkg` recipe that lists any.
-    pub fn packages(&self) -> Vec<Package> {
+    /// The packages of the first `pkg` recipe that lists any for `distro`.
+    pub fn packages(&self, distro: Distro) -> Vec<Package> {
         self.manifest
             .install
             .iter()
             .map(|r| match r {
-                Recipe::Pkg { arch } => arch,
+                Recipe::Pkg { arch, fedora } => match distro {
+                    Distro::Arch => arch,
+                    Distro::Fedora => fedora,
+                },
             })
             .find(|p| !p.is_empty())
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// Whether the module runs on this machine: its layer does, and it either
+    /// has no `pkg` recipe or lists packages for this distribution.
+    pub fn runs_here(&self, sys: &Sys) -> bool {
+        let Some(distro) = platform::distro(sys) else { return false };
+        let has_pkg = self.manifest.install.iter().any(|r| matches!(r, Recipe::Pkg { .. }));
+        self.layer.runs_here(sys) && (!has_pkg || !self.packages(distro).is_empty())
     }
 }
 
@@ -115,9 +129,12 @@ fn load(sys: &Sys, name: ModuleName, layer: Layer, dir: Loc) -> Result<Module> {
     let manifest: Manifest =
         serde_json::from_str(&text).with_context(|| format!("{} is not a module manifest", sys.show(&file)))?;
     for recipe in &manifest.install {
-        let Recipe::Pkg { arch } = recipe;
-        for p in arch {
+        let Recipe::Pkg { arch, fedora } = recipe;
+        for p in arch.iter().chain(fedora) {
             check_package(p.name()).with_context(|| format!("in {}", sys.show(&file)))?;
+        }
+        if fedora.iter().any(Package::aur) {
+            bail!("{}: fedora packages cannot be aur", sys.show(&file));
         }
     }
     Ok(Module { name, layer, dir, manifest })
@@ -206,7 +223,7 @@ pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
                 })
                 .collect::<Result<_>>()?
         }
-        None => all.iter().filter(|m| m.layer.runs_here(sys)).map(|m| m.name.clone()).collect(),
+        None => all.iter().filter(|m| m.runs_here(sys)).map(|m| m.name.clone()).collect(),
     };
     closure(all, &names)
 }
@@ -262,7 +279,7 @@ mod tests {
         assert_eq!(nvim.layer, Layer::Tools);
         assert_eq!(nvim.manifest.emit[0].as_str(), "nvim");
         assert_eq!(nvim.manifest.service.as_deref(), Some("x.service"));
-        assert_eq!(nvim.packages().iter().map(Package::name).collect::<Vec<_>>(), ["neovim", "qs"]);
+        assert_eq!(nvim.packages(Distro::Arch).iter().map(Package::name).collect::<Vec<_>>(), ["neovim", "qs"]);
         assert!(nvim.home().unwrap().to_string().ends_with("nvim/home"));
         assert!(nvim.emit_dir().unwrap().to_string().ends_with("nvim/emit"));
         assert!(find(&all, &mn("nope")).unwrap_err().to_string().contains("no module named nope"));
@@ -275,6 +292,7 @@ mod tests {
             r#"{"label":"x","description":"d","extra":1}"#,
             r#"{"label":"x","description":"d","install":[{"kind":"pkg","arch":["-bad"]}]}"#,
             r#"{"label":"x","description":"d","install":[{"kind":"nope"}]}"#,
+            r#"{"label":"x","description":"d","install":[{"kind":"pkg","fedora":[{"name":"a","aur":true}]}]}"#,
         ] {
             let s = Sandbox::new();
             put(&s, "tools", "a", body);
@@ -343,6 +361,32 @@ mod tests {
         assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["a", "b"]);
         s.put(&s.sys.paths.config.join("local.toml"), "preset = \"x\"\n");
         assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["a", "b"]);
+    }
+
+    #[test]
+    fn a_module_runs_where_it_has_packages() {
+        let s = Sandbox::new();
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        put(&s, "tools", "arch-only", r#"{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"]}]}"#);
+        put(
+            &s,
+            "tools",
+            "both",
+            r#"{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"],"fedora":["y"]}]}"#,
+        );
+        simple(&s, "tools", "bare", &[]);
+        simple(&s, "system", "sys", &[]);
+        let all = all(&s.sys).unwrap();
+        let here = |s: &Sandbox| {
+            all.iter().filter(|m| m.runs_here(&s.sys)).map(|m| m.name.as_str().to_owned()).collect::<Vec<_>>()
+        };
+        s.put(&s.etc().join("os-release"), "ID=fedora\n");
+        assert_eq!(here(&s), ["bare", "both"]);
+        assert_eq!(find(&all, &mn("both")).unwrap().packages(Distro::Fedora)[0].name(), "y");
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
+        assert_eq!(here(&s), ["arch-only", "bare", "both", "sys"]);
     }
 
     #[test]

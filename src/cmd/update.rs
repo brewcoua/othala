@@ -230,7 +230,7 @@ fn migrate_modules(ctx: &Ctx) -> Result<()> {
     // A module with no home/ leaves no link to find, and was in use before
     // modules all the same (its packages, its emitters): keep it.
     for m in &all {
-        if m.layer.runs_here(sys) && sys.fs.lstat(&m.home()?)?.is_none() {
+        if m.runs_here(sys) && sys.fs.lstat(&m.home()?)?.is_none() {
             used.push(m.name.clone());
         }
     }

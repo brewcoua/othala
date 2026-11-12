@@ -237,7 +237,7 @@ fn enable_default(ctx: &Ctx) -> Result<()> {
         return Ok(());
     }
     let all = module::all(sys)?;
-    let here: Vec<_> = all.iter().filter(|m| m.layer.runs_here(sys)).map(|m| m.name.clone()).collect();
+    let here: Vec<_> = all.iter().filter(|m| m.runs_here(sys)).map(|m| m.name.clone()).collect();
     let mut txn = ctx.txn("modules");
     txn.push(super::update::write_enabled(sys, &module::closure(&all, &here)?)?);
     txn.run()?;

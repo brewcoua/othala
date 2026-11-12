@@ -15,6 +15,7 @@ use crate::link::{self, StowDir};
 use crate::module::{self, Layer, Module};
 use crate::names::{EmitterName, ModuleName};
 use crate::pkg::{self, Package};
+use crate::platform;
 use crate::sys::Cmd;
 use crate::theme::local_toml::{self, LocalToml};
 use crate::theme::read_state;
@@ -52,7 +53,7 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
                     "label": m.manifest.label,
                     "description": m.manifest.description,
                     "enabled": on.contains(&m.name),
-                    "runs_here": m.layer.runs_here(sys),
+                    "runs_here": m.runs_here(sys),
                     "requires": m.manifest.requires,
                 })
             })
@@ -84,7 +85,7 @@ fn show(ctx: &Ctx, name: &ModuleName) -> Result<ExitCode> {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{} ({}): {}", m.name, m.layer.as_str(), m.manifest.label)?;
     writeln!(out, "{}", m.manifest.description)?;
-    let state = match (on.contains(&m.name), m.layer.runs_here(sys)) {
+    let state = match (on.contains(&m.name), m.runs_here(sys)) {
         (true, _) => "enabled",
         (false, true) => "not enabled",
         (false, false) => "not enabled; its layer does not run on this machine",
@@ -94,7 +95,7 @@ fn show(ctx: &Ctx, name: &ModuleName) -> Result<ExitCode> {
     writeln!(out, "requires:  {}", join(needs.iter().map(ModuleName::as_str)))?;
     writeln!(out, "service:   {}", m.manifest.service.as_deref().unwrap_or("none"))?;
     writeln!(out, "emitters:  {}", join(m.manifest.emit.iter().map(EmitterName::as_str)))?;
-    let pkgs = m.packages();
+    let pkgs = platform::distro(sys).map(|d| m.packages(d)).unwrap_or_default();
     writeln!(out, "packages:  {}", if pkgs.is_empty() { "none".into() } else { package_list(&pkgs) })?;
     let dir = StowDir::modules(sys, std::slice::from_ref(name))?;
     let mut files = Vec::new();
@@ -133,7 +134,7 @@ fn add(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
     }
     for n in &todo {
         let m = module::find(&all, n)?;
-        if !m.layer.runs_here(sys) {
+        if !m.runs_here(sys) {
             return Err(hinted(
                 format!("module {n} is in the {} layer, which does not run on this machine", m.layer.as_str()),
                 "othala module list shows which layers do",

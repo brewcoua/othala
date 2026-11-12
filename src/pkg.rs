@@ -18,6 +18,7 @@ use crate::hardware::Hardware;
 use crate::module::{self, Module};
 use crate::names::ModuleName;
 use crate::paths;
+use crate::platform;
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
 use crate::txn::op::Op;
@@ -182,9 +183,11 @@ pub struct Plan {
 /// packages) declare, less what is installed.
 pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
     let modules = module::closure(all, modules)?;
+    // Arch until the dnf backend (the plan below is pacman only) picks by distro.
+    let distro = platform::distro(sys).unwrap_or(platform::Distro::Arch);
     let mut declared = Vec::new();
     for n in &modules {
-        declared.extend(module::find(all, n)?.packages());
+        declared.extend(module::find(all, n)?.packages(distro));
     }
     declared.extend_from_slice(inline);
     if !sys.run.has("pacman") {
