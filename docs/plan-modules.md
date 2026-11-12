@@ -1,6 +1,6 @@
 # Plan: modules, portable setup, and Pi
 
-Status: steps 1 to 3 of section 8 are implemented; the rest is planned. This page records the decisions taken
+Status: steps 1 to 4 of section 8 are implemented; the rest is planned. This page records the decisions taken
 so far and what is still open or unverified. It spans all three repositories; when a part lands, its contract moves to
 [cli.md](cli.md), [contract.md](contract.md) or the config repository's SPECS.md, and the part is
 removed from here. Sections 2 (the picker) and 3 (installing) have landed and are gone; the others
@@ -55,41 +55,18 @@ Ctrl+C or a kill leaves what `othala heal` or the next command's rollback restor
 
 ## 4. The theme off Hyprland
 
-`nvim`, `foot`, `starship`, `tmux` and `bat` read colour files the theme engine generates under
-`~/.local/state/othala/generated/`. The `theme` module exists in the tools layer, and `theme reapply`
-renders only the emitters of enabled modules (cli.md, Modules). What remains is making the laptop get
-the same palette. Matching colours to the wallpaper
-needs matugen; without it, a preset that matches its wallpaper is refused. Each emitting module also
-ships a static fallback colour file, used when `theme` is not enabled, so an include never points at
-nothing.
+Done in 0.13.0. The theme engine needed no change; each `tools` module that includes a generated
+file ships a fallback, and none requires `theme` any more. See [cli.md](cli.md#the-linker)
+(Fallback outputs) and the config repository's SPECS.md.
 
 ## 5. Coding agents
 
-`tools/agents` (formerly `stow/agents`) splits into four modules:
-
-| Module | Holds |
-|---|---|
-| `agents-common` | `AGENTS.md`, the shared skills (grill, handoff, docs-writing, terse-output), the commit rules |
-| `opencode` | the current opencode configuration |
-| `claude` | Claude Code's settings, subagents, the signed `release` recipe |
-| `pi` | section 6 |
-
-The three tool modules require `agents-common`. Every tool lists the futhark gateway as a disabled
-provider, kept for when it comes back; none uses it by default.
-
-Cleanup in the same move:
-
-- Remove the `honey@greenpt` and `caveman@caveman` plugins and their marketplaces from Claude Code's
-  `settings.json`. Our own skills replace them.
-- Remove the `rtk` lines from the config repository's `docs/24-agents.md`; the hook itself is already
-  gone from `settings.json`.
-- Keep or drop `rust-analyzer-lsp` and `lua-lsp`: open. They start the language servers on PATH and
-  send nothing new off the machine. Note that rust-analyzer runs `build.rs` and proc macros when it
-  opens a project, so opening an untrusted repository runs its code.
-
-Commit rule, for every agent: no attribution. No `Co-Authored-By`, no "Generated with", no mention of
-Claude, Pi or AI in a commit message. It is written in `AGENTS.md`, set in Claude Code's
-`attribution`, and enforced by the Pi guardrails extension, which refuses such a `git commit`.
+Done in 0.13.0: `agents` split into `agents-common`, `opencode` and `claude`; the plugins and the
+futhark default are gone, and the commit rule is in `AGENTS.md`. See the config repository's
+`docs/24-agents.md`, and [cli.md](cli.md#modules) (Renamed modules) for the migration. The `pi`
+module of section 6 requires `agents-common` like the others, and lists futhark as a disabled
+provider. Its guardrails extension enforces the commit rule: it refuses a `git commit` whose message
+has a `Co-Authored-By`, "Generated with", or a mention of Claude, Pi or AI.
 
 ## 6. Pi
 
@@ -234,7 +211,8 @@ timeout covers it. `othala module stop searxng` stops the socket too.
    that add up with `release` verification, `GuardFiles`, `othala heal`; schema 6. See
    [cli.md](cli.md#recipes).
 3. Done: the picker and `othala setup`. See [cli.md](cli.md#setup).
-4. The agents split and cleanup; the `theme` module off Hyprland.
+4. Done: the agents split and cleanup; the `theme` module off Hyprland; renamed modules and
+   fallback outputs. See [cli.md](cli.md#modules).
 5. Pi: configuration, bridge, guardrails, then the other extensions, `tasks` last.
 6. SearXNG and the `web` extension.
 
@@ -250,4 +228,3 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 - Whether SearXNG is packaged for Fedora; the container makes it irrelevant for now.
 - The Agent SDK billing change Anthropic announced and reportedly withdrew; today bridge usage counts
   against the Claude subscription.
-- Keep or drop the two LSP plugins in Claude Code.
