@@ -122,7 +122,7 @@ fn package_list(pkgs: &[Package]) -> String {
         .join(" ")
 }
 
-fn add(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
+pub(crate) fn add(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let _lock = ctx.mutating()?;
     let all = module::all(sys)?;
@@ -194,7 +194,7 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     Ok(())
 }
 
-fn rm(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
+pub(crate) fn rm(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let _lock = ctx.mutating()?;
     let all = module::all(sys)?;

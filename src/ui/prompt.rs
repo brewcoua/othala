@@ -67,4 +67,15 @@ impl Prompter {
         }
         Ok(inquire::Select::new(question, options).with_starting_cursor(default).prompt()?)
     }
+
+    /// Pick any of `options`; `defaults` are indices ticked at the start,
+    /// and what is taken when nobody is there to answer. Returns the chosen
+    /// indices, ascending.
+    pub fn multi_select(&self, question: &str, options: Vec<String>, defaults: &[usize]) -> Result<Vec<usize>> {
+        if !self.interactive || self.yes {
+            return Ok(defaults.to_vec());
+        }
+        let picked = inquire::MultiSelect::new(question, options).with_default(defaults).raw_prompt()?;
+        Ok(picked.into_iter().map(|o| o.index).collect())
+    }
 }

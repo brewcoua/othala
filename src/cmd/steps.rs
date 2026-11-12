@@ -49,6 +49,12 @@ impl Steps {
         Self { n: 0, total, log }
     }
 
+    /// Say how many steps are left after those announced so far, once that
+    /// is known.
+    pub fn set_remaining(&mut self, left: usize) {
+        self.total = self.n + left;
+    }
+
     /// Announce the next step.
     pub fn next(&mut self, name: &str) {
         self.n += 1;

@@ -105,9 +105,23 @@ pub enum Command {
         #[command(subcommand)]
         cmd: Option<ShellCmd>,
     },
-    /// Take this machine from an installed othala to a working desktop.
-    /// Run again, it resumes where the last run stopped.
+    /// Take this machine from an installed othala to one ready for `setup`:
+    /// the system layer. Run again, it resumes where the last run stopped.
     Bootstrap {
+        /// Run from this step on.
+        #[arg(long, value_enum, conflicts_with = "only")]
+        from: Option<BootstrapStep>,
+        /// Run only this step.
+        #[arg(long, value_enum)]
+        only: Option<BootstrapStep>,
+    },
+    /// Choose the modules this machine uses, install them, and set up the
+    /// desktop they make. Run again, it resumes where the last run stopped.
+    Setup {
+        /// The modules to use, instead of a choice (default without a
+        /// terminal: the enabled ones). What they require comes too.
+        #[arg(long, value_delimiter = ',')]
+        modules: Vec<ModuleName>,
         /// The preset to apply (default: local.toml's, or a choice).
         #[arg(long, env = "OTHALA_PRESET")]
         preset: Option<PresetName>,
@@ -116,10 +130,10 @@ pub enum Command {
         shell: Option<BackendName>,
         /// Run from this step on.
         #[arg(long, value_enum, conflicts_with = "only")]
-        from: Option<BootstrapStep>,
+        from: Option<SetupStep>,
         /// Run only this step.
         #[arg(long, value_enum)]
-        only: Option<BootstrapStep>,
+        only: Option<SetupStep>,
     },
     /// The maintenance loop: othala itself, the checkout, packages, the
     /// hardware, links, the theme, system files, then doctor.
@@ -446,22 +460,9 @@ pub enum BootstrapStep {
     Helper,
     /// Clone or update the checkout.
     Checkout,
-    Packages,
     /// The CPU and GPU vendors' packages, drop-ins and session environment.
     Hardware,
-    Assets,
-    Links,
-    Plugins,
-    /// The theme catalogue.
-    Index,
-    Theme,
-    Shell,
     System,
-    /// The user units the desktop needs.
-    Services,
-    /// Default applications for pictures and video.
-    Defaults,
-    LoginShell,
 }
 
 impl BootstrapStep {
@@ -470,15 +471,42 @@ impl BootstrapStep {
             Self::Base => "base",
             Self::Helper => "helper",
             Self::Checkout => "checkout",
-            Self::Packages => "packages",
             Self::Hardware => "hardware",
+            Self::System => "system",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SetupStep {
+    /// Clone or update the checkout.
+    Checkout,
+    /// The picker, then `module add` for the choice.
+    Modules,
+    Assets,
+    /// The theme catalogue.
+    Index,
+    Theme,
+    Plugins,
+    Shell,
+    /// The user units the desktop needs.
+    Services,
+    /// Default applications for pictures and video.
+    Defaults,
+    LoginShell,
+}
+
+impl SetupStep {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Checkout => "checkout",
+            Self::Modules => "modules",
             Self::Assets => "assets",
-            Self::Links => "links",
-            Self::Plugins => "plugins",
             Self::Index => "index",
             Self::Theme => "theme",
+            Self::Plugins => "plugins",
             Self::Shell => "shell",
-            Self::System => "system",
             Self::Services => "services",
             Self::Defaults => "defaults",
             Self::LoginShell => "login-shell",
@@ -535,6 +563,7 @@ impl Command {
                 | Self::Desktop { .. }
                 | Self::Repo(_)
                 | Self::Bootstrap { .. }
+                | Self::Setup { .. }
                 | Self::Update
                 | Self::Doctor { .. }
                 | Self::SelfCmd(_)

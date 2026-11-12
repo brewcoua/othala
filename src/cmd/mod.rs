@@ -16,6 +16,7 @@ pub mod preset;
 pub mod repo;
 pub mod scheme;
 pub mod selfupdate;
+pub mod setup;
 pub mod shell;
 pub mod steps;
 pub mod sync;
@@ -39,8 +40,9 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
     match cli.command {
         Command::Root => meta::root(ctx),
         Command::Update => update::update(ctx),
-        Command::Bootstrap { preset, shell, from, only } => {
-            bootstrap::bootstrap(ctx, &bootstrap::Options { preset, shell, from, only })
+        Command::Bootstrap { from, only } => bootstrap::bootstrap(ctx, &bootstrap::Options { from, only }),
+        Command::Setup { modules, preset, shell, from, only } => {
+            setup::setup(ctx, &setup::Options { modules, preset, shell, from, only })
         }
         Command::Cd => meta::cd(),
         Command::Completions { shell } => meta::completions(shell),
