@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pi makes no request nobody asked for: no version check, no install report,
+# no catalog refresh, no package install. The module installs its packages.
+# DISABLE_* reach the Claude Code child the Claude bridge starts.
+export PI_OFFLINE=1
+export PI_SKIP_VERSION_CHECK=1
+export PI_TELEMETRY=0
+export DISABLE_TELEMETRY=1
+export DISABLE_ERROR_REPORTING=1
+exec "$HOME/.local/share/pi/bin/pi" "$@"

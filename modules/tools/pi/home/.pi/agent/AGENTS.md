@@ -1,0 +1,1 @@
+../../../../agents-common/home/.config/agents/AGENTS.md

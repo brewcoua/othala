@@ -1,0 +1,38 @@
+{
+  "label": "Pi",
+  "description": "The Pi coding agent with the Claude bridge and the question UI, offline by default, with its settings and theme.",
+  "requires": [
+    "agents-common",
+    "claude"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "nodejs",
+        "npm",
+        "fd",
+        "ripgrep"
+      ],
+      "fedora": [
+        "nodejs",
+        "nodejs-npm",
+        "fd-find",
+        "ripgrep"
+      ]
+    },
+    {
+      "kind": "npm",
+      "packages": [
+        "@earendil-works/pi-coding-agent",
+        "pi-claude-bridge",
+        "@juicesharp/rpiv-ask-user-question"
+      ],
+      "prefix": "~/.local/share/pi"
+    }
+  ],
+  "emit": [
+    "pi"
+  ],
+  "service": null
+}
