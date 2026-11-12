@@ -91,6 +91,24 @@
       "distros": [
         "fedora"
       ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "tamasfe/taplo"
+      },
+      "asset": "taplo-linux-{platform}.gz",
+      "platforms": {
+        "x86_64": "x86_64",
+        "aarch64": "aarch64"
+      },
+      "dest": "~/.local/share/taplo/taplo-{version}",
+      "links": {
+        "~/.local/bin/taplo": "{dir}"
+      },
+      "distros": [
+        "fedora"
+      ]
     }
   ],
   "emit": [
