@@ -12,6 +12,8 @@
 //! template = "foot.ini.j2"
 //! each = "librewolf-profile"     # optional: one output per profile
 //! vars = { tool = "qt5ct" }      # optional: extra template values
+//! fallback = "foot.ini"          # optional: a file of the emitter's directory, written
+//!                                # where the output is missing, until a theme renders it
 //!
 //! [[reload]]
 //! hook = "tmux"                  # a built-in hook, never a command
@@ -51,6 +53,9 @@ pub struct Output {
     pub each: Option<Each>,
     #[serde(default)]
     pub vars: Map<String, Value>,
+    /// A static file beside the template, for a machine with no theme yet.
+    #[serde(default)]
+    pub fallback: Option<String>,
 }
 
 /// Outputs whose number depends on the machine.
@@ -95,6 +100,9 @@ mod tests {
         assert_eq!(s.output[0].vars["tool"], "qt5ct");
         assert_eq!(s.reload, [HookSpec::Signal { process: "waybar".into(), signal: "USR2".into() }]);
         assert!(toml_edit::de::from_str::<Spec>("[[output]]\npath = \"a\"\ntemplate = \"b\"\neach = \"x\"\n").is_err());
+        let f: Spec =
+            toml_edit::de::from_str("[[output]]\npath = \"a\"\ntemplate = \"b\"\nfallback = \"c\"\n").unwrap();
+        assert_eq!(f.output[0].fallback.as_deref(), Some("c"));
         assert!(toml_edit::de::from_str::<Spec>("[[reload]]\nhook = \"sh\"\n").is_err());
         assert!(toml_edit::de::from_str::<Spec>("[[output]]\npaht = \"a\"\n").is_err());
     }

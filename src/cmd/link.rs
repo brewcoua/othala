@@ -5,6 +5,7 @@ use std::process::ExitCode;
 use anyhow::Result;
 
 use crate::context::Ctx;
+use crate::emit;
 use crate::error::hinted;
 use crate::link::{self, Change, Plan, StowDir};
 use crate::module;
@@ -37,12 +38,14 @@ fn modules_or_enabled(ctx: &Ctx, names: Vec<ModuleName>) -> Result<Vec<ModuleNam
 pub fn link(ctx: &Ctx, mods: Vec<ModuleName>) -> Result<ExitCode> {
     let _span = tracing::info_span!("link").entered();
     let _lock = ctx.mutating()?;
-    let dir = StowDir::modules(&ctx.sys, &modules_or_enabled(ctx, mods)?)?;
+    let mods = modules_or_enabled(ctx, mods)?;
+    let dir = StowDir::modules(&ctx.sys, &mods)?;
     let pkgs = dir.packages(&ctx.sys)?;
     let plan = link::plan::link(&ctx.sys, &dir, &pkgs, &stamp())?;
     warn_conflicts(ctx, &plan);
     let mut txn = ctx.txn("link");
     txn.extend(plan.ops());
+    txn.extend(emit::fallback_ops(&ctx.sys, &mods)?);
     txn.run()?;
     if !ctx.dry_run {
         tracing::info!("linked: {}", names(&pkgs));
@@ -69,4 +72,33 @@ pub fn unlink(ctx: &Ctx, mods: Vec<ModuleName>, all: bool) -> Result<ExitCode> {
         tracing::info!("unlinked: {}", names(&pkgs));
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Sandbox;
+
+    fn foot(s: &Sandbox) {
+        let dir = s.repo().join("modules/tools/foot");
+        s.put(&dir.join("module.json"), r#"{"label":"x","description":"d","emit":["foot"]}"#);
+        s.put(
+            &dir.join("emit/foot/emit.toml"),
+            "[[output]]\npath = \"{{ paths.generated }}/foot.ini\"\ntemplate = \"t\"\nfallback = \"plain.ini\"\n",
+        );
+        s.put(&dir.join("emit/foot/plain.ini"), "plain\n");
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"foot\"]\n");
+    }
+
+    #[test]
+    fn link_writes_a_fallback_and_leaves_an_existing_output_alone() {
+        let s = Sandbox::new();
+        foot(&s);
+        let out = s.home().join(".local/state/othala/generated/foot.ini");
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        assert_eq!(s.read(&out).as_deref(), Some("plain\n"));
+        s.put(&out, "rendered\n");
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        assert_eq!(s.read(&out).as_deref(), Some("rendered\n"));
+    }
 }

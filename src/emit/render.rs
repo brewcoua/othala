@@ -72,6 +72,15 @@ fn environment(state: &State) -> Environment<'static> {
     env
 }
 
+fn paths_value(sys: &Sys) -> Value {
+    let p = &sys.paths;
+    json!({
+        "generated": p.generated().display().to_string(),
+        "config_home": p.config_home.display().to_string(),
+        "home": p.home.display().to_string(),
+    })
+}
+
 /// The context every output of an emitter shares.
 fn base_context(sys: &Sys, emitter: &Emitter, state: &State) -> Result<Map<String, Value>> {
     let Value::Object(mut ctx) = serde_json::to_value(state)? else { bail!("the state is not an object") };
@@ -80,15 +89,7 @@ fn base_context(sys: &Sys, emitter: &Emitter, state: &State) -> Result<Map<Strin
     ctx.insert("icon_theme".into(), icon_theme(state).into());
     ctx.insert("gtk_prefer_dark".into(), u8::from(!state.is_light()).into());
     ctx.insert("color_scheme".into(), color_scheme(state).into());
-    let p = &sys.paths;
-    ctx.insert(
-        "paths".into(),
-        json!({
-            "generated": p.generated().display().to_string(),
-            "config_home": p.config_home.display().to_string(),
-            "home": p.home.display().to_string(),
-        }),
-    );
+    ctx.insert("paths".into(), paths_value(sys));
     let mut inputs = Map::new();
     for i in &emitter.spec.input {
         inputs.insert(i.name.clone(), read_input(sys, i)?.into());
@@ -222,6 +223,55 @@ pub fn render(sys: &Sys, emitter: &Emitter, state: &State) -> Result<Rendered> {
     let first = files.first().map(|f| &f.loc);
     let hooks = emitter.spec.reload.iter().map(|h| hook(sys, h, state, first)).collect::<Result<_>>()?;
     Ok(Rendered { emitter: name, files, hooks })
+}
+
+/// The fallback files of `emitter`'s outputs whose path does not exist, and
+/// the hooks that need no theme to run, for a machine with none applied.
+/// Nothing is written. Paths render against `paths`, `vars` and `profile`
+/// only: a fallback is static, so a path that reads the theme is an error.
+pub fn fallbacks(sys: &Sys, emitter: &Emitter) -> Result<Rendered> {
+    let name = emitter.name.to_string();
+    let mut env = Environment::new();
+    env.set_undefined_behavior(UndefinedBehavior::Strict);
+    env.set_auto_escape_callback(|_| AutoEscape::None);
+    let mut base = Map::new();
+    base.insert("paths".into(), paths_value(sys));
+
+    let mut files = Vec::new();
+    for out in &emitter.spec.output {
+        let Some(fallback) = &out.fallback else { continue };
+        let loc = emitter.dir.join(fallback)?;
+        let bytes = sys.fs.read(&loc)?.with_context(|| format!("{} is missing", sys.show(&loc)))?;
+        for ctx in contexts(sys, &base, out)? {
+            let ctx = minijinja::Value::from_serialize(&ctx);
+            let path = env.render_str(&out.path, &ctx).map_err(|e| anyhow!("emitter {name}: output path: {e}"))?;
+            let to = output_loc(sys, &name, &path)?;
+            if sys.fs.lstat(&to)?.is_none() {
+                files.push(WriteFile::new(to, bytes.clone(), MODE));
+            }
+        }
+    }
+    let first = files.first().map(|f| &f.loc);
+    let hooks = if files.is_empty() {
+        Vec::new()
+    } else {
+        emitter.spec.reload.iter().filter_map(|h| fallback_hook(sys, h, first)).collect()
+    };
+    Ok(Rendered { emitter: name, files, hooks })
+}
+
+/// The hooks that do not read the theme; the wallpaper and GNOME settings
+/// ones wait for one.
+fn fallback_hook(sys: &Sys, spec: &HookSpec, first: Option<&Loc>) -> Option<Hook> {
+    Some(match spec {
+        HookSpec::HyprctlReload => Hook::HyprctlReload,
+        HookSpec::Tmux => Hook::Tmux { conf: sys.fs.abs(first?) },
+        HookSpec::Nvim => Hook::Nvim,
+        HookSpec::BatCache => Hook::BatCache,
+        HookSpec::Makoctl => Hook::Makoctl,
+        HookSpec::Signal { process, signal } => Hook::Signal { process: process.clone(), signal: signal.clone() },
+        HookSpec::Hyprpaper | HookSpec::Gsettings => return None,
+    })
 }
 
 /// One context per file an output makes.

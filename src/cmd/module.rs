@@ -217,7 +217,8 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
             }
             txn.extend(hooks.into_iter().map(|h| Op::from(Reload::new(h))));
         } else {
-            tracing::info!("no preset is active, so {} is not rendered; run othala preset use <name>", m.name);
+            txn.extend(emit::fallback_ops(sys, std::slice::from_ref(&m.name))?);
+            tracing::info!("no preset is active, so {} gets its fallback files; run othala preset use <name>", m.name);
         }
     }
     txn.run()?;

@@ -18,8 +18,10 @@ use crate::error::hinted;
 use crate::module::{self, Module};
 use crate::names::{EmitterName, ModuleName};
 use crate::sys::{Loc, Sys};
+use crate::txn::Op;
+use crate::txn::ops::reload::Reload;
 
-pub use render::{Rendered, render};
+pub use render::{Rendered, fallbacks, render};
 
 pub struct Emitter {
     pub name: EmitterName,
@@ -39,6 +41,12 @@ fn load(sys: &Sys, name: EmitterName, module: ModuleName, dir: Loc) -> Result<Em
     let text = sys.fs.read_string(&file)?.with_context(|| format!("{} is missing", sys.show(&file)))?;
     let spec: Spec = toml_edit::de::from_str(&text)
         .with_context(|| format!("{} is not an emitter spec (config repo SPECS.md §3.5)", sys.show(&file)))?;
+    for f in spec.output.iter().filter_map(|o| o.fallback.as_ref()) {
+        let loc = dir.join(f)?;
+        if !sys.fs.exists(&loc)? {
+            bail!("emitter {name} names the fallback {f}, but {} is missing", sys.show(&loc));
+        }
+    }
     Ok(Emitter { name, module, dir, spec })
 }
 
@@ -92,6 +100,24 @@ pub fn all(sys: &Sys) -> Result<Vec<Emitter>> {
     let modules = module::all(sys)?;
     let enabled = module::enabled(sys, &modules)?;
     Ok(scan(sys, &modules)?.into_iter().filter(|e| enabled.contains(&e.module)).collect())
+}
+
+/// The ops that give `modules` their fallback files where an output is
+/// missing, then the reload hooks of the emitters that wrote one.
+pub fn fallback_ops(sys: &Sys, modules: &[ModuleName]) -> Result<Vec<Op>> {
+    let mut ops = Vec::new();
+    let mut hooks = Vec::new();
+    for e in scan(sys, &module::all(sys)?)?.iter().filter(|e| modules.contains(&e.module)) {
+        let out = fallbacks(sys, e)?;
+        ops.extend(out.files.into_iter().map(Op::from));
+        for h in out.hooks {
+            if !hooks.contains(&h) {
+                hooks.push(h);
+            }
+        }
+    }
+    ops.extend(hooks.into_iter().map(|h| Op::from(Reload::new(h))));
+    Ok(ops)
 }
 
 /// One emitter by name, whether or not its module is enabled.
@@ -155,5 +181,36 @@ mod tests {
             let err = all(&s.sys).err().unwrap().to_string();
             assert!(err.contains("module a lists emitters"), "{err}");
         }
+    }
+
+    fn with_fallback(s: &Sandbox, spec: &str) {
+        let dir = s.repo().join("modules/tools/foot");
+        s.put(&dir.join("module.json"), r#"{"label":"x","description":"d","emit":["foot"]}"#);
+        s.put(&dir.join("emit/foot/emit.toml"), spec);
+        s.put(&dir.join("emit/foot/plain.ini"), "plain\n");
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"foot\"]\n");
+    }
+
+    const SPEC: &str = "[[output]]\npath = \"{{ paths.generated }}/foot.ini\"\ntemplate = \"t\"\n\
+                        fallback = \"plain.ini\"\n\n[[reload]]\nhook = \"bat-cache\"\n";
+
+    #[test]
+    fn a_missing_fallback_file_is_refused_at_load() {
+        let s = Sandbox::new();
+        with_fallback(&s, &SPEC.replace("plain.ini", "nope.ini"));
+        let err = all(&s.sys).err().unwrap().to_string();
+        assert!(err.contains("fallback nope.ini"), "{err}");
+    }
+
+    #[test]
+    fn a_fallback_is_planned_only_where_the_output_is_missing() {
+        let s = Sandbox::new();
+        with_fallback(&s, SPEC);
+        let foot: Vec<ModuleName> = vec!["foot".parse().unwrap()];
+        let ops = fallback_ops(&s.sys, &foot).unwrap();
+        assert_eq!(ops.len(), 2, "a write and the reload hook");
+        let out = s.home().join(".local/state/othala/generated/foot.ini");
+        s.put(&out, "rendered\n");
+        assert!(fallback_ops(&s.sys, &foot).unwrap().is_empty());
     }
 }
