@@ -84,7 +84,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 6`, `SHELL_SC
 | `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module, plus the active backend's inline packages. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
 | `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
-| `othala doctor [--json]` | Verify the binary, both checkouts, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
+| `othala doctor [--json]` | Verify the binary, both checkouts, links, dependencies, services, fragments and unfinished transactions. The theme and assets sections are skipped while the `theme` module is not enabled, the shell section while `shell` is not. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
 | `othala repo pull\|status` | See Checkouts and environment. |

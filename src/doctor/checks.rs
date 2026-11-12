@@ -280,8 +280,22 @@ pub fn installer(sys: &Sys, s: &mut Section) -> Result<()> {
     Ok(())
 }
 
+/// A section that belongs to a module has nothing to check while that
+/// module is off: a machine without it has no preset, wallpapers or shell.
+fn disabled(sys: &Sys, name: &str, s: &mut Section) -> Result<bool> {
+    let all = module::all(sys)?;
+    if module::enabled(sys, &all)?.iter().any(|n| n.as_str() == name) {
+        return Ok(false);
+    }
+    s.ok(format!("the {name} module is not enabled; nothing to check"));
+    Ok(true)
+}
+
 /// Is a theme applied, and is every file it generates on disk and current?
 pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
+    if disabled(sys, "theme", s)? {
+        return Ok(());
+    }
     let Some(recorded) = theme::read_state_value(sys) else {
         s.warn("no preset applied yet; run othala preset use <name>");
         return Ok(());
@@ -349,6 +363,9 @@ fn any_preset_matches_wallpaper(sys: &Sys) -> Result<bool> {
 /// and hashing the whole collection takes a while. `othala assets verify`
 /// is the thorough one, and this points at it.
 pub fn assets(sys: &Sys, s: &mut Section) -> Result<()> {
+    if disabled(sys, "theme", s)? {
+        return Ok(());
+    }
     let manifest = theme::read_manifest(sys)?;
     let (mut missing, mut wrong) = (0, 0);
     for (id, meta) in &manifest {
@@ -386,6 +403,9 @@ pub fn assets(sys: &Sys, s: &mut Section) -> Result<()> {
 /// The shell backend: is one installed, are its links in place, does
 /// Hyprland know it, and is anything it replaces running alongside it?
 pub fn shell(sys: &Sys, s: &mut Section) -> Result<()> {
+    if disabled(sys, "shell", s)? {
+        return Ok(());
+    }
     let Some(name) = shell::active(sys)? else {
         s.warn("no shell backend installed; run othala shell use astral");
         return Ok(());
