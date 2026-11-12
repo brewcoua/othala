@@ -1,7 +1,8 @@
 # othala
 
-ᛟ The `othala` binary: one Rust program that provisions an Arch + Hyprland machine from a data
-checkout, links its dotfiles, renders themes, runs the desktop shell and keeps itself updated.
+ᛟ The `othala` binary: one Rust program that provisions an Arch + Hyprland machine, or the tools
+of a Fedora one, from a data checkout, links its dotfiles, renders themes, runs the desktop shell and
+keeps itself updated.
 
 Install the latest release to `~/.local/bin/othala`:
 
@@ -10,7 +11,9 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
 ```
 
-Then `othala bootstrap`, which clones the two data repositories and applies them.
+Then `othala bootstrap` on Arch, which prepares the system layer, and `othala setup`, which clones the
+two data repositories, asks which modules to use and applies them. Other distributions (Fedora) go
+straight to `othala setup`. See [`docs/cli.md`](docs/cli.md).
 
 | Repository | Holds |
 |---|---|

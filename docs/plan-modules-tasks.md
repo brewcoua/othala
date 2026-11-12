@@ -169,6 +169,8 @@ Decisions taken, beyond the plan:
 
 ### Wave 2a (parallel)
 
+Status: landed.
+
 **2.1 Distributions** (cli)
 - Files: `src/platform.rs`, `src/module.rs`.
 - `Distro`; `Layer::runs_here` per the decision; `Recipe::Pkg { arch, fedora }`; `Module::packages`
@@ -197,6 +199,8 @@ Decisions taken, beyond the plan:
 - Accept: no `arch`-only refusal left; the offered command follows the distribution.
 
 ### Wave 2b, after 2.1 (parallel)
+
+Status: landed.
 
 **2.2 dnf backend** (cli)
 - Files: `src/pkg.rs`, `src/txn/ops/pkg.rs`, `src/cmd/sync.rs`.
@@ -240,6 +244,8 @@ Decisions taken, beyond the plan:
 
 ### Wave 2b', after 2.3 (parallel, beside 2.2)
 
+Status: landed.
+
 **2.11 `release`: GitHub, checksum files, archives** (cli)
 - Files: `src/release.rs`, `src/release/tests.rs`, `src/txn/ops/release.rs`, `src/module.rs` (the
   `Release` variant and `Verify` only), `Cargo.toml`, `Cargo.lock`.
@@ -279,6 +285,8 @@ Decisions taken, beyond the plan:
   a module with `pkg` for Arch and `npm` with `distros: ["fedora"]` plans npm only on Fedora.
 
 ### Wave 2c, after 2.2, 2.11 and 2.12 (parallel)
+
+Status: 2.5, 2.6 and 2.8 landed; 2.13 open.
 
 **2.5 `bootstrap`, `setup` and the picker** (cli)
 - Files: `src/cmd/bootstrap.rs`, `src/cmd/bootstrap/`, `src/cmd/setup.rs` (new), `src/cli.rs` (the
@@ -328,6 +336,8 @@ Decisions taken, beyond the plan:
   release, recorded in the commit message.
 
 ### Wave 2d
+
+Status: 2.9 done; 2.10 open.
 
 **2.9 Documentation** (cli, config): cli.md (setup, bootstrap, recipes, distributions, guard,
 heal, schema 6), contract.md, plan-modules.md trimmed, the config repository's SPECS.md and

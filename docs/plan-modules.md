@@ -1,9 +1,10 @@
 # Plan: modules, portable setup, and Pi
 
-Status: step 1 of section 8 is implemented; the rest is planned. This page records the decisions taken
+Status: steps 1 to 3 of section 8 are implemented; the rest is planned. This page records the decisions taken
 so far and what is still open or unverified. It spans all three repositories; when a part lands, its contract moves to
 [cli.md](cli.md), [contract.md](contract.md) or the config repository's SPECS.md, and the part is
-removed from here.
+removed from here. Sections 2 (the picker) and 3 (installing) have landed and are gone; the others
+keep their numbers, which the task list refers to.
 
 Goals:
 
@@ -17,145 +18,40 @@ Goals:
 ## 1. Modules
 
 Landed: the layout (`modules/<layer>/<name>/{module.json,home,emit}`), the manifest, the
-`[modules] enabled` selection, `othala module` (`list`, `show`, `add`, `rm`, and the service verbs),
-`link`, `sync pkg`, `theme reapply` and `doctor` acting on enabled modules only, and the migration
-with `CONFIG_SCHEMA` 5. [cli.md](cli.md#modules) describes them; contract.md section 2 records the
-schema. What is not implemented:
+`[modules] enabled` selection, `othala module` and its service verbs, `link`, `sync pkg`, `theme
+reapply` and `doctor` acting on enabled modules only, and the migration ([cli.md](cli.md#modules));
+`Distro` `arch` or `fedora`, per-distribution package lists and the `npm`, `git`, `repo` and
+`release` recipes, which add up ([cli.md](cli.md#recipes)); `GuardFiles` and `othala heal`
+([cli.md](cli.md#transactions)); `bootstrap` cut to the system layer, `othala setup` and its picker,
+and `install.sh` on any distribution ([cli.md](cli.md#bootstrap-installer-and-releases)); and
+`CONFIG_SCHEMA` 6 ([contract.md](contract.md) section 2). What is not implemented:
 
 - The layout holds no `install/` directory for recipe data (keys, unit files, settings templates),
   and the modules of later phases are not there: `system/aur-helper`, `agents-common`, `opencode`,
-  `claude`, `pi` and `searxng`. `tools/agents` is the whole of the former `stow/agents`.
-- The manifest has no per-distribution lists beyond `arch` (`fedora` below), and `install` has the
-  `pkg` kind only; the other kinds are section 3.
-- `othala setup`, the picker, section 2:
-
-  | Command | Does |
-  |---|---|
-  | `othala setup` | the picker, then `module add` for the selection |
-
-- `bootstrap` is not yet the system layer only. Today it runs fifteen steps, including the
-  desktop's. It becomes: base packages, the AUR helper, hardware, `system/`, services, the greeter
-  and the login shell, and ends with `next: othala setup`. Installing Arch itself (from the ISO to
-  the first boot) stays manual, in the config repository's `docs/00-arch-install.md`.
-- `install.sh` still checks for Arch. It drops that check, needs only `git`, `curl` and
-  `sha256sum`, installs `git` through the distribution's package manager, and offers
-  `othala bootstrap` on Arch and `othala setup` elsewhere.
+  `pi` and `searxng`. `tools/agents` is what is left of the former `stow/agents`, minus Claude Code's
+  files, which are `tools/claude`.
 - Services: `module add` never starts a service, as planned, but it does not enable one either,
   even when the module says so. A manifest has no field for that yet.
-- The Fedora recipe lists, `"fedora": [...]` beside `arch`, and the modules that need them, so the
-  layer rule "`tools` runs on any supported distribution" has a second distribution to apply to
-  (`Layer::runs_here` asks for Arch in every layer).
+- Debian and Ubuntu: an `apt` backend, official repositories only. A third `Distro`, a `debian`
+  list beside `arch` and `fedora`, and the layer rule for it.
+- The picker shows a label column and no description pane, on the belief that
+  `inquire::MultiSelect` has no hook for the focused option. Not checked against inquire's source.
 
-## 2. The picker
-
-`inquire::MultiSelect`, already a dependency: scrolling, filtering by typing, space to toggle,
-enabled modules preselected. inquire renders each option through its `Display`, so a row is the name
-and the dimmed label in an aligned column:
-
-```text
-  [x] zsh          Shell
-  [x] nvim         Text editor
-  [ ] opencode     Coding agent
-> [x] pi           Coding agent
-```
-
-After the selection, a summary before anything changes:
-
-```text
-pi        install  npm: @earendil-works/pi-coding-agent@<version>
-          link     ~/.pi/agent/…
-requires  agents-common, claude
-claude    install  release: claude <version>, gpg-verified manifest
-```
-
-Modules a platform cannot run are not offered.
-
-## 3. Installing
-
-### Distributions
-
-| Distribution | Backend | Sources |
-|---|---|---|
-| Arch | pacman, paru | official repositories and the AUR |
-| Fedora | dnf | official repositories, and a project's own repository when a module declares it |
-| Debian, Ubuntu | apt | later; official repositories only |
+### Decisions kept
 
 A repository other than the distribution's is one more party trusted with root, so only a
-project's own, official repository is used (LibreWolf's `https://repo.librewolf.net/librewolf.repo`
-on Fedora), never a third party's rebuild. A `repo` recipe adds it after printing its URL and gpg
-key and asking. Before adding, othala looks for a repository with the same id or `baseurl` under
-`/etc/yum.repos.d/`; if one is there, it adds nothing, so re-running never duplicates it.
-
-### Recipes
-
-Every recipe in a module's `install` list that applies on this platform runs, in list order. `pkg`
-applies when it has a list for this distribution; every other kind applies everywhere unless it
-names `distros`. So `nvim` installs neovim with dnf, then its language servers with npm and
-lua-language-server from a release, on Fedora only, while Arch gets all of them from `pkg`.
-
-| Kind | Example | Verified by |
-|---|---|---|
-| `repo` | LibreWolf's repository on Fedora | dnf, with the repository's gpg key |
-| `pkg` | neovim | the package manager |
-| `aur` | an AUR-only package on Arch | paru and the PKGBUILD |
-| `npm` | pyright, into `~/.local` | the registry's integrity hashes |
-| `git` | zsh-completions, a shallow clone | the https origin |
-| `release` | a binary or archive from its publisher | a signature or checksum, see below |
-
-Nothing is pinned in the module: `othala update` installs the publisher's latest version, so a new
-upstream version needs no commit to the config repository.
+project's own, official repository is used (LibreWolf's on Fedora), never a third party's rebuild.
 
 There is no recipe that runs an upstream install script. If a module ever has no other way, the kind
 is added then.
 
-A `release` resolves its version from a URL whose body is the version (Claude Code's `stable`) or
-from GitHub's latest release (`{"github": "owner/repo"}`). It downloads one file, a binary or a
-`.tar.gz`, `.tar.xz` or `.zip` archive, and places it under a directory per version. `verify` says
-where the sha256 comes from, in order of preference:
-
-1. `manifest`: a manifest with a detached gpg signature, checked against a fingerprint pinned in
-   the module, that lists the sha256;
-2. `checksums`: a checksum file published with the release (`SHA256SUMS`, or `<asset>.sha256`);
-3. for a GitHub release, the `digest` GitHub records for each asset, when the release has one;
-4. nothing: othala prints that the download is unverified and installs it.
-
-A module that declares `manifest` or `checksums` expects a sha256. When the manifest, its
-signature or the checksum file cannot be downloaded, or does not list the asset, othala stops and
-asks whether to install anyway; the default is no, `--yes` does not answer it, and without a
-terminal it refuses. Evidence of tampering always refuses: a signature that is bad or made by
-another key, or a sha256 that differs from the download.
-
-gpg runs with a temporary `GNUPGHOME`, so the user's keyring is never touched. Before anything is
-downloaded, othala prints the origin, the version, the verification method and the fingerprint, and
-after the check its result.
-
 Claude Code is the first `release` module, on Arch and Fedora alike: Anthropic signs `manifest.json`
-for releases from 2.1.89 onward (fingerprint in the official installation docs) and the manifest
-holds each platform's sha256. `othala update` updates it through the same recipe, so the module sets
-`DISABLE_AUTOUPDATER=1` in Claude Code's `settings.json`; Claude Code's own updater would replace the
-binary without the check.
+for releases from 2.1.89 onward, and the manifest holds each platform's sha256. `othala update`
+updates it through the same recipe, so the module sets `DISABLE_AUTOUPDATER=1` in Claude Code's
+`settings.json`; Claude Code's own updater would replace the binary without the check.
 
-### Protecting rc files
-
-Installers append to shell rc files, and here those files are links into the config checkout, so a
-write lands in the repository. Every non-`pkg` recipe runs inside a `GuardFiles` operation:
-
-1. Before: record the bytes and hash of `~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.profile`,
-   `~/.bash_profile` and `~/.config/fish/`, following links to their real files.
-2. Run the recipe, with the opt-out flags it declares (`--no-modify-path`, `PROFILE=/dev/null`,
-   `SHELL=/bin/sh`).
-3. After: restore the recorded bytes, and log what the installer tried to add, so a needed line can
-   go into the module's own zsh fragment.
-
-### Interruption and recovery
-
-The guard and the recipe's install prefix (for example `~/.local/share/claude`) are journalled
-before the recipe runs.
-
-- Ctrl+C: the transaction rolls back. The rc files are restored and the prefix removed.
-- Killed: the next othala command finds the unfinished transaction and offers to roll it back, as
-  every transaction already does (cli.md, Transactions). `othala doctor` reports it.
-- `othala heal` rolls back every unfinished transaction, for a machine where nothing can prompt.
+Interruption: the guard and a recipe's install prefix are journalled before the recipe runs, so a
+Ctrl+C or a kill leaves what `othala heal` or the next command's rollback restores.
 
 ## 4. The theme off Hyprland
 
@@ -334,17 +230,16 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 
 1. Done: module manifests, `othala module` and its alias, `link` and `sync pkg` per module, the
    migration, schema 5. Arch only. See [cli.md](cli.md#modules).
-2. Split `bootstrap` from `setup`; `install.sh` on any distribution; the dnf backend; `release`
-   recipes with verification, `GuardFiles`, `othala heal`.
-3. The picker and `othala setup`.
+2. Done: `bootstrap` split from `setup`; `install.sh` on any distribution; the dnf backend; recipes
+   that add up with `release` verification, `GuardFiles`, `othala heal`; schema 6. See
+   [cli.md](cli.md#recipes).
+3. Done: the picker and `othala setup`. See [cli.md](cli.md#setup).
 4. The agents split and cleanup; the `theme` module off Hyprland.
 5. Pi: configuration, bridge, guardrails, then the other extensions, `tasks` last.
 6. SearXNG and the `web` extension.
 
 ## 9. Open and unverified
 
-- inquire's `MultiSelect` has no hook for the focused option, so the label column replaces a
-  description pane. Not checked against the 0.9 source.
 - Whether pi-claude-bridge passes tools registered by extensions, such as MCP tools, to Claude, and
   whether Pi's `tool_call` hooks fire for bridged calls. The source suggests both; test before
   relying on the guardrails.

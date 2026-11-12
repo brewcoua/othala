@@ -15,7 +15,7 @@ One statically linked Rust binary, installed at `~/.local/bin/othala` with `oth`
 
 Releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). The other paths, and the variables exported to emitters and hooks, are in [contract.md](contract.md) section 1. `othala root` prints the config checkout's path, and `othala cd` is a zsh function in the config repository's `40-alias.zsh` that changes into it, since a program cannot change its parent shell's directory.
 
-`othala bootstrap` clones both checkouts over https, so no key is needed, and prints the `git remote set-url` line that switches each to ssh for pushing. `othala repo pull` fetches and fast-forwards both and never merges; a dirty tree or diverged history stops it. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility for each.
+`othala bootstrap` and `othala setup` clone both checkouts over https, so no key is needed, and prints the `git remote set-url` line that switches each to ssh for pushing. `othala repo pull` fetches and fast-forwards both and never merges; a dirty tree or diverged history stops it. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility for each.
 
 ### Migrating from `~/.local/share/othala/repo`
 
@@ -32,22 +32,23 @@ It runs while `repo` exists, so an update that stopped halfway is finished by th
 The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. Each checkout has an `othala.toml` at its root:
 
 ```toml
-cli = ">=0.11.0"  # a semver requirement on the binary
-schema = 5        # the layout of this checkout's data
+cli = ">=0.12.0"  # a semver requirement on the binary
+schema = 6        # the layout of this checkout's data
 ```
 
-The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 5`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 6`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. A binary that reads 4 or older cannot find the dotfiles, emitters or package lists in a schema 5 checkout. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
+`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 is the manifest format of phase 2: `fedora` package lists, the `npm`, `git`, `repo` and `release` recipe kinds, and `distros`. A 0.11 binary reads schema 5 and would misread a schema 6 manifest, so it says `run othala self update`; a 0.12 binary asked to read a schema 5 checkout says `run othala repo pull`. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
 
 ## Commands
 
 | Command | Contract |
 |---|---|
-| `othala bootstrap [--preset P] [--shell B] [--from S\|--only S]` | From an installed binary to a working desktop. Composition only; see Bootstrap below. |
+| `othala bootstrap [--from S\|--only S]` | Arch only: from an installed binary to a machine ready for `setup`, the system layer. Composition only; see Bootstrap below. |
+| `othala setup [--modules M,…] [--preset P] [--shell B] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
 | `othala module [list [--json]]` | Every module by layer; `*` marks the enabled ones, and a layer that does not run on this machine is labelled. Alias `mod`. See Modules. |
-| `othala module show <name>` | A module's description, status, requirements, service, emitters, packages and the files it would link. |
-| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, install the packages, link `home/`, render the emitters. Refuses a module whose layer does not run here. |
+| `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
+| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters. Refuses a module that does not run here. |
 | `othala module rm <name>…` | Disable modules and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
 | `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. |
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
@@ -80,15 +81,15 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 5`, `SHELL_SC
 | `othala hardware` | Detect the CPU and GPU, install the matching groups of `modules/system/hardware/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua`. |
 | `othala display save [--icc <output>=<path>]… [--unbind <ws>]\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `--icc` records an ICC profile for one output, `--unbind` leaves a workspace's monitor binding out. `save` reapplies the theme under a `split` or `stretch` wallpaper. |
 | `othala display primary <output>` | Record the primary monitor in `display.json`. |
-| `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` installs the Arch `pkg` packages of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module, plus the active backend's inline packages. It never removes. |
+| `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module, plus the active backend's inline packages. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
-| `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
+| `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
 | `othala doctor [--json]` | Verify the binary, both checkouts, links, dependencies, services, fragments and unfinished transactions. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
 | `othala repo pull\|status` | See Checkouts and environment. |
 | `othala txn list\|show <id>\|rollback <id>` | What othala changed, and undoing it. `othala history` is `txn list`. |
-| `othala heal` | Rolls back every unfinished transaction without asking, for a machine where nothing can prompt. |
+| `othala heal` | Rolls back every unfinished transaction, oldest first, without asking: for a machine where nothing can prompt. Exits non-zero when a rollback fails. `--dry-run` lists what it would roll back. See Transactions. |
 | `othala root` | Print the config checkout's path. |
 | `othala cd` | A zsh function; see Checkouts and environment. |
 | `othala completions <shell>` | Print shell completions. |
@@ -99,21 +100,25 @@ Global options: `-n`/`--dry-run` (every mutating command: print the plan, change
 
 ## Output, prompts and exit codes
 
-Results go to stdout; everything else goes to stderr. Stderr is coloured and carries glyphs when it is a terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is one `info:`, `warn:` or `error:` line per message. The shell shows the last `error: ` line of a failed command, so an error's first line is always the human reason; a `hint: run othala …` line may follow it. The scripts under `.ci/` in the config repository print the same prefixes. `bootstrap` and `update` also keep a plain log of each run under `~/.local/state/othala/logs/`, the last ten of each, and name it when they fail.
+Results go to stdout; everything else goes to stderr. Stderr is coloured and carries glyphs when it is a terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is one `info:`, `warn:` or `error:` line per message. The shell shows the last `error: ` line of a failed command, so an error's first line is always the human reason; a `hint: run othala …` line may follow it. The scripts under `.ci/` in the config repository print the same prefixes. `bootstrap`, `setup` and `update` also keep a plain log of each run under `~/.local/state/othala/logs/`, the last ten of each, and name it when they fail.
 
 Exit codes: 0 success, 1 failure, 2 a usage error. `snapshot` exits with its command's status.
 
 The CLI prompts only when stdin and stderr are both terminals and neither `--no-input` nor `CI` is set. Otherwise a question with a default takes it, and a confirmation that guards something destructive fails and asks for `--yes`.
 
-Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.
+Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, dnf, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.
 
 The commands the shell calls, and the `error: ` line format it relies on, are frozen in [contract.md](contract.md) section 5.
 
 ## Transactions
 
-Every change othala makes is planned before anything changes, then applied in a transaction: each change is recorded in a journal under `~/.local/state/othala/txn/<id>/` before it is made, checked after, and undone in reverse order when a later one fails. A file that is replaced or removed is kept until the transaction commits, so an undo restores the bytes that were there. Each command is one transaction, and `bootstrap` and `update` one per step, since undoing a whole bootstrap is neither possible nor wanted.
+Every change othala makes is planned before anything changes, then applied in a transaction: each change is recorded in a journal under `~/.local/state/othala/txn/<id>/` before it is made, checked after, and undone in reverse order when a later one fails. A file that is replaced or removed is kept until the transaction commits, so an undo restores the bytes that were there. Each command is one transaction, and `bootstrap`, `setup` and `update` one per step, since undoing a whole bootstrap is neither possible nor wanted.
 
 Some changes cannot be undone and are ordered last within their step: a package transaction, which snap-pac brackets with a snapshot pair instead, and reload hooks, which only ever warn. A transaction left unfinished by a crash or a kill is found by the next command, which offers to roll it back on a terminal and otherwise refuses to change anything until `othala txn rollback <id>` has run. `doctor` reports one too. The newest 20 transactions are kept for `othala txn list`.
+
+`othala heal` is that rollback without the question: it rolls back every unfinished transaction, oldest first, and exits non-zero if one fails. Run it on a machine where nothing can prompt. It takes the lock itself, since the lock check that guards other commands refuses while a transaction is unfinished.
+
+**Guarded installers.** Installers append to shell rc files, and here those files are links into the config checkout, so a write would land in the repository. Every install recipe other than `pkg` (see Recipes) runs between two `GuardFiles` ops. `begin` follows each of `~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.profile`, `~/.bash_profile` and the files under `~/.config/fish/` to its real file and stashes the bytes and mode. `end` puts back whatever changed, removes a file the installer created, relinks a link it replaced, and logs each line the installer added as a warning, so a line that is needed can go into the module's own zsh fragment. Reverting `begin` (a failure, Ctrl+C, `othala heal`) restores the same files whether or not `end` ran. A directory an installer created under `~/.config/fish/` is left.
 
 Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in the Settings app and a command in a terminal run one after the other.
 
@@ -130,7 +135,7 @@ modules/<layer>/<name>/
 
 A directory under a layer without a `module.json` is not a module. A module may hold other data beside these: `modules/system/hardware/` also holds `hardware.json`, which `othala hardware` reads.
 
-**Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. A layer decides where its modules run. Arch is the only supported distribution, so all three layers run on Arch and none elsewhere (`Layer::runs_here`). The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
+**Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. A layer decides where its modules run: `system` and `desktop` on Arch only, `tools` on Arch and Fedora (`Layer::runs_here`). On any other distribution no layer runs. A module also needs a way to install on this machine: it runs here when its layer does and it has either no `install` recipes or at least one that applies (`Module::runs_here`). A `tools` module with only an `arch` package list does not run on Fedora. The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
 
 **Manifest.** `module.json`, with unknown fields refused:
 
@@ -139,9 +144,72 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | `label` | string | Required. A few words, shown by `module list`. |
 | `description` | string | Required. Shown by `module show`. |
 | `requires` | [module name] | Enabling a module enables what it requires, and `module rm` refuses to remove one that an enabled module requires. A cycle or an unknown name is an error. |
-| `install` | [recipe] | Today one kind: `{"kind": "pkg", "arch": [...]}`. An entry is a package name, or `{"name": "...", "aur": true}`. The first `pkg` recipe that lists any packages is the module's list. |
+| `install` | [recipe] | How the module puts software on the machine. Every recipe that applies here runs, in list order; the kinds are in Recipes below. |
 | `emit` | [emitter name] | The emitters in the module's `emit/`. The list must match the directories there that hold an `emit.toml`, or loading fails. An emitter name in two modules is an error. |
 | `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` never starts or enables it. |
+
+**Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set: `arch` or `fedora`. Any other value means no layer runs and `module add` refuses everything. Arch installs with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`); Fedora installs with `dnf`, has no AUR and does not install a shell backend's inline packages. `othala bootstrap` provisions Arch only; every other command runs on both. `doctor` warns on a distribution that is not Arch, and does not check the hardware packages on Fedora, whose `hardware.json` lists pacman packages only.
+
+### Recipes
+
+`install` is a list of recipes, each with a `kind`. Every recipe that applies on this machine runs, in list order, not only the first. `pkg` applies when it lists packages for this distribution; every other kind applies everywhere unless it names `distros` (`["arch"]`, `["fedora"]`, or both), and `repo` applies on Fedora only. Fields not listed for a kind are refused.
+
+| Kind | Fields | What it does |
+|---|---|---|
+| `pkg` | `arch`, `fedora`: lists of a name or `{"name": "...", "aur": true}` | Installs what is missing with the distribution's package manager. The `aur` flag is Arch only; on a `fedora` entry the manifest fails to load. The first `pkg` recipe with a list for this distribution is the module's list. |
+| `npm` | `packages`, `distros` | `npm install --global --prefix ~/.local`, skipped when every package is already in `~/.local/lib/node_modules`. A name has no version and is lowercase. |
+| `git` | `url` (https), `dest` (under `~/`), `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. |
+| `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
+| `release` | below | A binary or archive from its publisher, checked before it is placed. |
+
+An example of each of the last three, then the rules:
+
+```json
+{ "kind": "npm", "packages": ["pyright"], "distros": ["fedora"] }
+{ "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
+{ "kind": "repo", "fedora": "https://repo.librewolf.net/librewolf.repo" }
+```
+
+- **Order.** For the modules being installed, every `repo` recipe runs first, then one package-manager command installs all the `pkg` lists, then the other recipes run in module order and list order. A recipe other than `pkg` runs inside the `GuardFiles` pair (see Transactions).
+- **Repositories.** A `repo` recipe fetches the file and prints each section's id, `baseurl` and `gpgkey`, then asks; the default is no, `--yes` answers, and without a terminal the answer is no and the recipe fails with `pass --yes to add it`. It adds nothing when `/etc/yum.repos.d/*.repo` already has a section with the same id or `baseurl`, so running it twice never duplicates a repository. Only a project's own, official repository belongs in a module. Adding one is not undone by a rollback.
+- **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix ~/.local`, `git pull --ff-only` in a clone the recipe made).
+
+**`release`.**
+
+```json
+{
+  "kind": "release",
+  "version": "https://downloads.example.org/stable",
+  "url": "https://downloads.example.org/{version}/{platform}/tool",
+  "platforms": { "x86_64": "linux-x64", "aarch64": "linux-arm64" },
+  "dest": "~/.local/share/tool/versions/{version}",
+  "links": { "~/.local/bin/tool": "{dir}" },
+  "verify": { "checksums": "https://downloads.example.org/{version}/SHA256SUMS" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `version` | Where the latest version comes from: an https URL whose body is the version, or `{"github": "owner/repo"}` for that repository's latest GitHub release. |
+| `url` or `asset` | Exactly one. `url` is the download. `asset`, with a GitHub `version`, is the name of an asset of that release. Both are templates. |
+| `platforms` | Maps `uname -m` (`x86_64`, `aarch64`) to the publisher's name for it. An architecture with no entry fails with `no release for <arch>`. |
+| `dest` | Under `~/`; its last component contains `{version}`. A plain download is placed at `dest`; an archive (`.tar.gz`, `.tar.xz`, `.zip`) is unpacked into it. One directory per version. |
+| `links` | Maps a path under `~/` to what it points at: `{dir}` (`dest`) or `{dir}/path` inside an unpacked archive. A plain file can only be linked as `{dir}`. At least one. |
+| `verify` | Where the sha256 comes from; see below. Optional. |
+| `distros` | As for the other kinds. |
+
+The templates use `{version}` (the tag without a leading `v`), `{tag}` and `{platform}`; `links` values also have `{dir}`. After the links point at a new version, the directory they pointed at before is removed.
+
+Before anything is downloaded, othala logs the origin, the version, the verification method and, for a signed manifest, the key's fingerprint. The sha256 comes from, in the order the recipe says:
+
+| `verify` | Source |
+|---|---|
+| `{"manifest": {url, signature, key, fingerprint, checksum}}` | A JSON manifest with a detached gpg signature. The key is downloaded from `key` into a fresh keyring under `~/.cache/othala/release/`, so the user's keyring is never touched; it must be the pinned 40-digit `fingerprint`, and the signature must be a valid one by it. `checksum` is the dotted path in the manifest to this platform's sha256 (`platforms.{platform}.checksum`). Needs `gpg` (`install gnupg`). |
+| `{"checksums": "<url>"}` | A checksum file published with the release: `SHA256SUMS`-style lines (`<hex>  [*]<name>`), or a file holding one bare digest. |
+| absent, GitHub release | The `digest` GitHub records for the asset, when it has one. |
+| absent, no digest | Nothing. othala logs `warn: <module>: <asset> is unverified: nothing publishes a checksum for it` and installs it. |
+
+A recipe that names `manifest` or `checksums` has promised a check. When the evidence cannot be had (the file does not download, or does not list the asset) othala asks `Install <version> without that check?`. The default is no, `--yes` does not answer it, and without a terminal it refuses with `needs an answer`. Evidence of tampering always refuses and installs nothing: a key that is not the pinned fingerprint, a signature that does not hold, or a download whose sha256 differs from the one verified.
 
 **Enabled modules.** `local.toml` holds the choice:
 
@@ -150,7 +218,7 @@ A directory under a layer without a `module.json` is not a module. A module may 
 enabled = ["zsh", "nvim"]
 ```
 
-Every command that acts on modules uses the enabled list plus what it requires, transitively, each module after the ones it requires. With no `[modules]` table, the enabled list is every module whose layer runs on this machine, so a machine that never chose gets everything on Arch and nothing elsewhere. An `enabled = []` is an explicit empty list. `module add` and `module rm` rewrite the list in place, leaving the rest of the file and its comments alone; the first `rm` on a machine with no table writes the default list less the module. The commands that read the list are `link`, `unlink`, `sync pkg`, `theme reapply` (through the emitters), `doctor`, `diff` and `update`.
+Every command that acts on modules uses the enabled list plus what it requires, transitively, each module after the ones it requires. With no `[modules]` table, the enabled list is every module whose layer runs on this machine, so a machine that never chose gets every module that runs on it. An `enabled = []` is an explicit empty list. `module add` and `module rm` rewrite the list in place, leaving the rest of the file and its comments alone; the first `rm` on a machine with no table writes the default list less the module. The commands that read the list are `link`, `unlink`, `sync pkg`, `theme reapply` (through the emitters), `doctor`, `diff` and `update`.
 
 **Migration.** The first `othala update` after the pull that brings schema 5 runs once, right after the checkout compatibility check. A machine with no `[modules]` table gets `enabled` set to the modules it has links for, the modules with no `home/` that run here (they leave no link to find, and their packages and emitters were in use), and what they all require, so nothing it uses is dropped. A module counts as linked when a link at one of its `home/` paths points into that `home/` or, for a pull that has just deleted `stow/<package>/`, into the old stow package of that name (`hyprland` was `hypr`). The same transaction relinks those modules from `home/`, and removes links into the old `stow/` whose target no longer exists and which no module replaces. A machine with no such links keeps the default and no table is written. Writing the table is what makes the next run a no-op; a machine that already has one is left alone.
 
@@ -233,7 +301,7 @@ Resolving a theme that matches its wallpaper runs matugen, which is far too slow
 
 | Command | Contract |
 |---|---|
-| `othala assets fetch [id…]` | Download what is missing, verify every checksum, report the fonts. Defaults to the whole manifest. Re-runnable; called by `othala bootstrap`. |
+| `othala assets fetch [id…]` | Download what is missing, verify every checksum, report the fonts. Defaults to the whole manifest. Re-runnable; called by `othala setup`. |
 | `othala assets verify [id…]` | Change nothing. Report what is missing, corrupt or unrenderable. Non-zero exit on problems. |
 | `othala assets prune [--yes]` | Delete local wallpapers no manifest entry describes, and thumbnails whose wallpaper is gone. |
 | `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
@@ -259,11 +327,12 @@ A download lands in a `.part` file and is moved into place only once its checksu
 
 ## The maintenance loop
 
-`othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in five places:
+`othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in six places:
 
 - the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it cannot loop, so every later step runs the code the release shipped;
 - the pull comes next, because everything after it acts on what it brought; the migration above runs here, both checkouts' `othala.toml` are checked against the binary right after, and the `[modules]` migration (see Modules) follows, so every later step acts on the enabled modules;
-- the upgrade comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
+- the upgrade (`-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora) comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
+- recipe updates come after `sync pkg`: `sync` reinstalls a `release` at the publisher's latest version, which prunes the old one, but leaves an installed `npm` or `git` recipe alone, so this step runs `npm update` and `git pull --ff-only` for the enabled modules' recipes that apply here;
 - `link` comes before the theme, because fragments are only read through configs that are already linked;
 - `doctor` is last and its status is the command's: an update that leaves the machine in a state doctor calls a problem has not succeeded.
 
@@ -273,14 +342,62 @@ The one-line install, and what the user sees, is in the config repository's SPEC
 
 `install.sh` installs one file and is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It:
 
-1. refuses to run as root, on a non-Arch system, or without sudo;
-2. runs `pacman -S --needed git`;
+1. refuses to run as root or without sudo, and stops naming `curl` or `sha256sum` when either is missing;
+2. installs `git` when it is missing: `pacman -S --needed git` on Arch, `dnf install git` on Fedora, and on any other distribution stops and asks for it;
 3. downloads the latest release (or `OTHALA_VERSION`): the binary and `SHA256SUMS`, over https only;
 4. checks the binary against `SHA256SUMS`, and runs the downloaded binary's `self version`, which must name the same release;
 5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory, refusing a path pacman owns;
-6. offers to run `othala bootstrap` when there is a terminal to ask on, and otherwise says to.
+6. offers to run `othala bootstrap` on Arch and `othala setup` on any other distribution, when there is a terminal to ask on, and otherwise says which to run.
 
-`othala bootstrap` runs fifteen steps, each a command that exists on its own: `base`, `helper`, `checkout` (clone both checkouts, or fast-forward them), `packages`, `hardware`, `assets`, `links`, `plugins`, `index`, `theme`, `shell`, `system`, `services`, `defaults` and `login-shell`. The `links` step first writes `[modules] enabled` to `local.toml` when there is no `[modules]` table, as every module whose layer runs here plus what they require, so the choice is explicit from then on, and then runs `link`. The `packages` step, before it, installs the same default. Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override that. The file records the version that wrote it, and another version discards it, since its steps are not these steps.
+A fresh machine is therefore `install.sh`, then `othala bootstrap` (Arch only), then `othala setup`.
+
+### Bootstrap
+
+`othala bootstrap` takes an Arch machine to one ready for `setup`: the system layer, which needs no module. It refuses other distributions (`othala bootstrap provisions Arch (this is fedora)`) and a machine without sudo. It runs five steps, each a command that exists on its own, and on a terminal lists them and asks `run these steps?` first (`--yes` skips the question):
+
+| Step | Does |
+|---|---|
+| `base` | `pacman -S --needed base-devel git`. |
+| `helper` | Builds `paru` from source with `makepkg -si`, unless an AUR helper is installed and runs. A helper that is installed and will not run (a libalpm soname bump under it) counts as absent, which makes this step the rebuild as well. |
+| `checkout` | Clone both checkouts, or fast-forward them, then check them against the binary. |
+| `hardware` | `othala hardware`. |
+| `system` | `othala system`. |
+
+It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bootstrap.json`, so running bootstrap again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override that. The file records the version that wrote it, and another version discards it, since its steps are not these steps. Installing Arch itself, from the ISO to the first boot, stays manual (the config repository's `docs/00-arch-install.md`).
+
+### Setup
+
+`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs ten steps in this order, each a command that exists on its own:
+
+| Step | Runs only while enabled | Does |
+|---|---|---|
+| `checkout` | always | As bootstrap's. The modules are listed in the checkout, so it comes first. |
+| `modules` | always | The picker, then `module add` for the choice. |
+| `assets` | `theme` | `assets fetch`. A preset that matches its colours to its wallpaper cannot resolve without the image, so it comes before the theme. |
+| `index` | `theme` | `theme index`. |
+| `theme` | `theme` | Applies a preset, keeping the overrides a re-run should keep (not `preset use`, which clears them). |
+| `plugins` | `nvim` | `sync plugins`. |
+| `shell` | `shell` | `shell use` for the backend. |
+| `services` | `hyprland` | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
+| `defaults` | `hyprland` | Default applications for pictures and video in `mimeapps.list`, the shell backend's viewers first. |
+| `login-shell` | `zsh` | `chsh` to zsh, last, so a failure never leaves an account with an unusable shell. |
+
+A step whose module is not enabled is skipped and counts as done. `--only <step>` runs the step whatever is enabled.
+
+The `modules` step is the choice. `--modules a,b` names the modules (what they require comes too). Without it, on a terminal, a multi-select lists the modules that run on this machine as `name  label`, the enabled ones ticked. Without a terminal the enabled ones are kept. Before anything changes, a summary shows what each new module does, then `go ahead?` (default yes):
+
+```text
+theme  install   pkg (dnf): google-noto-sans-cjk-fonts … matugen
+nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
+       link      12 files
+       requires  theme
+```
+
+`install` rows are the same lines as `module show` (shortened here). `requires` names what a module needs that was not chosen; it is added too. A module that was enabled and is not chosen goes through `module rm`: it is unlinked and its packages stay installed. On a machine with no `[modules]` table, the first run writes an empty list so `module add` does every module chosen.
+
+`--preset` (`OTHALA_PRESET`) names the preset for the `theme` step; without it the preset in `local.toml`, else a choice on a terminal, else `nocturne` with a warning. `--shell` (`OTHALA_SHELL_BACKEND`) names the backend; without it the active one, the only one, or a choice, and several with no terminal is an error (`pass --shell <name>`).
+
+Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `bootstrap.json` and handled the same way: a re-run resumes at the first unfinished step, `--from` and `--only` override, and a file another version wrote is discarded. It ends with `setup complete; othala doctor checks the result`.
 
 **Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and publishes them as a GitLab release. `SHA256SUMS` comes from the same release as the binary, so it catches a corrupted or half-published download, not a tampered one: the binary is trusted as far as the GitLab release is.
 

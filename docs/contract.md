@@ -19,7 +19,7 @@ Between the `othala` binary (this repository), the config checkout (`OTHALA_ROOT
 | clone URLs | config: `OTHALA_REPO` or `https://gitlab.com/futharkd/othala/config.git`; shell: `OTHALA_SHELL_REPO` or `https://gitlab.com/futharkd/othala/shell.git` | `Checkout::url`, `src/repo.rs` |
 
 Rules
-- Env is read once, in `Paths::from_env`; nothing else reads `OTHALA_*` except the clone URLs (`Checkout::url` callers) and the options of `bootstrap`.
+- Env is read once, in `Paths::from_env`; nothing else reads `OTHALA_*` except the clone URLs (`Checkout::url` callers) and the options of `setup` (`OTHALA_PRESET`, `OTHALA_SHELL_BACKEND`).
 - A relative `OTHALA_*_ROOT` is made absolute against cwd (`absolute`, `src/paths.rs`).
 - Migration (`migrate`, `src/cmd/update.rs`): while `<data>/repo` exists, `othala update` clones the missing config and shell checkouts, unlinks every package linked from `<data>/repo`, links the new ones (one transaction). The old checkout is left for the user to delete; there is no `repo` compat symlink.
 - The config checkout has no stow dir: a module's `home/` is linked (`StowDir::modules`, `src/link/mod.rs`). The shell stow dir is still `<shell_root>/shells/<name>/stow` (`shell::stow_dir`).
@@ -33,12 +33,13 @@ Rules
 | `cli` | semver req, e.g. `">=0.6.0"` | binaries the checkout works with |
 | `schema` | int | data layout the checkout has |
 
-- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (5) and `SHELL_SCHEMA` (2), in `src/compat.rs`.
+- The binary has one const per kind of checkout: `CONFIG_SCHEMA` (6) and `SHELL_SCHEMA` (2), in `src/compat.rs`.
 - Check (`check_manifest`), per checkout: `cli` does not match, or checkout `schema` > binary's -> "run othala self update"; checkout `schema` < binary's -> "run othala repo pull".
-- Config schema 5 is the module layout: `modules/<layer>/<name>/` with `module.json`, `home/` and `emit/`, in place of `stow/`, `emit/` and `packages/`; `packages/hardware.json` is `modules/system/hardware/hardware.json`; `[modules] enabled` in `local.toml` names the enabled modules. A binary at schema 5 refuses a schema 4 checkout ("run othala repo pull"), and a binary at 4 refuses a schema 5 one ("run othala self update"). Shell schema stays 2.
+- Config schema 6 is the manifest format of `module.json`: `fedora` package lists, the `npm`, `git`, `repo` and `release` recipe kinds, and `distros` on a recipe (cli.md, Recipes). A 0.11 binary at schema 5 refuses a schema 6 checkout ("run othala self update"), because it would misread those manifests, and a binary at 6 refuses a schema 5 one ("run othala repo pull").
+- Config schema 5 was the module layout: `modules/<layer>/<name>/` with `module.json`, `home/` and `emit/`, in place of `stow/`, `emit/` and `packages/`; `packages/hardware.json` is `modules/system/hardware/hardware.json`; `[modules] enabled` in `local.toml` names the enabled modules. Schema 6 keeps that layout. Shell schema stays 2.
 - A checkout without `othala.toml` is accepted, with a debug log (`compat::require`).
 - `schema` here is the checkout layout. The `schema` inside `theme.json`/`themes.json` (section 4, `theme::model::SCHEMA`) is the state-file format. Different numbers.
-- No migration step for `local.toml`: `theme = "<n>"` reads as `preset` (also in `~/.config/othala/presets/<n>.toml`) and any write of the file stores `preset`; `[overrides.layout]` is dropped at resolve with one warning; `theme set layout.*` is an error (the layout is the shell's). Bootstrap's `--theme` is `--preset`, its env `OTHALA_PRESET`.
+- No migration step for `local.toml`: `theme = "<n>"` reads as `preset` (also in `~/.config/othala/presets/<n>.toml`) and any write of the file stores `preset`; `[overrides.layout]` is dropped at resolve with one warning; `theme set layout.*` is an error (the layout is the shell's). `setup` takes `--preset` (env `OTHALA_PRESET`), which was `--theme` on `bootstrap`.
 
 ## 3. Shell profile: `<shell_root>/shells/<name>/profile.json`
 
@@ -51,7 +52,7 @@ Parsed by `Profile` (`src/shell.rs`), `deny_unknown_fields`; `check()` validates
 | `components` | [string] | informational |
 | `packages` | `[Package]`: a name, or `{"name":..,"aur":true}` | installed by `othala shell use`; same shape as the `pkg` recipe in a module's `module.json` |
 | `stow` | [PackageName] | empty = every dir in the backend's `stow/` (`shell::packages`) |
-| `image_apps` | [string] | desktop entries of the shell's own image viewers; `bootstrap` puts them before `swayimg.desktop` in `mimeapps.list` |
+| `image_apps` | [string] | desktop entries of the shell's own image viewers; `setup`'s `defaults` step puts them before `swayimg.desktop` in `mimeapps.list` |
 | `lib` | string? | path relative to `$HOME`; the CLI links every file under `<shell_root>/lib/` there, per file (`shell::links`), so hot reload works |
 | `start` / `stop` / `reload` | [Step] | argv, no shell. `Step` = `["a","b"]` or `{"run":[...],"may_fail":bool}` (`Step`). First element must be non-empty |
 | `programs` | map name -> command line | keys `[a-z_][a-z0-9_]*`; becomes `othala.<k> = "..."` in `generated/hypr-shell.lua`; the config repository uses `settings` (SUPER+o opens the Settings app) and `lock` (also hypridle's `lock_cmd`) |
