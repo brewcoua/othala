@@ -13,6 +13,9 @@
           "name": "mpv-uosc",
           "aur": true
         }
+      ],
+      "fedora": [
+        "mpv"
       ]
     }
   ],

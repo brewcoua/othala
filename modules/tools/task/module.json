@@ -9,6 +9,9 @@
       "kind": "pkg",
       "arch": [
         "task"
+      ],
+      "fedora": [
+        "task"
       ]
     }
   ],

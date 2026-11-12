@@ -21,6 +21,21 @@
         "zsh-autosuggestions",
         "zsh-completions",
         "zsh-syntax-highlighting"
+      ],
+      "fedora": [
+        "eza",
+        "fd-find",
+        "fzf",
+        "inotify-tools",
+        "jq",
+        "less",
+        "man-db",
+        "ripgrep",
+        "unzip",
+        "zoxide",
+        "zsh",
+        "zsh-autosuggestions",
+        "zsh-syntax-highlighting"
       ]
     }
   ],

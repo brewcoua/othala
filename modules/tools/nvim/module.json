@@ -27,6 +27,20 @@
         "typescript-language-server",
         "uv",
         "yaml-language-server"
+      ],
+      "fedora": [
+        "clang",
+        "clang-tools-extra",
+        "golang",
+        "gopls",
+        "lua",
+        "nodejs",
+        "nodejs-npm",
+        "nodejs-bash-language-server",
+        "python3",
+        "rust-analyzer",
+        "rustup",
+        "uv"
       ]
     }
   ],
