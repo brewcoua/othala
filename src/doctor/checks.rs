@@ -11,6 +11,7 @@ use super::Section;
 use crate::compat;
 use crate::link::plan::Change;
 use crate::link::{self, StowDir};
+use crate::merge;
 use crate::repo::Checkout;
 use crate::sys::fs::{Ambient, ambient_list, ambient_stat};
 use crate::sys::{Cmd, Fs, Kind, Loc, Root, Sys};
@@ -248,6 +249,14 @@ pub fn links(sys: &Sys, s: &mut Section) -> Result<()> {
         if c.stale + c.foreign + c.elsewhere + c.unlinked == 0 {
             s.ok(format!("{pkg}: linked"));
         }
+    }
+    match merge::plan(sys, &module::enabled(sys, &all)?) {
+        Ok(pending) => {
+            for p in pending {
+                s.warn(format!("{}: a module's keys are not merged in; run othala link", sys.show(&p.loc)));
+            }
+        }
+        Err(e) => _ = s.problem(format!("merge: {e:#}")),
     }
     Ok(())
 }

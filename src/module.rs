@@ -226,6 +226,11 @@ impl Module {
         Ok(self.dir.join("home")?)
     }
 
+    /// The JSON files merged into `$HOME`.
+    pub fn merge_dir(&self) -> Result<Loc> {
+        Ok(self.dir.join("merge")?)
+    }
+
     /// The directory of this module's emitters.
     pub fn emit_dir(&self) -> Result<Loc> {
         Ok(self.dir.join("emit")?)

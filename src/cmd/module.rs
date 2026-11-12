@@ -12,6 +12,7 @@ use crate::context::Ctx;
 use crate::emit;
 use crate::error::{hinted, user};
 use crate::link::{self, StowDir};
+use crate::merge;
 use crate::module::{self, Layer, Module, Recipe, Version};
 use crate::names::{EmitterName, ModuleName};
 use crate::pkg::Package;
@@ -111,6 +112,11 @@ fn show(ctx: &Ctx, name: &ModuleName) -> Result<ExitCode> {
     for f in files {
         writeln!(out, "  ~/{f}")?;
     }
+    let merged = merge::targets(sys, m)?;
+    writeln!(out, "merges:    {}", if merged.is_empty() { "none" } else { "" })?;
+    for f in merged {
+        writeln!(out, "  ~/{f}")?;
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -205,6 +211,7 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     let links = link::plan::link(sys, &dir, &dir.packages(sys)?, &stamp())?;
     warn_conflicts(ctx, &links);
     txn.extend(links.ops());
+    txn.extend(merge::plan(sys, std::slice::from_ref(&m.name))?.iter().map(merge::Pending::op));
 
     if !m.manifest.emit.is_empty() {
         if let Some(state) = read_state(sys) {

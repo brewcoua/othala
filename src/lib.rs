@@ -15,6 +15,7 @@ pub mod emit;
 pub mod error;
 pub mod hardware;
 pub mod link;
+pub mod merge;
 pub mod module;
 pub mod names;
 pub mod paths;

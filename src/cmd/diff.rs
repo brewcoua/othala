@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::context::Ctx;
 use crate::link::{self, Change, StowDir};
+use crate::merge;
 use crate::module;
 use crate::theme::apply::{self, Request, Wallpaper};
 use crate::theme::local_toml::LocalToml;
@@ -53,6 +54,14 @@ fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
             }
         };
         rows.push(Row { sign, mark, text: format!("link {path} {rest}"), json: j });
+    }
+    for p in merge::plan(sys, &module::enabled(sys, &module::all(sys)?)?)? {
+        rows.push(Row {
+            sign: "~",
+            mark: Mark::Warn,
+            text: format!("merge {} (keys from a module)", sys.show(&p.loc)),
+            json: json!({ "area": "merge", "change": "update", "path": sys.fs.abs(&p.loc).display().to_string() }),
+        });
     }
     Ok(rows)
 }
@@ -102,4 +111,21 @@ pub fn diff(ctx: &Ctx, json: bool) -> Result<ExitCode> {
         tracing::info!("no drift: every link is in place and the theme is current");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::merge::tests::{TARGET, pi};
+    use crate::testing::Sandbox;
+
+    #[test]
+    fn diff_shows_a_pending_merge() {
+        let s = Sandbox::new();
+        pi(&s);
+        let rows = link_rows(&s.ctx("othala diff")).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].json["area"], "merge");
+        assert!(rows[0].text.contains(TARGET));
+    }
 }

@@ -8,6 +8,7 @@ use crate::context::Ctx;
 use crate::emit;
 use crate::error::hinted;
 use crate::link::{self, Change, Plan, StowDir};
+use crate::merge;
 use crate::module;
 use crate::names::{ModuleName, PackageName};
 
@@ -46,6 +47,7 @@ pub fn link(ctx: &Ctx, mods: Vec<ModuleName>) -> Result<ExitCode> {
     let mut txn = ctx.txn("link");
     txn.extend(plan.ops());
     txn.extend(emit::fallback_ops(&ctx.sys, &mods)?);
+    txn.extend(merge::plan(&ctx.sys, &mods)?.iter().map(merge::Pending::op));
     txn.run()?;
     if !ctx.dry_run {
         tracing::info!("linked: {}", names(&pkgs));

@@ -150,3 +150,13 @@ fn plain_output_keeps_the_bash_shape() {
     let r = Report::new(vec![c]);
     assert_eq!(r.lines(Caps::plain()).last().unwrap().1, "error: 1 problem(s), 0 warning(s)");
 }
+
+#[test]
+fn a_pending_merge_is_a_warning_under_links() {
+    let s = Sandbox::new();
+    crate::merge::tests::pi(&s);
+    let got = section(&s.sys, checks::links);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].0, Level::Warn);
+    assert!(got[0].1.contains(".pi/agent/settings.json") && got[0].1.contains("not merged"), "{:?}", got[0]);
+}
