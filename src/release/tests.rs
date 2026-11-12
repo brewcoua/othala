@@ -378,7 +378,7 @@ fn a_checksum_file_without_the_asset_asks_and_refuses_without_a_terminal() {
 #[test]
 fn a_missing_checksum_file_asks_and_refuses_without_a_terminal() {
     let s = Sandbox::new();
-    // Nothing serves this host, and `.test` never resolves.
+    // Nothing serves this host, so the fake answers 404.
     let (m, r) = checksums_recipe(&s, "https://nosums.test");
     let err = err_of(plan(&s.sys, &m, &r, &Prompter::non_interactive(true)));
     assert!(err.contains("SHA256SUMS could not be downloaded") && err.contains("needs an answer"), "{err}");

@@ -36,7 +36,7 @@ fn check_url(url: &str) -> Result<()> {
 pub fn get(url: &str, cap: u64, timeout: Duration) -> Result<Vec<u8>> {
     check_url(url)?;
     #[cfg(test)]
-    if let Some(body) = fake::lookup(url) {
+    if let Some(body) = fake::lookup(url)? {
         return if body.len() as u64 > cap {
             Err(anyhow!("{url} is larger than the {cap} bytes allowed"))
         } else {
@@ -86,7 +86,7 @@ pub fn fetch(
         Ok(())
     };
     #[cfg(test)]
-    if let Some(body) = fake::lookup(url) {
+    if let Some(body) = fake::lookup(url)? {
         return fs.write_stream(dest, &mut body.as_slice(), cap, mode, &accept);
     }
     let mut resp = agent(timeout).get(url).call().with_context(|| format!("fetching {url}"))?;
@@ -112,8 +112,15 @@ pub mod fake {
             .insert(url.to_owned(), body.to_vec());
     }
 
-    pub(super) fn lookup(url: &str) -> Option<Vec<u8>> {
-        BODIES.lock().unwrap_or_else(PoisonError::into_inner).as_ref()?.get(url).cloned()
+    /// The body served for `url`. A `.test` host that serves nothing answers
+    /// 404, so a test of a missing file never reaches the network.
+    pub(super) fn lookup(url: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        let body = BODIES.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(|b| b.get(url).cloned());
+        let host = url.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or_default();
+        if body.is_none() && host.rsplit_once('.').is_some_and(|(_, tld)| tld == "test") {
+            anyhow::bail!("fetching {url}: 404 Not Found");
+        }
+        Ok(body)
     }
 }
 
