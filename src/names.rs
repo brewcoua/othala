@@ -1,7 +1,7 @@
 //! Validated identifiers.
 //!
 //! Every name that ends up in a path — a preset, a scheme, a shell backend, a
-//! package set, a wallpaper, a stow package, an emitter — comes from the
+//! module, a wallpaper, a stow package, an emitter — comes from the
 //! command line, `local.toml` or a manifest in the repository, and must match
 //! `^[a-z0-9][a-z0-9_-]{0,63}$` before it is used. No slash and no dot: a
 //! name can never walk out of the directory it names something in.
@@ -88,8 +88,6 @@ name_type!(/// A colour scheme under `schemes/`.
     SchemeName, "scheme");
 name_type!(/// A shell backend under `shells/`.
     BackendName, "shell backend");
-name_type!(/// A package set under `packages/`.
-    SetName, "package set");
 name_type!(/// A wallpaper id in `assets/wallpapers.json`.
     WallpaperId, "wallpaper");
 name_type!(/// A stow package under `stow/`.

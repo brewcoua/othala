@@ -45,7 +45,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Completions { shell } => meta::completions(shell),
         Command::Link { packages } => link::link(ctx, packages),
         Command::Unlink { packages, all } => link::unlink(ctx, packages, all),
-        Command::Sync { target, sets } => sync::run(ctx, target, sets),
+        Command::Sync { target, modules } => sync::run(ctx, target, modules),
         Command::Assets { cmd } => assets::run(ctx, cmd),
         Command::Shell { cmd } => shell::run(ctx, cmd),
         Command::System => system::system(ctx),

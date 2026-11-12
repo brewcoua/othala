@@ -26,7 +26,7 @@ pub enum Vendor {
 }
 
 impl Vendor {
-    /// The key in `packages/hardware.json`.
+    /// The key in `modules/system/hardware/hardware.json`.
     pub fn key(self) -> &'static str {
         match self {
             Self::Amd => "amd",

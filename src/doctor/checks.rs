@@ -165,7 +165,7 @@ pub fn hardware(sys: &Sys, s: &mut Section) -> Result<()> {
         Ok(sets) => {
             let packages = crate::pkg::hardware_packages(&sets, &hw);
             if packages.is_empty() {
-                s.warn(format!("packages/hardware.json declares nothing for {hw}"));
+                s.warn(format!("modules/system/hardware/hardware.json declares nothing for {hw}"));
             } else if !sys.run.has("pacman") {
                 s.warn("pacman is missing; cannot tell whether the hardware packages are installed");
             } else if crate::txn::ops::pkg::installed(sys, &packages).unwrap_or(false) {
@@ -175,7 +175,7 @@ pub fn hardware(sys: &Sys, s: &mut Section) -> Result<()> {
             }
         }
         Err(e) => {
-            s.warn(format!("cannot read packages/hardware.json: {e:#}"));
+            s.warn(format!("cannot read modules/system/hardware/hardware.json: {e:#}"));
         }
     }
 

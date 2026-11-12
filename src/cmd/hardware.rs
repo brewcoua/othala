@@ -45,13 +45,13 @@ pub fn hardware(ctx: &Ctx) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The groups in `packages/hardware.json` that match. The op is a no-op
+/// The groups in `modules/system/hardware/hardware.json` that match. The op is a no-op
 /// when they are all installed, so this is safe to re-run.
 fn packages(ctx: &Ctx, hw: &Hardware) -> Result<()> {
     let sets = pkg::read_hardware(&ctx.sys)?;
     let packages = pkg::hardware_packages(&sets, hw);
     if packages.is_empty() {
-        tracing::warn!("nothing in packages/hardware.json matches {hw}");
+        tracing::warn!("nothing in modules/system/hardware/hardware.json matches {hw}");
         return Ok(());
     }
     tracing::info!("packages for {hw}: {}", packages.join(" "));

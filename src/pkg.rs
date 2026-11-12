@@ -1,7 +1,7 @@
 //! Package reconciliation and plugins: `othala sync` (config repo SPECS.md §9).
 //!
-//! What is declared lives in `packages/<set>.json`, one list that flags the
-//! AUR's packages, plus `[packages] extra` in local.toml for what one machine
+//! What is declared lives in each module's `pkg` recipe, where an entry may
+//! flag the AUR, plus `[packages] extra` in local.toml for what one machine
 //! alone needs. Reconciling installs what is declared and missing. It never
 //! removes anything: nothing here can tell a package this repository used
 //! to declare from one installed by hand.
@@ -15,22 +15,14 @@ use toml_edit::Item;
 
 use crate::error::user;
 use crate::hardware::Hardware;
-use crate::names::SetName;
+use crate::module::{self, Module};
+use crate::names::ModuleName;
 use crate::paths;
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
 use crate::txn::op::Op;
 use crate::txn::ops::exec::{Argv, Exec};
 use crate::txn::ops::pkg::{PackageInstall, Tool};
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PackageSet {
-    #[serde(default)]
-    pub description: Option<String>,
-    #[serde(default)]
-    pub packages: Vec<Package>,
-}
 
 /// A name from the repositories, or `{"name": …, "aur": true}`.
 #[derive(Clone, Debug, Deserialize)]
@@ -52,50 +44,6 @@ impl Package {
     }
 }
 
-/// `packages/hardware.json` is keyed by vendor rather than a list, because
-/// what it declares depends on the machine. It is not a set: `othala
-/// hardware` installs the groups that match what it detected, and nothing
-/// installs the whole file.
-pub const HARDWARE: &str = "hardware";
-
-fn set_loc(name: &SetName) -> Result<Loc> {
-    Ok(Loc::new(Root::Repo, &format!("packages/{name}.json"))?)
-}
-
-/// Every set under `packages/`, sorted.
-pub fn set_names(sys: &Sys) -> Result<Vec<SetName>> {
-    let dir = Loc::new(Root::Repo, "packages")?;
-    let mut out: Vec<SetName> = sys
-        .fs
-        .list(&dir)?
-        .iter()
-        .filter_map(|f| f.strip_suffix(".json"))
-        .filter(|n| *n != HARDWARE)
-        .filter_map(|n| n.parse().ok())
-        .collect();
-    out.sort();
-    Ok(out)
-}
-
-pub fn exists(sys: &Sys, name: &SetName) -> Result<bool> {
-    Ok(sys.fs.lstat(&set_loc(name)?)?.is_some_and(|m| m.kind == Kind::File))
-}
-
-pub fn read_set(sys: &Sys, name: &SetName) -> Result<PackageSet> {
-    if name.as_str() == HARDWARE {
-        return Err(user(format!("{HARDWARE} is not a package set; othala hardware installs what it declares")));
-    }
-    let loc = set_loc(name)?;
-    let Some(text) = sys.fs.read_string(&loc)? else {
-        return Err(user(format!("unknown package set: {name} (packages/{name}.json does not exist)")));
-    };
-    let set: PackageSet = serde_json::from_str(&text).with_context(|| format!("{} is malformed", sys.show(&loc)))?;
-    for p in &set.packages {
-        check_package(p.name()).with_context(|| format!("in {}", sys.show(&loc)))?;
-    }
-    Ok(set)
-}
-
 /// Arch's rule for package names. It also keeps a name from reaching
 /// pacman's command line as an option.
 pub fn check_package(name: &str) -> Result<()> {
@@ -108,7 +56,7 @@ pub fn check_package(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// One vendor's group in `packages/hardware.json`. Official repositories
+/// One vendor's group in `hardware.json`. Official repositories
 /// only — a group needing the AUR would mean othala could not provision a
 /// machine before it has a helper, so an `aur` key here is an error.
 #[derive(Debug, Deserialize)]
@@ -119,7 +67,9 @@ pub struct HardwareGroup {
     pub pacman: Vec<String>,
 }
 
-/// `packages/hardware.json`.
+/// `modules/system/hardware/hardware.json`, keyed by vendor because what it
+/// declares depends on the machine: `othala hardware` installs the groups that
+/// match what it detected, and nothing installs the whole file.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HardwareSets {
@@ -132,7 +82,7 @@ pub struct HardwareSets {
 }
 
 pub fn read_hardware(sys: &Sys) -> Result<HardwareSets> {
-    let loc = Loc::new(Root::Repo, &format!("packages/{HARDWARE}.json"))?;
+    let loc = Loc::new(Root::Repo, "modules/system/hardware/hardware.json")?;
     let Some(text) = sys.fs.read_string(&loc)? else {
         return Err(user(format!("{} does not exist", sys.show(&loc))));
     };
@@ -228,19 +178,17 @@ pub struct Plan {
     pub warnings: Vec<String>,
 }
 
-/// What `sets` and `inline` (a shell profile's own packages) declare, less
-/// what is installed.
-pub fn plan(sys: &Sys, sets: &[SetName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
-    if sets.is_empty() && inline.is_empty() {
-        bail!("no package sets found in {}/packages", sys.paths.root.display());
-    }
+/// What `modules` (and what they require) and `inline` (a shell profile's own
+/// packages) declare, less what is installed.
+pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
+    let modules = module::closure(all, modules)?;
     let mut declared = Vec::new();
-    for s in sets {
-        declared.extend(read_set(sys, s)?.packages);
+    for n in &modules {
+        declared.extend(module::find(all, n)?.packages());
     }
     declared.extend_from_slice(inline);
     if !sys.run.has("pacman") {
-        return Err(user("pacman is missing; package sets are Arch-only (config repo SPECS.md §9)"));
+        return Err(user("pacman is missing; module packages are Arch-only (config repo SPECS.md §9)"));
     }
     let have = installed(sys)?;
     let missing = |names: &mut dyn Iterator<Item = &str>| -> Vec<String> {
@@ -251,9 +199,9 @@ pub fn plan(sys: &Sys, sets: &[SetName], inline: &[Package], noconfirm: bool) ->
     let extra = missing(&mut extras(sys)?.iter().map(String::as_str));
 
     let mut p = Plan::default();
-    let names: Vec<&str> = sets.iter().map(SetName::as_str).collect();
-    if !names.is_empty() {
-        p.info.push(format!("package sets: {}", names.join(" ")));
+    if !modules.is_empty() {
+        let names: Vec<&str> = modules.iter().map(ModuleName::as_str).collect();
+        p.info.push(format!("modules: {}", names.join(" ")));
     }
     if !inline.is_empty() {
         p.info.push("the shell's own packages".to_owned());
@@ -359,36 +307,37 @@ mod tests {
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;
 
-    fn sets(s: &Sandbox) {
+    fn module(s: &Sandbox, layer: &str, name: &str, requires: &[&str], packages: &str) {
+        let req = requires.iter().map(|r| format!("\"{r}\"")).collect::<Vec<_>>().join(",");
         s.put(
-            &s.repo().join("packages/base.json"),
-            r#"{"description":"b","packages":["git","zsh",{"name":"paru-bin","aur":true}]}"#,
+            &s.repo().join("modules").join(layer).join(name).join("module.json"),
+            &format!(
+                r#"{{"label":"{name}","description":"d","requires":[{req}],"install":[{{"kind":"pkg","arch":[{packages}]}}]}}"#
+            ),
         );
-        s.put(&s.repo().join("packages/dev.json"), r#"{"packages":["git","rustup"]}"#);
     }
 
-    fn names(v: &[&str]) -> Vec<SetName> {
+    fn sets(s: &Sandbox) {
+        module(s, "system", "base", &[], r#""git","zsh",{"name":"paru-bin","aur":true}"#);
+        module(s, "tools", "dev", &["base"], r#""git","rustup""#);
+    }
+
+    fn names(v: &[&str]) -> Vec<ModuleName> {
         v.iter().map(|s| s.parse().unwrap()).collect()
+    }
+
+    fn plan_of(s: &Sandbox, modules: &[&str], inline: &[Package], noconfirm: bool) -> Result<Plan> {
+        plan(&s.sys, &module::all(&s.sys)?, &names(modules), inline, noconfirm)
     }
 
     #[test]
     fn the_hardware_file_declares_a_group_per_vendor() {
         let s = Sandbox::new();
-        s.from_fixture("packages/hardware.json");
+        s.from_fixture("modules/system/hardware/hardware.json");
         let sets = read_hardware(&s.sys).unwrap();
         let hw = Hardware { cpu: Some(crate::hardware::Vendor::Amd), gpus: vec![crate::hardware::Vendor::Amd] };
         assert_eq!(hardware_packages(&sets, &hw), ["amd-ucode", "mesa", "rocm-smi-lib", "vulkan-radeon"]);
         assert!(hardware_packages(&sets, &Hardware::default()).is_empty());
-    }
-
-    #[test]
-    fn hardware_is_not_a_package_set() {
-        let s = Sandbox::new();
-        sets(&s);
-        s.from_fixture("packages/hardware.json");
-        assert!(!set_names(&s.sys).unwrap().iter().any(|n| n.as_str() == HARDWARE));
-        let name: SetName = HARDWARE.parse().unwrap();
-        assert!(read_set(&s.sys, &name).is_err());
     }
 
     #[test]
@@ -397,10 +346,10 @@ mod tests {
         sets(&s);
         s.put(&s.home().join(".config/othala/local.toml"), "[packages]\nextra = [\"btop\"]\n");
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\n"));
-        let p = plan(&s.sys, &names(&["base", "dev"]), &[], false).unwrap();
+        let p = plan_of(&s, &["dev"], &[], false).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo pacman -S --needed rustup zsh", "paru -S --needed paru-bin btop"]);
-        assert_eq!(p.info[0], "package sets: base dev");
+        assert_eq!(p.info[0], "modules: base dev");
     }
 
     #[test]
@@ -409,11 +358,10 @@ mod tests {
         sets(&s);
         let inline = [Package::Repo("quickshell".into()), Package::Flagged { name: "qs-aur".into(), aur: true }];
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\n"));
-        let p = plan(&s.sys, &[], &inline, false).unwrap();
+        let p = plan_of(&s, &[], &inline, false).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo pacman -S --needed quickshell", "paru -S --needed qs-aur"]);
         assert_eq!(p.info[0], "the shell's own packages");
-        assert!(plan(&s.sys, &[], &[], false).is_err());
     }
 
     #[test]
@@ -422,7 +370,7 @@ mod tests {
         sets(&s);
         s.missing(&["paru", "yay"]);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\n"));
-        let p = plan(&s.sys, &names(&["base"]), &[], true).unwrap();
+        let p = plan_of(&s, &["base"], &[], true).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.warnings, ["no AUR helper found; paru-bin stay missing (install.sh installs paru)"]);
     }
@@ -432,19 +380,19 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\nparu-bin\n"));
-        let p = plan(&s.sys, &names(&["base", "dev"]), &[], false).unwrap();
+        let p = plan_of(&s, &["dev"], &[], false).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.info.last().unwrap(), "every declared package is installed");
     }
 
     #[test]
-    fn unknown_sets_and_bad_names_are_refused() {
+    fn unknown_modules_and_bad_names_are_refused() {
         let s = Sandbox::new();
         sets(&s);
-        let e = plan(&s.sys, &names(&["nope"]), &[], false).unwrap_err();
-        assert_eq!(e.to_string(), "unknown package set: nope (packages/nope.json does not exist)");
-        s.put(&s.repo().join("packages/bad.json"), r#"{"packages":["--overwrite=*"]}"#);
-        assert!(plan(&s.sys, &names(&["bad"]), &[], false).is_err());
+        let e = plan_of(&s, &["nope"], &[], false).unwrap_err();
+        assert_eq!(e.to_string(), "no module named nope");
+        module(&s, "tools", "bad", &[], r#""--overwrite=*""#);
+        assert!(module::all(&s.sys).is_err());
     }
 
     #[test]
@@ -452,7 +400,7 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.missing(&["pacman"]);
-        let e = plan(&s.sys, &names(&["base"]), &[], false).unwrap_err();
+        let e = plan_of(&s, &["base"], &[], false).unwrap_err();
         assert!(e.to_string().contains("Arch-only"));
     }
 

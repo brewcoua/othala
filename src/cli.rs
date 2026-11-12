@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, PackageName, PresetName, SchemeName, SetName, WallpaperId};
+use crate::names::{BackendName, EmitterName, ModuleName, PackageName, PresetName, SchemeName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
@@ -81,13 +81,13 @@ pub enum Command {
         #[arg(long, conflicts_with = "packages")]
         all: bool,
     },
-    /// Install what the package sets declare, and the editor and tmux plugins.
+    /// Install what the modules declare, and the editor and tmux plugins.
     Sync {
         #[arg(value_enum, default_value = "all")]
         target: SyncTarget,
-        /// With pkg: only these sets. Default: every set but other shell
-        /// backends'.
-        sets: Vec<SetName>,
+        /// With pkg: only these modules and what they require. Default: every
+        /// enabled module and the active shell backend's packages.
+        modules: Vec<ModuleName>,
     },
     /// Wallpapers and fonts (default: verify).
     Assets {
@@ -533,6 +533,6 @@ mod tests {
     #[test]
     fn sync_targets_have_the_bash_aliases() {
         let c = Cli::try_parse_from(["othala", "sync", "packages", "base"]).unwrap_or_else(|e| panic!("{e}"));
-        assert!(matches!(c.command, Command::Sync { target: SyncTarget::Pkg, ref sets } if sets.len() == 1));
+        assert!(matches!(c.command, Command::Sync { target: SyncTarget::Pkg, ref modules } if modules.len() == 1));
     }
 }

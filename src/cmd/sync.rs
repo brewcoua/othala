@@ -7,18 +7,19 @@ use anyhow::Result;
 use crate::cli::SyncTarget;
 use crate::context::Ctx;
 use crate::error::UsageError;
-use crate::names::SetName;
+use crate::module;
+use crate::names::ModuleName;
 use crate::pkg::{self, Package};
 use crate::shell;
 
-pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode> {
+pub fn run(ctx: &Ctx, target: SyncTarget, modules: Vec<ModuleName>) -> Result<ExitCode> {
     let _span = tracing::info_span!("sync").entered();
-    if !sets.is_empty() && target != SyncTarget::Pkg {
-        return Err(UsageError("usage: othala sync pkg [<set>…]; only pkg takes sets".into()).into());
+    if !modules.is_empty() && target != SyncTarget::Pkg {
+        return Err(UsageError("usage: othala sync pkg [<module>…]; only pkg takes modules".into()).into());
     }
     let _lock = ctx.mutating()?;
     if target != SyncTarget::Plugins {
-        packages(ctx, sets, &[])?;
+        packages(ctx, modules, &[])?;
     }
     if target != SyncTarget::Pkg {
         plugins(ctx)?;
@@ -26,14 +27,15 @@ pub fn run(ctx: &Ctx, target: SyncTarget, sets: Vec<SetName>) -> Result<ExitCode
     Ok(ExitCode::SUCCESS)
 }
 
-/// Install what `sets` and `inline` declare. Given neither, every set and
-/// the active shell backend's own packages: `othala shell use` installs a
-/// backend's, and installing every backend's would defeat having backends.
-/// Used by `shell use` too.
-pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[Package]) -> Result<()> {
+/// Install what `modules` (with what they require) and `inline` declare.
+/// Given neither, every enabled module and the active shell backend's own
+/// packages: `othala shell use` installs a backend's, and installing every
+/// backend's would defeat having backends. Used by `shell use` too.
+pub fn packages(ctx: &Ctx, modules: Vec<ModuleName>, inline: &[Package]) -> Result<()> {
     let sys = &ctx.sys;
+    let all = module::all(sys)?;
     let active;
-    let (sets, inline) = if sets.is_empty() && inline.is_empty() {
+    let (modules, inline) = if modules.is_empty() && inline.is_empty() {
         let mut own = Vec::new();
         if let Some(name) = shell::active(sys)?
             && let Some(p) = shell::try_read(sys, &name)?
@@ -41,11 +43,11 @@ pub fn packages(ctx: &Ctx, sets: Vec<SetName>, inline: &[Package]) -> Result<()>
             own = p.packages;
         }
         active = own;
-        (pkg::set_names(sys)?, active.as_slice())
+        (module::enabled(sys, &all)?, active.as_slice())
     } else {
-        (sets, inline)
+        (modules, inline)
     };
-    let plan = pkg::plan(sys, &sets, inline, pkg::noconfirm(ctx.prompt.assume_yes()))?;
+    let plan = pkg::plan(sys, &all, &modules, inline, pkg::noconfirm(ctx.prompt.assume_yes()))?;
     for line in &plan.info {
         tracing::info!("{line}");
     }
