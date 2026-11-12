@@ -431,6 +431,12 @@ impl Fs {
         Ok(Some(h.finalize().into()))
     }
 
+    /// A file opened for reading, for formats that need to seek (zip).
+    pub fn open(&self, loc: &Loc) -> Result<Option<cap_std::fs::File>> {
+        let Some(d) = self.reader(loc.root())? else { return Ok(None) };
+        absent_ok(d.open(loc.rel())).with_context(|| self.ctx("opening", loc))
+    }
+
     /// Replace `loc` with `bytes` atomically: a reader sees the old file or
     /// the new one, never a mix, and a crash leaves one or the other. A
     /// symlink at `loc` is replaced, never written through.
@@ -549,6 +555,17 @@ impl Fs {
     /// othala owns outright.
     pub fn remove_tree(&self, loc: &Loc) -> Result<()> {
         if !matches!(loc.root(), Root::State | Root::Cache) || loc.is_root() {
+            return Err(anyhow!("refusing to remove the tree {}", self.abs(loc).display()));
+        }
+        let d = self.dir(loc.root())?;
+        absent_ok(d.remove_dir_all(loc.rel())).map(|_| ()).with_context(|| self.ctx("removing", loc))
+    }
+
+    /// Remove a directory tree that [`super::archive::unpack`] made. It sits
+    /// under the home or data root, at least two levels down, so no root and
+    /// no top-level directory can be named.
+    pub fn remove_unpacked(&self, loc: &Loc) -> Result<()> {
+        if !matches!(loc.root(), Root::Home | Root::Data) || loc.components().count() < 2 {
             return Err(anyhow!("refusing to remove the tree {}", self.abs(loc).display()));
         }
         let d = self.dir(loc.root())?;

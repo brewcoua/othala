@@ -273,7 +273,10 @@ fn recipe_line(r: &Recipe, distro: Distro) -> Option<String> {
             let names: Vec<&str> = list.iter().map(crate::pkg::Package::name).collect();
             (!names.is_empty()).then(|| format!("pkg: {}", names.join(" ")))
         }
-        Recipe::Release { verify, .. } => Some(format!("release: verified by {}", verify.method())),
+        Recipe::Release { verify, .. } => Some(format!(
+            "release: verified by {}",
+            verify.as_ref().map_or("GitHub digest or nothing", crate::module::Verify::method)
+        )),
         #[allow(unreachable_patterns)]
         _ => Some("other (othala module show <name> lists it)".to_owned()),
     }

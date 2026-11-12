@@ -10,9 +10,12 @@
 //! - atomic writes with explicit modes;
 //! - programs run from an argv with an allowlisted environment, capped
 //!   output, optional timeouts and typed privilege ([`proc`]);
+//! - archives unpacked entry by entry, refusing paths and links that leave the
+//!   directory ([`archive`]);
 //! - https-only downloads with a size cap and a streamed hash ([`net`]);
 //! - a lock so two othalas never interleave ([`lock`]).
 
+pub mod archive;
 pub mod fs;
 pub mod lock;
 pub mod net;

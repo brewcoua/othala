@@ -175,6 +175,7 @@ ops_enum! {
     GuardFiles(ops::guard::GuardFiles),
     Fetch(ops::net::Fetch),
     ReleaseFetch(ops::release::ReleaseFetch),
+    ReleasePrune(ops::release::ReleasePrune),
     FastForward(ops::git::FastForward),
     Clone(ops::git::Clone),
     NpmInstall(ops::recipe::NpmInstall),

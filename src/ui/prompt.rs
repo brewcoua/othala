@@ -48,6 +48,16 @@ impl Prompter {
         Ok(inquire::Confirm::new(question).with_default(false).prompt()?)
     }
 
+    /// A question about going on without a check that was promised. `--yes`
+    /// does not answer it, the default is no, and without a terminal it is
+    /// refused.
+    pub fn confirm_unchecked(&self, question: &str) -> Result<bool> {
+        if !self.interactive {
+            return Err(hinted(format!("{question} needs an answer"), "run again in a terminal to answer it"));
+        }
+        Ok(inquire::Confirm::new(question).with_default(false).prompt()?)
+    }
+
     /// A yes/no question with a default taken when nobody is there to answer.
     pub fn confirm(&self, question: &str, default: bool) -> Result<bool> {
         if self.yes {

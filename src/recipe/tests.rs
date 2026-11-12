@@ -101,14 +101,14 @@ fn a_release_alone_makes_a_module_run() {
     }
     let s = Sandbox::new();
     let arch = std::env::consts::ARCH;
-    let sha = "0".repeat(64);
+    fake::serve("https://r.example/stable", b"1.2.3\n");
     let m = module_with(
         &s,
         &format!(
             r#"[{{"kind":"pkg","fedora":[]}},
-            {{"kind":"release","version":"1.2.3","url":"https://r.example/{{version}}/{{platform}}/b",
-              "platforms":{{"{arch}":"p"}},"dest":"~/.local/share/b/{{version}}","link":"~/.local/bin/b",
-              "verify":{{"sha256":"{sha}"}},"distros":["fedora"]}}]"#
+            {{"kind":"release","version":"https://r.example/stable","url":"https://r.example/{{version}}/{{platform}}/b",
+              "platforms":{{"{arch}":"p"}},"dest":"~/.local/share/b/{{version}}",
+              "links":{{"~/.local/bin/b":"{{dir}}"}},"distros":["fedora"]}}]"#
         ),
     );
     distro(&s, "fedora");

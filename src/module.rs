@@ -72,6 +72,8 @@ pub struct Manifest {
 
 /// One way a module puts software on the machine.
 #[derive(Clone, Debug, Deserialize)]
+// Recipes are read once into a short list; boxing `Release` would only add a deref.
+#[allow(clippy::large_enum_variant)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Recipe {
     /// Distribution packages, per distribution. Applies where it lists any.
@@ -99,20 +101,32 @@ pub enum Recipe {
     },
     /// A dnf repository, from the https URL of its `.repo` file. Fedora only.
     Repo { fedora: String },
-    /// A binary downloaded from its publisher and checked before it is placed.
+    /// A binary or archive downloaded from its publisher and checked before
+    /// it is placed.
     ///
-    /// `version` is an https URL whose body is the current version, or a
-    /// literal `X.Y.Z` to pin. `url`, `dest`, `link` and the `verify` URLs may
-    /// use `{version}` and `{platform}`; `platforms` maps `uname -m` to the
-    /// publisher's name for it. `dest` and `link` sit under `~/`: the binary
-    /// is installed at `dest` and `link` points at it.
+    /// The asset is named by `url` or, for a GitHub `version`, by `asset`,
+    /// a name looked up in the release. Both are templates over `{version}`
+    /// (the tag without a leading `v`), `{tag}` and `{platform}`; `platforms`
+    /// maps `uname -m` to the publisher's name for it. `dest` sits under `~/`
+    /// and its last component contains `{version}`: it is the directory an
+    /// archive unpacks into, or the file a plain download is placed at.
+    ///
+    /// `links` maps a path under `~/` to what it points at, a path starting
+    /// with `{dir}`: `{dir}` is `dest` (the placed file, for a plain
+    /// download) and `{dir}/bin/tool` a path inside the unpacked archive.
+    /// When a newer version has been linked, the version `links` pointed at
+    /// before is removed.
     Release {
-        version: String,
-        url: String,
+        version: Version,
+        #[serde(default)]
+        url: Option<String>,
+        #[serde(default)]
+        asset: Option<String>,
         platforms: BTreeMap<String, String>,
         dest: String,
-        link: String,
-        verify: Verify,
+        links: BTreeMap<String, String>,
+        #[serde(default)]
+        verify: Option<Verify>,
         #[serde(default)]
         distros: Vec<Distro>,
     },
@@ -134,18 +148,30 @@ impl Recipe {
     }
 }
 
-/// How a `release` binary is checked before it is installed.
+/// Where a `release` finds its latest version.
 ///
-/// In JSON: `{"manifest": {...}}`, `{"sha256": "<hex>"}` or `"none"`.
+/// In JSON: an https URL whose body is the version, or `{"github": "owner/repo"}`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Version {
+    Url(String),
+    Github { github: String },
+}
+
+/// Where a `release` gets the sha256 its download must have.
+///
+/// In JSON: `{"manifest": {...}}` or `{"checksums": "<url>"}`. Without
+/// `verify`, a GitHub asset's own `digest` is used when the release has one,
+/// else the download is unverified, which is printed.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 pub enum Verify {
     /// A detached gpg signature over a manifest that lists the binary's sha256.
     Manifest(ManifestCheck),
-    /// A sha256 pinned in the module; needs a pinned `version`.
-    Sha256(String),
-    /// No check; installing needs `--yes`.
-    None,
+    /// A checksum file published with the release: `SHA256SUMS`-style lines
+    /// (`<hex>  [*]<name>`), or a file holding one bare digest. A template
+    /// over `{version}`, `{tag}` and `{platform}`.
+    Checksums(String),
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -168,15 +194,14 @@ impl Verify {
     pub fn method(&self) -> &'static str {
         match self {
             Self::Manifest(_) => "signed manifest",
-            Self::Sha256(_) => "pinned sha256",
-            Self::None => "none",
+            Self::Checksums(_) => "checksum file",
         }
     }
 
     pub fn fingerprint(&self) -> Option<&str> {
         match self {
             Self::Manifest(m) => Some(&m.fingerprint),
-            _ => None,
+            Self::Checksums(_) => None,
         }
     }
 }

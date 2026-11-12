@@ -91,7 +91,9 @@ pub fn plan(sys: &Sys, module: &Module, assume_yes: bool) -> Result<Vec<Op>> {
                 ops.push(CloneInto { url: url.clone(), dest: home_loc("dest", dest)? }.into());
             }
             Recipe::Repo { fedora } => ops.extend(plan_repo(sys, name, fedora, assume_yes)?),
-            Recipe::Release { .. } => ops.extend(release::plan(sys, module, recipe, assume_yes)?),
+            Recipe::Release { .. } => {
+                ops.extend(release::plan(sys, module, recipe, &Prompter::new(false, assume_yes))?);
+            }
         }
     }
     Ok(ops)
