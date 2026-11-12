@@ -8,3 +8,6 @@
 /tmp
 
 **/.claude/settings.local.json
+
+.pi/plans/
+.pi/worktrees/
