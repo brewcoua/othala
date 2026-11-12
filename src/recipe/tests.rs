@@ -1,5 +1,6 @@
 use super::*;
 use crate::module;
+use crate::sys::Loc;
 use crate::sys::net::fake;
 use crate::testing::Sandbox;
 use crate::txn::op::Precheck;
@@ -95,6 +96,18 @@ fn recipes_apply_per_distribution_in_order() {
 }
 
 #[test]
+fn an_npm_prefix_reaches_the_install() {
+    if overridden() {
+        return;
+    }
+    let s = Sandbox::new();
+    let m = module_with(&s, r#"[{"kind":"npm","packages":["pi"],"prefix":"~/.local/share/pi"}]"#);
+    distro(&s, "arch");
+    let Op::NpmInstall(n) = &plan(&s.sys, &m, true).unwrap()[0] else { panic!() };
+    assert_eq!(n.prefix.as_ref().map(Loc::rel_str), Some(".local/share/pi"));
+}
+
+#[test]
 fn a_release_alone_makes_a_module_run() {
     if overridden() {
         return;
@@ -132,6 +145,8 @@ fn repo_is_fedora_only_and_bad_recipes_are_refused() {
         r#"[{"kind":"npm","packages":[]}]"#,
         r#"[{"kind":"npm","packages":["--x"]}]"#,
         r#"[{"kind":"npm","packages":["a@1"]}]"#,
+        r#"[{"kind":"npm","packages":["a"],"prefix":"/opt/x"}]"#,
+        r#"[{"kind":"npm","packages":["a"],"prefix":"~/../x"}]"#,
         r#"[{"kind":"git","url":"http://h/z","dest":"~/z"}]"#,
         r#"[{"kind":"git","url":"https://h/z","dest":"/z"}]"#,
         r#"[{"kind":"repo","fedora":"http://x/y.repo"}]"#,

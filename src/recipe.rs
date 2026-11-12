@@ -16,7 +16,7 @@ use crate::error::hinted;
 use crate::module::{Module, Recipe};
 use crate::platform;
 use crate::release::{self, home_loc};
-use crate::sys::{Sys, net};
+use crate::sys::{Loc, Sys, net};
 use crate::txn::Op;
 use crate::txn::ops::recipe::{AddRepo, CloneInto, NpmInstall, installed_repo, parse_repo};
 use crate::ui::prompt::Prompter;
@@ -42,6 +42,11 @@ fn check_npm(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// The `prefix` of an `npm` recipe as a location; `None` is `~/.local`.
+pub fn npm_prefix(prefix: Option<&str>) -> Result<Option<Loc>> {
+    prefix.map(|p| home_loc("prefix", p)).transpose()
+}
+
 fn check_https(what: &str, url: &str) -> Result<()> {
     let host = url.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or("");
     if host.is_empty() || url.contains(char::is_whitespace) || url.contains('\'') {
@@ -53,10 +58,11 @@ fn check_https(what: &str, url: &str) -> Result<()> {
 /// What a manifest must satisfy to be loaded, for `npm`, `git` and `repo`.
 pub fn validate(recipe: &Recipe) -> Result<()> {
     match recipe {
-        Recipe::Npm { packages, .. } => {
+        Recipe::Npm { packages, prefix, .. } => {
             if packages.is_empty() {
                 bail!("npm recipe lists no packages");
             }
+            npm_prefix(prefix.as_deref())?;
             packages.iter().try_for_each(|p| check_npm(p))
         }
         Recipe::Git { url, dest, .. } => {
@@ -86,7 +92,9 @@ pub fn plan(sys: &Sys, module: &Module, assume_yes: bool) -> Result<Vec<Op>> {
         let name = module.name.as_str();
         match recipe {
             Recipe::Pkg { .. } => {}
-            Recipe::Npm { packages, .. } => ops.push(NpmInstall { packages: packages.clone() }.into()),
+            Recipe::Npm { packages, prefix, .. } => {
+                ops.push(NpmInstall { packages: packages.clone(), prefix: npm_prefix(prefix.as_deref())? }.into());
+            }
             Recipe::Git { url, dest, .. } => {
                 ops.push(CloneInto { url: url.clone(), dest: home_loc("dest", dest)? }.into());
             }

@@ -131,7 +131,10 @@ pub(crate) fn recipe_line(r: &Recipe, distro: Distro) -> Option<String> {
             Distro::Arch => format!("pkg (pacman): {}", package_list(arch)),
             Distro::Fedora => format!("pkg (dnf): {}", package_list(fedora)),
         },
-        Recipe::Npm { packages, .. } => format!("npm: {}", packages.join(" ")),
+        Recipe::Npm { packages, prefix, .. } => match prefix {
+            Some(p) => format!("npm: {} into {p}", packages.join(" ")),
+            None => format!("npm: {}", packages.join(" ")),
+        },
         Recipe::Git { url, dest, .. } => format!("git: {url} into {dest}"),
         Recipe::Repo { fedora } => format!("repo: {fedora}"),
         Recipe::Release { version, url, verify, .. } => {
@@ -322,6 +325,8 @@ mod tests {
         let npm = r(r#"{"kind":"npm","packages":["pyright"],"distros":["fedora"]}"#);
         assert_eq!(recipe_line(&npm, Distro::Fedora).as_deref(), Some("npm: pyright"));
         assert_eq!(recipe_line(&npm, Distro::Arch), None);
+        let pi = r(r#"{"kind":"npm","packages":["pi"],"prefix":"~/.local/share/pi"}"#);
+        assert_eq!(recipe_line(&pi, Distro::Arch).as_deref(), Some("npm: pi into ~/.local/share/pi"));
         let git = r(r#"{"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}"#);
         assert_eq!(recipe_line(&git, Distro::Arch).as_deref(), Some("git: https://h/z.git into ~/.local/share/z"));
         let repo = r(r#"{"kind":"repo","fedora":"https://h/x.repo"}"#);

@@ -9,23 +9,39 @@ use crate::sys::{Cmd, Kind, Loc, Root, Sys};
 use crate::txn::op::{Action, Precheck, Prev, Reversibility, Stash, Undo};
 use crate::txn::ops::fs::{missing_dirs, remove_made};
 
-/// Where npm's global packages go: `~/.local/lib/node_modules/<name>`.
-fn module_dir(name: &str) -> Result<Loc> {
-    Ok(Loc::new(Root::Home, &format!(".local/lib/node_modules/{name}"))?)
+/// The npm prefix as a path under `~/`; `None` is `~/.local`.
+fn prefix_loc(prefix: Option<&Loc>) -> Result<Loc> {
+    match prefix {
+        Some(p) => Ok(p.clone()),
+        None => Ok(Loc::new(Root::Home, ".local")?),
+    }
 }
 
-/// `npm install --global --prefix ~/.local`, skipped when every package is
+/// The prefix as the recipe writes it, for messages.
+fn prefix_text(prefix: Option<&Loc>) -> String {
+    format!("~/{}", prefix.map_or(".local", Loc::rel_str))
+}
+
+/// Where npm's global packages go: `<prefix>/lib/node_modules/<name>`.
+fn module_dir(prefix: Option<&Loc>, name: &str) -> Result<Loc> {
+    Ok(prefix_loc(prefix)?.join(&format!("lib/node_modules/{name}"))?)
+}
+
+/// `npm install --global --prefix <prefix>`, skipped when every package is
 /// already there. Not undone: npm may have shared dependencies with others.
+/// `prefix` is `~/.local` when absent, as in journals older than the field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NpmInstall {
     pub packages: Vec<String>,
+    #[serde(default)]
+    pub prefix: Option<Loc>,
 }
 
 impl NpmInstall {
     fn missing(&self, sys: &Sys) -> Result<Vec<&String>> {
         let mut out = Vec::new();
         for p in &self.packages {
-            if sys.fs.lstat(&module_dir(p)?)?.is_none() {
+            if sys.fs.lstat(&module_dir(self.prefix.as_ref(), p)?)?.is_none() {
                 out.push(p);
             }
         }
@@ -35,7 +51,7 @@ impl NpmInstall {
 
 impl Action for NpmInstall {
     fn describe(&self, _: &Sys) -> String {
-        format!("install with npm into ~/.local: {}", self.packages.join(" "))
+        format!("install with npm into {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
     }
 
     fn reversibility(&self) -> Reversibility {
@@ -60,7 +76,7 @@ impl Action for NpmInstall {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        let prefix = sys.fs.abs(&Loc::new(Root::Home, ".local")?);
+        let prefix = sys.fs.abs(&prefix_loc(self.prefix.as_ref())?);
         sys.run.check(
             &Cmd::new("npm")
                 .args(["install", "--global", "--prefix"])
@@ -74,7 +90,7 @@ impl Action for NpmInstall {
 
     fn verify(&self, sys: &Sys) -> Result<()> {
         if let Some(p) = self.missing(sys)?.first() {
-            bail!("{p} is not under ~/.local/lib/node_modules after npm install");
+            bail!("{p} is not under {}/lib/node_modules after npm install", prefix_text(self.prefix.as_ref()));
         }
         Ok(())
     }
@@ -174,18 +190,20 @@ impl Action for CloneInto {
     }
 }
 
-/// `npm update --global --prefix ~/.local` for the packages that are
+/// `npm update --global --prefix <prefix>` for the packages that are
 /// installed; skipped when none is. Not undone, like the install.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NpmUpdate {
     pub packages: Vec<String>,
+    #[serde(default)]
+    pub prefix: Option<Loc>,
 }
 
 impl NpmUpdate {
     fn installed(&self, sys: &Sys) -> Result<Vec<&String>> {
         let mut out = Vec::new();
         for p in &self.packages {
-            if sys.fs.lstat(&module_dir(p)?)?.is_some() {
+            if sys.fs.lstat(&module_dir(self.prefix.as_ref(), p)?)?.is_some() {
                 out.push(p);
             }
         }
@@ -195,7 +213,7 @@ impl NpmUpdate {
 
 impl Action for NpmUpdate {
     fn describe(&self, _: &Sys) -> String {
-        format!("update with npm in ~/.local: {}", self.packages.join(" "))
+        format!("update with npm in {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
     }
 
     fn reversibility(&self) -> Reversibility {
@@ -217,7 +235,7 @@ impl Action for NpmUpdate {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        let prefix = sys.fs.abs(&Loc::new(Root::Home, ".local")?);
+        let prefix = sys.fs.abs(&prefix_loc(self.prefix.as_ref())?);
         let present = self.installed(sys)?;
         sys.run.check(
             &Cmd::new("npm")
@@ -450,7 +468,7 @@ mod tests {
     #[test]
     fn npm_is_skipped_when_every_package_is_there() {
         let s = Sandbox::new();
-        let op = NpmInstall { packages: vec!["pyright".into(), "@scope/tool".into()] };
+        let op = NpmInstall { packages: vec!["pyright".into(), "@scope/tool".into()], prefix: None };
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
@@ -464,10 +482,32 @@ mod tests {
     #[test]
     fn npm_installs_under_local() {
         let s = Sandbox::new();
-        let op = NpmInstall { packages: vec!["pyright".into()] };
+        let op = NpmInstall { packages: vec!["pyright".into()], prefix: None };
         op.apply(&s.sys, &Undo::Nothing).unwrap();
         let want = format!("npm install --global --prefix {}/.local pyright", s.home().display());
         assert_eq!(s.commands(), [want]);
+    }
+
+    #[test]
+    fn npm_uses_a_custom_prefix() {
+        let s = Sandbox::new();
+        let prefix = Some(Loc::new(Root::Home, ".local/share/pi").unwrap());
+        let op = NpmInstall { packages: vec!["pyright".into()], prefix: prefix.clone() };
+        assert_eq!(op.describe(&s.sys), "install with npm into ~/.local/share/pi: pyright");
+        s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        s.put(&s.home().join(".local/share/pi/lib/node_modules/pyright/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        s.remove(&s.home().join(".local/share/pi/lib/node_modules/pyright"));
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        let home = s.home().display();
+        assert_eq!(s.commands(), [format!("npm install --global --prefix {home}/.local/share/pi pyright")]);
+    }
+
+    #[test]
+    fn an_older_journal_entry_means_local() {
+        let op: NpmInstall = serde_json::from_str(r#"{"packages":["pyright"]}"#).unwrap();
+        assert_eq!(op.prefix, None);
     }
 
     #[test]
@@ -490,7 +530,7 @@ mod tests {
     #[test]
     fn npm_update_touches_only_what_is_installed() {
         let s = Sandbox::new();
-        let op = NpmUpdate { packages: vec!["pyright".into(), "other".into()] };
+        let op = NpmUpdate { packages: vec!["pyright".into(), "other".into()], prefix: None };
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);

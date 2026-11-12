@@ -38,6 +38,7 @@ use crate::link::{self, Change, StowDir, normalize, resolve};
 use crate::module::{Module, Recipe};
 use crate::names::{ModuleName, PackageName};
 use crate::platform::{self, Distro};
+use crate::recipe::npm_prefix;
 use crate::release::home_loc;
 use crate::repo::{self, Checkout};
 use crate::selfupdate::{self as su, GitLab};
@@ -350,7 +351,9 @@ fn update_recipes(ctx: &Ctx) -> Result<()> {
     for n in module::enabled(sys, &all)? {
         for r in module::find(&all, &n)?.manifest.install.iter().filter(|r| r.applies(distro)) {
             match r {
-                Recipe::Npm { packages, .. } => ops.push(NpmUpdate { packages: packages.clone() }.into()),
+                Recipe::Npm { packages, prefix, .. } => {
+                    ops.push(NpmUpdate { packages: packages.clone(), prefix: npm_prefix(prefix.as_deref())? }.into());
+                }
                 Recipe::Git { dest, .. } => ops.push(PullIn { dest: home_loc("dest", dest)? }.into()),
                 _ => {}
             }
@@ -588,9 +591,11 @@ mod tests {
             &s.repo().join("modules/tools/a/module.json"),
             r#"{"label":"A","description":"d","install":[
                 {"kind":"npm","packages":["pyright"]},
+                {"kind":"npm","packages":["tool"],"prefix":"~/.local/share/pi"},
                 {"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}]}"#,
         );
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
+        s.put(&s.home().join(".local/share/pi/lib/node_modules/tool/package.json"), "{}");
         s.put(&s.home().join(".local/share/z/.git/HEAD"), "ref: x\n");
         update_recipes(&s.ctx("othala update")).unwrap();
         let home = s.home().display();
@@ -598,6 +603,7 @@ mod tests {
             s.commands(),
             [
                 format!("npm update --global --prefix {home}/.local pyright"),
+                format!("npm update --global --prefix {home}/.local/share/pi tool"),
                 format!("git -c core.hooksPath=/dev/null -C {home}/.local/share/z pull --ff-only --quiet"),
             ]
         );

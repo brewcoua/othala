@@ -157,22 +157,23 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | Kind | Fields | What it does |
 |---|---|---|
 | `pkg` | `arch`, `fedora`: lists of a name or `{"name": "...", "aur": true}` | Installs what is missing with the distribution's package manager. The `aur` flag is Arch only; on a `fedora` entry the manifest fails to load. The first `pkg` recipe with a list for this distribution is the module's list. |
-| `npm` | `packages`, `distros` | `npm install --global --prefix ~/.local`, skipped when every package is already in `~/.local/lib/node_modules`. A name has no version and is lowercase. |
+| `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `distros` | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. A name has no version and is lowercase. |
 | `git` | `url` (https), `dest` (under `~/`), `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. |
 | `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
-An example of each of the last three, then the rules:
+An example of each of the last three, and an `npm` with a `prefix`, then the rules:
 
 ```json
 { "kind": "npm", "packages": ["pyright"], "distros": ["fedora"] }
+{ "kind": "npm", "packages": ["@earendil-works/pi-coding-agent"], "prefix": "~/.local/share/pi" }
 { "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
 { "kind": "repo", "fedora": "https://repo.librewolf.net/librewolf.repo" }
 ```
 
 - **Order.** For the modules being installed, every `repo` recipe runs first, then one package-manager command installs all the `pkg` lists, then the other recipes run in module order and list order. A recipe other than `pkg` runs inside the `GuardFiles` pair (see Transactions).
 - **Repositories.** A `repo` recipe fetches the file and prints each section's id, `baseurl` and `gpgkey`, then asks; the default is no, `--yes` answers, and without a terminal the answer is no and the recipe fails with `pass --yes to add it`. It adds nothing when `/etc/yum.repos.d/*.repo` already has a section with the same id or `baseurl`, so running it twice never duplicates a repository. Only a project's own, official repository belongs in a module. Adding one is not undone by a rollback.
-- **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix ~/.local`, `git pull --ff-only` in a clone the recipe made).
+- **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix <prefix>`, `git pull --ff-only` in a clone the recipe made).
 
 **`release`.**
 

@@ -86,9 +86,12 @@ pub enum Recipe {
         #[serde(default)]
         fedora: Vec<Package>,
     },
-    /// Global npm packages, installed under `~/.local`.
+    /// Global npm packages, installed under `prefix` (under `~/`, default
+    /// `~/.local`).
     Npm {
         packages: Vec<String>,
+        #[serde(default)]
+        prefix: Option<String>,
         #[serde(default)]
         distros: Vec<Distro>,
     },
