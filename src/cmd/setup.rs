@@ -20,14 +20,15 @@ use std::process::ExitCode;
 use anyhow::{Result, bail};
 
 use super::bootstrap::{self, Progress, ok, read_progress, selected, stale, write_progress};
+use super::module::recipe_line;
 use super::steps::{Steps, open_log};
 use crate::cli::{AssetsCmd, SetupStep as Step, ShellCmd, SyncTarget, ThemeCmd};
 use crate::context::Ctx;
 use crate::error::hinted;
 use crate::link::StowDir;
-use crate::module::{self, Module, Recipe};
+use crate::module::{self, Module};
 use crate::names::{BackendName, ModuleName, PresetName};
-use crate::platform::{self, Distro};
+use crate::platform;
 use crate::sys::fs::ambient_stat;
 use crate::sys::{Loc, Root};
 use crate::theme::apply::Wallpaper;
@@ -259,27 +260,6 @@ fn summary(
         tracing::info!("disabled, not uninstalled: {}", names.join(", "));
     }
     Ok(())
-}
-
-/// How one recipe installs, or `None` when it does not apply on `distro`.
-/// The only place that matches on every kind of recipe.
-fn recipe_line(r: &Recipe, distro: Distro) -> Option<String> {
-    match r {
-        Recipe::Pkg { arch, fedora } => {
-            let list = match distro {
-                Distro::Arch => arch,
-                Distro::Fedora => fedora,
-            };
-            let names: Vec<&str> = list.iter().map(crate::pkg::Package::name).collect();
-            (!names.is_empty()).then(|| format!("pkg: {}", names.join(" ")))
-        }
-        Recipe::Release { verify, .. } => Some(format!(
-            "release: verified by {}",
-            verify.as_ref().map_or("GitHub digest or nothing", crate::module::Verify::method)
-        )),
-        #[allow(unreachable_patterns)]
-        _ => Some("other (othala module show <name> lists it)".to_owned()),
-    }
 }
 
 /// The preset to apply, in order: what was asked for (or `OTHALA_PRESET`), what this machine

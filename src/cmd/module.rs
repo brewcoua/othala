@@ -12,10 +12,10 @@ use crate::context::Ctx;
 use crate::emit;
 use crate::error::{hinted, user};
 use crate::link::{self, StowDir};
-use crate::module::{self, Layer, Module};
+use crate::module::{self, Layer, Module, Recipe, Version};
 use crate::names::{EmitterName, ModuleName};
-use crate::pkg::{self, Package};
-use crate::platform;
+use crate::pkg::Package;
+use crate::platform::{self, Distro};
 use crate::sys::Cmd;
 use crate::theme::local_toml::{self, LocalToml};
 use crate::theme::read_state;
@@ -95,8 +95,12 @@ fn show(ctx: &Ctx, name: &ModuleName) -> Result<ExitCode> {
     writeln!(out, "requires:  {}", join(needs.iter().map(ModuleName::as_str)))?;
     writeln!(out, "service:   {}", m.manifest.service.as_deref().unwrap_or("none"))?;
     writeln!(out, "emitters:  {}", join(m.manifest.emit.iter().map(EmitterName::as_str)))?;
-    let pkgs = platform::distro(sys).map(|d| m.packages(d)).unwrap_or_default();
-    writeln!(out, "packages:  {}", if pkgs.is_empty() { "none".into() } else { package_list(&pkgs) })?;
+    let lines: Vec<String> = platform::distro(sys)
+        .map_or_else(Vec::new, |d| m.manifest.install.iter().filter_map(|r| recipe_line(r, d)).collect());
+    writeln!(out, "install:   {}", if lines.is_empty() { "none" } else { "" })?;
+    for l in lines {
+        writeln!(out, "  {l}")?;
+    }
     let dir = StowDir::modules(sys, std::slice::from_ref(name))?;
     let mut files = Vec::new();
     for p in dir.packages(sys)? {
@@ -113,6 +117,42 @@ fn show(ctx: &Ctx, name: &ModuleName) -> Result<ExitCode> {
 fn join<'a>(it: impl Iterator<Item = &'a str>) -> String {
     let v: Vec<&str> = it.collect();
     if v.is_empty() { "none".into() } else { v.join(" ") }
+}
+
+/// How one recipe installs, or `None` when it does not apply on `distro`.
+/// The only place that matches on every kind of recipe; `module show` and
+/// the `setup` summary print it.
+pub(crate) fn recipe_line(r: &Recipe, distro: Distro) -> Option<String> {
+    if !r.applies(distro) {
+        return None;
+    }
+    Some(match r {
+        Recipe::Pkg { arch, fedora } => match distro {
+            Distro::Arch => format!("pkg (pacman): {}", package_list(arch)),
+            Distro::Fedora => format!("pkg (dnf): {}", package_list(fedora)),
+        },
+        Recipe::Npm { packages, .. } => format!("npm: {}", packages.join(" ")),
+        Recipe::Git { url, dest, .. } => format!("git: {url} into {dest}"),
+        Recipe::Repo { fedora } => format!("repo: {fedora}"),
+        Recipe::Release { version, url, verify, .. } => {
+            let origin = match (url, version) {
+                (None, Version::Github { github }) => format!("github.com/{github}"),
+                (Some(u), _) | (None, Version::Url(u)) => u.clone(),
+            };
+            let latest = match version {
+                Version::Url(u) => u.clone(),
+                Version::Github { github } => format!("latest release of {github}"),
+            };
+            let check = match verify {
+                Some(v) => {
+                    let key = v.fingerprint().map_or(String::new(), |f| format!(", key {}", f.to_ascii_uppercase()));
+                    format!("{}{key}", v.method())
+                }
+                None => "GitHub digest when published, else unverified".to_owned(),
+            };
+            format!("release: from {origin}, version from {latest}, verified by {check}")
+        }
+    })
 }
 
 fn package_list(pkgs: &[Package]) -> String {
@@ -156,14 +196,7 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     let text = module::set_enabled(&LocalToml::read(sys)?, enabled)?;
     txn.push(WriteFile::new(local_toml::loc()?, text, 0o644));
 
-    let plan = pkg::plan(sys, all, std::slice::from_ref(&m.name), &[], pkg::noconfirm(ctx.prompt.assume_yes()))?;
-    for line in &plan.info {
-        tracing::info!("{line}");
-    }
-    for w in &plan.warnings {
-        tracing::warn!("{w}");
-    }
-    txn.extend(plan.ops.into_iter().map(Into::into));
+    txn.extend(super::sync::install_ops(ctx, all, std::slice::from_ref(&m.name), &[])?);
 
     let dir = StowDir::modules(sys, std::slice::from_ref(&m.name))?;
     let links = link::plan::link(sys, &dir, &dir.packages(sys)?, &stamp())?;
@@ -277,6 +310,36 @@ mod tests {
         ] {
             s.from_fixture(f);
         }
+    }
+
+    #[test]
+    fn recipes_read_as_one_line_each() {
+        let r = |j: &str| serde_json::from_str::<Recipe>(j).unwrap();
+        let pkg = r(r#"{"kind":"pkg","arch":["neovim","git"]}"#);
+        assert_eq!(recipe_line(&pkg, Distro::Arch).as_deref(), Some("pkg (pacman): neovim git"));
+        assert_eq!(recipe_line(&pkg, Distro::Fedora), None);
+        let npm = r(r#"{"kind":"npm","packages":["pyright"],"distros":["fedora"]}"#);
+        assert_eq!(recipe_line(&npm, Distro::Fedora).as_deref(), Some("npm: pyright"));
+        assert_eq!(recipe_line(&npm, Distro::Arch), None);
+        let git = r(r#"{"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}"#);
+        assert_eq!(recipe_line(&git, Distro::Arch).as_deref(), Some("git: https://h/z.git into ~/.local/share/z"));
+        let repo = r(r#"{"kind":"repo","fedora":"https://h/x.repo"}"#);
+        assert_eq!(recipe_line(&repo, Distro::Fedora).as_deref(), Some("repo: https://h/x.repo"));
+        let rel = |verify: &str| {
+            r(&format!(
+                r#"{{"kind":"release","version":{{"github":"o/t"}},"asset":"t-{{version}}","platforms":{{"x86_64":"x"}},
+                    "dest":"~/.local/share/t/{{version}}","links":{{"~/.local/bin/t":"{{dir}}"}}{verify}}}"#
+            ))
+        };
+        assert_eq!(
+            recipe_line(&rel(""), Distro::Arch).as_deref(),
+            Some(
+                "release: from github.com/o/t, version from latest release of o/t, \
+                 verified by GitHub digest when published, else unverified"
+            )
+        );
+        let line = recipe_line(&rel(r#","verify":{"checksums":"https://h/SUMS"}"#), Distro::Arch).unwrap();
+        assert!(line.ends_with("verified by checksum file"), "{line}");
     }
 
     fn local(s: &crate::testing::Sandbox) -> Option<String> {

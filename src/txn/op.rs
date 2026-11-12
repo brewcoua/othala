@@ -180,6 +180,8 @@ ops_enum! {
     Clone(ops::git::Clone),
     NpmInstall(ops::recipe::NpmInstall),
     CloneInto(ops::recipe::CloneInto),
+    NpmUpdate(ops::recipe::NpmUpdate),
+    PullIn(ops::recipe::PullIn),
     AddRepo(ops::recipe::AddRepo),
     SelfReplace(ops::bin::SelfReplace),
     #[cfg(test)]

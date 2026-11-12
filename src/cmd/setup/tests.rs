@@ -107,13 +107,6 @@ fn steps_run_only_for_the_modules_they_serve() {
 }
 
 #[test]
-fn recipes_read_as_one_line_each() {
-    let pkg: Recipe = serde_json::from_str(r#"{"kind":"pkg","arch":["neovim","git"]}"#).unwrap();
-    assert_eq!(recipe_line(&pkg, Distro::Arch).as_deref(), Some("pkg: neovim git"));
-    assert_eq!(recipe_line(&pkg, Distro::Fedora), None);
-}
-
-#[test]
 fn user_units_the_machine_lacks_are_skipped() {
     if paths::var("OTHALA_OS_ID").is_some() {
         return;

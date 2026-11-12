@@ -174,6 +174,117 @@ impl Action for CloneInto {
     }
 }
 
+/// `npm update --global --prefix ~/.local` for the packages that are
+/// installed; skipped when none is. Not undone, like the install.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NpmUpdate {
+    pub packages: Vec<String>,
+}
+
+impl NpmUpdate {
+    fn installed(&self, sys: &Sys) -> Result<Vec<&String>> {
+        let mut out = Vec::new();
+        for p in &self.packages {
+            if sys.fs.lstat(&module_dir(p)?)?.is_some() {
+                out.push(p);
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl Action for NpmUpdate {
+    fn describe(&self, _: &Sys) -> String {
+        format!("update with npm in ~/.local: {}", self.packages.join(" "))
+    }
+
+    fn reversibility(&self) -> Reversibility {
+        Reversibility::Snapshot
+    }
+
+    fn precheck(&self, sys: &Sys) -> Result<Precheck> {
+        if self.installed(sys)?.is_empty() {
+            return Ok(Precheck::AlreadyDone);
+        }
+        if !sys.run.has("npm") {
+            return Ok(Precheck::blocked("npm is missing"));
+        }
+        Ok(Precheck::Ready)
+    }
+
+    fn prepare(&self, _: &Sys, _: &Stash) -> Result<Undo> {
+        Ok(Undo::Nothing)
+    }
+
+    fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
+        let prefix = sys.fs.abs(&Loc::new(Root::Home, ".local")?);
+        let present = self.installed(sys)?;
+        sys.run.check(
+            &Cmd::new("npm")
+                .args(["update", "--global", "--prefix"])
+                .arg(prefix)
+                .args(present)
+                .stdin(Stdin::Null)
+                .output(Output::Inherit),
+        )?;
+        Ok(None)
+    }
+
+    fn verify(&self, _: &Sys) -> Result<()> {
+        Ok(())
+    }
+
+    fn revert(&self, _: &Sys, _: &Undo) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// `git pull --ff-only` in a clone [`CloneInto`] made; skipped when `dest` is
+/// not a clone. Not undone: a fast-forward loses nothing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PullIn {
+    pub dest: Loc,
+}
+
+impl Action for PullIn {
+    fn describe(&self, sys: &Sys) -> String {
+        format!("fast-forward the clone at {}", sys.show(&self.dest))
+    }
+
+    fn reversibility(&self) -> Reversibility {
+        Reversibility::Snapshot
+    }
+
+    fn precheck(&self, sys: &Sys) -> Result<Precheck> {
+        if !sys.fs.exists(&self.dest.join(".git")?)? {
+            return Ok(Precheck::AlreadyDone);
+        }
+        if !sys.run.has("git") {
+            return Ok(Precheck::blocked("git is missing"));
+        }
+        Ok(Precheck::Ready)
+    }
+
+    fn prepare(&self, _: &Sys, _: &Stash) -> Result<Undo> {
+        Ok(Undo::Nothing)
+    }
+
+    fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
+        sys.run.check(
+            &git(sys, &self.dest).args(["pull", "--ff-only", "--quiet"]).stdin(Stdin::Null).output(Output::Inherit),
+        )?;
+        Ok(None)
+    }
+
+    fn verify(&self, _: &Sys) -> Result<()> {
+        Ok(())
+    }
+
+    fn revert(&self, _: &Sys, _: &Undo) -> Result<()> {
+        Ok(())
+    }
+}
+
 /// One `[section]` of a `.repo` file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Section {
@@ -374,6 +485,33 @@ mod tests {
         assert!(matches!(op.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }));
         s.fake.once("git", crate::sys::proc::FakeRunner::fail(128, "no remote"));
         assert!(matches!(op.precheck(&s.sys).unwrap(), Precheck::Blocked { .. }));
+    }
+
+    #[test]
+    fn npm_update_touches_only_what_is_installed() {
+        let s = Sandbox::new();
+        let op = NpmUpdate { packages: vec!["pyright".into(), "other".into()] };
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        let want = format!("npm update --global --prefix {}/.local pyright", s.home().display());
+        assert_eq!(s.commands(), [want]);
+    }
+
+    #[test]
+    fn pull_is_a_fast_forward_in_a_clone() {
+        let s = Sandbox::new();
+        let dest = Loc::new(Root::Home, "zc").unwrap();
+        let op = PullIn { dest };
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        s.put(&s.home().join("zc/.git/HEAD"), "ref: x\n");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        assert_eq!(
+            s.commands(),
+            [format!("git -c core.hooksPath=/dev/null -C {}/zc pull --ff-only --quiet", s.home().display())]
+        );
     }
 
     #[test]

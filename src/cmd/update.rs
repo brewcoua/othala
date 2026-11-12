@@ -9,6 +9,10 @@
 //! * the pull comes next, because everything after it acts on what it
 //!   brought. The first update after the checkout split also moves the
 //!   machine from the old single checkout to the two new ones there;
+//! * a release recipe is reinstalled by the sync that follows the upgrade,
+//!   which installs the latest version it finds and prunes the old one; the
+//!   step after it brings `npm` and `git` recipes up to date, which sync
+//!   leaves alone once they are installed;
 //! * the upgrade comes before sync, so a newly declared package installs
 //!   against current databases rather than a stale `-Sy`;
 //! * link comes before the theme, because a theme's fragments are only read
@@ -31,9 +35,10 @@ use crate::cli::ThemeCmd;
 use crate::context::Ctx;
 use crate::error::WithHint;
 use crate::link::{self, Change, StowDir, normalize, resolve};
-use crate::module::Module;
+use crate::module::{Module, Recipe};
 use crate::names::{ModuleName, PackageName};
 use crate::platform::{self, Distro};
+use crate::release::home_loc;
 use crate::repo::{self, Checkout};
 use crate::selfupdate::{self as su, GitLab};
 use crate::sys::{Cmd, Loc, Root};
@@ -42,9 +47,10 @@ use crate::txn::Op;
 use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{SystemUpgrade, Tool};
+use crate::txn::ops::recipe::{NpmUpdate, PullIn};
 use crate::{compat, module, paths, pkg, shell};
 
-const STEPS: usize = 9;
+const STEPS: usize = 10;
 
 /// Set on the binary `update` hands over to, so it does not update itself
 /// again.
@@ -82,6 +88,9 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
 
     steps.next("declared packages");
     steps.must("run othala sync pkg, then othala update", super::sync::packages(ctx, Vec::new(), &[]))?;
+
+    steps.next("recipe updates");
+    steps.must("run othala update again", update_recipes(ctx))?;
 
     steps.next("hardware");
     check(&steps, "run othala hardware, then othala update", super::hardware::hardware(ctx))?;
@@ -298,6 +307,28 @@ fn self_update(ctx: &Ctx) -> Option<Outcome> {
     }
 }
 
+/// `npm update` and a fast-forward `git pull` for the enabled modules' `npm`
+/// and `git` recipes that apply here.
+fn update_recipes(ctx: &Ctx) -> Result<()> {
+    let sys = &ctx.sys;
+    let Some(distro) = platform::distro(sys) else { return Ok(()) };
+    let all = module::all(sys)?;
+    let mut ops: Vec<Op> = Vec::new();
+    for n in module::enabled(sys, &all)? {
+        for r in module::find(&all, &n)?.manifest.install.iter().filter(|r| r.applies(distro)) {
+            match r {
+                Recipe::Npm { packages, .. } => ops.push(NpmUpdate { packages: packages.clone() }.into()),
+                Recipe::Git { dest, .. } => ops.push(PullIn { dest: home_loc("dest", dest)? }.into()),
+                _ => {}
+            }
+        }
+    }
+    let mut txn = ctx.txn("recipe");
+    txn.extend(ops);
+    txn.run()?;
+    Ok(())
+}
+
 /// `-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora.
 fn upgrade(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("pkg").entered();
@@ -463,5 +494,31 @@ mod tests {
         let s = Sandbox::new();
         migrate(&s.ctx("othala update")).unwrap();
         assert!(s.commands().is_empty());
+    }
+
+    #[test]
+    fn npm_and_git_recipes_are_brought_up_to_date() {
+        if paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        let s = Sandbox::new();
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
+        s.put(
+            &s.repo().join("modules/tools/a/module.json"),
+            r#"{"label":"A","description":"d","install":[
+                {"kind":"npm","packages":["pyright"]},
+                {"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}]}"#,
+        );
+        s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
+        s.put(&s.home().join(".local/share/z/.git/HEAD"), "ref: x\n");
+        update_recipes(&s.ctx("othala update")).unwrap();
+        let home = s.home().display();
+        assert_eq!(
+            s.commands(),
+            [
+                format!("npm update --global --prefix {home}/.local pyright"),
+                format!("git -c core.hooksPath=/dev/null -C {home}/.local/share/z pull --ff-only --quiet"),
+            ]
+        );
     }
 }
