@@ -127,7 +127,7 @@ modules/<layer>/<name>/
 └── emit/<app>/   # emitters, each an emit.toml and its templates
 ```
 
-A directory under a layer without a `module.json` is not a module. `modules/system/hardware/` is one: it holds only `hardware.json`, which `othala hardware` reads.
+A directory under a layer without a `module.json` is not a module. A module may hold other data beside these: `modules/system/hardware/` also holds `hardware.json`, which `othala hardware` reads.
 
 **Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. A layer decides where its modules run. Arch is the only supported distribution, so all three layers run on Arch and none elsewhere (`Layer::runs_here`). The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
 

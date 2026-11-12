@@ -9,8 +9,8 @@
 //! 3. rewrite `generated/hypr-shell.lua`, which is the only place Hyprland
 //!    learns which shell is running.
 //!
-//! Nothing in `stow/hypr`, `themes/`, `schemes/` or `emit/` is touched by any
-//! of it. That is the test of whether the abstraction is real.
+//! Nothing in the config checkout's `modules/`, `presets/` or `schemes/` is
+//! touched by any of it. That is the test of whether the abstraction is real.
 
 use std::fmt::Write as _;
 
