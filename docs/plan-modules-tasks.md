@@ -348,6 +348,76 @@ heal, schema 6), contract.md, plan-modules.md trimmed, the config repository's S
 
 ## Phase 4: the agents split and the theme off Hyprland
 
+Decisions taken, beyond the plan:
+
+- The theme engine already runs without Hyprland or the shell: every reload hook skips when its
+  program or session is absent, and `preset use` refuses a wallpaper-matched preset without
+  matugen. What is missing is the fallback colour files and dropping `requires: ["theme"]` from the
+  `tools` modules.
+- An emitter output may name a `fallback`, a static file beside the template. When an enabled
+  module's output does not exist, `link` (and so `module add` and `setup`) writes the fallback there
+  and runs the emitter's reload hooks; `theme reapply` overwrites it with the rendered file. Fallbacks
+  for `foot` (a missing include is an error), `task`, `mpv` and `bat`; `nvim`, `tmux` and
+  `starship` already guard their include.
+- `agents` splits into `agents-common` (`AGENTS.md` at `~/.config/agents/AGENTS.md`, linked as
+  `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md`, and the shared skills) and `opencode`;
+  `claude` requires `agents-common`. A machine whose `[modules] enabled` names `agents` gets
+  `agents-common` and `opencode` in its place: a table of renamed modules in the binary, applied by
+  `othala update` and by `module` commands, since a name the checkout no longer has would stop
+  every command.
+- opencode keeps `futhark` as a provider in `disabled_providers`, and sets no default model. Claude
+  Code drops every plugin and marketplace: `honey`, `caveman`, `rust-analyzer-lsp`, `lua-lsp`.
+- Config requires cli 0.13.0; the schema stays 6 (no format an older binary would misread, beyond
+  `fallback`, which 0.12 refuses as an unknown field, so the `cli` requirement covers it).
+
+### Wave 4a (parallel)
+
+**4.1 Emitter fallbacks** (cli)
+- Files: `src/emit/` (the `[[output]]` table gains `fallback`), `src/link/` or `src/cmd/link.rs`
+  (planning the writes), tests.
+- `fallback` names a file in the emitter directory; it must exist. For each enabled module's
+  emitter output whose path does not exist, `link` plans a write of the fallback (mode 0644) and that
+  emitter's reload hooks; an existing output is never touched. `--dry-run` shows it.
+- Verify: `cargo test emit link`.
+- Accept: with no active theme, `module add foot` on a sandbox writes the fallback to
+  `generated/foot.ini`; with a rendered file present it leaves it alone.
+
+**4.2 Renamed modules** (cli)
+- Files: `src/module.rs` (a `RENAMED: &[(&str, &[&str])]` table, first entry `agents` to
+  `agents-common`, `opencode`), `src/cmd/update.rs`, `src/cmd/module.rs`.
+- `module::enabled` maps a renamed name to its successors that exist in the checkout; `othala
+  update` (after the pull) and any `module` command that writes the list write the mapped list back
+  and log it. A name neither known nor renamed stays an error.
+- Verify: `cargo test module update`.
+- Accept: `enabled = ["agents", "zsh"]` with a checkout that has `agents-common` and `opencode`
+  reads as those three after closure, and `update` rewrites `local.toml`.
+
+**4.3 Config: the agents split** (config)
+- Files: `modules/tools/agents/` (becomes `agents-common/` and `opencode/`), `modules/tools/claude/`,
+  `docs/24-agents.md`, SPECS.md where it names `agents`, `othala.toml` (`cli = ">=0.13.0"`).
+- As decided above; the commit rule (no `Co-Authored-By`, no "Generated with", no mention of
+  Claude, Pi or AI in a commit message) goes into `AGENTS.md`; Claude Code's `attribution` already
+  empties both. Remove the `rtk` mentions left in the docs.
+- Verify: the config gate with a binary from 4.1 and 4.2.
+- Accept: `module show agents-common`, `opencode`, `claude` list the expected links; no link target
+  changes path except `AGENTS.md`'s real file.
+
+### Wave 4b, after 4.1
+
+**4.4 Config: theme off Hyprland** (config)
+- Files: `modules/tools/{bat,btop,foot,librewolf,mpv,nvim,starship,task,tmux}/module.json` (drop
+  `requires: ["theme"]`), `emit.toml` and a fallback file for `foot`, `task`, `mpv`, `bat`, SPECS.md
+  (theme section).
+- Fallback colours: the default preset's, rendered once and committed, so a machine without the
+  theme module looks like a fresh one with it.
+- Verify: the config gate; `module add foot` in a throwaway HOME with no theme writes the fallback.
+
+### Wave 4c
+
+**4.5 Docs, integration and release 0.13.0** (parent): cli.md (fallback, renamed modules),
+plan-modules.md sections 4 and 5 trimmed to pointers, the config gate, a throwaway-HOME run of
+`update` on a `local.toml` that names `agents`; release, then push config.
+
 ## Phase 5: Pi
 
 Configuration, the bridge, guardrails, then the other extensions, `tasks` last.
