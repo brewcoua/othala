@@ -35,6 +35,12 @@ fn fixture() -> Fixture {
         "[Profile0]\nName=default\nIsRelative=1\nPath=othala.default\nDefault=1\n",
     )
     .unwrap();
+    std::fs::create_dir_all(home.join(".config/othala")).unwrap();
+    std::fs::write(
+        home.join(".config/othala/local.toml"),
+        "[modules]\nenabled = [\"hyprland\", \"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
+    )
+    .unwrap();
     let fake = Arc::new(FakeRunner::new());
     let sys = Sys::new(Paths::under(&home, &repo), fake.clone());
     Fixture { t, sys, fake }
@@ -92,6 +98,16 @@ fn rendered(f: &Fixture, name: &str) -> String {
         }
     }
     out.replace(&home.display().to_string(), "~")
+}
+
+#[test]
+fn a_disabled_module_is_not_rendered() {
+    let f = fixture();
+    let has_foot =
+        |p: &apply::Plan| p.ops.iter().any(|o| matches!(o, Op::WriteFile(w) if w.loc.rel_str().ends_with("foot.ini")));
+    assert!(has_foot(&plan(&f, "ember")));
+    std::fs::write(f.t.path().join("home/.config/othala/local.toml"), "[modules]\nenabled = [\"bat\"]\n").unwrap();
+    assert!(!has_foot(&plan(&f, "ember")));
 }
 
 #[test]

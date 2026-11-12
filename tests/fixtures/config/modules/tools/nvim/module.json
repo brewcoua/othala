@@ -1,0 +1,7 @@
+{
+  "label": "nvim",
+  "description": "fixture",
+  "emit": [
+    "nvim"
+  ]
+}

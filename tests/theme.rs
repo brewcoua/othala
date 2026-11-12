@@ -25,6 +25,13 @@ impl Env {
             std::fs::write(&p, format!("#!/bin/sh\nexit {status}\n")).unwrap();
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
+        let local = t.path().join("home/.config/othala");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::write(
+            local.join("local.toml"),
+            "[modules]\nenabled = [\"hyprland\", \"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
+        )
+        .unwrap();
         Self { t }
     }
 
@@ -74,7 +81,9 @@ fn nothing_to_show_before_a_preset_is_applied() {
         .assert()
         .code(1)
         .stderr(predicate::str::contains("hint: run othala preset use"));
-    assert!(!e.home().join(".config/othala").exists(), "reading must not create directories");
+    let made: Vec<_> = std::fs::read_dir(e.home().join(".config/othala")).unwrap().collect();
+    assert_eq!(made.len(), 1, "reading must create nothing beside the local.toml the test wrote");
+    assert!(!e.home().join(".local/state/othala").exists(), "reading must not create directories");
 }
 
 #[test]

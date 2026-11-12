@@ -3,7 +3,7 @@
 
 [[input]]
 name = "base"
-path = "stow/starship/.config/starship.toml"
+path = "modules/tools/starship/home/.config/starship.toml"
 until = "# othala:palette"
 
 [[output]]

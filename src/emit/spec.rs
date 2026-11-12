@@ -1,10 +1,10 @@
-//! `emit/<app>/emit.toml`: what an emitter writes, from which templates,
+//! `modules/<layer>/<module>/emit/<app>/emit.toml`: what an emitter writes, from which templates,
 //! and how the running application is told (config repo SPECS.md §3.5).
 //!
 //! ```toml
 //! [[input]]                      # optional: a repository file the templates read
 //! name = "base"
-//! path = "stow/starship/.config/starship.toml"
+//! path = "modules/tools/starship/home/.config/starship.toml"
 //! until = "# othala:palette"     # only the lines before this one
 //!
 //! [[output]]

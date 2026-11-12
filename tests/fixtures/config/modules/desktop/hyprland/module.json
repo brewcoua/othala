@@ -1,0 +1,14 @@
+{
+  "label": "hyprland",
+  "description": "fixture",
+  "emit": [
+    "hypr",
+    "hyprlock",
+    "hyprpaper",
+    "mako",
+    "fuzzel",
+    "gtk3",
+    "gtk4",
+    "qt"
+  ]
+}
