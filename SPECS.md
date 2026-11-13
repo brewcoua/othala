@@ -79,6 +79,7 @@ config/                          # OTHALA_ROOT
 ├── othala.toml              # which binary versions this checkout needs
 ├── modules/<layer>/<name>/  # the unit a user selects; layers: system, desktop, tools
 │   ├── module.json          # label, description, requires, install recipes, emitters, service
+│   ├── README.md            # the description, and links to the docs that cover the module
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
 │   ├── merge/               # JSON files merged into $HOME's, key by key, for programs that rewrite their own
 │   └── emit/<app>/          # emitters, rendered only while the module is enabled
@@ -119,6 +120,7 @@ same name in different layers are an error.
 ```
 modules/tools/nvim/
 ├── module.json
+├── README.md
 ├── home/.config/nvim/…
 └── emit/nvim/{emit.toml,theme.lua.j2}
 ```

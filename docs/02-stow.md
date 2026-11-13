@@ -8,8 +8,8 @@ nothing redone.
 
 ## Module layout
 
-A module is a directory `modules/<layer>/<name>/` holding a `module.json`, and optionally a
-`home/` and an `emit/` ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
+A module is a directory `modules/<layer>/<name>/` holding a `module.json` and a `README.md`, and
+optionally a `home/` and an `emit/` ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
 *package*: its contents mirror `$HOME` exactly. The CLI names no module, so a new directory with
 a `module.json` is a new module.
 
@@ -136,12 +136,14 @@ othala unlink --all          # every enabled module
 2. Create `modules/<layer>/<name>/module.json` with a `label`, a `description`, the `requires`
    (not `theme`, even with an emitter; add a `fallback` to the output if the app includes the generated file
    unconditionally, SPECS.md §3.5) and an `install` recipe for its packages.
-3. Create `modules/<layer>/<name>/home/` mirroring the target path from `$HOME` down.
-4. Put **no colour, radius or font** in it. If it needs them, add the include line pointing at
+3. Write `modules/<layer>/<name>/README.md`: the `description` again, and links to the docs that
+   cover the module.
+4. Create `modules/<layer>/<name>/home/` mirroring the target path from `$HOME` down.
+5. Put **no colour, radius or font** in it. If it needs them, add the include line pointing at
    `~/.local/state/othala/generated/<app>.<ext>` and write the emitter.
-5. Add the application to the SPECS.md §2.2 table, in its category. `.ci/check-categories.sh`
+6. Add the application to the SPECS.md §2.2 table, in its category. `.ci/check-categories.sh`
    fails until you do.
-6. `othala module add <name>`, which enables, installs and links it.
+7. `othala module add <name>`, which enables, installs and links it, and starts its `service`.
 
 ## Removing one
 
