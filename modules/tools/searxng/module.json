@@ -1,17 +1,19 @@
 {
   "label": "SearXNG",
-  "description": "A local metasearch engine for the agents' web search, in a Podman container that starts on first use and stops when idle.",
+  "description": "Web access for agents: a local SearXNG for web_search, in a Podman container that starts on first use and stops when idle, and headless chromium for web_render.",
   "requires": [],
   "install": [
     {
       "kind": "pkg",
       "arch": [
         "podman",
-        "curl"
+        "curl",
+        "chromium"
       ],
       "fedora": [
         "podman",
-        "curl"
+        "curl",
+        "chromium"
       ]
     }
   ],

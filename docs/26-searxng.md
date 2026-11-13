@@ -3,7 +3,8 @@
 The `searxng` module runs a local [SearXNG](https://docs.searxng.org), a metasearch engine, for
 Pi's `web_search` tool ([`25-pi.md`](25-pi.md#web)). It listens on `127.0.0.1:8888` only. The
 container starts on the first request and stops after 15 minutes without one, so it costs nothing
-while unused, and any number of Pi sessions share it.
+while unused, and any number of Pi sessions share it. The module also installs chromium, which
+Pi's `web_render` runs headless.
 
 ```
 modules/tools/searxng/home/.config/
@@ -15,7 +16,7 @@ modules/tools/searxng/home/.config/
 
 ## Set up
 
-Requires Podman (the module's `pkg` recipe installs it, with `curl`). The steps are the same on Arch
+Requires Podman (the module's `pkg` recipe installs it, with `curl` and `chromium`). The steps are the same on Arch
 and Fedora.
 
 1. Add the module, which installs its packages and links its files:
