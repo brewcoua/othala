@@ -1,0 +1,20 @@
+{
+  "label": "SearXNG",
+  "description": "A local metasearch engine for the agents' web search, in a Podman container that starts on first use and stops when idle.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "podman",
+        "curl"
+      ],
+      "fedora": [
+        "podman",
+        "curl"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": "searxng.socket"
+}

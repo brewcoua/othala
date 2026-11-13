@@ -204,7 +204,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents-common`, `opencode`, `claude`, `wireplumber` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents-common`, `opencode`, `claude`, `searxng`, `wireplumber` |
 | **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
@@ -1102,6 +1102,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
 | `docs/24-agents.md` | opencode and Claude Code: shared rules and skills, subagents, permissions. |
 | `docs/25-pi.md` | Pi: the install, the offline switches, the merged settings, providers, the theme. |
+| `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables. |

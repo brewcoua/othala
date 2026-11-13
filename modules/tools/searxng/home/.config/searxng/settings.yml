@@ -1,0 +1,36 @@
+# Merged over SearXNG's defaults. The secret comes from SEARXNG_SECRET (searxng.container).
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - brave
+      - bing
+      - wikipedia
+      - github
+      - stackoverflow
+      - arch linux wiki
+      - mdn
+      - pypi
+      - crates.io
+      - npm
+      - docker hub
+  # startpage and mojeek are inactive upstream: they answer with a proof-of-work captcha.
+
+# Off by default upstream.
+engines:
+  - name: bing
+    disabled: false
+  - name: crates.io
+    disabled: false
+  - name: npm
+    disabled: false
+
+server:
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json

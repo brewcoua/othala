@@ -38,6 +38,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |
 | [24-agents.md](24-agents.md) | opencode and Claude Code: shared rules and skills, subagents, permissions |
 | [25-pi.md](25-pi.md) | Pi: the offline install, merged settings, providers, the theme |
+| [26-searxng.md](26-searxng.md) | The local SearXNG behind Pi's web search: socket activation, engines, checking and stopping it |
 
 ## Operations
 

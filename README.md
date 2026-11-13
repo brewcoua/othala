@@ -74,12 +74,13 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`agents-common` (the rules and skills opencode, Claude Code and Pi share), `opencode`, `claude` (Claude Code) and `pi`.
+`agents-common` (the rules and skills opencode, Claude Code and Pi share), `opencode`, `claude` (Claude Code), `pi` and `searxng`
+(a local metasearch engine for Pi's `web_search`).
 `documents` has nothing to link: it installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
 On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
 applies there run.
-Each module's `module.json` lists what it needs — 119 Arch packages across all modules, one of them
+Each module's `module.json` lists what it needs — 120 Arch packages across all modules, one of them
 from the AUR, and Fedora lists for the `tools` modules — and `othala sync pkg` installs the ones a machine is missing. `othala module list`
 shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
