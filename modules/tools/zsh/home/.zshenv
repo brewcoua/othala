@@ -73,7 +73,6 @@ if [[ -d /opt/android/cmdline-tools/bin ]]; then
     _othala_prepend_path "$ANDROID_HOME/emulator"
 fi
 
-_othala_prepend_path "$HOME/.opencode/bin"
 _othala_prepend_path "$XDG_DATA_HOME/mise/shims"
 
 unfunction _othala_prepend_path

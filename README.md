@@ -74,7 +74,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `hypr` (Hyprland, configured in Lua), `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`agents-common` (the rules and skills opencode, Claude Code and Pi share), `opencode`, `claude` (Claude Code), `pi` and `searxng`
+`claude` (Claude Code), `pi` and `searxng`
 (Pi's web access: a local metasearch engine for `web_search`, chromium for `web_render`).
 `documents` has nothing to link: it installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.

@@ -1,27 +1,17 @@
-# Coding agents
+# Claude Code
 
-Three modules under `modules/tools/` configure two coding agents. `agents-common` links what the
-agents share, a rules file and six skills, from the [agents repository](https://github.com/brewcoua/agents);
-Pi ([`25-pi.md`](25-pi.md)) uses them too. `opencode` holds opencode's configuration. `claude` installs Claude Code and holds its settings and subagents.
-Both tool modules require `agents-common`. Each shared file exists once, in the agents repository.
+The `claude` module installs Claude Code and links its rules, skills and subagents from the
+[agents repository](https://github.com/brewcoua/agents); Pi ([`25-pi.md`](25-pi.md)) loads the
+same repository. Its `settings.json` stays in this repository.
 
 ```
-modules/tools/agents-common/module.json   # a git recipe: the clone and its links
-  ~/.config/agents/AGENTS.md     -> AGENTS.md, the working rules, for both tools
-  ~/.config/opencode/AGENTS.md   -> AGENTS.md
-  ~/.claude/CLAUDE.md            -> AGENTS.md
+modules/tools/claude/module.json   # the release recipe, and a git recipe: the clone and its links
+  ~/.claude/CLAUDE.md            -> AGENTS.md, the working rules
   ~/.claude/skills/<name>        -> skills/<name>: grill, handoff, docs-writing, terse-output, simplify, documents
-
-modules/tools/opencode/home/.config/opencode/
-├── opencode.json              # provider, permissions, the build and plan agents
-├── prompts/                   # system, orchestrator, plan, build
-├── agent/                     # locate, scout, review, research, implement, refactor
-├── plugin/                    # guardrails, budget, docs-first, tool-descriptions, models-discovery
-└── skills/docs-lookup/        # opencode only
+  ~/.claude/agents/<name>.md     -> claude/agents/<name>.md: locate, scout, review, research, implement, refactor
 
 modules/tools/claude/home/.claude/
-├── settings.json
-└── agents/                    # the same six subagents, for Claude Code
+└── settings.json
 ```
 
 Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
@@ -31,62 +21,43 @@ never touched. The binary lands in `~/.local/share/claude/versions/<version>` an
 points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
 previous one. `othala module show claude` prints the method and the fingerprint.
 
-## Sharing without copies
+## Rules, skills and subagents
 
-**Skills.** opencode reads `~/.claude/skills/<name>/SKILL.md` as well as its own
-`~/.config/opencode/skills/`, so a skill linked under `~/.claude/skills/` reaches both tools. To
-share a skill, add it to the agents repository's `skills/` and its link to `agents-common`'s
-`module.json`; to keep it opencode's alone, put it under `.config/opencode/skills/`. A name must not exist in both places. opencode does not say which copy wins.
+The links point into the clone at `~/.local/share/othala/agents`, which `othala update`
+fast-forwards. To add a skill or a subagent, add it to the agents repository and its link to the
+`claude` module's `module.json`.
+
+**Rules.** `AGENTS.md` carries the commit rule: no `Co-Authored-By`, no "Generated with", no
+mention of Claude, Pi or AI in a commit message.
 
 **Documents.** The `documents` skill tells an agent which tool to use for a file that is not text
 ([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
 the opt-in `documents` module, which installs packages and links nothing; without it the skill says
 which module is missing.
 
-**Rules.** `~/.config/agents/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.claude/CLAUDE.md`
-all link to the clone's `AGENTS.md`, at `~/.local/share/othala/agents`, which `othala update`
-fast-forwards. The file also carries the commit rule: no `Co-Authored-By`, no "Generated with", no mention of
-Claude, Pi or AI in a commit message. The text names the subagents `locate`, `scout`,
-`review` and `research`, and both tools have all four.
-
-**Subagents are the exception.** The two tools disagree on frontmatter (models, permissions,
-tool lists), and a Claude Code subagent cannot start another subagent. So `.claude/agents/` holds
-copies of the bodies, edited only where an opencode agent delegates: `research` searches
-itself instead of dispatching scouts, and `implement` drops the orchestrator prompt. Each copy
-starts with a comment saying so. Change both copies together; they now sit in different modules,
-opencode's in `opencode` and Claude Code's in `claude`.
+**Through Pi.** Pi's Claude bridge runs a Claude Code child that loads no `CLAUDE.md`, skills or
+subagents, and Pi runs the tools. These links serve Claude Code run on its own.
 
 ## Claude Code settings
 
 `settings.json` (in the `claude` module) holds the model, `env` and `permissions`. `env`
 sets `DISABLE_AUTOUPDATER` to `1`: `othala update` is what updates Claude Code, through the same
-signed-release recipe, and Claude Code's own updater would replace the binary without that check. The permissions
-translate `opencode.json`'s bash rules: read-only commands and git queries are allowed, history
-rewrites and pushes ask, and `rm -rf`, `sudo`, `git reset --hard` and the like are denied. Files
-that `guardrails.js` treats as secrets (`.env`, keys, certificates, SSH identities) are denied
-to `Read`. Two rules have no equivalent:
+signed-release recipe, and Claude Code's own updater would replace the binary without that check. In the permissions,
+read-only commands and git queries are allowed, history rewrites and pushes ask, and `rm -rf`,
+`sudo`, `git reset --hard` and the like are denied. Secrets (`.env`, keys, certificates, SSH
+identities) are denied to `Read`. Two of the rules of Pi's guardrails extension have no equivalent:
 
-- opencode denies piping into an interpreter (`curl … | sh`). Claude Code permission rules match
-  command prefixes, so nothing here catches a pipe in the middle of a command.
-- The `Read` deny does not stop `cat .env` through `Bash`. That needs a hook, which is what
-  `guardrails.js` is on the opencode side.
+- Piping into an interpreter (`curl … | sh`). Claude Code permission rules match command
+  prefixes, so nothing here catches a pipe in the middle of a command.
+- The `Read` deny does not stop `cat .env` through `Bash`. That needs a hook.
 
 Claude Code installs no plugin or marketplace, and `attribution` is empty for commits and pull
 requests. It writes `settings.json` itself, for example from `/config`. Those writes go through the link into the repository and show up in `git diff`.
 Commit them or revert them.
 
-## Providers
+## Removed modules
 
-`opencode.json` still defines the `futhark` provider, but lists it in `disabled_providers` and sets
-no `model` or `small_model`, so no agent defaults to the gateway. The subagents and the `build` and
-`plan` agents name no model either; opencode picks the one selected in the session.
-
-## Environment
-
-`modules/tools/zsh/home/.config/zsh/conf.d/55-opencode.zsh` turns off opencode's background subagents. The
-gateway allows three concurrent requests, and background fan-out stacks requests past that limit
-until they time out.
-
-opencode is in the `opencode` module's `install` recipes: from the Arch repositories, and on Fedora
-from npm (`opencode-ai`, with `nodejs-npm` from dnf). Claude Code is the `claude` module's `release` recipe, not the AUR's `claude-code`. A machine that still
-has that package installed keeps it, since `othala sync` never removes anything.
+`agents-common` became part of `claude`, and `opencode` was removed. `othala update` rewrites a
+`local.toml` that names them. The opencode package stays installed, since `othala sync` never
+removes anything; `pacman -Rs opencode` removes it on Arch. Claude Code is the `claude` module's
+`release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.

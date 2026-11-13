@@ -206,7 +206,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `opencode`, `claude`, `searxng`, `wireplumber` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `searxng`, `wireplumber` |
 | **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
@@ -1102,7 +1102,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/24-agents.md` | opencode and Claude Code: shared rules and skills, subagents, permissions. |
+| `docs/24-agents.md` | Claude Code: the release, its rules, skills and subagents, permissions. |
 | `docs/25-pi.md` | Pi: the install, the offline switches, the merged settings, providers, the theme. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
