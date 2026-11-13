@@ -9,5 +9,6 @@
   "theme": "othala",
   "compaction": {
     "enabled": true
-  }
+  },
+  "quietStartup": "header"
 }
