@@ -286,11 +286,16 @@ fn service(ctx: &Ctx, name: &ModuleName, verb: &str) -> Result<ExitCode> {
         std::io::stdout().write_all(&out.stdout)?;
         return Ok(ExitCode::from(u8::try_from(out.status()).unwrap_or(1)));
     }
-    if ctx.dry_run {
-        tracing::info!("would run {}", cmd.display());
-        return Ok(ExitCode::SUCCESS);
+    // A unit linked since the last reload, or a quadlet's generated one, is unknown until then.
+    let reload = Cmd::new("systemctl").args(["--user", "daemon-reload"]);
+    let cmds = if matches!(verb, "start" | "enable") { vec![reload, cmd] } else { vec![cmd] };
+    for cmd in &cmds {
+        if ctx.dry_run {
+            tracing::info!("would run {}", cmd.display());
+        } else {
+            ctx.sys.run.check(cmd)?;
+        }
     }
-    ctx.sys.run.check(&cmd)?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -466,6 +471,6 @@ mod tests {
         let err = call(&s, ModuleCmd::Start { name: mn("theme") }).unwrap_err().to_string();
         assert_eq!(err, "module theme has no service");
         call(&s, ModuleCmd::Enable { name: mn("svc") }).unwrap();
-        assert_eq!(s.commands(), ["systemctl --user enable svc.service"]);
+        assert_eq!(s.commands(), ["systemctl --user daemon-reload", "systemctl --user enable svc.service"]);
     }
 }

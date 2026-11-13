@@ -50,7 +50,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 6`, `SHELL_SC
 | `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
 | `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters. Refuses a module that does not run here. |
 | `othala module rm <name>…` | Disable modules and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
-| `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. |
+| `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. `start` and `enable` run `systemctl --user daemon-reload` first, so a unit linked since the last reload, or a Podman quadlet's generated one, is found. |
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
 | `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
