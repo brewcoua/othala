@@ -48,8 +48,8 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 6`, `SHELL_SC
 | `othala setup [--modules M,…] [--preset P] [--shell B] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
 | `othala module [list [--json]]` | Every module by layer; `*` marks the enabled ones, and a layer that does not run on this machine is labelled. Alias `mod`. See Modules. |
 | `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
-| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters. Refuses a module that does not run here. |
-| `othala module rm <name>…` | Disable modules and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
+| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters, then enable and start its `service`. Refuses a module that does not run here. |
+| `othala module rm <name>…` | Disable modules, stop and disable their `service`, and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
 | `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. `start` and `enable` run `systemctl --user daemon-reload` first, so a unit linked since the last reload, or a Podman quadlet's generated one, is found. |
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
 | `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
@@ -146,7 +146,7 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | `requires` | [module name] | Enabling a module enables what it requires, and `module rm` refuses to remove one that an enabled module requires. A cycle or an unknown name is an error. |
 | `install` | [recipe] | How the module puts software on the machine. Every recipe that applies here runs, in list order; the kinds are in Recipes below. |
 | `emit` | [emitter name] | The emitters in the module's `emit/`. The list must match the directories there that hold an `emit.toml`, or loading fails. An emitter name in two modules is an error. |
-| `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` never starts or enables it. |
+| `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` enables and starts it after linking (`daemon-reload`, then `enable --now`); a unit that fails to start is a warning, and the module stays added. `module rm` disables and stops it before unlinking. |
 
 **Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set: `arch` or `fedora`. Any other value means no layer runs and `module add` refuses everything. Arch installs with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`); Fedora installs with `dnf`, has no AUR and does not install a shell backend's inline packages. `othala bootstrap` provisions Arch only; every other command runs on both. `doctor` warns on a distribution that is not Arch, and does not check the hardware packages on Fedora, whose `hardware.json` lists pacman packages only.
 

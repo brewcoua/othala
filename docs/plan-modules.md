@@ -28,8 +28,8 @@ and `install.sh` on any distribution ([cli.md](cli.md#bootstrap-installer-and-re
 
 - The layout holds no `install/` directory for recipe data (keys, unit files, settings templates),
   and one planned module is not there: `system/aur-helper`.
-- Services: `module add` never starts a service, as planned, but it does not enable one either,
-  even when the module says so. A manifest has no field for that yet.
+- Services: `module add` enables and starts a module's service, and `module rm` stops it (0.16.0).
+  The plan had `add` start nothing; the one service, SearXNG's socket, costs nothing until used.
 - Debian and Ubuntu: an `apt` backend, official repositories only. A third `Distro`, a `debian`
   list beside `arch` and `fedora`, and the layer rule for it.
 - The picker shows a label column and no description pane, on the belief that

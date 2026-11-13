@@ -191,7 +191,14 @@ pub(crate) fn add(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
         }
     }
     for n in &todo {
-        enable(ctx, &all, module::find(&all, n)?, &mut enabled)?;
+        let m = module::find(&all, n)?;
+        enable(ctx, &all, m, &mut enabled)?;
+        // Linked and installed either way: a service that will not start is a warning, not a rollback.
+        if let Some(unit) = &m.manifest.service
+            && let Err(e) = systemctl(ctx, &[&["daemon-reload"], &["enable", "--now", unit]])
+        {
+            tracing::warn!("{unit} did not start: {e:#}; othala module start {n} retries");
+        }
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -260,6 +267,12 @@ pub(crate) fn rm(ctx: &Ctx, names: &[ModuleName]) -> Result<ExitCode> {
         }
     }
     for n in going {
+        // Before its unit files go: a running unit would outlive them.
+        if let Some(unit) = &module::find(&all, &n)?.manifest.service
+            && let Err(e) = systemctl(ctx, &[&["disable", "--now", unit]])
+        {
+            tracing::warn!("{unit} was not stopped: {e:#}");
+        }
         enabled.retain(|e| e != &n);
         let mut txn = ctx.txn("module");
         let text = module::set_enabled(&LocalToml::read(sys)?, &enabled)?;
@@ -280,23 +293,31 @@ fn service(ctx: &Ctx, name: &ModuleName, verb: &str) -> Result<ExitCode> {
     let Some(unit) = &module::find(&all, name)?.manifest.service else {
         return Err(user(format!("module {name} has no service")));
     };
-    let cmd = Cmd::new("systemctl").args(["--user", verb, unit]);
     if verb == "status" {
-        let out = ctx.sys.run.run(&cmd)?;
+        let out = ctx.sys.run.run(&Cmd::new("systemctl").args(["--user", verb, unit]))?;
         std::io::stdout().write_all(&out.stdout)?;
         return Ok(ExitCode::from(u8::try_from(out.status()).unwrap_or(1)));
     }
     // A unit linked since the last reload, or a quadlet's generated one, is unknown until then.
-    let reload = Cmd::new("systemctl").args(["--user", "daemon-reload"]);
-    let cmds = if matches!(verb, "start" | "enable") { vec![reload, cmd] } else { vec![cmd] };
-    for cmd in &cmds {
+    if matches!(verb, "start" | "enable") {
+        systemctl(ctx, &[&["daemon-reload"], &[verb, unit]])?;
+    } else {
+        systemctl(ctx, &[&[verb, unit]])?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// `systemctl --user` with each argument list in turn, or what would run under `--dry-run`.
+fn systemctl(ctx: &Ctx, calls: &[&[&str]]) -> Result<()> {
+    for args in calls {
+        let cmd = Cmd::new("systemctl").arg("--user").args(args.iter().copied());
         if ctx.dry_run {
             tracing::info!("would run {}", cmd.display());
         } else {
-            ctx.sys.run.check(cmd)?;
+            ctx.sys.run.check(&cmd)?;
         }
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -458,6 +479,27 @@ mod tests {
         assert!(text.contains("enabled = [\"theme\"]"), "{text}");
         call(&s, rm_cmd(&["nvim", "theme"])).unwrap();
         assert!(local(&s).unwrap().contains("enabled = []"));
+    }
+
+    #[test]
+    fn add_starts_the_service_and_rm_stops_it() {
+        let s = crate::testing::Sandbox::new();
+        machine(&s);
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = []\n");
+        s.put(
+            &s.repo().join("modules/tools/svc/module.json"),
+            r#"{"label":"S","description":"d","service":"svc.socket"}"#,
+        );
+        call(&s, add_cmd(&["svc"])).unwrap();
+        let systemctl = |s: &crate::testing::Sandbox| -> Vec<String> {
+            s.commands()
+                .into_iter()
+                .filter(|c| c.starts_with("systemctl --user") && !c.contains("is-enabled"))
+                .collect()
+        };
+        assert_eq!(systemctl(&s), ["systemctl --user daemon-reload", "systemctl --user enable --now svc.socket"]);
+        call(&s, rm_cmd(&["svc"])).unwrap();
+        assert_eq!(systemctl(&s).last().unwrap(), "systemctl --user disable --now svc.socket");
     }
 
     #[test]
