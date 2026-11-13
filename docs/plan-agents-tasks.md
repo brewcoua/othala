@@ -68,7 +68,7 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
   and `/budget`, `/tasks`, `/memory`, `/guardrails` and `/btw` respond.
 - Accept: the same extensions, rules and skills load as before; `git status` is clean in config
   after a `/model`.
-- Status: done in config `12d3a8b`, not pushed. Checked in a throwaway HOME: the clone, its links,
+- Status: done in config `12d3a8b`, and on this machine. Checked in a throwaway HOME first: the clone, its links,
   and Pi loading every extension command and the six skills from the package. Two CLI changes came
   with it: modules sharing a clone clone and pull it once (`agents-common` and `pi` both name it),
   and `link` sweeps subtrees that left a package and replaces a directory of stale links (the old
@@ -78,4 +78,38 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
 ### Wave 1d
 
 **1.5 Release.** CLI release with 1.1; config's `cli` requirement raised to it.
-- Status: 0.17.0 tagged, not pushed; config requires `>=0.17.0`.
+- Status: done; 0.17.0 released, config requires `>=0.17.0`.
+
+## Phase 2: opencode and agents-common out, Claude Code minimal
+
+Decided (2026-11-13): the bridge already keeps `~/.claude/CLAUDE.md`, skills and subagents from
+its child (`pi-claude-bridge` `src/cc-child.ts`, `CLAUDE_MD_EXCLUDES`; Pi runs the tools), so they
+serve direct Claude Code use only, and stay: `CLAUDE.md`, the six skills and the six subagents,
+linked from the clone. `settings.json` stays in config: Claude Code writes it, and a link into the
+clone would dirty the clone and stop `othala update`'s fast-forward.
+
+**2.1 Claude Code's subagents in the agents repository** (agents)
+- Files: `claude/agents/` (the six subagents of config's `claude` module), `docs/skills.md`, README.
+- Verify: the agents gate.
+
+**2.2 RENAMED and unknown modules** (cli)
+- Files: `src/module.rs`, `src/cmd/update.rs`, `docs/cli.md`.
+- `RENAMED`: `agents` and `agents-common` to `claude`, `opencode` to nothing; `othala update`
+  rewrites `local.toml` and says `opencode was removed`. Any other enabled name the checkout lacks
+  warns and is skipped instead of failing.
+- Verify: the CLI gate. Accept: a `local.toml` naming `agents-common`, `opencode` and a ghost
+  reads as `claude` plus a warning for the ghost, and `update` rewrites it once.
+
+**2.3 Config without opencode and agents-common** (config, after 2.1 and 2.2)
+- Files: `modules/tools/opencode/` and `modules/tools/agents-common/` (removed), `modules/tools/claude/`,
+  `modules/tools/pi/module.json` (`requires`), `modules/tools/zsh/` (the opencode lines), docs, README,
+  SPECS.md, `othala.toml`.
+- `claude`: a `git` recipe to the clone linking `~/.claude/CLAUDE.md`, the six skills and the six
+  subagents; `home/` keeps only `settings.json`, with `env` and `attribution`, the permissions gone.
+- Verify: the config gate; in a throwaway HOME from the old layout, `link` leaves no dangling link.
+- Accept: on this machine `~/.claude` has the same rules, skills and subagents, from the clone;
+  nothing opencode's is linked. The opencode package stays installed (sync never removes).
+
+**2.4 Release** and the move on this machine; `~/.config/agents/AGENTS.md` and
+`~/.config/opencode/AGENTS.md` point into the clone and stay valid, so the sweep leaves them: removed
+by hand.
