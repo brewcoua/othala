@@ -12,7 +12,7 @@
         "python-openpyxl",
         "python-docx",
         "python-pypdf",
-        "libreoffice-fresh",
+        "libreoffice-still",
         "tesseract",
         "tesseract-data-eng",
         "zip",
