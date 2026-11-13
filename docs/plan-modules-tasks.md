@@ -496,3 +496,33 @@ lands.
 `tasks`, then the release.
 
 ## Phase 6: SearXNG and the `web` extension
+
+Done in 0.15.0, with the `documents` module beside it. See the config repository's
+`docs/26-searxng.md` and `docs/25-pi.md` (web). Decisions taken, beyond the plan:
+
+- Image `2026.10.30-ffa88e3ba`, pinned by digest, two weeks old when chosen. Port 8080 in the
+  container (granian). The secret is `SEARXNG_SECRET`, new at each start, written by `ExecStartPre`
+  to `%t/searxng.env` and read through `EnvironmentFile=`; none is committed.
+- Only `settings.yml` is mounted: the entrypoint runs `chown -R` on a mounted `/etc/searxng`.
+- `[Quadlet] DefaultDependencies=false`. Quadlet otherwise orders the service after
+  `podman-user-wait-network-online.service`, which timed out here and held every cold start for
+  up to 90 seconds.
+- The proxy's `ExecStartPre` waits for `/healthz`: the container counts as started before granian
+  listens, and the first connection would fail. `PartOf=searxng.socket` makes `module stop` stop
+  the proxy and so the container.
+- `module start` and `enable` run `systemctl --user daemon-reload` first, so a linked unit or a
+  quadlet is found without a manual reload.
+- Engines: startpage and mojeek are `inactive` upstream (proof-of-work captchas), so they are out;
+  bing, crates.io and npm are off by default and turned on.
+- `web`: `web_search`, `web_fetch` (HTML to Markdown-like text in 20000-character windows; binaries
+  saved under `/tmp/pi-web-*` for the `documents` skill) and `web_render` (headless chromium, text or
+  screenshot), registered only when `chromium` is on PATH. No interactive browsing.
+- `documents`: one skill with a short router `SKILL.md` and a reference per format, in
+  `agents-common` so Pi's existing `~/.agents/skills` link reaches it. Moving `~/.agents/skills` to
+  per-skill links would have stopped `othala link` on every machine with Pi ("a link into the
+  checkout (a folded stow directory)") until the old link was removed by hand. The module installs
+  the tools only. python-pptx and pdfplumber are not in Arch's official repositories; the skill
+  uses pandoc, LibreOffice and the raw XML instead.
+
+Measured: cold start about 1.1 s with the image present, warm search about 1 s, 170 MB while
+running, nothing while stopped.

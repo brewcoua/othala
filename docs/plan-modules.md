@@ -27,7 +27,7 @@ and `install.sh` on any distribution ([cli.md](cli.md#bootstrap-installer-and-re
 `CONFIG_SCHEMA` 6 ([contract.md](contract.md) section 2). What is not implemented:
 
 - The layout holds no `install/` directory for recipe data (keys, unit files, settings templates),
-  and two planned modules are not there: `system/aur-helper` and `searxng`.
+  and one planned module is not there: `system/aur-helper`.
 - Services: `module add` never starts a service, as planned, but it does not enable one either,
   even when the module says so. A manifest has no field for that yet.
 - Debian and Ubuntu: an `apt` backend, official repositories only. A third `Distro`, a `debian`
@@ -74,9 +74,11 @@ and the npm `prefix` the module relies on. Decisions are in
 - An in-Pi plan view (`j`/`k`, `v` to select, `c` to comment, `a` to approve), if reviewing in
   `$EDITOR` gets in the way.
 - Pi 1.5 does not run extension commands in print mode, so `/tasks` needs the TUI or RPC.
-- The `web` extension, with SearXNG (section 7).
 
 ## 7. SearXNG
+
+Done in 0.15.0, with the `web` extension. See the config repository's `docs/26-searxng.md`, and
+[plan-modules-tasks.md](plan-modules-tasks.md) (Phase 6) for what changed from this plan.
 
 `modules/tools/searxng`, a Podman quadlet run as a systemd user service. Podman is in the official
 repositories of Arch and Fedora, so the module behaves the same on both.
@@ -110,14 +112,15 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 4. Done: the agents split and cleanup; the `theme` module off Hyprland; renamed modules and
    fallback outputs. See [cli.md](cli.md#modules).
 5. Done: Pi, its configuration and extensions. See the config repository's `docs/25-pi.md`.
-6. SearXNG and the `web` extension.
+6. Done: SearXNG and the `web` extension; the `documents` skill. See the config repository's
+   `docs/26-searxng.md`.
 
 ## 9. Open and unverified
 
 - That Pi's `tool_call` hooks fire for calls Claude makes through the bridge. The bridge's source
   says so (it hands Pi's active tools to Claude and Pi runs every call); not yet seen with a
   Claude login.
-- SearXNG's memory use at idle and its cold start time.
-- Whether SearXNG is packaged for Fedora; the container makes it irrelevant for now.
+- The `searxng` and `documents` modules on Fedora: the package names (`poppler-utils`,
+  `python3-docx`, `libreoffice-writer` and the rest) and SELinux with the `z` volume option.
 - The Agent SDK billing change Anthropic announced and reportedly withdrew; today bridge usage counts
   against the Claude subscription.
