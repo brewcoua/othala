@@ -350,7 +350,7 @@ impl Action for Symlink {
 // --- Remove -----------------------------------------------------------------
 
 /// Remove a file or a symlink. It is moved into the transaction's trash, not
-/// deleted, so a revert can move it back; the trash goes on commit.
+/// deleted, so a revert can move it back; the trash goes when the journal is pruned.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Remove {
     pub loc: Loc,
