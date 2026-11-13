@@ -169,3 +169,41 @@ the private `runtime` is not needed. The cost goes to the budget as `advisor`. T
 while the session runs on `top`, which after `/provider` is the default: it is offered once you
 move the session to a smaller model. Checked live: `pi -p` on Haiku through the bridge called it,
 Opus answered, and the process exited.
+
+## Phase 5: the spawner
+
+Checked before the cut (2026-11-13): two in-process sessions in one process, each loading the
+bridge in its own resource loader, prompt Haiku in parallel and both answer, so the bridge serves
+several sessions. `AgentSession` has `steer`, `followUp`, `subscribe` and `abort`;
+`SessionManager.create(cwd, dir)` saves a session under a chosen directory; the bash tool takes a
+`spawnHook` that sets its environment per session, which phase 6 needs for guardrails' task mode.
+
+All in the agents repository, `extensions/agents/`, the pure parts in their own files with tests.
+
+**5.1 Definitions**: `<name>.md` with the frontmatter of plan-agents.md section 3, parsed with Pi's
+`parseFrontmatter`; lookup in `.pi/agents/`, `~/.pi/agent/agents/`, the package's `agents/`;
+`role` resolved against the active profile at start. `/agents` lists the types and their source.
+
+**5.2 Runtime and tools**: an agent is an `AgentSession` saved under the parent session's
+directory, with its type's tools, guardrails, and the provider of its model (the bridge included,
+as `btw` registers it). `agent`, `agent_result`, `agent_steer`; background by default, the result
+delivered to the parent's next turn; the `max_turns` wrap-up; `maxConcurrent` and a queue; usage to
+`budget` under `agent:<type>`.
+
+**5.3 Widget**: above the editor, one line per running agent: spinner, handle, current tool,
+tokens, context %.
+
+**5.4 Fleet and conversation view**: below the editor, `main` and the agents, nested ones indented;
+`↓` on an empty prompt enters it, `Enter` opens the transcript, following; `Enter` there steers,
+`x` twice stops, `b` sends a foreground agent to the background; `ctrl+b` too.
+
+**5.5 Resume and worktrees**: `resume` reopens a saved agent, refused on a dirty worktree;
+`isolation: worktree` in `.pi/worktrees/agent-<id>`, committed to a branch at the end.
+
+**5.6 Nesting**: `allowed_agents`, depth 2 at most, stopping an agent stops its children.
+
+**5.7 Mentions**: `@name message` at the start of a prompt steers a running agent or resumes a
+finished one.
+
+**5.8 The agents**: locate, scout, research, review, implement, precedent, verify-claims; section 10
+of `AGENTS.md` rewritten for them.
