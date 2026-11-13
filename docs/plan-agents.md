@@ -100,13 +100,13 @@ only when the pin moves; see section 8.
 | Profile | `top` | `large` | `small` |
 |---|---|---|---|
 | `claude` | `claude-bridge/claude-opus-5-5` | `claude-bridge/claude-sonnet-5-5` | `claude-bridge/claude-haiku-5-5` |
-| `codex` | to fill after `/login` | | |
+| `codex` | `openai-codex/gpt-6.1-sol` | `openai-codex/gpt-6.1-terra` | `openai-codex/gpt-6-luna` |
 | `copilot` | `github-copilot/gpt-6-luna` | `github-copilot/gpt-5.6-luna` | `github-copilot/mai-code-1.1-flash` |
 | `ollama` | `ollama/kimi-k3.1-pro:cloud` | `ollama/glm-5.3:cloud` | `ollama/glm-5.3-flash:cloud` |
 
 The Copilot row comes from `pi --list-models`, which listed five Copilot models on 2026-11-13; that
-may not be Copilot's whole catalog. Codex is not logged in on this machine, so Pi lists none of its
-models yet. The ollama row is chosen on price: $2.00 / $10.00, $1.40 / $4.40 and $0.15 / $0.50 per
+may not be Copilot's whole catalog. The Codex row (2026-11-13, after `/login`) follows the Claude
+row by price: Sol is priced as Sonnet, and Astra as Fable, above Opus, so Sol is `top`. The ollama row is chosen on price: $2.00 / $10.00, $1.40 / $4.40 and $0.15 / $0.50 per
 million input and output tokens.
 
 `profiles.json` also holds `order`, the fallback order: `claude`, `codex`, `copilot`, `ollama`.
@@ -136,10 +136,9 @@ When a request fails with a quota error, the extension offers the next profile i
 
 ### ollama
 
-- The module runs `ollama pull` for every ollama model `profiles.json` names. Not pulled today:
-  `kimi-k2.7-code`, `kimi-k2.6`, `minimax-m3`, `mimo-v2.6-flash`, `mimo-v2.6-pro`,
-  `mistral-large-4`, `gemma4`, `glm-5.2`, `inkling-2-small`, `nemotron-3-ultra`. Only the profile's
-  models are pulled.
+- Nothing pulls models: `/provider` names a role's model ollama does not have, with the `ollama
+  pull` line, and the role keeps its model. The three the profile names were pulled already; a
+  module recipe would have needed a second copy of the list.
 - `prices.json` holds the per-million prices the user gave on 2026-11-13 (input, cached input,
   output). models-discovery sets each discovered model's `cost` from it, so the budget's dollar cap
   counts ollama cloud. Off-peak prices are left out: the extension does not know the clock they

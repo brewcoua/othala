@@ -124,3 +124,25 @@ by hand.
 - Status: done; 0.18.0 released, config `473332f` pushed. On this machine `repo pull` removed the
   old subagent links and `55-opencode.zsh`; with the agents clone pulled, `link` made the subagent
   links; the two links were removed by hand; `othala diff` reports no drift.
+
+## Phase 3: profiles and `/provider`
+
+Done (2026-11-13): agents `442f788`, config `5dd8764`.
+
+**3.1 Profiles** (agents): `profiles.json` (`order`, `maxConcurrent`, four profiles),
+`extensions/lib/profiles.ts` (parsing, the state file `~/.pi/agent/othala-profile.json`, the switch
+rule, the quota match), `test/profiles.test.ts`.
+
+**3.2 `/provider`** (agents): `extensions/provider/`, the command and the quota prompt on
+`agent_end`. Checked over RPC in a temporary agent directory with the working copy as the package:
+`/provider` lists the roles, `/provider ollama` switches and writes the state, an unknown name and a
+`top` model without credentials are refused.
+
+**3.3 Roles in tasks** (agents, config): `tiers.ts` and `tasks.json` go; `/plan` uses `top`, tasks
+and scouts the active roles. `btw` needs nothing: it uses the session model, `top` after a switch.
+
+**3.4 ollama** (agents): `prices.json` and a 64K output cap in models-discovery; no pulls (see
+plan-agents.md section 2).
+
+Open: the quota match is not checked against real errors from each provider; widen
+`isQuotaError` when one is seen.
