@@ -57,11 +57,12 @@ rpiv package. `agents-common` and `tasks.json` go.
 Pi reads `~/.pi/agent/AGENTS.md` and Claude Code `~/.claude/CLAUDE.md` and
 `~/.claude/settings.json`, so those need links into the clone. The linker counts a link as its own
 only when it resolves into a checkout ([cli.md](cli.md#the-linker)), and a `git` recipe's `dest` is
-not one. Decided (2026-11-13): the linker treats the `dest` of an enabled module's `git` recipe as a
-checkout, so a module's `home/` may hold a link into it, `unlink` removes it and `doctor` checks it.
-A small CLI change, task 1.1, and the agents repository needs no installer of its own. Rejected: a
-third root like the shell's (more CLI for one repository), and keeping the three files in config
-(the rules would live outside the agents repository).
+not one. Decided (2026-11-13): the `git` recipe takes `links`, a map from a path under `~/` to a file in
+the clone, and the linker places them like files of the module's `home/`, with the clone counted
+as a checkout ([cli.md](cli.md#the-linker), Links into a clone). The agents repository holds no
+othala layout; config's `pi` and `claude` modules say where its files go. Rejected: links in
+config's `home/` pointing into the clone (a symlink in a repository cannot know where the clone
+is), a `home/` tree in the agents repository, and a third root like the shell's.
 
 ### CI
 

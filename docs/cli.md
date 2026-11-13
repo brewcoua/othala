@@ -158,7 +158,7 @@ A directory under a layer without a `module.json` is not a module. A module may 
 |---|---|---|
 | `pkg` | `arch`, `fedora`: lists of a name or `{"name": "...", "aur": true}` | Installs what is missing with the distribution's package manager. The `aur` flag is Arch only; on a `fedora` entry the manifest fails to load. The first `pkg` recipe with a list for this distribution is the module's list. |
 | `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `distros` | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. A name has no version and is lowercase. |
-| `git` | `url` (https), `dest` (under `~/`), `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. |
+| `git` | `url` (https), `dest` (under `~/`), `links`, `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. `links` maps a path under `~/` to a file in the clone, relative to `dest`; `link` places them (see The linker). |
 | `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
@@ -234,6 +234,8 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 **Never adopt.** Stow's `--adopt` resolves a conflict by moving the user's existing file into the checkout, silently overwriting tracked content with whatever was on the machine. The linker has no such mode; a conflict is backed up instead.
 
 **Re-linking is a no-op; `unlink` removes.** A link already in place is skipped, which is what makes `othala link` idempotent. `othala unlink <package>` removes exactly the links that point into that package, which is what makes a shell backend swap clean. A link counts as ours only when it resolves into a checkout, and a symlinked parent directory is never followed out of `$HOME`.
+
+**Links into a clone.** A module's `git` recipe can name `links`, a map from a path under `~/` to a file in its clone: `{"~/.pi/agent/AGENTS.md": "AGENTS.md"}`. `link`, `unlink`, `diff` and `doctor` treat each as a file of the module's `home/`, and the recipe's `dest` counts as a checkout, so a link into it is ours. The clone stays free of any othala layout; the module decides where its files go. A path that the module's `home/`, or another module, also places is refused. A file not yet in the clone, before `sync pkg` has run the recipe, is skipped with a warning. Only recipes that apply on this distribution count; on one othala does not know, only those without `distros`.
 
 **Never link a generated file.** Hybrid configs include generated fragments by absolute path under `~/.local/state/othala/generated/`, never a path beside the config. Even if `--no-folding` were dropped, a generated file could not land in a checkout.
 

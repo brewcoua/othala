@@ -264,6 +264,59 @@ fn unlink_removes_only_its_own_links_and_keeps_directories() {
     assert_eq!(Journal::all(&f.sys).unwrap().len(), 2);
 }
 
+/// A module with no `home/` whose `git` recipe links two files of its clone.
+fn agents(f: &Fixture) -> PathBuf {
+    put(
+        &f.stow().join("agents/module.json"),
+        r#"{"label":"a","description":"d","install":[{"kind":"git","url":"https://h/agents.git",
+            "dest":"~/.local/share/agents","links":{"~/.pi/AGENTS.md":"AGENTS.md","~/.claude/CLAUDE.md":"AGENTS.md"}}]}"#,
+    );
+    f.home().join(".local/share/agents")
+}
+
+#[test]
+fn a_clones_links_are_linked_relinked_and_unlinked_like_home() {
+    let f = fixture();
+    let clone = agents(&f);
+    let dir = StowDir::modules(&f.sys, &mods(&["agents"])).unwrap();
+    let agents = pkgs(&["agents"]);
+    assert_eq!(dir.packages(&f.sys).unwrap(), agents);
+
+    // Not cloned yet: nothing is planned.
+    assert!(plan::link(&f.sys, &dir, &agents, "s").unwrap().changes.is_empty());
+
+    put(&clone.join("AGENTS.md"), "rules\n");
+    put(&clone.join("OLD.md"), "old\n");
+    // A link into the clone pointing elsewhere is ours: relinked, not backed up.
+    std::fs::create_dir_all(f.home().join(".pi")).unwrap();
+    symlink("../.local/share/agents/OLD.md", f.home().join(".pi/AGENTS.md")).unwrap();
+    let plan = plan::link(&f.sys, &dir, &agents, "s").unwrap();
+    let kinds: Vec<_> = plan.changes.iter().map(|c| (c.link().rel_str().to_owned(), c.kind())).collect();
+    assert_eq!(kinds, [(".claude/CLAUDE.md".to_owned(), "create"), (".pi/AGENTS.md".to_owned(), "relink")]);
+    let mut t = Txn::new(&f.sys, "link", "test", false);
+    t.extend(plan.ops());
+    t.run().unwrap();
+    assert_eq!(std::fs::read_to_string(f.home().join(".claude/CLAUDE.md")).unwrap(), "rules\n");
+    assert_eq!(
+        std::fs::read_link(f.home().join(".pi/AGENTS.md")).unwrap(),
+        Path::new("../.local/share/agents/AGENTS.md")
+    );
+    assert_eq!(plan::link(&f.sys, &dir, &agents, "s").unwrap().pending().count(), 0);
+
+    let plan = plan::unlink(&f.sys, &dir, &agents).unwrap();
+    assert_eq!(plan.changes.iter().filter(|c| c.kind() == "unlink").count(), 2);
+}
+
+#[test]
+fn a_clone_link_on_a_home_file_is_refused() {
+    let f = fixture();
+    agents(&f);
+    put(&f.stow().join("zsh/home/.pi/AGENTS.md"), "dup\n");
+    let dir = StowDir::modules(&f.sys, &mods(&["agents", "zsh"])).unwrap();
+    let err = plan::link(&f.sys, &dir, &pkgs(&["agents", "zsh"]), "s").unwrap_err();
+    assert_eq!(err.to_string(), "~/.pi/AGENTS.md is in two stow packages: agents and zsh");
+}
+
 /// Where GNU stow is installed, it and the linker must leave the same tree:
 /// the same links, spelled the same, and the same directories. Then both
 /// unlink back to the same tree too.

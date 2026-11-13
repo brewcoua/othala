@@ -65,9 +65,14 @@ pub fn validate(recipe: &Recipe) -> Result<()> {
             npm_prefix(prefix.as_deref())?;
             packages.iter().try_for_each(|p| check_npm(p))
         }
-        Recipe::Git { url, dest, .. } => {
+        Recipe::Git { url, dest, links, .. } => {
             check_https("git url", url)?;
-            home_loc("dest", dest).map(|_| ())
+            let dest = home_loc("dest", dest)?;
+            for (link, file) in links {
+                home_loc("link", link)?;
+                dest.join(file).with_context(|| format!("link {link} -> {file}"))?;
+            }
+            Ok(())
         }
         Recipe::Repo { fedora } => check_https("repo fedora", fedora),
         _ => Ok(()),

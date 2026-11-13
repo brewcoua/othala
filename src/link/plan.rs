@@ -94,17 +94,16 @@ impl Plan {
 struct Frame<'a> {
     sys: &'a Sys,
     home: PathBuf,
-    /// The config and shell checkouts.
-    roots: [PathBuf; 2],
+    /// The config and shell checkouts, and the clones of `dir`'s `git`
+    /// recipes.
+    roots: Vec<PathBuf>,
 }
 
 impl<'a> Frame<'a> {
-    fn new(sys: &'a Sys) -> Self {
-        Self {
-            sys,
-            home: normalize(&sys.paths.home),
-            roots: [normalize(&sys.paths.root), normalize(&sys.paths.shell_root)],
-        }
+    fn new(sys: &'a Sys, dir: &StowDir) -> Self {
+        let mut roots = vec![normalize(&sys.paths.root), normalize(&sys.paths.shell_root)];
+        roots.extend(dir.clones.iter().map(|c| normalize(&sys.fs.abs(c))));
+        Self { sys, home: normalize(&sys.paths.home), roots }
     }
 
     /// Whether `to` is inside a checkout.
@@ -166,7 +165,7 @@ impl<'a> Frame<'a> {
 /// Link `pkgs` from `dir`, backing up what is in the way under
 /// `state/backup/<stamp>/`.
 pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Result<Plan> {
-    let f = Frame::new(sys);
+    let f = Frame::new(sys, dir);
     let stow_abs = f.abs(&dir.loc);
     let mut owner: BTreeMap<String, &PackageName> = BTreeMap::new();
     let mut seen = BTreeSet::new();
@@ -175,16 +174,19 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
 
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
-        let top = dir.package(pkg)?;
         dirs.extend(tree.dirs.iter().map(|d| dir.home_rel(d)));
-        for src in tree.files {
-            let rel = dir.home_rel(&src);
+        for (rel, src) in dir.sources(pkg, &tree)? {
             if let Some(other) = owner.insert(rel.clone(), pkg) {
                 bail!("~/{rel} is in two stow packages: {other} and {pkg}");
             }
+            // Only a clone's file can be missing: the recipe has not run.
+            if sys.fs.lstat(&src)?.is_none() {
+                tracing::warn!("{} is not there; run othala sync pkg {pkg}, then othala link", sys.show(&src));
+                continue;
+            }
             let link = Loc::new(Root::Home, &rel)?;
             f.check_parents(&link, &mut seen)?;
-            let source = f.abs(&top.join(&src)?);
+            let source = f.abs(&src);
             let target = stow_target(&f.home, &rel, &source);
             let change = match sys.fs.lstat(&link)? {
                 None => Change::Create { link, target },
@@ -234,17 +236,14 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
 /// Remove the links of `pkgs`. What is not a link of theirs is left alone,
 /// and so are the directories: stow kept them too.
 pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
-    let f = Frame::new(sys);
+    let f = Frame::new(sys, dir);
     let mut plan = Plan::default();
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
-        let top = dir.package(pkg)?;
-        let pkg_abs = f.abs(&top);
         let mut files = BTreeSet::new();
-        for src in tree.files {
-            let rel = dir.home_rel(&src);
+        for (rel, src) in dir.sources(pkg, &tree)? {
             let link = Loc::new(Root::Home, &rel)?;
-            let source = f.abs(&top.join(&src)?);
+            let source = f.abs(&src);
             match f.points_at(&link)? {
                 Some((was, to)) if to == source => plan.changes.push(Change::Unlink { link, was }),
                 Some(_) => tracing::debug!("{} is not a link of {pkg}; leaving it", sys.show(&link)),
@@ -252,6 +251,10 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
             }
             files.insert(rel);
         }
+        if tree.dirs.is_empty() {
+            continue;
+        }
+        let pkg_abs = f.abs(&dir.package(pkg)?);
         for d in tree.dirs {
             let here = Loc::new(Root::Home, &dir.home_rel(&d))?;
             if !sys.fs.lstat(&here)?.is_some_and(|m| m.kind == Kind::Dir) {

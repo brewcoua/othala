@@ -96,9 +96,14 @@ pub enum Recipe {
         distros: Vec<Distro>,
     },
     /// A shallow git clone of `url` at `dest` (under `~/`).
+    ///
+    /// `links` maps a path under `~/` to a file in the clone, relative to
+    /// `dest`; `link` places them as it places the module's `home/`.
     Git {
         url: String,
         dest: String,
+        #[serde(default)]
+        links: BTreeMap<String, String>,
         #[serde(default)]
         distros: Vec<Distro>,
     },

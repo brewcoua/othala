@@ -149,6 +149,9 @@ fn repo_is_fedora_only_and_bad_recipes_are_refused() {
         r#"[{"kind":"npm","packages":["a"],"prefix":"~/../x"}]"#,
         r#"[{"kind":"git","url":"http://h/z","dest":"~/z"}]"#,
         r#"[{"kind":"git","url":"https://h/z","dest":"/z"}]"#,
+        r#"[{"kind":"git","url":"https://h/z","dest":"~/z","links":{".a":"a"}}]"#,
+        r#"[{"kind":"git","url":"https://h/z","dest":"~/z","links":{"~/.a":"../a"}}]"#,
+        r#"[{"kind":"git","url":"https://h/z","dest":"~/z","links":{"~/.a":"/a"}}]"#,
         r#"[{"kind":"repo","fedora":"http://x/y.repo"}]"#,
         r#"[{"kind":"npm","packages":["a"],"distros":["debian"]}]"#,
     ] {

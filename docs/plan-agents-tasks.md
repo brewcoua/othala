@@ -15,14 +15,14 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
 
 ### Wave 1a (parallel)
 
-**1.1 Recipe clones count as checkouts** (cli)
-- Files: `src/link/`, `src/doctor/checks.rs`, `docs/cli.md`.
-- D1, option A. The `dest` of every `git` recipe of an enabled module counts as a checkout for the
-  linker: a module's `home/` may hold a link that resolves into it, `unlink` removes such a link,
-  and `doctor` reports one that does not resolve.
-- Verify: `cargo test link`.
-- Accept: a module whose `home/` links into a `git` recipe's `dest` is linked and unlinked like any
-  other; with the clone missing, `link` reports it and changes nothing.
+**1.1 Links into a recipe's clone** (cli)
+- Files: `src/module.rs`, `src/recipe.rs`, `src/link/`, `docs/cli.md`.
+- D1: `links` on the `git` recipe, placed by the linker, the clone counted as a checkout.
+- Verify: the CLI gate.
+- Accept: a module's clone links are created, relinked from elsewhere in the clone, left alone on
+  a second `link`, and removed by `unlink`; a clone file not there yet is skipped; a path also in
+  a `home/` is refused; a link outside `~/` or a file outside the clone fails the manifest.
+- Status: done.
 
 **1.2 The repository, with history** (agents)
 - The repository exists: `github.com/brewcoua/agents`, sha1, empty, at `../agents`.

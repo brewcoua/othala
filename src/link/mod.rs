@@ -11,6 +11,10 @@
 //! version-control names, editor backups (`*~`, `#*#`, `.#*`) anywhere, and
 //! `README*`, `LICENSE*` and `COPYING` at a package's top level only.
 //!
+//! A module's `git` recipes add the files their `links` name: a link under
+//! `$HOME` to a file in the clone, planned like a file of `home/`. The clone
+//! then counts as a checkout, so such a link is ours.
+//!
 //! This module only themes; [`plan`] turns what it sees into ops.
 
 pub mod plan;
@@ -24,8 +28,10 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::{Result, bail};
 
 use crate::error::hinted;
-use crate::module;
+use crate::module::{self, Recipe};
 use crate::names::{ModuleName, PackageName};
+use crate::platform;
+use crate::release::home_loc;
 use crate::sys::{Kind, Loc, Root, Sys};
 
 pub use plan::{Change, Plan};
@@ -40,6 +46,11 @@ pub struct StowDir {
     /// Where each package is, when they are not directories of `loc`: the
     /// modules' `home/`.
     homes: Option<BTreeMap<PackageName, Loc>>,
+    /// Per module, the `links` of its `git` recipes: a path under `$HOME`
+    /// and the file in the clone.
+    cloned: BTreeMap<PackageName, Vec<(String, Loc)>>,
+    /// The `dest` of each of those recipes.
+    pub clones: Vec<Loc>,
 }
 
 /// What a package holds, relative to the package (and so to `$HOME`).
@@ -57,26 +68,42 @@ impl StowDir {
     /// error.
     pub fn modules(sys: &Sys, names: &[ModuleName]) -> Result<Self> {
         let all = module::all(sys)?;
+        let distro = platform::distro(sys);
+        let mut dir = Self::at(Loc::new(Root::Repo, "modules")?);
         let mut homes = BTreeMap::new();
         for name in names {
-            let home = module::find(&all, name)?.home()?;
+            let m = module::find(&all, name)?;
+            let pkg = PackageName::try_from(name.as_str())?;
+            let home = m.home()?;
             if sys.fs.lstat(&home)?.is_some_and(|m| m.kind == Kind::Dir) {
-                homes.insert(PackageName::try_from(name.as_str())?, home);
+                homes.insert(pkg.clone(), home);
+            }
+            for recipe in &m.manifest.install {
+                let Recipe::Git { dest, links, distros, .. } = recipe else { continue };
+                // On a distribution othala does not know, only a recipe for every one.
+                if links.is_empty() || !distro.map_or(distros.is_empty(), |d| recipe.applies(d)) {
+                    continue;
+                }
+                let dest = home_loc("dest", dest)?;
+                for (link, file) in links {
+                    let rel = home_loc("link", link)?.rel_str().to_owned();
+                    dir.cloned.entry(pkg.clone()).or_default().push((rel, dest.join(file)?));
+                }
+                dir.clones.push(dest);
             }
         }
-        let mut dir = Self::at(Loc::new(Root::Repo, "modules")?);
         dir.homes = Some(homes);
         Ok(dir)
     }
 
     pub fn at(loc: Loc) -> Self {
-        Self { loc, home: String::new(), homes: None }
+        Self { loc, home: String::new(), homes: None, cloned: BTreeMap::new(), clones: Vec::new() }
     }
 
     /// A directory whose packages are linked below `home` instead of at the
     /// top of `$HOME`: a shell's `lib/`, as the package `lib`.
     pub fn below(loc: Loc, home: &str) -> Self {
-        Self { loc, home: home.to_owned(), homes: None }
+        Self { loc, home: home.to_owned(), homes: None, cloned: BTreeMap::new(), clones: Vec::new() }
     }
 
     /// The path under `$HOME` for `rel`, a path inside a package.
@@ -98,7 +125,8 @@ impl StowDir {
     /// Every package, sorted.
     pub fn packages(&self, sys: &Sys) -> Result<Vec<PackageName>> {
         if let Some(homes) = &self.homes {
-            return Ok(homes.keys().cloned().collect());
+            let all: std::collections::BTreeSet<_> = homes.keys().chain(self.cloned.keys()).cloned().collect();
+            return Ok(all.into_iter().collect());
         }
         if !sys.fs.lstat(&self.loc)?.is_some_and(|m| m.kind == Kind::Dir) {
             bail!("no stow directory at {}", sys.show(&self.loc));
@@ -114,7 +142,7 @@ impl StowDir {
 
     pub fn has(&self, sys: &Sys, pkg: &PackageName) -> Result<bool> {
         if let Some(homes) = &self.homes {
-            return Ok(homes.contains_key(pkg));
+            return Ok(homes.contains_key(pkg) || self.cloned.contains_key(pkg));
         }
         Ok(sys.fs.lstat(&self.package(pkg)?)?.is_some_and(|m| m.kind == Kind::Dir))
     }
@@ -133,8 +161,12 @@ impl StowDir {
         Ok(())
     }
 
-    /// What `pkg` holds, less what stow ignores.
+    /// What `pkg` holds, less what stow ignores. Empty for a module whose
+    /// links all come from a clone.
     pub fn tree(&self, sys: &Sys, pkg: &PackageName) -> Result<Tree> {
+        if self.homes.as_ref().is_some_and(|h| !h.contains_key(pkg)) {
+            return Ok(Tree::default());
+        }
         let top = self.package(pkg)?;
         if sys.fs.lstat(&top.join(".stow-local-ignore")?)?.is_some() {
             bail!("{}: .stow-local-ignore is not supported; stow's default ignore list applies", sys.show(&top));
@@ -154,6 +186,20 @@ impl StowDir {
             }
         }
         Ok(tree)
+    }
+
+    /// Each link of `pkg` as a path under `$HOME` and the file it is for:
+    /// the files of `tree`, then the clones' `links`.
+    pub fn sources(&self, pkg: &PackageName, tree: &Tree) -> Result<Vec<(String, Loc)>> {
+        let mut out = Vec::new();
+        if !tree.files.is_empty() {
+            let top = self.package(pkg)?;
+            for src in &tree.files {
+                out.push((self.home_rel(src), top.join(src)?));
+            }
+        }
+        out.extend(self.cloned.get(pkg).into_iter().flatten().cloned());
+        Ok(out)
     }
 }
 
