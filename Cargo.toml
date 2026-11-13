@@ -1,6 +1,6 @@
 [package]
 name = "othala"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2024"
 rust-version = "1.94"
 description = "Dotfiles, configuration and themes for Arch + Hyprland."
