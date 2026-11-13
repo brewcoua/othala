@@ -146,3 +146,26 @@ plan-agents.md section 2).
 
 Open: the quota match is not checked against real errors from each provider; widen
 `isQuotaError` when one is seen.
+
+## Phase 4: `ask` and `advisor`
+
+Done (2026-11-13): agents `e3d4aa7`, `3c017e7`; config `2bee47d`, `da48747`.
+
+**4.1 `ask`** (agents): `extensions/ask/`, the pure part in `ask.ts` (schema, argument decoding,
+validation, the key reducer, the result text), `test/ask.test.ts`. About 350 lines. Two deviations
+from section 5: an option's `preview` shows below the list while focused, and is echoed in the
+result as rpiv does, since the schema keeps the field; and of `lib/view.ts` only the title rule is
+shared, since the dialog is not a list. RPC mode gets rpiv's "cannot render" error and the tool is
+removed from the active set outside the TUI. Checked by driving the component with real key bytes:
+tabs, multi-select, the typed row, Submit, the result text.
+
+**4.2 rpiv out** (config): `@juicesharp/rpiv-ask-user-question` leaves the npm recipe and the
+`packages` setting. The recipe does not uninstall: the package stays under `~/.local/share/pi`,
+unloaded, until removed by hand.
+
+**4.3 `advisor`** (agents): `extensions/advisor/`, the handoff in `advisor.ts`,
+`test/advisor.test.ts`. Pi 1.5.2's `ModelRegistry.complete` applies request-time auth publicly, so
+the private `runtime` is not needed. The cost goes to the budget as `advisor`. The tool is hidden
+while the session runs on `top`, which after `/provider` is the default: it is offered once you
+move the session to a smaller model. Checked live: `pi -p` on Haiku through the bridge called it,
+Opus answered, and the process exited.

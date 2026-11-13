@@ -121,8 +121,8 @@ reported, and that role keeps the previous profile's model.
 
 Lessons from rpiv's advisor, to keep:
 
-- Side calls go through `modelRegistry.runtime.completeSimple`, which applies OAuth and Copilot's
-  `baseUrl`; passing an API key or headers by hand breaks Copilot.
+- Side calls go through `modelRegistry.complete`, which applies OAuth and Copilot's `baseUrl` at
+  request time; passing an API key or headers by hand breaks Copilot.
 - `getApiKeyAndHeaders` returns no key for an OAuth provider; that is not an error.
 - `cleanupSessionResources(sessionId)` at `session_shutdown`, or Codex's pooled websockets keep
   `pi -p` alive.
