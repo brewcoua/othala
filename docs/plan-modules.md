@@ -117,10 +117,8 @@ timeout covers it. `othala module stop searxng` stops the socket too.
 
 ## 9. Open and unverified
 
-- That Pi's `tool_call` hooks fire for calls Claude makes through the bridge. The bridge's source
-  says so (it hands Pi's active tools to Claude and Pi runs every call); not yet seen with a
-  Claude login.
-- The `searxng` and `documents` modules on Fedora: the package names (`poppler-utils`,
-  `python3-docx`, `libreoffice-writer` and the rest) and SELinux with the `z` volume option.
+- SELinux with the `z` volume option, for the `searxng` module on Fedora: no Fedora host to try it
+  on. The Fedora package names of `searxng` and `documents` are checked against Fedora's
+  repositories; python-docx is not packaged there, so the skill falls back to the XML.
 - The Agent SDK billing change Anthropic announced and reportedly withdrew; today bridge usage counts
   against the Claude subscription.
