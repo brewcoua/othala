@@ -305,7 +305,11 @@ fn migrate_renamed(ctx: &Ctx) -> Result<()> {
     }
     for (old, new) in module::RENAMED {
         if listed.iter().any(|n| n.as_str() == *old) {
-            tracing::info!("renamed {old} to {}", new.join(", "));
+            if new.is_empty() {
+                tracing::info!("{old} was removed");
+            } else {
+                tracing::info!("renamed {old} to {}", new.join(", "));
+            }
         }
     }
     let mut txn = ctx.txn("modules");
@@ -553,28 +557,18 @@ mod tests {
             s.put(&d.join("module.json"), &format!(r#"{{"label":"{name}","description":"d"}}"#));
             s.put(&d.join("home").join(file), &format!("{name}\n"));
         };
-        m("agents-common", ".config/agents/AGENTS.md");
-        m("opencode", ".config/opencode/opencode.json");
+        m("claude", ".claude/settings.json");
         m("zsh", ".zshenv");
         let local = s.sys.paths.config.join("local.toml");
-        s.put(&local, "# mine\n[modules]\nenabled = [\"agents\", \"zsh\"]\n");
-        let home = s.home();
-        s.put(&home.join(".config/agents/.keep"), "");
-        s.symlink(
-            "../../.local/share/othala/config/modules/tools/agents/home/.config/agents/AGENTS.md",
-            &home.join(".config/agents/AGENTS.md"),
-        );
+        s.put(&local, "# mine\n[modules]\nenabled = [\"agents-common\", \"opencode\", \"ghost\", \"zsh\"]\n");
 
         migrate_renamed(&s.ctx("othala update")).unwrap();
         let text = s.read(&local).unwrap();
         assert!(text.starts_with("# mine\n"), "{text}");
-        assert!(text.contains(r#"enabled = ["agents-common", "opencode", "zsh"]"#), "{text}");
+        assert!(text.contains(r#"enabled = ["claude", "ghost", "zsh"]"#), "{text}");
 
         super::super::link::link(&s.ctx("othala update"), Vec::new()).unwrap();
-        assert_eq!(s.read(&home.join(".config/agents/AGENTS.md")).unwrap(), "agents-common\n");
-        assert_eq!(s.read(&home.join(".config/opencode/opencode.json")).unwrap(), "opencode\n");
-        let t = s.sys.fs.read_link(&Loc::new(Root::Home, ".config/agents/AGENTS.md").unwrap()).unwrap().unwrap();
-        assert!(t.to_string_lossy().contains("modules/tools/agents-common/home"), "{t:?}");
+        assert_eq!(s.read(&s.home().join(".claude/settings.json")).unwrap(), "claude\n");
 
         // Nothing is left to do the second time.
         migrate_renamed(&s.ctx("othala update")).unwrap();

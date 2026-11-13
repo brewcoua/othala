@@ -361,11 +361,12 @@ pub fn closure(all: &[Module], names: &[ModuleName]) -> Result<Vec<ModuleName>> 
 
 /// Modules split or renamed in the config repo, with what replaces each. A
 /// `local.toml` that still lists the old name keeps working: see [`renamed`].
-pub const RENAMED: &[(&str, &[&str])] = &[("agents", &["agents-common", "opencode"])];
+/// A module with no successor was removed.
+pub const RENAMED: &[(&str, &[&str])] = &[("agents", &["claude"]), ("agents-common", &["claude"]), ("opencode", &[])];
 
 /// `names` with each one the checkout no longer has but [`RENAMED`] knows
 /// replaced by the successors the checkout has. Any other name stays, for
-/// `find` to refuse.
+/// [`enabled`] to skip.
 pub fn renamed(all: &[Module], names: &[ModuleName]) -> Vec<ModuleName> {
     let mut out: Vec<ModuleName> = Vec::new();
     for n in names {
@@ -399,11 +400,22 @@ pub fn listed(local: &LocalToml) -> Result<Option<Vec<ModuleName>>> {
 }
 
 /// The modules this machine uses: `[modules] enabled` of `local.toml`
-/// (renamed modules mapped), or every module whose layer runs here when the
-/// file has none, plus what they require.
+/// (renamed modules mapped, a name the checkout lacks skipped with a
+/// warning), or every module whose layer runs here when the file has none,
+/// plus what they require.
 pub fn enabled(sys: &Sys, all: &[Module]) -> Result<Vec<ModuleName>> {
     let names = match listed(&LocalToml::read(sys)?)? {
-        Some(names) => renamed(all, &names),
+        Some(names) => {
+            let mut names = renamed(all, &names);
+            names.retain(|n| {
+                let known = all.iter().any(|m| &m.name == n);
+                if !known {
+                    tracing::warn!("skipping module {n}: the checkout has no such module");
+                }
+                known
+            });
+            names
+        }
         None => all.iter().filter(|m| m.runs_here(sys)).map(|m| m.name.clone()).collect(),
     };
     closure(all, &names)
@@ -582,8 +594,8 @@ mod tests {
         assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["b", "a"]);
         s.put(&local, "[modules]\nenabled = []\n");
         assert!(enabled(&s.sys, &all).unwrap().is_empty());
-        s.put(&local, "[modules]\nenabled = [\"ghost\"]\n");
-        assert!(enabled(&s.sys, &all).is_err());
+        s.put(&local, "[modules]\nenabled = [\"ghost\", \"c\"]\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["c"]);
         s.put(&local, "[modules]\nenabled = [\"../x\"]\n");
         assert!(enabled(&s.sys, &all).is_err());
     }
@@ -591,21 +603,19 @@ mod tests {
     #[test]
     fn a_renamed_module_reads_as_its_successors() {
         let s = Sandbox::new();
-        simple(&s, "tools", "agents-common", &[]);
-        simple(&s, "tools", "opencode", &["agents-common"]);
+        simple(&s, "tools", "claude", &[]);
         simple(&s, "tools", "zsh", &[]);
         let all = all(&s.sys).unwrap();
         let local = s.sys.paths.config.join("local.toml");
-        s.put(&local, "[modules]\nenabled = [\"agents\", \"zsh\"]\n");
-        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["agents-common", "opencode", "zsh"]);
-        assert_eq!(names(&renamed(&all, &[mn("agents"), mn("zsh")])), ["agents-common", "opencode", "zsh"]);
+        s.put(&local, "[modules]\nenabled = [\"agents-common\", \"opencode\", \"ghost\", \"zsh\"]\n");
+        assert_eq!(names(&enabled(&s.sys, &all).unwrap()), ["claude", "zsh"]);
+        // A removed module maps to nothing; an unknown name stays, for enabled to skip.
+        let listed = [mn("agents"), mn("agents-common"), mn("opencode"), mn("ghost")];
+        assert_eq!(names(&renamed(&all, &listed)), ["claude", "ghost"]);
 
-        // Successors the checkout lacks are dropped; an unknown name stays for find to refuse.
-        let only: Vec<Module> = all.into_iter().filter(|m| m.name.as_str() != "opencode").collect();
-        assert_eq!(names(&renamed(&only, &[mn("agents")])), ["agents-common"]);
-        assert_eq!(names(&renamed(&only, &[mn("ghost")])), ["ghost"]);
-        s.put(&local, "[modules]\nenabled = [\"ghost\"]\n");
-        assert!(enabled(&s.sys, &only).is_err());
+        // Successors the checkout lacks are dropped.
+        let only: Vec<Module> = all.into_iter().filter(|m| m.name.as_str() != "claude").collect();
+        assert!(renamed(&only, &[mn("agents")]).is_empty());
     }
 
     #[test]

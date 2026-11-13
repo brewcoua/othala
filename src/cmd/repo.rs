@@ -8,9 +8,11 @@ use anyhow::Result;
 use crate::cli::RepoCmd;
 use crate::compat;
 use crate::context::Ctx;
+use crate::link::{Change, normalize, resolve};
 use crate::repo::{self, Checkout, Pull, short};
-use crate::sys::Sys;
+use crate::sys::{Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
+use crate::txn::op::Op;
 use crate::txn::ops::git::FastForward;
 
 pub fn run(ctx: &Ctx, cmd: RepoCmd) -> Result<ExitCode> {
@@ -50,10 +52,44 @@ fn pull_one(ctx: &Ctx, c: Checkout) -> Result<bool> {
         repo::verify_commit(sys, c, &to)?;
         tracing::info!("{} has a good signature", short(&to));
     }
+    let deleted = deleted_links(sys, c, &from, &to)?;
     let mut txn = ctx.txn("repo");
     txn.push(FastForward { checkout: c, from, to });
+    txn.extend(deleted);
     txn.run()?;
     Ok(!ctx.dry_run)
+}
+
+/// Removals of the links to files of a module's `home/` that the pull
+/// deletes. `link` plans only the files that are there, so a removed module
+/// would leave its links dangling.
+fn deleted_links(sys: &Sys, c: Checkout, from: &str, to: &str) -> Result<Vec<Op>> {
+    if c != Checkout::Config {
+        return Ok(Vec::new());
+    }
+    let diff = repo::git(sys, c).args([
+        "diff",
+        "-z",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=D",
+        from,
+        to,
+        "--",
+        "modules",
+    ]);
+    let out = sys.run.stdout(&diff)?;
+    let mut ops = Vec::new();
+    for path in out.split('\0') {
+        let parts: Vec<&str> = path.splitn(5, '/').collect();
+        let ["modules", _, _, "home", rel] = parts[..] else { continue };
+        let link = Loc::new(Root::Home, rel)?;
+        let Some(was) = sys.fs.read_link(&link)? else { continue };
+        if resolve(&normalize(&sys.fs.abs(&link)), &was) == normalize(&sys.paths.root.join(path)) {
+            ops.push(Change::Stale { link, was, prune: Some(Loc::root_of(Root::Home)) }.op());
+        }
+    }
+    Ok(ops)
 }
 
 fn status(ctx: &Ctx) -> Result<ExitCode> {
@@ -102,4 +138,33 @@ fn status_one(sys: &Sys, c: Checkout, out: &mut impl Write) -> Result<ExitCode> 
         Err(e) => writeln!(out, "compat    {e:#}")?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sys::proc::FakeRunner;
+    use crate::testing::Sandbox;
+
+    #[test]
+    fn links_to_files_the_pull_deletes_are_removed() {
+        let s = Sandbox::new();
+        let home = s.home();
+        let old = "modules/tools/old/home/.config/old/a.json";
+        s.put(&home.join(".config/old/.keep"), "");
+        s.symlink(&format!("../../../repo/{old}"), &home.join(".config/old/a.json"));
+        // Repointed elsewhere by hand: not ours to remove.
+        s.symlink("/elsewhere", &home.join(".config/old/b.json"));
+        let g = repo::git(&s.sys, Checkout::Config).display();
+        let out = format!("{old}\0modules/tools/old/home/.config/old/b.json\0modules/tools/old/module.json\0");
+        s.fake.once(&format!("{g} diff"), FakeRunner::stdout(0, &out));
+        let ops = deleted_links(&s.sys, Checkout::Config, "aaa", "bbb").unwrap();
+        let shown: Vec<String> = ops.iter().map(|o| o.action().describe(&s.sys)).collect();
+        assert_eq!(shown, ["remove ~/.config/old/a.json"]);
+        assert_eq!(
+            s.commands()[0].replacen(&g, "git", 1),
+            "git diff -z --name-only --no-renames --diff-filter=D aaa bbb -- modules"
+        );
+        assert!(deleted_links(&s.sys, Checkout::Shell, "aaa", "bbb").unwrap().is_empty());
+    }
 }
