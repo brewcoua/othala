@@ -97,6 +97,14 @@ repos:
         pass_filenames: false
         files: ^(SPECS\.md|modules/)
 
+      - id: module-readmes
+        name: every module has a README that opens with its description
+        description: The README repeats module.json's description; this keeps the copy in step.
+        entry: .ci/check-readmes.sh
+        language: script
+        pass_filenames: false
+        files: ^modules/
+
       - id: markdown-links
         name: relative links point at files that exist
         entry: .ci/check-links.sh
