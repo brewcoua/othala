@@ -1,7 +1,25 @@
 {
   "label": "Agent rules",
-  "description": "The rules file and skills that opencode and Claude Code share.",
+  "description": "The rules file and skills of the agents repository, linked where opencode and Claude Code read them.",
   "requires": [],
+  "install": [
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.config/agents/AGENTS.md": "AGENTS.md",
+        "~/.config/opencode/AGENTS.md": "AGENTS.md",
+        "~/.claude/CLAUDE.md": "AGENTS.md",
+        "~/.claude/skills/docs-writing": "skills/docs-writing",
+        "~/.claude/skills/documents": "skills/documents",
+        "~/.claude/skills/grill": "skills/grill",
+        "~/.claude/skills/handoff": "skills/handoff",
+        "~/.claude/skills/simplify": "skills/simplify",
+        "~/.claude/skills/terse-output": "skills/terse-output"
+      }
+    }
+  ],
   "emit": [],
   "service": null
 }

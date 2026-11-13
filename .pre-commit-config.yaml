@@ -73,14 +73,6 @@ repos:
         language: script
         types: [zsh]
 
-      - id: pi-extensions-tests
-        name: the Pi extensions' tests
-        description: The guardrails decide what an agent may run; their rules are tested, not trusted.
-        entry: .ci/check-pi.sh
-        language: script
-        pass_filenames: false
-        files: ^modules/tools/pi/
-
       - id: no-colour-literals
         name: no colour literals in tracked configuration
         description: Appearance is generated and included, never hand-written (SPECS.md §1).

@@ -1,6 +1,6 @@
 {
   "label": "Pi",
-  "description": "The Pi coding agent with the Claude bridge and the question UI, offline by default, with its settings and theme.",
+  "description": "The Pi coding agent with the Claude bridge, the question UI and the agents repository's extensions, offline by default, with its settings and theme.",
   "requires": [
     "agents-common",
     "claude"
@@ -29,6 +29,14 @@
         "@juicesharp/rpiv-ask-user-question"
       ],
       "prefix": "~/.local/share/pi"
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.pi/agent/AGENTS.md": "AGENTS.md"
+      }
     }
   ],
   "emit": [
