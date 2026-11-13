@@ -288,3 +288,48 @@ the stop table changes, since `pdeathsig` no longer applies to children. Checked
 two-task plan in a scratch project.
 
 **6.6 Docs**: `docs/extensions.md` (Guardrails, Tasks, Agents) and plan-agents.md.
+
+## Phase 7: `/build`
+
+All in the agents repository, `extensions/tasks/`, pure parts in their own files with tests. The
+stages are plan-agents.md section 4. `/build` is a stage machine kept in the session, as plan mode
+is: each stage is a prompt to the `top` model, and the extension checks the stage's output before
+the next one starts. What can be checked mechanically (acceptance fails first, coverage, TDD from
+the commits, quotes in findings) is checked in code, not by a model.
+
+**7.1 Plan format**: `role` replaces `tier`; tasks gain `tests` (a subset of `files`), `mode`
+(`tdd`, or `direct: <reason>`), `spec` and `covers`; `accept` goes, `spec` says what it said. The
+plan gains `## Acceptance`: `- a1: \`<command>\` exits 0`, `- a2: manual: <check>`, or
+`- a3: deferred: <reason>`. Compiling refuses an acceptance item no task covers and is not
+deferred, a `covers` naming no item, and a `tdd` task without `tests`. `PLAN_FORMAT`, the prompt
+and the docs follow.
+
+**7.2 TDD checks and squash**: for a `tdd` task, the first commit touches only `tests`, and
+`verify` re-run at that commit fails with output naming a test the commit added (names taken from
+its added lines: `fn`, `def test_`, `test(` / `it(` strings); later commits make it pass. The
+prompt names the cycle. At land the task's commits become one, with its green commit's message.
+
+**7.3 Finish and remediation**: after `## Finish`, every acceptance command runs in the project.
+On a failure, one `implement`-like agent gets only the failing commands and their output, makes one
+minimal fix and commits; both run again, and a second failure stops for you. Not repeated.
+
+**7.4 Findings**: the pure part of the judge and the review: parse `path:line severity text
+\`quote\`` lines, drop a finding whose quote is not in the file at or near that line, and list the
+changed files with none. The `verify-claims` downgrade runs in the review agent's own session.
+
+**7.5 Judge, simplify, review**: in a build, after the mechanical checks pass, a fresh `review`
+agent judges the task's diff against its spec and the acceptance; a `blocker` or `major` fails the
+attempt with the findings as notes. After finish: a `large` agent applies the `simplify` skill to
+the build's diff, one cut at a time, keeping finish green, in one commit; then the `review` agent
+on the same diff, `minor` findings fixed and committed with tests green, the rest put to you as
+fix (a new task) or skip.
+
+**7.6 The front**: `/build <request>` runs intake (questions through `ask_user_question`, intent
+first, tradeoff options citing code), decides research (`--research`, `--no-research`), runs it
+(3 to 6 questions, agents in parallel, `.pi/plans/<slug>.research.md`), proposes approaches for you
+to pick, writes `## Acceptance` and runs it (each must fail now), then plan mode, the review loop
+and approve, which starts the run. `/research <question>` stops after research; `/build --from
+<slug>` starts at approaches.
+
+**7.7 Docs and a live build**: `docs/extensions.md` (Tasks, Build) and plan-agents.md; one `/build`
+of a small feature in a scratch project, from intake to review.
