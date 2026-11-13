@@ -34,6 +34,8 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
 - Verify: `node --test test/` passes with the moved files; `git log --follow` on a moved file
   reaches its first config commit.
 - Accept: every moved file has its history; nothing else from config is in the repository.
+- Status: done. The docs became `docs/extensions.md` and `docs/skills.md`; the test of the shipped
+  `tasks.json` stays out until phase 3, since the file stays in config.
 
 ### Wave 1b, after 1.2
 
@@ -46,6 +48,10 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
 - Verify: the agents gate, locally and in a GitHub Actions run.
 - Accept: the pipeline is green; breaking an extension's import fails `lint`, and an extension that
   throws on load fails `load`.
+- Status: done locally; the GitHub Actions run waits for the first push. The load test is
+  `test/load.ts`, outside the unit glob. `test/fake-pi.ts` comes with the first test that needs it.
+  Pi's host packages are `peerDependencies` (`"*"`), pinned only in `devDependencies`. tsc uses
+  `module: preserve`, as Pi's jiti loads JSON imports without an attribute.
 
 ### Wave 1c, after 1.1 and 1.3
 
