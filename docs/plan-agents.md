@@ -196,7 +196,8 @@ queued follow-up cannot be withdrawn when `agent_result` returns the same result
   a branch when it ends, with `tasks/git.ts`.
 - Nesting: `allowed_agents` per type, depth 2 at most. Stopping an agent stops its children.
 - Concurrency: `maxConcurrent` from `profiles.json`; agents beyond it wait in a queue.
-- Each agent loads guardrails through its resource loader, as `btw` does, and with no UI an `ask`
+- Each agent loads guardrails as an extension factory over its own settings (a task's files and
+  verify command, a type's `bash` list), not the shared environment, and with no UI an `ask`
   verdict is a refusal. `budget` adds up each agent's usage from its session events, children into
   their parents.
 - `pdeathsig` no longer applies to agents: they live in Pi's process and die with it. The processes
@@ -408,9 +409,6 @@ own. Section 10 of `AGENTS.md` names those agents and is rewritten for the agent
 - Codex's model IDs; whether `pi --list-models` shows all of Copilot's.
 - Whether `createAgentSession` accepts seeded messages, which the `btw` change needs.
 - Whether the bridge's Claude child reads `~/.claude/CLAUDE.md` besides what Pi sends.
-- Whether Pi's bash tool takes an environment per session. Guardrails' task mode and the
-  `OTHALA_TASK_TREE` marker read environment variables today, which in-process agents share; they
-  would become per-session settings, and the marker needs the bash tool's environment.
 - Pi is not pinned at install while CI tests a pinned version. Moving the pin when `othala update`
   brings a new Pi is a manual step; nothing enforces it.
 - How the red check knows the failure is in the new tests: by test names from the red commit's

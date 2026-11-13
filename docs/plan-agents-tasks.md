@@ -234,6 +234,22 @@ of `AGENTS.md` rewritten for them.
 
 ## Phase 6: scouts and `/tasks` children on the spawner
 
+Done (2026-11-13): agents `91dcb14` to `1eac277`. Checked live: `precedent`'s `ls` refused with its
+list while `git log` ran; an agent's endless `cat` carried its marker and was gone after `x x`;
+`/plan` scouts as two agents in the fleet, and `@plan-scout-1` refused; a two-task plan landed both
+commits through task agents, and `/tasks stop` stopped a running pair.
+
+Lessons:
+
+- A task agent chained `git add && git commit && git status`, which guardrails' task rule refuses as
+  a whole, and would not try another form. The prompt now asks for add and commit on a line of their
+  own. The old `pi -p` children had the same rule, so this was not new.
+- Guardrails refused `ls 2>/dev/null; ls` as unparseable: an operator right after a redirect target
+  came before the target word was closed. Fixed in `d0eb18a`.
+- Budget's `OTHALA_BUDGET_REPORT` file had no writer left once no child `pi` ran, and went; agents
+  report usage over `pi.events`. Owned agents count as `agent:task` and `agent:plan-scout`.
+- Owned agents queue with the user's under the one `maxConcurrent`, at depth 1.
+
 Checked before the cut (2026-11-13), in Pi 1.5.2's SDK: `DefaultResourceLoader` takes
 `extensionFactories`, so an agent session can load guardrails as a factory closed over its own
 settings instead of reading `process.env`, which in-process agents share. A custom tool replaces
