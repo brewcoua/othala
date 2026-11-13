@@ -231,3 +231,44 @@ finished one.
 
 **5.8 The agents**: locate, scout, research, review, implement, precedent, verify-claims; section 10
 of `AGENTS.md` rewritten for them.
+
+## Phase 6: scouts and `/tasks` children on the spawner
+
+Checked before the cut (2026-11-13), in Pi 1.5.2's SDK: `DefaultResourceLoader` takes
+`extensionFactories`, so an agent session can load guardrails as a factory closed over its own
+settings instead of reading `process.env`, which in-process agents share. A custom tool replaces
+a built-in of the same name (`_refreshToolRegistry` sets custom tools last), so an agent gets
+`createBashToolDefinition(cwd, { spawnHook })` as its `bash`, and the hook stamps
+`OTHALA_TASK_TREE` on what it runs. Only the agents extension owns a `Spawner`; `tasks` asks for it
+over `pi.events`, so one fleet shows everything.
+
+All in the agents repository.
+
+**6.1 Guardrails per session**: `guardrails/index.ts` exports a factory taking the session's
+`Env` overrides (task files, verify command, and a new `bash` list); the default export keeps
+reading the environment, for main and any `pi` child. `bash` is a list of command prefixes such as
+`git log`: with it set, a command any of whose parsed commands matches none is denied. The
+definitions gain a `bash` field, the spawner loads guardrails through `extensionFactories` instead
+of its path, and `precedent` and `verify-claims` get their git subsets. Tests in
+`test/guardrails.test.ts`.
+
+**6.2 An agent's processes**: each agent's `bash` carries `OTHALA_TASK_TREE=<project>#agent-<id>`
+through the spawn hook; stopping an agent kills what its commands started, children included.
+
+**6.3 Agents for other extensions**: `Spawner.start` takes a definition object besides a type
+name, a working directory, extra tools, guardrails settings and a wall-clock limit; such an agent is
+not offered to the model as a type, and its result is not delivered: its caller waits for it. The
+agents extension hands its spawner out over `pi.events`.
+
+**6.4 Scouts**: the `scout` tool starts one agent per question (role `small`, `read`, `grep`,
+`find`, `ls`, the scout prompt of `scout.ts`, 180 seconds), waits for all, and formats them as
+today. `scoutArgs` and the `pi -p` path go.
+
+**6.5 Task children**: `IO.child` starts a `task` agent in the task's worktree, on the tier's
+role, with the task's files and verify command for its guardrails, `request_files` as its own
+tool answering the runner in memory, its processes under the task's `OTHALA_TASK_TREE`, and 30
+minutes. `childArgs`, `childEnv`'s task variables, `OTHALA_TASK_REQUEST` and the request file go;
+the stop table changes, since `pdeathsig` no longer applies to children. Checked live with a
+two-task plan in a scratch project.
+
+**6.6 Docs**: `docs/extensions.md` (Guardrails, Tasks, Agents) and plan-agents.md.
