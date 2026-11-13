@@ -172,7 +172,9 @@ resolves against the active profile when the agent starts; nothing is written in
 | `agent_steer` | a message to a running agent, delivered after its current tool call |
 
 A background agent returns its id at once and its result arrives at the parent's next turn. At
-`max_turns` an agent gets one wrap-up message and a few turns of grace, then it is stopped.
+`max_turns` an agent gets one wrap-up message and a few turns of grace, then it is stopped. An agent
+parent gets its children's results as its next prompt, never as a follow-up while it streams: a
+queued follow-up cannot be withdrawn when `agent_result` returns the same result first.
 
 ### UI
 
@@ -183,7 +185,7 @@ A background agent returns its id at once and its result arrives at the parent's
 | conversation view | the agent's whole transcript, following new output; `Enter` writes a steering message, `x` twice stops it, `b` sends a foreground agent to the background |
 | `ctrl+b` | sends the foreground agent to the background |
 | `@name message` | at the start of a prompt: steers the agent when it runs, resumes it when it has finished |
-| `/agents` | the agent types and where each comes from; `Enter` opens one in the editor |
+| `/agents` | the agent types and where each comes from; `e` opens one in the editor, since `Enter` shows its detail in the list |
 
 ### Lifecycle
 
@@ -406,13 +408,9 @@ own. Section 10 of `AGENTS.md` names those agents and is rewritten for the agent
 - Codex's model IDs; whether `pi --list-models` shows all of Copilot's.
 - Whether `createAgentSession` accepts seeded messages, which the `btw` change needs.
 - Whether the bridge's Claude child reads `~/.claude/CLAUDE.md` besides what Pi sends.
-- Whether the bridge serves several in-process sessions at once, each with its own Claude Code
-  child.
 - Whether Pi's bash tool takes an environment per session. Guardrails' task mode and the
   `OTHALA_TASK_TREE` marker read environment variables today, which in-process agents share; they
   would become per-session settings, and the marker needs the bash tool's environment.
-- Whether `createAgentSession` can stream a session's messages to a second view while it runs, as
-  the conversation view needs.
 - Pi is not pinned at install while CI tests a pinned version. Moving the pin when `othala update`
   brings a new Pi is a manual step; nothing enforces it.
 - How the red check knows the failure is in the new tests: by test names from the red commit's

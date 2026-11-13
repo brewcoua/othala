@@ -172,6 +172,30 @@ Opus answered, and the process exited.
 
 ## Phase 5: the spawner
 
+Done (2026-11-13): agents `ce940fc` to `674da9f`. Checked live in a scratch project through the
+bridge: foreground, background and RPC delivery, the turn-limit wrap-up, the widget, the fleet,
+`ctrl+b`, transcripts and steering, `x x`, `/agents` and its editor, a worktree agent committed to
+its branch and resumed after `pi -c`, the dirty-worktree refusal, `inherit_context`, a coordinator
+starting two agents at depth 2, mentions, and `research` combining two `locate` agents.
+
+Lessons:
+
+- A child session must load the third-party extensions, through `extensionsOverride` on its
+  resource loader with `SettingsManager.create`: the bridge records each prompt in its own
+  `before_agent_start` hook, and a session without it fails with "prompt-capture: no capture".
+  Of ours, a child loads only guardrails and the extensions its tools come from (`web`).
+- `createAgentSession`'s `tools` is an allowlist that also drops custom tools it does not name, so
+  the nested `agent` tools are named in it.
+- Print mode exits after its turn: there every agent runs in the foreground, and after
+  `session_shutdown` nothing may report through the stale context.
+- A result the parent read with `agent_result` was delivered a second time, from the waiter path
+  and from a queued follow-up. A waiting `agent_result` now claims the result, and agent parents
+  get results only as their next prompt.
+- Gaps: the fleet list is not capped; parallel tool calls clear the widget's tool name early; the
+  `bash` limits of `review`, `precedent` and `verify-claims` are prompt instructions until phase 6
+  gives each session its own guardrails. `review` has no diff-auditor or claim-check modes; claims
+  go to `verify-claims` instead.
+
 Checked before the cut (2026-11-13): two in-process sessions in one process, each loading the
 bridge in its own resource loader, prompt Haiku in parallel and both answer, so the bridge serves
 several sessions. `AgentSession` has `steer`, `followUp`, `subscribe` and `abort`;
