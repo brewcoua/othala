@@ -1,6 +1,6 @@
 # pi
 
-The Pi coding agent with the Claude bridge, the question UI and the agents repository's extensions, offline by default, with its settings and theme.
+The Pi coding agent with the Claude bridge and the agents repository's extensions, offline by default, with its settings and theme.
 
 - [Pi](../../../docs/25-pi.md)
 

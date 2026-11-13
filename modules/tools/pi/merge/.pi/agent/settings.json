@@ -3,8 +3,7 @@
   "enableAnalytics": false,
   "packages": [
     "~/.local/share/othala/agents",
-    "~/.local/share/pi/lib/node_modules/pi-claude-bridge",
-    "~/.local/share/pi/lib/node_modules/@juicesharp/rpiv-ask-user-question"
+    "~/.local/share/pi/lib/node_modules/pi-claude-bridge"
   ],
   "skills": [],
   "theme": "othala",

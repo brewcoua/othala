@@ -1,6 +1,6 @@
 {
   "label": "Pi",
-  "description": "The Pi coding agent with the Claude bridge, the question UI and the agents repository's extensions, offline by default, with its settings and theme.",
+  "description": "The Pi coding agent with the Claude bridge and the agents repository's extensions, offline by default, with its settings and theme.",
   "requires": [
     "claude"
   ],
@@ -24,8 +24,7 @@
       "kind": "npm",
       "packages": [
         "@earendil-works/pi-coding-agent",
-        "pi-claude-bridge",
-        "@juicesharp/rpiv-ask-user-question"
+        "pi-claude-bridge"
       ],
       "prefix": "~/.local/share/pi"
     },
