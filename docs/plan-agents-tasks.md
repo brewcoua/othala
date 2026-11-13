@@ -121,3 +121,6 @@ clone would dirty the clone and stop `othala update`'s fast-forward.
 **2.4 Release** and the move on this machine; `~/.config/agents/AGENTS.md` and
 `~/.config/opencode/AGENTS.md` point into the clone and stay valid, so the sweep leaves them: removed
 by hand.
+- Status: done; 0.18.0 released, config `473332f` pushed. On this machine `repo pull` removed the
+  old subagent links and `55-opencode.zsh`; with the agents clone pulled, `link` made the subagent
+  links; the two links were removed by hand; `othala diff` reports no drift.
