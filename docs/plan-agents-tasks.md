@@ -91,6 +91,7 @@ clone would dirty the clone and stop `othala update`'s fast-forward.
 **2.1 Claude Code's subagents in the agents repository** (agents)
 - Files: `claude/agents/` (the six subagents of config's `claude` module), `docs/skills.md`, README.
 - Verify: the agents gate.
+- Status: done in agents `ae814cb`.
 
 **2.2 RENAMED and unknown modules** (cli)
 - Files: `src/module.rs`, `src/cmd/update.rs`, `docs/cli.md`.
@@ -99,16 +100,23 @@ clone would dirty the clone and stop `othala update`'s fast-forward.
   warns and is skipped instead of failing.
 - Verify: the CLI gate. Accept: a `local.toml` naming `agents-common`, `opencode` and a ghost
   reads as `claude` plus a warning for the ghost, and `update` rewrites it once.
+- Status: done in `db16cb0`. The ghost stays in `local.toml`: `update` rewrites only the names
+  `RENAMED` knows. A removed module's links lay in directories no enabled package plans, so `link`
+  could not sweep them: `repo pull` now removes, in its transaction, the links to the files of a
+  module's `home/` that the fast-forward deletes.
 
 **2.3 Config without opencode and agents-common** (config, after 2.1 and 2.2)
 - Files: `modules/tools/opencode/` and `modules/tools/agents-common/` (removed), `modules/tools/claude/`,
   `modules/tools/pi/module.json` (`requires`), `modules/tools/zsh/` (the opencode lines), docs, README,
   SPECS.md, `othala.toml`.
 - `claude`: a `git` recipe to the clone linking `~/.claude/CLAUDE.md`, the six skills and the six
-  subagents; `home/` keeps only `settings.json`, with `env` and `attribution`, the permissions gone.
+  subagents; `home/` keeps only `settings.json`, unchanged.
 - Verify: the config gate; in a throwaway HOME from the old layout, `link` leaves no dangling link.
 - Accept: on this machine `~/.claude` has the same rules, skills and subagents, from the clone;
   nothing opencode's is linked. The opencode package stays installed (sync never removes).
+- Status: done in config `473332f`. In a throwaway HOME linked from the old layout, `repo pull`
+  removed the 23 links of deleted files and `link` made the six subagent links; no link dangles,
+  and `~/.config/opencode/AGENTS.md` is left for 2.4.
 
 **2.4 Release** and the move on this machine; `~/.config/agents/AGENTS.md` and
 `~/.config/opencode/AGENTS.md` point into the clone and stay valid, so the sweep leaves them: removed
