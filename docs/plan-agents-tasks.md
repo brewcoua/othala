@@ -291,6 +291,27 @@ two-task plan in a scratch project.
 
 ## Phase 7: `/build`
 
+Done (2026-11-13): agents `90db7d9` to `74b72af`. Checked live in scratch projects: a new-format
+plan ran; a TDD task's red commit was re-run and failed, and landed as one commit with the green
+message; remediation fixed a failing acceptance command and listed the manual items; a build went
+through a judge per task, simplify with nothing to cut and a review with no findings; `/build
+--no-research` asked the intent with no recommended option, then an arity question citing
+`math.js:1`, offered two approaches and wrote a plan with two acceptance commands. Not checked
+live: a judge failing an attempt, the fix-or-skip loop, a second remediation failure, `/research`
+and `/build --from`, and whether that build called `acceptance_check` (its session died with the
+terminal).
+
+Lessons:
+
+- Task agents piped `verify` into `tail`, which guardrails refuses since the command must match
+  whole. Every prompt now says to run it as written, with no pipe or redirect.
+- The red check also takes output naming one of the red commit's files, besides a new test's
+  name, for runners that report a failure by file.
+- The review flagged a planned README as scope creep until its prompt carried each task's spec.
+- Task agents cannot delete a file: guardrails refuses `rm` and `git rm` for them.
+- Not built: subagents in a task (`task` agents start none), simplify cut by cut (one `large` job
+  makes every cut and the finish commands then run once), and separate reviewers per concern.
+
 All in the agents repository, `extensions/tasks/`, pure parts in their own files with tests. The
 stages are plan-agents.md section 4. `/build` is a stage machine kept in the session, as plan mode
 is: each stage is a prompt to the `top` model, and the extension checks the stage's output before

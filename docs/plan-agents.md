@@ -412,5 +412,5 @@ own. Section 10 of `AGENTS.md` names those agents and is rewritten for the agent
 - Pi is not pinned at install while CI tests a pinned version. Moving the pin when `othala update`
   brings a new Pi is a manual step; nothing enforces it.
 - How the red check knows the failure is in the new tests: by test names from the red commit's
-  diff found in `verify`'s output, which holds for cargo, `node --test` and pytest but is
-  unchecked for others. A test runner that prints no names would need a per-language rule.
+  diff, or one of its files, found in `verify`'s output, which holds for cargo, `node --test` and
+  pytest but is unchecked for others. A test runner that prints no names would need a per-language rule.
