@@ -68,7 +68,14 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
   and `/budget`, `/tasks`, `/memory`, `/guardrails` and `/btw` respond.
 - Accept: the same extensions, rules and skills load as before; `git status` is clean in config
   after a `/model`.
+- Status: done in config `12d3a8b`, not pushed. Checked in a throwaway HOME: the clone, its links,
+  and Pi loading every extension command and the six skills from the package. Two CLI changes came
+  with it: modules sharing a clone clone and pull it once (`agents-common` and `pi` both name it),
+  and `link` sweeps subtrees that left a package and replaces a directory of stale links (the old
+  `~/.pi/agent/extensions/`, `~/.agents/skills` and `~/.claude/skills/<name>/`). The pre-push
+  test hook for the extensions left config with `.ci/check-pi.sh`.
 
 ### Wave 1d
 
 **1.5 Release.** CLI release with 1.1; config's `cli` requirement raised to it.
+- Status: 0.17.0 tagged, not pushed; config requires `>=0.17.0`.
