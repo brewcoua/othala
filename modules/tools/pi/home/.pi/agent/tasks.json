@@ -1,6 +1,0 @@
-{
-  "plan": "claude-bridge/claude-opus-5-5",
-  "large": "claude-bridge/claude-sonnet-5-5",
-  "small": "claude-bridge/claude-haiku-5-5",
-  "maxConcurrent": 3
-}
