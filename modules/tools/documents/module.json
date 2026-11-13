@@ -21,9 +21,8 @@
       "fedora": [
         "poppler-utils",
         "qpdf",
-        "pandoc",
+        "pandoc-cli",
         "python3-openpyxl",
-        "python3-docx",
         "python3-pypdf",
         "libreoffice-writer",
         "libreoffice-calc",
