@@ -48,7 +48,7 @@ No change in behaviour: Pi loads the same extensions, rules and skills, from the
 - Verify: the agents gate, locally and in a GitHub Actions run.
 - Accept: the pipeline is green; breaking an extension's import fails `lint`, and an extension that
   throws on load fails `load`.
-- Status: done locally; the GitHub Actions run waits for the first push. The load test is
+- Status: done; the first GitHub Actions run passed on `78a5178`. The load test is
   `test/load.ts`, outside the unit glob. `test/fake-pi.ts` comes with the first test that needs it.
   Pi's host packages are `peerDependencies` (`"*"`), pinned only in `devDependencies`. tsc uses
   `module: preserve`, as Pi's jiti loads JSON imports without an attribute.
