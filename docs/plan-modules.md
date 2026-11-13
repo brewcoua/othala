@@ -73,9 +73,7 @@ and the npm `prefix` the module relies on. Decisions are in
 
 - An in-Pi plan view (`j`/`k`, `v` to select, `c` to comment, `a` to approve), if reviewing in
   `$EDITOR` gets in the way.
-- `/tasks` has no abort; killing Pi stops a run, may leave child `pi` processes running, and
-  `/tasks run` resumes. Pi 1.5 does not run extension commands in print mode, so `/tasks` needs the
-  TUI or RPC.
+- Pi 1.5 does not run extension commands in print mode, so `/tasks` needs the TUI or RPC.
 - The `web` extension, with SearXNG (section 7).
 
 ## 7. SearXNG
