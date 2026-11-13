@@ -25,8 +25,11 @@ pub enum Change {
     Relink { link: Loc, target: PathBuf, was: PathBuf },
     /// Something that is not ours: moved to `backup`, then linked.
     Conflict { link: Loc, target: PathBuf, backup: Loc },
-    /// A link into the stow directory whose file is gone.
-    Stale { link: Loc, was: PathBuf },
+    /// A link into the stow directory whose file is gone. `prune` removes
+    /// the directories that leaves empty, up to it.
+    Stale { link: Loc, was: PathBuf, prune: Option<Loc> },
+    /// A directory holding only stale links: they go first, then the link.
+    Replace { link: Loc, target: PathBuf, backup: Loc },
     /// A link of the package, removed by `unlink`.
     Unlink { link: Loc, was: PathBuf },
 }
@@ -38,6 +41,7 @@ impl Change {
             | Self::Create { link, .. }
             | Self::Relink { link, .. }
             | Self::Conflict { link, .. }
+            | Self::Replace { link, .. }
             | Self::Stale { link, .. }
             | Self::Unlink { link, .. } => link,
         }
@@ -50,6 +54,7 @@ impl Change {
             Self::Create { .. } => "create",
             Self::Relink { .. } => "relink",
             Self::Conflict { .. } => "conflict",
+            Self::Replace { .. } => "replace",
             Self::Stale { .. } => "stale",
             Self::Unlink { .. } => "unlink",
         }
@@ -62,10 +67,12 @@ impl Change {
         match self {
             Self::InPlace { link, target } | Self::Create { link, target } => symlink(link, target, None, false),
             Self::Relink { link, target, .. } => symlink(link, target, None, true),
-            Self::Conflict { link, target, backup } => symlink(link, target, Some(backup), false),
-            Self::Stale { link, .. } | Self::Unlink { link, .. } => {
-                Remove { loc: link.clone(), prune_up_to: None }.into()
+            // The backup is taken only if the directory is still there.
+            Self::Conflict { link, target, backup } | Self::Replace { link, target, backup } => {
+                symlink(link, target, Some(backup), false)
             }
+            Self::Stale { link, prune, .. } => Remove { loc: link.clone(), prune_up_to: prune.clone() }.into(),
+            Self::Unlink { link, .. } => Remove { loc: link.clone(), prune_up_to: None }.into(),
         }
     }
 }
@@ -129,6 +136,49 @@ impl<'a> Frame<'a> {
             Some(loc) => Ok(self.sys.fs.lstat(&loc)?.is_none()),
             None => Ok(false),
         }
+    }
+
+    /// The links into `checkout` below `dir` whose file is gone, each pruning up
+    /// to `stop`, and whether nothing else is there. `skip` names paths
+    /// other plans own. Below the `top` directory, one holding a file or
+    /// another link is not ours: its subdirectories are left unread, so a
+    /// large foreign tree costs one listing.
+    fn sweep(
+        &self,
+        dir: &Loc,
+        top: bool,
+        checkout: &Path,
+        stop: &Loc,
+        skip: &dyn Fn(&str) -> bool,
+    ) -> Result<(Vec<Change>, bool)> {
+        let (mut stale, mut subdirs) = (Vec::new(), Vec::new());
+        let (mut gone, mut foreign) = (true, false);
+        for name in self.sys.fs.list(dir)? {
+            let link = dir.join(&name)?;
+            if skip(link.rel_str()) {
+                gone = false;
+                continue;
+            }
+            match self.sys.fs.lstat(&link)?.map(|m| m.kind) {
+                Some(Kind::Dir) => subdirs.push(link),
+                Some(Kind::Symlink) => match self.points_at(&link)? {
+                    Some((was, to)) if to.starts_with(checkout) && self.dangling(&to)? => {
+                        stale.push(Change::Stale { link, was, prune: Some(stop.clone()) });
+                    }
+                    _ => foreign = true,
+                },
+                _ => foreign = true,
+            }
+        }
+        if foreign && !top {
+            return Ok((stale, false));
+        }
+        for sub in subdirs {
+            let (more, all) = self.sweep(&sub, false, checkout, stop, skip)?;
+            stale.extend(more);
+            gone &= all;
+        }
+        Ok((stale, gone && !foreign))
     }
 
     /// Refuse to link below a symlinked directory: the link would land
@@ -201,9 +251,19 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
                         Change::Conflict { link, target, backup }
                     }
                 }
-                Some(_) => {
+                Some(m) => {
                     let backup = Loc::new(Root::State, &format!("backup/{stamp}/{rel}"))?;
-                    Change::Conflict { link, target, backup }
+                    let parent = link.parent().unwrap_or_else(|| Loc::root_of(Root::Home));
+                    match m.kind {
+                        Kind::Dir => match f.sweep(&link, false, &stow_abs, &parent, &|_| false)? {
+                            (stale, true) => {
+                                plan.changes.extend(stale);
+                                Change::Replace { link, target, backup }
+                            }
+                            _ => Change::Conflict { link, target, backup },
+                        },
+                        _ => Change::Conflict { link, target, backup },
+                    }
                 }
             };
             plan.changes.push(change);
@@ -211,24 +271,17 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
     }
 
     // Links left behind by files that left the package: stow cleaned up
-    // dangling links into its directory in every directory it walked.
-    for d in dirs {
-        let here = Loc::new(Root::Home, &d)?;
+    // dangling links into its directory in every directory it walked. A
+    // subdirectory no package has any more is swept too, and the
+    // directories it leaves empty go.
+    let skip = |rel: &str| owner.contains_key(rel) || dirs.contains(rel);
+    for d in &dirs {
+        let here = Loc::new(Root::Home, d)?;
         if !sys.fs.lstat(&here)?.is_some_and(|m| m.kind == Kind::Dir) {
             continue;
         }
-        for name in sys.fs.list(&here)? {
-            let link = here.join(&name)?;
-            if owner.contains_key(link.rel_str()) {
-                continue;
-            }
-            if let Some((was, to)) = f.points_at(&link)?
-                && to.starts_with(&stow_abs)
-                && f.dangling(&to)?
-            {
-                plan.changes.push(Change::Stale { link, was });
-            }
-        }
+        let (stale, _) = f.sweep(&here, true, &stow_abs, &here, &skip)?;
+        plan.changes.extend(stale);
     }
     Ok(plan)
 }
@@ -269,7 +322,7 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
                     && to.starts_with(&pkg_abs)
                     && f.dangling(&to)?
                 {
-                    plan.changes.push(Change::Stale { link, was });
+                    plan.changes.push(Change::Stale { link, was, prune: None });
                 }
             }
         }

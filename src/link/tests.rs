@@ -216,6 +216,69 @@ fn stale_links_of_ours_are_relinked_and_dangling_ones_removed() {
 }
 
 #[test]
+fn a_subtree_that_left_its_package_is_swept() {
+    let f = fixture();
+    put(&f.stow().join("zsh/home/.config/zsh/plugins/a/x.zsh"), "x\n");
+    put(&f.stow().join("zsh/home/.config/zsh/plugins/b/y.zsh"), "y\n");
+    run_link(&f);
+    // Not ours to walk past: a directory holding a file of its own.
+    put(&f.home().join(".config/zsh/cache/f"), "f\n");
+    std::fs::create_dir_all(f.home().join(".config/zsh/cache/deep")).unwrap();
+    symlink("../../../../../repo/modules/tools/zsh/home/gone", f.home().join(".config/zsh/cache/deep/l")).unwrap();
+    std::fs::remove_dir_all(f.stow().join("zsh/home/.config/zsh/plugins")).unwrap();
+    let plan = plan::link(&f.sys, &dir(&f), &all(&f), "s").unwrap();
+    let kinds: Vec<_> = plan.pending().map(|c| (c.kind(), c.link().rel_str().to_owned())).collect();
+    assert_eq!(
+        kinds,
+        [("stale", ".config/zsh/plugins/a/x.zsh".to_owned()), ("stale", ".config/zsh/plugins/b/y.zsh".to_owned())]
+    );
+    run_link(&f);
+    let t = tree(&f.home());
+    assert!(!t.keys().any(|k| k.starts_with(".config/zsh/plugins")), "{t:?}");
+    assert!(t.contains_key(".config/zsh/cache/deep/l"));
+}
+
+#[test]
+fn a_directory_of_stale_links_in_the_way_is_replaced() {
+    let f = fixture();
+    put(&f.stow().join("skills/module.json"), r#"{"label":"s","description":"d"}"#);
+    put(&f.stow().join("skills/home/.claude/skills/grill/SKILL.md"), "old\n");
+    put(&f.stow().join("skills/home/.claude/skills/grill/refs/a.md"), "old\n");
+    let skills = pkgs(&["skills"]);
+    let dir = || StowDir::modules(&f.sys, &mods(&["skills"])).unwrap();
+    let mut t = Txn::new(&f.sys, "link", "test", false);
+    t.extend(plan::link(&f.sys, &dir(), &skills, "s").unwrap().ops());
+    t.run().unwrap();
+    put(&f.home().join(".claude/skills/synced/x/SKILL.md"), "synced\n");
+
+    // The skill moves to a clone, linked as a directory.
+    std::fs::remove_dir_all(f.stow().join("skills/home")).unwrap();
+    put(
+        &f.stow().join("skills/module.json"),
+        r#"{"label":"s","description":"d","install":[{"kind":"git","url":"https://h/agents.git",
+            "dest":"~/.local/share/agents","links":{"~/.claude/skills/grill":"skills/grill"}}]}"#,
+    );
+    put(&f.home().join(".local/share/agents/skills/grill/SKILL.md"), "new\n");
+    let plan = plan::link(&f.sys, &dir(), &skills, "s").unwrap();
+    let kinds: Vec<_> = plan.pending().map(|c| (c.kind(), c.link().rel_str().to_owned())).collect();
+    assert_eq!(
+        kinds,
+        [
+            ("stale", ".claude/skills/grill/SKILL.md".to_owned()),
+            ("stale", ".claude/skills/grill/refs/a.md".to_owned()),
+            ("replace", ".claude/skills/grill".to_owned()),
+        ]
+    );
+    let mut t = Txn::new(&f.sys, "link", "test", false);
+    t.extend(plan.ops());
+    t.run().unwrap();
+    assert_eq!(std::fs::read_to_string(f.home().join(".claude/skills/grill/SKILL.md")).unwrap(), "new\n");
+    assert!(f.home().join(".claude/skills/synced/x/SKILL.md").exists());
+    assert!(!f.home().join(".local/state/othala/backup").exists());
+    assert_eq!(plan::link(&f.sys, &dir(), &skills, "s").unwrap().pending().count(), 0);
+}
+
+#[test]
 fn a_folded_directory_is_refused() {
     let f = fixture();
     std::fs::create_dir_all(f.home().join(".config")).unwrap();

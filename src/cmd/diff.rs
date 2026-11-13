@@ -48,6 +48,10 @@ fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
                 j["backup"] = abs(backup).into();
                 ("!", Mark::Error, format!("→ {} (in the way; backed up to {})", target.display(), sys.show(backup)))
             }
+            Change::Replace { target, .. } => {
+                j["target"] = target.display().to_string().into();
+                ("~", Mark::Warn, format!("→ {} (replaces a directory of dangling links)", target.display()))
+            }
             Change::Stale { was, .. } | Change::Unlink { was, .. } => {
                 j["was"] = was.display().to_string().into();
                 ("-", Mark::Warn, format!("(dangling link to {})", was.display()))

@@ -282,7 +282,7 @@ fn migrate_modules(ctx: &Ctx) -> Result<()> {
                 let to = resolve(&normalize(&sys.fs.abs(&link)), &contents);
                 let gone = sys.fs.locate(&to).is_some_and(|l| sys.fs.lstat(&l).ok().flatten().is_none());
                 if to.starts_with(&old) && gone && !planned.contains(&&link) {
-                    ops.push(Change::Stale { link, was: contents }.op());
+                    ops.push(Change::Stale { link, was: contents, prune: None }.op());
                 }
             }
         }

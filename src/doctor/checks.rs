@@ -142,7 +142,7 @@ fn count_links(sys: &Sys, dir: &StowDir, pkg: &crate::names::PackageName) -> Res
             Change::Create { .. } => c.unlinked += 1,
             Change::Relink { .. } => c.elsewhere += 1,
             Change::Conflict { .. } => c.foreign += 1,
-            Change::Stale { .. } => c.stale += 1,
+            Change::Stale { .. } | Change::Replace { .. } => c.stale += 1,
             Change::InPlace { .. } | Change::Unlink { .. } => {}
         }
     }
