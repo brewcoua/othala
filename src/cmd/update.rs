@@ -25,6 +25,7 @@
 //! transaction in a pre/post pair, and every other step writes into `$HOME`,
 //! which is on `@home` and deliberately not snapshotted.
 
+use std::collections::BTreeSet;
 use std::process::ExitCode;
 
 use anyhow::Result;
@@ -348,13 +349,20 @@ fn update_recipes(ctx: &Ctx) -> Result<()> {
     let Some(distro) = platform::distro(sys) else { return Ok(()) };
     let all = module::all(sys)?;
     let mut ops: Vec<Op> = Vec::new();
+    // Modules that link into the same clone each name it; it is pulled once.
+    let mut pulled = BTreeSet::new();
     for n in module::enabled(sys, &all)? {
         for r in module::find(&all, &n)?.manifest.install.iter().filter(|r| r.applies(distro)) {
             match r {
                 Recipe::Npm { packages, prefix, .. } => {
                     ops.push(NpmUpdate { packages: packages.clone(), prefix: npm_prefix(prefix.as_deref())? }.into());
                 }
-                Recipe::Git { dest, .. } => ops.push(PullIn { dest: home_loc("dest", dest)? }.into()),
+                Recipe::Git { dest, .. } => {
+                    let dest = home_loc("dest", dest)?;
+                    if pulled.insert(dest.clone()) {
+                        ops.push(PullIn { dest }.into());
+                    }
+                }
                 _ => {}
             }
         }
@@ -593,6 +601,11 @@ mod tests {
                 {"kind":"npm","packages":["pyright"]},
                 {"kind":"npm","packages":["tool"],"prefix":"~/.local/share/pi"},
                 {"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}]}"#,
+        );
+        // A second module linking into the same clone pulls it once.
+        s.put(
+            &s.repo().join("modules/tools/b/module.json"),
+            r#"{"label":"B","description":"d","install":[{"kind":"git","url":"https://h/z.git","dest":"~/.local/share/z"}]}"#,
         );
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         s.put(&s.home().join(".local/share/pi/lib/node_modules/tool/package.json"), "{}");

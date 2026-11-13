@@ -1,8 +1,9 @@
 //! `othala sync`: packages and plugins.
 
+use std::collections::BTreeMap;
 use std::process::ExitCode;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 
 use crate::cli::SyncTarget;
 use crate::context::Ctx;
@@ -73,8 +74,17 @@ pub(crate) fn install_ops(ctx: &Ctx, all: &[Module], modules: &[ModuleName], inl
         tracing::warn!("{w}");
     }
     let (mut ops, mut rest) = (Vec::new(), Vec::new());
+    // Modules that link into the same clone each name it; it is cloned once.
+    let mut clones = BTreeMap::new();
     for n in module::closure(all, modules)? {
         for op in recipe::plan(sys, module::find(all, &n)?, assume_yes)? {
+            if let Op::CloneInto(c) = &op {
+                match clones.insert(c.dest.clone(), c.url.clone()) {
+                    Some(url) if url != c.url => bail!("{} is cloned from both {url} and {}", sys.show(&c.dest), c.url),
+                    Some(_) => continue,
+                    None => {}
+                }
+            }
             if recipe::is_repo(&op) { ops.push(op) } else { rest.push(op) }
         }
     }
@@ -168,6 +178,28 @@ mod tests {
         let names = ["a", "b"].map(|n| n.parse().unwrap());
         let ops = install_ops(&ctx, &all, &names, &[]).unwrap();
         assert_eq!(kinds(&ops), ["repo", "pkg", "begin", "npm", "git", "release", "link", "end"]);
+    }
+
+    #[test]
+    fn modules_sharing_a_clone_clone_it_once() {
+        if crate::paths::var("OTHALA_OS_ID").is_some() {
+            return;
+        }
+        let s = Sandbox::new();
+        s.put(&s.etc().join("os-release"), "ID=arch\n");
+        let git = |url: &str| {
+            format!(r#"{{"label":"X","description":"d","install":[{{"kind":"git","url":"{url}","dest":"~/z"}}]}}"#)
+        };
+        s.put(&s.repo().join("modules/tools/a/module.json"), &git("https://h/z.git"));
+        s.put(&s.repo().join("modules/tools/b/module.json"), &git("https://h/z.git"));
+        let names = ["a", "b"].map(|n| n.parse().unwrap());
+        let all = module::all(&s.sys).unwrap();
+        let ops = install_ops(&s.ctx("othala sync"), &all, &names, &[]).unwrap();
+        assert_eq!(kinds(&ops), ["begin", "git", "end"]);
+        s.put(&s.repo().join("modules/tools/b/module.json"), &git("https://h/other.git"));
+        let all = module::all(&s.sys).unwrap();
+        let err = install_ops(&s.ctx("othala sync"), &all, &names, &[]).unwrap_err();
+        assert!(err.to_string().contains("~/z"), "{err}");
     }
 
     #[test]
