@@ -5,9 +5,7 @@
     "~/.local/share/pi/lib/node_modules/pi-claude-bridge",
     "~/.local/share/pi/lib/node_modules/@juicesharp/rpiv-ask-user-question"
   ],
-  "skills": [
-    "~/.claude/skills"
-  ],
+  "skills": [],
   "theme": "othala",
   "compaction": {
     "enabled": true
