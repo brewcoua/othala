@@ -1,0 +1,18 @@
+[favicons]
+
+cfg_schema = 1
+
+[favicons.proxy]
+
+# The resolvers the browser UI's preferences offer; settings.yml picks the default.
+[favicons.proxy.resolver_map]
+
+"duckduckgo" = "searx.favicons.resolvers.duckduckgo"
+"allesedv" = "searx.favicons.resolvers.allesedv"
+"google" = "searx.favicons.resolvers.google"
+"yandex" = "searx.favicons.resolvers.yandex"
+
+[favicons.cache]
+
+# In the searxng-cache volume (searxng.container).
+db_url = "/var/cache/searxng/faviconcache.db"
