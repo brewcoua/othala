@@ -212,7 +212,7 @@ The table names applications, not modules. An application's `home/` is in the mo
 name, except `hypr`, whose files are in the `hyprland` module; its emitters are in the module
 that lists them under `emit`. `hyprland` owns the `hypr`, `hyprlock`, `hyprpaper`, `mako`,
 `fuzzel`, `gtk` and `qt` emitters; every other emitter sits in the module of its application.
-`yazi`, `theme`, `shell` and the `system` layer have no `home/`.
+`yazi`, `theme`, `shell`, `documents` and the `system` layer have no `home/`.
 
 Several entries have moved since this table was first written, all for the same reason — the
 category follows what the application's own configuration can do, not what would be tidy.

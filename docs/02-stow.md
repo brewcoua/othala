@@ -23,7 +23,7 @@ Modules with a `home/` today: `hyprland` (the `hypr` application), `zsh`, `nvim`
 `git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `agents-common` (what opencode and
 Claude Code share), `opencode`, `claude` (Claude Code's settings and subagents; [`24-agents.md`](24-agents.md)), `pi` ([`25-pi.md`](25-pi.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
-`greeter`, `snapper`, `hardware`, `shell`, `theme`, `yazi`, `btop`) have nothing to link.
+`greeter`, `snapper`, `hardware`, `shell`, `theme`, `yazi`, `btop`, `documents`) have nothing to link.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 ([`01-bootstrap.md`](01-bootstrap.md)).
 
