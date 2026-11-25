@@ -217,11 +217,9 @@ The session command failed. greetd logs the reason to the journal:
 journalctl -u greetd -b --no-pager
 ```
 
-Two causes account for nearly all of it. **`uwsm` or `hyprland` is not installed** — the command in
-`/etc/greetd/config.toml` is `uwsm start -- hyprland.desktop`, and either half missing fails the
-same way; `othala sync pkg desktop` installs both. **The session entry moved**: the command names
-`hyprland.desktop`, the plain entry, deliberately. Pointing it at `hyprland-uwsm.desktop` — which
-Hyprland also ships — asks uwsm to start uwsm, and the session dies immediately.
+The usual cause is **Plasma not installed**: the command in `/etc/greetd/config.toml` is
+`startplasma-wayland`, from `plasma-workspace`; `othala sync pkg plasma` installs it. A greetd
+file older than the checkout's is the other: `othala system` installs the current one.
 
 To get in while fixing it, `Ctrl+Alt+F2` reaches a getty; greetd only takes tty1.
 

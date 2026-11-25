@@ -135,7 +135,7 @@ sections and asks first; `--yes` answers. It adds nothing when the repository is
 ## The greeter
 
 Without this step a freshly provisioned machine boots to a TTY and has no way to start a
-Hyprland session, which is the one gap that makes everything else unreachable. othala's answer
+desktop session, which is the one gap that makes everything else unreachable. othala's answer
 is **greetd** running **tuigreet** on tty1.
 
 `system/etc/greetd/config.toml` is tracked, and `othala system` copies it to
@@ -156,16 +156,16 @@ Four consequences worth knowing before the first reboot:
   machine's display manager. Enabling a second one therefore replaces the link rather than
   failing, and `systemctl is-enabled greetd.service` — which reports `enabled` on the strength of
   that alias alone — is how to tell which one won.
-- **The session is started through uwsm.** The config's `--cmd 'uwsm start -- hyprland.desktop'`
-  launches Hyprland under a systemd scope, which is what makes the user units `othala setup`
-  enables reachable from inside the session. Point it at `hyprland.desktop`, never at the
-  `hyprland-uwsm.desktop` entry Hyprland also ships: that entry *is* `uwsm start`, and starting
-  it through uwsm is a loop. `--sessions /usr/share/wayland-sessions` replaces `--cmd` with a
-  menu, if more than one session is ever installed.
-- **othala owns a file the `greetd` package also ships.** pacman therefore writes
-  `/etc/greetd/config.toml.pacnew` on a greetd upgrade rather than replacing the config.
+- **The session is started by Plasma itself.** The config's `--cmd 'startplasma-wayland'` runs
+  Plasma, which manages its own systemd user session; that is what makes the user units
+  `othala setup` enables reachable from inside it. `--sessions /usr/share/wayland-sessions`
+  replaces `--cmd` with a menu, if more than one session is ever installed.
+- **othala owns two files the `greetd` package also ships.** `system/etc/pam.d/greetd` is the
+  stock PAM stack plus two `pam_kwallet5.so` lines, which unlock the wallet at login from the
+  password typed in the greeter. pacman writes `/etc/greetd/config.toml.pacnew` (and
+  `/etc/pam.d/greetd.pacnew`) on a greetd upgrade rather than replacing them.
   Check `pacdiff` after one; `othala system` will not notice a `.pacnew`, only a changed
-  config. `/var/cache/tuigreet`, where `--remember` stores the last user, is created by the
+  file. `/var/cache/tuigreet`, where `--remember` stores the last user, is created by the
   `greetd-tuigreet` package's own tmpfiles entry, so nothing here has to make it.
 
 The greeter is the one screen that cannot follow the theme. It runs before any user session

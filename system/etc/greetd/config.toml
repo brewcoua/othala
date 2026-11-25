@@ -16,10 +16,10 @@
 vt = 1
 
 [default_session]
-# tuigreet authenticates, then hands over to uwsm, which starts Hyprland as a
-# real systemd user session. That is the same thing hyprland-uwsm.desktop does
-# from a session menu; it is spelled out here so the machine always starts the
-# same session, with no menu to pick the wrong entry from.
+# tuigreet authenticates, then runs startplasma-wayland, which starts Plasma
+# as a systemd user session of its own. plasma.desktop starts the same
+# program from a session menu; it is spelled out here so the machine always
+# starts the same session, with no menu to pick the wrong entry from.
 #
 # --remember pre-fills the last username from /var/cache/tuigreet/lastuser,
 # a directory the greetd-tuigreet package creates through its own
@@ -28,5 +28,5 @@ vt = 1
 # --sessions directory there is no choice to remember. Adding
 # `--sessions /usr/share/wayland-sessions` in place of --cmd is what turns this
 # into a menu, and only then does remembering a session mean anything.
-command = "tuigreet --time --asterisks --remember --cmd 'uwsm start -- hyprland.desktop'"
+command = "tuigreet --time --asterisks --remember --cmd 'startplasma-wayland'"
 user = "greeter"

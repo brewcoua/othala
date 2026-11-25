@@ -33,6 +33,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | Document | Covers |
 |---|---|
 | [20-hyprland.md](20-hyprland.md) | Keybind map, monitor configuration, window rules |
+| [20-plasma.md](20-plasma.md) | What the plasma module sets, the binds, floating and tiling, re-applying the layout, a merged key that reverts |
 | [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
 | [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
 | [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |
