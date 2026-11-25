@@ -47,7 +47,7 @@ pub fn link(ctx: &Ctx, mods: Vec<ModuleName>) -> Result<ExitCode> {
     let mut txn = ctx.txn("link");
     txn.extend(plan.ops());
     txn.extend(emit::fallback_ops(&ctx.sys, &mods)?);
-    txn.extend(merge::plan(&ctx.sys, &mods)?.iter().map(merge::Pending::op));
+    txn.extend(merge::plan(&ctx.sys, &mods, &mut merge::asker(&ctx.sys, &ctx.prompt))?.ops()?);
     txn.run()?;
     if !ctx.dry_run {
         tracing::info!("linked: {}", names(&pkgs));

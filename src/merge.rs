@@ -3,6 +3,8 @@
 //! `~/<path>`, which a program rewrites as it runs and so cannot be a link
 //! into the checkout.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value};
 
@@ -11,8 +13,11 @@ use crate::kconfig;
 use crate::module::{self, Module};
 use crate::names::ModuleName;
 use crate::sys::{Kind, Loc, Root, Sys};
+use crate::theme::local_toml::{self, LocalToml};
+use crate::theme::read_json;
 use crate::txn::Op;
 use crate::txn::ops::fs::WriteFile;
+use crate::ui::prompt::Prompter;
 
 /// A target file that `link` would write.
 pub struct Pending {
@@ -104,10 +109,101 @@ pub fn targets(sys: &Sys, m: &Module) -> Result<Vec<String>> {
     Ok(files(sys, m)?.into_iter().map(|f| f.0).collect())
 }
 
-/// The writes that bring each target in `modules` up to the module's keys.
-/// Two modules naming the same target merge in order.
-pub fn plan(sys: &Sys, names: &[ModuleName]) -> Result<Vec<Pending>> {
+/// What othala last wrote for each merged key, by target path under `$HOME`.
+type Record = BTreeMap<String, BTreeMap<String, String>>;
+
+fn record_loc() -> Result<Loc> {
+    Ok(Loc::new(Root::State, "merged.json")?)
+}
+
+/// The keys of `target` (a path under `$HOME`) listed in local.toml's `[merge.keep]`.
+pub fn kept(sys: &Sys, target: &str) -> Result<BTreeSet<String>> {
+    Ok(keep_list(&LocalToml::read(sys)?, target))
+}
+
+fn keep_list(local: &LocalToml, target: &str) -> BTreeSet<String> {
+    let merge = local.section("merge");
+    let keys = merge.get("keep").and_then(|k| k.get(target)).and_then(Value::as_array);
+    keys.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+/// A key changed by hand since othala last wrote it.
+pub struct Edit {
+    pub target: Loc,
+    pub key: String,
+    /// The value in the file, `None` when the key was removed.
+    pub yours: Option<String>,
+    pub ours: String,
+}
+
+#[derive(Clone, Copy)]
+pub enum Choice {
+    /// Leave the key alone this run.
+    Keep,
+    /// Leave it alone and add it to `[merge.keep]`.
+    KeepAlways,
+    /// Write the module's value.
+    Take,
+}
+
+/// The writes `link` makes for merged files: the targets, the record, and local.toml when a key is
+/// kept for good.
+pub struct Plan {
+    pub files: Vec<Pending>,
+    /// The keys asked about, whatever the answer.
+    pub edits: Vec<Edit>,
+    record: Option<String>,
+    /// local.toml with the keys kept for good added. A caller that also writes local.toml takes
+    /// this and builds on it.
+    pub local: Option<String>,
+}
+
+impl Plan {
+    pub fn ops(&self) -> Result<Vec<Op>> {
+        let mut ops: Vec<Op> = self.files.iter().map(Pending::op).collect();
+        if let Some(text) = &self.record {
+            ops.push(WriteFile::new(record_loc()?, text.clone(), 0o644).into());
+        }
+        if let Some(text) = &self.local {
+            ops.push(WriteFile::new(local_toml::loc()?, text.clone(), 0o644).into());
+        }
+        Ok(ops)
+    }
+}
+
+/// Asks about each edit in a terminal. Anywhere else, or with `--yes`, the hand edit is kept: that
+/// loses nothing, and taking ours is the choice that would.
+pub fn asker<'a>(sys: &'a Sys, prompt: &'a Prompter) -> impl FnMut(&Edit) -> Result<Choice> + 'a {
+    move |e| {
+        let at = format!("{} {}", sys.show(&e.target), e.key);
+        let yours = e.yours.as_deref().unwrap_or("(removed)");
+        if !prompt.is_interactive() {
+            tracing::warn!(
+                "{at} was changed by hand ({yours}), so it is kept; othala link asks about it in a terminal"
+            );
+            return Ok(Choice::Keep);
+        }
+        let options =
+            vec![format!("keep yours: {yours}"), "keep yours always".to_owned(), format!("take ours: {}", e.ours)];
+        let picked = prompt.select(&format!("{at} was changed by hand"), options.clone(), 0)?;
+        Ok(match options.iter().position(|o| *o == picked) {
+            Some(1) => Choice::KeepAlways,
+            Some(2) => Choice::Take,
+            _ => Choice::Keep,
+        })
+    }
+}
+
+/// The writes that bring each target in `modules` up to the module's keys. Two modules naming the
+/// same target merge in order. A key changed by hand since othala last wrote it goes to `ask`;
+/// a key in `[merge.keep]` is left alone.
+pub fn plan(sys: &Sys, names: &[ModuleName], ask: &mut dyn FnMut(&Edit) -> Result<Choice>) -> Result<Plan> {
     let all = module::all(sys)?;
+    let old: Record = read_json(sys, &record_loc()?)?.map(serde_json::from_value).transpose()?.unwrap_or_default();
+    let mut record = old.clone();
+    let mut local = LocalToml::read(sys)?;
+    let mut keep_added = false;
+    let mut edits = Vec::new();
     let mut targets: Vec<Target> = Vec::new();
     for name in names {
         for (rel, loc) in files(sys, module::find(&all, name)?)? {
@@ -127,14 +223,64 @@ pub fn plan(sys: &Sys, names: &[ModuleName]) -> Result<Vec<Pending>> {
                 targets.len() - 1
             };
             let shown = sys.show(&targets[at].loc);
-            match (&mut targets[at].merged, ours) {
-                (Content::Json(merged), Ours::Json(ours)) => merged.extend(ours),
-                (Content::Kconfig(merged), Ours::Kconfig(ours)) => *merged = kconfig::merge(&shown, merged, &ours)?,
+            let target = targets[at].loc.clone();
+            let keep = keep_list(&local, &rel);
+            let written = record.entry(rel.clone()).or_default();
+            let mut decide = |id: &str, ours: &str, yours: Option<String>| -> Result<bool> {
+                if keep.contains(id) {
+                    return Ok(false);
+                }
+                let last = written.get(id);
+                if yours.as_deref() == Some(ours) || last.is_none() || yours.as_ref() == last {
+                    written.insert(id.to_owned(), ours.to_owned());
+                    return Ok(true);
+                }
+                let edit = Edit { target: target.clone(), key: id.to_owned(), yours, ours: ours.to_owned() };
+                let choice = ask(&edit)?;
+                edits.push(edit);
+                Ok(match choice {
+                    Choice::Keep => false,
+                    Choice::KeepAlways => {
+                        written.remove(id);
+                        let mut ids = keep_list(&local, &rel);
+                        ids.insert(id.to_owned());
+                        local.set_path(
+                            &["merge", "keep", &rel],
+                            &Value::Array(ids.into_iter().map(Value::from).collect()),
+                        )?;
+                        keep_added = true;
+                        false
+                    }
+                    Choice::Take => {
+                        written.insert(id.to_owned(), ours.to_owned());
+                        true
+                    }
+                })
+            };
+            let t = &mut targets[at];
+            match (&mut t.merged, &t.now, ours) {
+                (Content::Json(merged), Content::Json(now), Ours::Json(ours)) => {
+                    for (k, v) in ours {
+                        if decide(&k, &v.to_string(), now.get(&k).map(Value::to_string))? {
+                            merged.insert(k, v);
+                        }
+                    }
+                }
+                (Content::Kconfig(merged), Content::Kconfig(now), Ours::Kconfig(ours)) => {
+                    let mut take = Vec::new();
+                    for e in ours {
+                        if decide(&e.id(), e.value(), kconfig::current(now, &e))? {
+                            take.push(e);
+                        }
+                    }
+                    *merged = kconfig::merge(&shown, merged, &take)?;
+                }
                 _ => unreachable!("a target's kind follows its name"),
             }
         }
     }
-    targets
+    record.retain(|_, keys| !keys.is_empty());
+    let files = targets
         .into_iter()
         .filter(|t| t.now != t.merged)
         .map(|t| {
@@ -144,7 +290,10 @@ pub fn plan(sys: &Sys, names: &[ModuleName]) -> Result<Vec<Pending>> {
             };
             Ok(Pending { loc: t.loc, text, mode: t.mode })
         })
-        .collect()
+        .collect::<Result<_>>()?;
+    let record = (record != old).then(|| serde_json::to_string_pretty(&record).map(|t| t + "\n")).transpose()?;
+    let local = keep_added.then(|| local.render());
+    Ok(Plan { files, edits, record, local })
 }
 
 #[cfg(test)]
@@ -163,6 +312,11 @@ pub(crate) mod tests {
         s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"pi\"]\n");
     }
 
+    /// The plan for `module`, answering every question with `choice`.
+    fn planned(s: &Sandbox, module: &str, choice: Choice) -> Plan {
+        plan(&s.sys, &[module.try_into().unwrap()], &mut |_| Ok(choice)).unwrap()
+    }
+
     fn target(s: &Sandbox) -> std::path::PathBuf {
         s.home().join(TARGET)
     }
@@ -175,7 +329,7 @@ pub(crate) mod tests {
         link(&s.ctx("othala link"), Vec::new()).unwrap();
         let want = "{\n  \"defaultModel\": \"x\",\n  \"theme\": \"dark\",\n  \"packages\": [\n    \"a\"\n  ]\n}\n";
         assert_eq!(s.read(&target(&s)).as_deref(), Some(want));
-        assert!(plan(&s.sys, &["pi".try_into().unwrap()]).unwrap().is_empty());
+        assert!(planned(&s, "pi", Choice::Keep).files.is_empty());
     }
 
     #[test]
@@ -232,7 +386,7 @@ pub(crate) mod tests {
         link(&s.ctx("othala link"), Vec::new()).unwrap();
         let want = "[General]\nColorScheme=Dark\nMine = 1\n\n[Hand]\nx=y\n";
         assert_eq!(s.read(&rc).as_deref(), Some(want));
-        assert!(plan(&s.sys, &["kde".try_into().unwrap()]).unwrap().is_empty());
+        assert!(planned(&s, "kde", Choice::Keep).files.is_empty());
     }
 
     #[test]
@@ -247,5 +401,77 @@ pub(crate) mod tests {
         s.symlink("../real", &s.home().join(RC));
         let e = link(&s.ctx("othala link"), Vec::new()).unwrap_err();
         assert!(format!("{e:#}").contains("is a link"), "{e:#}");
+    }
+
+    /// A kde module linked once, then `ColorScheme` set by hand.
+    fn edited(s: &Sandbox) -> std::path::PathBuf {
+        kde(s, "[General]\nColorScheme=Dark\nFont=A\n");
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        let rc = s.home().join(RC);
+        s.put(&rc, "[General]\nColorScheme=Mine\nFont=A\n");
+        rc
+    }
+
+    fn run(s: &Sandbox, p: &Plan) {
+        let mut txn = crate::txn::Txn::new(&s.sys, "link", "test", false);
+        txn.extend(p.ops().unwrap());
+        txn.run().unwrap();
+    }
+
+    #[test]
+    fn a_hand_edit_is_asked_about_and_kept_or_taken() {
+        let s = Sandbox::new();
+        let rc = edited(&s);
+        let p = planned(&s, "kde", Choice::Keep);
+        assert!(p.files.is_empty());
+        let e = &p.edits[0];
+        assert_eq!(
+            (e.key.as_str(), e.yours.as_deref(), e.ours.as_str()),
+            ("[General] ColorScheme", Some("Mine"), "Dark")
+        );
+        assert_eq!(p.edits.len(), 1, "Font was not touched");
+
+        run(&s, &planned(&s, "kde", Choice::Take));
+        assert_eq!(s.read(&rc).as_deref(), Some("[General]\nColorScheme=Dark\nFont=A\n"));
+        assert!(planned(&s, "kde", Choice::Keep).edits.is_empty(), "taken, so the record matches again");
+    }
+
+    #[test]
+    fn a_key_kept_always_goes_to_local_toml_and_is_not_asked_again() {
+        let s = Sandbox::new();
+        let rc = edited(&s);
+        run(&s, &planned(&s, "kde", Choice::KeepAlways));
+        let local = s.read(&s.sys.paths.config.join("local.toml")).unwrap();
+        assert!(local.contains("[merge.keep]\n\".config/kdeglobalsrc\" = [\"[General] ColorScheme\"]"), "{local}");
+        assert!(local.contains("enabled = [\"kde\"]"), "{local}");
+        s.put(&s.repo().join("modules/tools/kde/merge").join(RC), "[General]\nColorScheme=Other\nFont=B\n");
+        let p = planned(&s, "kde", Choice::Take);
+        assert!(p.edits.is_empty());
+        run(&s, &p);
+        assert_eq!(s.read(&rc).as_deref(), Some("[General]\nColorScheme=Mine\nFont=B\n"));
+    }
+
+    #[test]
+    fn without_a_terminal_link_keeps_the_hand_edit() {
+        let s = Sandbox::new();
+        let rc = edited(&s);
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        assert_eq!(s.read(&rc).as_deref(), Some("[General]\nColorScheme=Mine\nFont=A\n"));
+    }
+
+    #[test]
+    fn a_removed_key_is_a_hand_edit_and_a_json_key_is_compared_as_json() {
+        let s = Sandbox::new();
+        let rc = edited(&s);
+        s.put(&rc, "[General]\nFont=A\n");
+        assert_eq!(planned(&s, "kde", Choice::Keep).edits[0].yours, None);
+
+        let s = Sandbox::new();
+        pi(&s);
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        s.put(&target(&s), "{\n  \"theme\": \"dark\",\n  \"packages\": [\"a\", \"b\"]\n}\n");
+        let p = planned(&s, "pi", Choice::Keep);
+        assert_eq!(p.edits.len(), 1, "theme is unchanged, only its spacing differs");
+        assert_eq!(p.edits[0].yours.as_deref(), Some(r#"["a","b"]"#));
     }
 }

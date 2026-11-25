@@ -13,6 +13,17 @@ pub struct Entry {
     value: String,
 }
 
+impl Entry {
+    /// The key as othala names it in its record and in `[merge.keep]`: `[Group][Sub] key`.
+    pub fn id(&self) -> String {
+        format!("{} {}", group_name(&self.group), self.key)
+    }
+
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
+
 fn group_name(group: &[impl AsRef<str>]) -> String {
     group.iter().fold(String::new(), |out, g| out + "[" + g.as_ref() + "]")
 }
@@ -130,6 +141,13 @@ fn locate(shown: &str, lines: &[String], e: &Entry) -> Result<Spot> {
     Ok(spot)
 }
 
+/// The value `e`'s key has in `target`, as written; `None` when the target lacks it.
+pub fn current(target: &str, e: &Entry) -> Option<String> {
+    let lines: Vec<String> = target.lines().map(str::to_owned).collect();
+    let line = &lines[locate("", &lines, e).ok()?.key?];
+    Some(line[key_line(line)?.eq + 1..].trim_start().to_owned())
+}
+
 fn immutable(shown: &str, e: &Entry) -> anyhow::Error {
     hinted(
         format!("{shown}: `{}` in {} is immutable (`$i`), KConfig would ignore the write", e.key, group_name(&e.group)),
@@ -244,6 +262,15 @@ mod tests {
             assert!(msg.contains("~/rc") && msg.contains("`k`") && msg.contains("[A]"), "{msg}");
         }
         assert!(merge("~/rc", "[A]\nj[$i]=0\n", &fragment("[A]\nk=1\n")).is_ok());
+    }
+
+    #[test]
+    fn current_reads_a_key_as_written_and_an_id_names_its_group() {
+        let e = &fragment("[Colors:View][Sub]\nBackgroundNormal=0\n[General]\nName=x\nGone=1\n");
+        assert_eq!(current(RC, &e[0]).as_deref(), Some("1,2,3"));
+        assert_eq!(current(RC, &e[1]).as_deref(), Some("Breeze"));
+        assert_eq!(current(RC, &e[2]), None);
+        assert_eq!(e[0].id(), "[Colors:View][Sub] BackgroundNormal");
     }
 
     #[test]

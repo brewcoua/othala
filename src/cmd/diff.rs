@@ -59,12 +59,29 @@ fn link_rows(ctx: &Ctx) -> Result<Vec<Row>> {
         };
         rows.push(Row { sign, mark, text: format!("link {path} {rest}"), json: j });
     }
-    for p in merge::plan(sys, &module::enabled(sys, &module::all(sys)?)?)? {
+    let plan = merge::plan(sys, &module::enabled(sys, &module::all(sys)?)?, &mut |_| Ok(merge::Choice::Keep))?;
+    for p in plan.files {
         rows.push(Row {
             sign: "~",
             mark: Mark::Warn,
             text: format!("merge {} (keys from a module)", sys.show(&p.loc)),
             json: json!({ "area": "merge", "change": "update", "path": sys.fs.abs(&p.loc).display().to_string() }),
+        });
+    }
+    for e in plan.edits {
+        let yours = e.yours.as_deref().unwrap_or("(removed)");
+        rows.push(Row {
+            sign: "?",
+            mark: Mark::Warn,
+            text: format!("merge {} {} (changed by hand: yours {yours}, ours {})", sys.show(&e.target), e.key, e.ours),
+            json: json!({
+                "area": "merge",
+                "change": "edited",
+                "path": sys.fs.abs(&e.target).display().to_string(),
+                "key": e.key,
+                "yours": e.yours,
+                "ours": e.ours,
+            }),
         });
     }
     Ok(rows)

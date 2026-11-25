@@ -247,6 +247,24 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 
 **Merged files.** A module may hold `merge/`, a tree of JSON and KConfig files that mirrors `home/`. For a program that rewrites its own settings file, a link into the checkout would send those writes into the repository. `link`, and so `module add` and `setup`, read the real file in `$HOME` (missing counts as `{}`), set each top-level key of the module's file in it, and keep every other key and their order, appending new keys at the end. The module's value replaces the file's value for a key it names, whole, with no deeper merge. The file is written as 2-space JSON through the transaction, with a backup, and only when that changes something, so a second `link` writes nothing. A target that is not a JSON object, or is a link, is refused with a hint. A file whose name does not end in `.json` is a KConfig fragment (the rc files of Plasma): every `key=value` it sets goes into the same group of the target, with the value as written (escapes are carried, not interpreted); everything else in the target, comments and blank lines included, stays as it is. A changed value keeps its line and the target's spacing around `=`, a new key goes at the end of its group, a new group at the end of the file. A fragment may hold groups `[Group]` and `[Group][Sub]`, comments and `key=value` lines, and nothing else: `$` flags (`[$i]`, `key[$e]`), localised keys (`key[fr]`) and keys outside a group are refused with the file and line. The target may hold them, and they are carried; only a `$i` on the group or key the fragment sets is refused, naming the file and key, since KConfig would ignore the write. A missing target counts as empty. `unlink` leaves the file. `diff` shows a pending merge and `doctor` warns about it under links.
 
+**Hand edits of merged keys.** othala records the value it last wrote for each key of a `merge/` file in `~/.local/state/othala/merged.json`: a KConfig key as `[Group][Sub] key`, a JSON key by name with its compact JSON value. When the file holds a value that differs from both that record and the module's, or the recorded key is gone (System Settings deletes a key reset to its default), the key was changed by hand. `link`, `module add`, `setup` and `update` then ask, per key, in a terminal:
+
+```text
+~/.config/kglobalshortcutsrc [services][foot.desktop] _launch was changed by hand
+> keep yours: Meta+Shift+T
+  keep yours always
+  take ours: Meta+Shift+Return
+```
+
+"keep yours" leaves the key this run and asks again on the next. "keep yours always" adds it to `local.toml`, and the key is never written or asked about again; delete the entry to hand it back to the module:
+
+```toml
+[merge.keep]
+".config/kglobalshortcutsrc" = ["[services][foot.desktop] _launch"]
+```
+
+"take ours" writes the module's value. Without a terminal, or with `--yes`, the hand edit is kept with a warning, since keeping loses nothing. A key with no record yet takes the module's value without a question, so the first run after the record was introduced only fills it. `diff` lists each hand-edited key with both values, `doctor` warns about it under links. Emitter outputs with `merge = "kconfig"` (the theme's fonts, icons and cursor) are not asked about, as applying a preset means taking its look, but a key in `[merge.keep]` is left alone there too.
+
 ### Conflicts and backups
 
 `othala link` plans every package before it changes anything. Any target path that already exists and is not a symlink into a checkout is moved to `~/.local/state/othala/backup/<timestamp>/`, preserving its relative path, with a rename rather than a copy. Each link is written under a temporary name and renamed into place, so a path is never missing in between. The whole run is one transaction: if a step fails, the links already made are removed and the backups moved back.

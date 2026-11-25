@@ -250,10 +250,17 @@ pub fn links(sys: &Sys, s: &mut Section) -> Result<()> {
             s.ok(format!("{pkg}: linked"));
         }
     }
-    match merge::plan(sys, &module::enabled(sys, &all)?) {
-        Ok(pending) => {
-            for p in pending {
+    match merge::plan(sys, &module::enabled(sys, &all)?, &mut |_| Ok(merge::Choice::Keep)) {
+        Ok(plan) => {
+            for p in plan.files {
                 s.warn(format!("{}: a module's keys are not merged in; run othala link", sys.show(&p.loc)));
+            }
+            for e in plan.edits {
+                s.warn(format!(
+                    "{} {}: changed by hand; othala link asks whether to keep it",
+                    sys.show(&e.target),
+                    e.key
+                ));
             }
         }
         Err(e) => _ = s.problem(format!("merge: {e:#}")),

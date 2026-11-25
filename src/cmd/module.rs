@@ -209,7 +209,12 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     let sys = &ctx.sys;
     enabled.push(m.name.clone());
     let mut txn = ctx.txn("module");
-    let text = module::set_enabled(&LocalToml::read(sys)?, enabled)?;
+    let mut merged = merge::plan(sys, std::slice::from_ref(&m.name), &mut merge::asker(sys, &ctx.prompt))?;
+    let local = match merged.local.take() {
+        Some(text) => LocalToml::parse(&text)?,
+        None => LocalToml::read(sys)?,
+    };
+    let text = module::set_enabled(&local, enabled)?;
     txn.push(WriteFile::new(local_toml::loc()?, text, 0o644));
 
     txn.extend(super::sync::install_ops(ctx, all, std::slice::from_ref(&m.name), &[])?);
@@ -218,7 +223,7 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     let links = link::plan::link(sys, &dir, &dir.packages(sys)?, &stamp())?;
     warn_conflicts(ctx, &links);
     txn.extend(links.ops());
-    txn.extend(merge::plan(sys, std::slice::from_ref(&m.name))?.iter().map(merge::Pending::op));
+    txn.extend(merged.ops()?);
 
     if !m.manifest.emit.is_empty() {
         if let Some(state) = read_state(sys) {

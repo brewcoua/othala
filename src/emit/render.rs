@@ -236,7 +236,10 @@ fn merged(sys: &Sys, loc: Loc, text: &str) -> Result<WriteFile> {
         }
         Some(_) => bail!("{shown} is not a file"),
     };
-    let merged = kconfig::merge(&shown, &now, &kconfig::parse(&shown, text)?)?;
+    let keep = crate::merge::kept(sys, loc.rel_str())?;
+    let mut ours = kconfig::parse(&shown, text)?;
+    ours.retain(|e| !keep.contains(&e.id()));
+    let merged = kconfig::merge(&shown, &now, &ours)?;
     Ok(WriteFile::new(loc, merged, mode))
 }
 
