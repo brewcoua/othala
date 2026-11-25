@@ -608,7 +608,7 @@ until = "# othala:palette"                 # only the lines before this one
 [[output]]
 path = "{{ paths.generated }}/foot.ini"    # itself a template; must be absolute
 template = "foot.ini.j2"
-each = "librewolf-profile"                 # optional: one output per profile
+each = "librewolf-profile"                 # optional: one output per profile, or "preset"
 vars = { tool = "qt5ct" }                  # optional: extra template values
 
 [[reload]]

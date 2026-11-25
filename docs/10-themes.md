@@ -253,7 +253,8 @@ A template sees the resolved state as it is in `theme.json` (`colors`, `shape`,
 Undefined names are errors — a typo in a role fails the render instead of writing an empty
 string — and templates can neither read files nor run commands. An output path must be absolute
 and outside the checkout. `each = "librewolf-profile"` renders an output once per LibreWolf
-profile, with `profile` set to its directory; `vars = { … }` passes extra values, which is how
+profile, with `profile` set to its directory, and `each = "preset"` once per shipped preset, with
+`preset` set to its name; `vars = { … }` passes extra values, which is how
 one Qt template serves both qt5ct and qt6ct.
 
 Reloads are built into the CLI, never a command in the spec: `hyprctl-reload`, `hyprpaper`,

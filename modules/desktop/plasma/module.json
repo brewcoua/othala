@@ -69,7 +69,8 @@
     }
   ],
   "emit": [
-    "kde"
+    "kde",
+    "actions"
   ],
   "service": null
 }
