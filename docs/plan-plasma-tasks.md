@@ -126,6 +126,8 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `hyprctl` otherwise.
 - Verify: the CLI gate; a test emitter with a merged output into a fixture `kdeglobals`.
 
+### Wave 1c, after 1.4 (parallel: 1.6, 1.10)
+
 **1.10 Wallpapers as KDE packages** (agent, cli, after Q5)
 - Files: `src/assets.rs`, `src/cmd/wallpaper.rs`, `src/sys/path.rs` (the wallpaper directory),
   `src/theme/apply.rs` (the wallpaper hook's argument only), `docs/cli.md` (assets, wallpapers).
@@ -134,8 +136,6 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   package directory. Hyprland's hyprpaper hook gets the image inside the package until phase 4.
 - Verify: the CLI gate; tests: package layout and `metadata.json` from a manifest entry, the
   one-time move, a sha256 mismatch still fails.
-
-### Wave 1c, after 1.4
 
 **1.6 `display` on kscreen-doctor** (agent, cli)
 - Files: `src/cmd/display.rs`, `src/theme/screens.rs` (only if 1.4 left a gap).
@@ -263,6 +263,7 @@ After 3.2. Wave 4a is parallel: config and CLI do not share files.
   `src/repo.rs`, `src/compat.rs`, `src/paths.rs`, `src/context.rs`, `src/cmd/setup.rs`,
   `src/cmd/bootstrap.rs` (checkout of the shell), `src/cmd/display.rs`, `src/theme/screens.rs`,
   `src/hardware.rs`, `src/cmd/hardware.rs`, `src/desktop.rs` and `src/cmd/desktop.rs` (removed),
+  `src/theme/stretch.rs` (removed, with `wallpaper_mode` `stretch` and its cache),
   `src/theme/local_toml.rs`, `src/txn/ops/reload.rs`,
   `src/emit/spec.rs`, `src/doctor/checks.rs`, `src/module.rs` (`RENAMED`), `tests/` and
   `tests/fixtures/shell/` (removed), snapshots, `docs/cli.md`, `docs/contract.md` (removed),
