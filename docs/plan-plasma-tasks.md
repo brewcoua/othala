@@ -197,6 +197,10 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   `plasma-colorscheme` then `kwin-reconfigure`.
 - Verify: the config gate renders every shipped preset; in the tty2 session, `othala preset use`
   of a light and a dark preset repaints Dolphin and a GTK app (V2, V8).
+- Status: done in config `0a93b8b`; the repaint check (V2, V8) waits for the user. Colours go
+  through a new `rgb` template filter (cli `rgb` commit), so the config needs 0.19.0. Choices to
+  revisit: the cursor is fixed at `breeze_cursors` 24 (no theme field for it), the smallest
+  readable font is the UI size less 2, Selection is `primary` on `on_primary`.
 
 **2.3 KWin, binds, rules, session** (agent, config)
 - Files: `modules/desktop/plasma/merge/.config/` `kwinrc`, `kglobalshortcutsrc`, `kwinrulesrc`,
@@ -251,6 +255,8 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   floating and tiling, how to re-apply the layout, what to do when a merged key reverts.
 - Verify: the config gate (link and readme checks).
 - Note: the greeter file only reaches `/etc` through `othala system`, run in phase 3.
+- Status: done in config `70e5978`, with SPECS.md section 2.4's file list brought up to date and
+  the troubleshooting greeter entry rewritten.
 
 ### Wave 2c
 
