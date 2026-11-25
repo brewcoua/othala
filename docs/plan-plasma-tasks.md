@@ -174,6 +174,10 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   `emit: ["kde"]`.
 - Verify: the config gate; `othala module show plasma` lists the packages, all from extra
   (`pacman -Si` each; a package missing from the official repositories fails the task).
+- Status: done in config `ffc3d0e` (57 packages, all core or extra), with `emit: []` until 2.2 and a
+  README for the readme check. The `othala.toml` bump moves to 1.7, since the gate runs against a
+  0.18 build until then. Found: `kwallet-pam` needs a `pam_kwallet5` line in `/etc/pam.d/greetd`,
+  which `system/etc/` does not ship yet; 2.7 adds it.
 
 **2.2 The `kde` emitter** (agent, config)
 - Files: `modules/desktop/plasma/emit/kde/` (new), `SPECS.md` (emitters), `docs/10-themes.md`
@@ -222,7 +226,9 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
 - Verify: the config gate; KRunner in the tty2 session finds "othala nord" (main checks at merge).
 
 **2.7 Greeter and docs** (agent, config)
-- Files: `system/etc/greetd/config.toml`, `modules/system/greeter/` (only if it names Hyprland),
+- Files: `system/etc/greetd/config.toml`, `system/etc/pam.d/greetd` (new: the stock file plus
+  `auth optional pam_kwallet5.so` and `session optional pam_kwallet5.so auto_start`),
+  `modules/system/greeter/` (only if it names Hyprland),
   `docs/20-plasma.md` (new), `docs/01-bootstrap.md`, `docs/README.md`, `README.md`.
 - What: greetd's `command` to `tuigreet --time --asterisks --remember --cmd 'startplasma-wayland'`,
   the comment block rewritten to match. `docs/20-plasma.md`: what the module sets, the binds table,
