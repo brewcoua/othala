@@ -18,7 +18,8 @@ use crate::cli::{DisplayCmd, ThemeCmd};
 use crate::cmd;
 use crate::context::Ctx;
 use crate::emit::lua_str;
-use crate::sys::{Loc, Root, Sys};
+use crate::error::hinted;
+use crate::sys::{Cmd, Loc, Root, Sys};
 use crate::theme::{
     self,
     model::Mode,
@@ -32,6 +33,12 @@ pub fn run(ctx: &Ctx, cmd: DisplayCmd) -> Result<ExitCode> {
     let _span = tracing::info_span!("display").entered();
     let mut txn = ctx.txn("display");
     match cmd {
+        DisplayCmd::Save { .. } if screens::plasma_runs(&ctx.sys) => {
+            return Err(hinted(
+                "KScreen keeps the monitor layout itself under Plasma; there is nothing to save",
+                "set it in System Settings > Display Configuration",
+            ));
+        }
         DisplayCmd::Save { icc, unbind } => {
             let mut profiles = BTreeMap::new();
             for s in &icc {
@@ -47,7 +54,15 @@ pub fn run(ctx: &Ctx, cmd: DisplayCmd) -> Result<ExitCode> {
             let monitors = screens::all(&ctx.sys)?;
             if !monitors.iter().any(|m| m.name == output) {
                 let names: Vec<_> = monitors.iter().map(|m| m.name.as_str()).collect();
-                bail!("no output named {output}; Hyprland has {}", names.join(", "));
+                bail!("no output named {output}; there are {}", names.join(", "));
+            }
+            if screens::plasma_runs(&ctx.sys) {
+                // KScreen applies and keeps it; display.json would only go stale.
+                if !ctx.dry_run {
+                    let arg = format!("output.{output}.priority.1");
+                    ctx.sys.run.stdout(&Cmd::new("kscreen-doctor").arg(&arg))?;
+                }
+                return Ok(ExitCode::SUCCESS);
             }
             let text = serde_json::to_string_pretty(&json!({ "primary": output }))? + "\n";
             txn.push(WriteFile::new(screens::display_loc()?, text, 0o644));
@@ -293,6 +308,32 @@ mod tests {
         let err = run(&s.ctx("othala display primary"), DisplayCmd::Primary { output: "DP-9".into() }).unwrap_err();
         assert!(format!("{err:#}").contains("no output named DP-9"), "{err:#}");
         assert!(primary(&s).is_none());
+    }
+
+    fn plasma(s: &Sandbox) {
+        s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+        s.fake.on(
+            "kscreen-doctor -j",
+            FakeRunner::stdout(0, r#"{"outputs":[{"name":"DP-2","connected":true,"enabled":true,"priority":1,"pos":{"x":0,"y":0},"scale":1,"rotation":1,"currentModeId":"1","size":{"width":1920,"height":1080},"modes":[]}]}"#),
+        );
+    }
+
+    #[test]
+    fn primary_under_plasma_goes_to_kscreen() {
+        let s = Sandbox::new();
+        plasma(&s);
+        run(&s.ctx("othala display primary"), DisplayCmd::Primary { output: "DP-2".into() }).unwrap();
+        assert!(s.commands().iter().any(|c| c == "kscreen-doctor output.DP-2.priority.1"), "{:?}", s.commands());
+        assert!(primary(&s).is_none());
+    }
+
+    #[test]
+    fn save_under_plasma_is_refused() {
+        let s = Sandbox::new();
+        plasma(&s);
+        let err = run(&s.ctx("othala display save"), DisplayCmd::Save { icc: vec![], unbind: vec![] }).unwrap_err();
+        assert!(format!("{err:#}").contains("KScreen keeps"), "{err:#}");
+        assert!(fragment(&s).is_none());
     }
 
     #[test]

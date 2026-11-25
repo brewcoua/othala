@@ -150,6 +150,10 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 - What: `display primary` and `display save` through `kscreen-doctor` under Plasma (V7). `--icc`
   maps to KScreen's ICC profile setting if V7 found one, else errors "not supported under Plasma".
 - Verify: the CLI gate with `kscreen-doctor` faked through `Sys`, as `hyprctl` is.
+- Status: done by the main session. `save` is refused under Plasma instead (KScreen keeps the
+  layout itself, so there is nothing to write), which also settles `--icc`. `primary` runs
+  `kscreen-doctor output.<name>.priority.1`, and `screens::primary` reads KScreen under Plasma,
+  ignoring `display.json`.
 
 ### Wave 1d
 

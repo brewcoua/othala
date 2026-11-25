@@ -156,7 +156,7 @@ struct KScreen {
 
 /// Whether Plasma shows the monitors: Hyprland is not up and `plasmashell` runs, as the Plasma
 /// reload hooks check. The pid on stdout tells a real answer from a fake runner's silent success.
-fn plasma_runs(sys: &Sys) -> bool {
+pub fn plasma_runs(sys: &Sys) -> bool {
     !sys.paths.session.hyprland
         && sys.run.has("pgrep")
         && sys
@@ -186,17 +186,13 @@ pub fn display_loc() -> Result<Loc> {
     Ok(Loc::new(Root::State, "display.json")?)
 }
 
-/// The primary set with `othala display primary`, by output name; under Plasma, when none is
-/// set, the one it makes the primary.
+/// The primary, by output name: the priority-1 output of `kscreen-doctor` under Plasma, which keeps it
+/// itself; else the one set with `othala display primary`.
 pub fn primary(sys: &Sys) -> Option<String> {
-    let set = super::read_json(sys, &display_loc().ok()?).ok().flatten();
-    if let Some(p) = set.as_ref().and_then(|d| d.get("primary")?.as_str()) {
-        return Some(p.to_owned());
+    if plasma_runs(sys) {
+        return kscreen(sys).ok()?.into_iter().find(|o| o.priority == 1).map(|o| o.name);
     }
-    if !plasma_runs(sys) {
-        return None;
-    }
-    kscreen(sys).ok()?.into_iter().find(|o| o.priority == 1).map(|o| o.name)
+    super::read_json(sys, &display_loc().ok()?).ok().flatten()?.get("primary")?.as_str().map(str::to_owned)
 }
 
 /// The monitors showing a picture, the primary first: `primary` when it is
@@ -255,11 +251,11 @@ mod tests {
     }
 
     #[test]
-    fn display_json_still_names_the_primary_under_plasma() {
+    fn kscreen_names_the_primary_under_plasma_over_display_json() {
         let s = Sandbox::new();
         plasma(&s);
         s.put(&s.sys.paths.state.join("display.json"), r#"{"primary":"DP-1"}"#);
-        assert_eq!(primary(&s.sys).as_deref(), Some("DP-1"));
+        assert_eq!(primary(&s.sys).as_deref(), Some("DP-2"));
     }
 
     #[test]
