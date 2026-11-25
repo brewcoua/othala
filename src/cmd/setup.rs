@@ -7,8 +7,8 @@
 //! The checkout comes first because the modules are listed in it; the
 //! picker and `module add` come next, because everything after them is gated
 //! on which modules ended up enabled. The layout comes before the theme,
-//! because the look-and-feel's defaults override colours. Assets come before the theme, because
-//! a preset that matches its colours to its wallpaper cannot resolve without
+//! because the look-and-feel's defaults override colours. Assets come before
+//! the theme too, because a preset that matches its colours to its wallpaper cannot resolve without
 //! the image, and the theme after `module add`, because the fragments it
 //! writes are only read through configs that are already linked. The default
 //! applications name the shell backend's viewers first, so they follow it,

@@ -238,6 +238,9 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   the plain `plasma-apply-lookandfeel` command in config `docs/20-plasma.md` (no `desktop` command). Image default `org.kde.gwenview.desktop` under `plasma`. Doctor:
   the Plasma session check of plan-plasma.md section 8.
 - Verify: the CLI gate.
+- Status: done (setup by a subagent, the doctor section by the main session). A Layout step that
+  cannot apply (no session, no tool, no package yet) stays not done, so the next setup retries it.
+  The doctor check is `plasmashell` running, not `XDG_CURRENT_DESKTOP`, as in `screens.rs`.
 
 **2.6 othala actions as desktop entries** (agent, config)
 - Files: `modules/desktop/plasma/emit/actions/` (new emitter: one `othala-preset-<name>.desktop`

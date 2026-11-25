@@ -93,12 +93,27 @@ fn sections_of_a_disabled_module_are_skipped() {
     let s = Sandbox::new();
     s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"zsh\"]\n");
     s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"zsh","description":"d"}"#);
-    for (check, name) in [(checks::theme as Check, "theme"), (checks::assets, "theme"), (checks::shell, "shell")] {
+    for (check, name) in [
+        (checks::theme as Check, "theme"),
+        (checks::assets, "theme"),
+        (checks::shell, "shell"),
+        (checks::plasma, "plasma"),
+    ] {
         assert_eq!(
             section(&s.sys, check),
             [(Level::Ok, format!("the {name} module is not enabled; nothing to check"))]
         );
     }
+}
+
+#[test]
+fn plasma_without_a_session_is_a_warning() {
+    let s = Sandbox::new();
+    s.put(&s.repo().join("modules/desktop/plasma/module.json"), r#"{"label":"plasma","description":"d"}"#);
+    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"plasma\"]\n");
+    assert!(matches!(section(&s.sys, checks::plasma)[..], [(Level::Warn, _)]));
+    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+    assert_eq!(section(&s.sys, checks::plasma), [(Level::Ok, "a Plasma session is running".to_owned())]);
 }
 
 #[test]

@@ -160,6 +160,7 @@ pub fn run(sys: &Sys) -> Report {
         ("theme", checks::theme),
         ("assets", checks::assets),
         ("shell", checks::shell),
+        ("plasma", checks::plasma),
         ("system", checks::system),
         ("boot", checks::boot),
         ("state", checks::state),

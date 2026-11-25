@@ -455,6 +455,19 @@ pub fn shell(sys: &Sys, s: &mut Section) -> Result<()> {
     Ok(())
 }
 
+/// Is a Plasma session running? A warning only: doctor also runs from a TTY or over ssh.
+pub fn plasma(sys: &Sys, s: &mut Section) -> Result<()> {
+    if disabled(sys, "plasma", s)? {
+        return Ok(());
+    }
+    if crate::theme::screens::plasma_runs(sys) {
+        s.ok("a Plasma session is running");
+    } else {
+        s.warn("no Plasma session is running; the reload hooks and display commands skip Plasma until one is");
+    }
+    Ok(())
+}
+
 /// The root-owned side: the files under `system/` and the units.
 pub fn system(sys: &Sys, s: &mut Section) -> Result<()> {
     match system::plan(sys, STAMP) {
