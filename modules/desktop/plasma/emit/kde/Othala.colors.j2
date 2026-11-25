@@ -1,0 +1,82 @@
+{{ header("#") }}
+{# Every group and key of Breeze's own schemes is here: a missing one falls
+   back to a Breeze colour in the middle of an Othala window. The same file is
+   rendered as Othala and OthalaAlt (see emit.toml). #}
+{#- bg and alt are the group's two backgrounds, fg and dim its text, accent
+    its focus and hover colour, link and visited its two link colours. -#}
+{% macro group(bg, alt, fg, dim, accent, link, visited, negative, neutral, positive) %}
+BackgroundAlternate={{ alt | rgb }}
+BackgroundNormal={{ bg | rgb }}
+DecorationFocus={{ accent | rgb }}
+DecorationHover={{ accent | rgb }}
+ForegroundActive={{ accent | rgb }}
+ForegroundInactive={{ dim | rgb }}
+ForegroundLink={{ link | rgb }}
+ForegroundNegative={{ negative | rgb }}
+ForegroundNeutral={{ neutral | rgb }}
+ForegroundNormal={{ fg | rgb }}
+ForegroundPositive={{ positive | rgb }}
+ForegroundVisited={{ visited | rgb }}
+{%- endmacro %}
+
+[ColorEffects:Disabled]
+Color={{ c.border | rgb }}
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color={{ c.on_surface_dim | rgb }}
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+{{ group(c.surface_alt, c.overlay, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[Colors:Complementary]
+{{ group(c.base, c.surface, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[Colors:Header]
+{{ group(c.surface, c.base, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[Colors:Header][Inactive]
+{{ group(c.base, c.surface, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+{# The selection is painted in the primary colour, so every foreground on it is
+   on_primary: the status colours would not read against it. #}
+[Colors:Selection]
+{{ group(c.primary, c.secondary, c.on_primary, c.on_primary, c.on_primary, c.on_primary, c.on_primary, c.on_primary, c.on_primary, c.on_primary) }}
+
+[Colors:Tooltip]
+{{ group(c.overlay, c.surface_alt, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[Colors:View]
+{{ group(c.base, c.surface, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[Colors:Window]
+{{ group(c.surface, c.surface_alt, c.on_surface, c.on_surface_dim, c.primary, c.ansi12, c.ansi13, c.error, c.warning, c.success) }}
+
+[General]
+ColorScheme={{ vars.scheme_name }}
+Name={{ vars.scheme_name }}
+shadeSortColumn=true
+
+[KDE]
+contrast=4
+
+[WM]
+activeBackground={{ c.overlay | rgb }}
+activeBlend={{ c.on_surface | rgb }}
+activeForeground={{ c.on_surface | rgb }}
+inactiveBackground={{ c.surface_alt | rgb }}
+inactiveBlend={{ c.on_surface_dim | rgb }}
+inactiveForeground={{ c.on_surface_dim | rgb }}

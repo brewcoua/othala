@@ -68,6 +68,8 @@
       ]
     }
   ],
-  "emit": [],
+  "emit": [
+    "kde"
+  ],
   "service": null
 }

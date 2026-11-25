@@ -4,8 +4,8 @@
 # HOME so nothing on this machine changes. This is the check that catches an
 # emitter which only works for the preset its author had applied.
 #
-# Every program a reload would reach (gsettings, hyprctl, makoctl, pkill,
-# pgrep, bat) is a stub earlier on PATH, so a running session, its dconf
+# Every program a reload would reach (gsettings, hyprctl, makoctl, pkill, qdbus6,
+# plasma-apply-*, pgrep, bat) is a stub earlier on PATH, so a running session, its dconf
 # database and its tmux or Neovim are never touched.
 set -eu
 
@@ -25,7 +25,7 @@ trap 'rm -rf "$sandbox"' EXIT
 
 mkdir -p "$sandbox/.local/share/othala" "$sandbox/.local/state/othala" "$sandbox/run" \
     "$sandbox/tmux" "$sandbox/stubs"
-for cmd in gsettings hyprctl makoctl pkill bat; do
+for cmd in gsettings hyprctl makoctl pkill bat qdbus6 plasma-apply-colorscheme plasma-apply-wallpaperimage; do
     printf '#!/bin/sh\nexit 0\n' >"$sandbox/stubs/$cmd"
 done
 printf '#!/bin/sh\nexit 1\n' >"$sandbox/stubs/pgrep"
@@ -134,6 +134,25 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     check_output "$theme" "$generated/hypr-theme.lua" "Hyprland fragment"
     check_output "$theme" "$generated/starship.toml" "starship configuration"
     check_output "$theme" "$sandbox/.config/hypr/hyprpaper.conf" "hyprpaper configuration"
+
+    # Plasma reads r,g,b in decimal, so a hex digit that slipped through
+    # shows up as a line that is not three numbers. Both names carry the same
+    # colours, or the alternating apply would repaint with a different scheme.
+    for name in Othala OthalaAlt; do
+        scheme="$sandbox/.local/share/color-schemes/$name.colors"
+        check_output "$theme" "$scheme" "Plasma colour scheme $name" && {
+            groups="$(grep -c '^\[' "$scheme" || true)"
+            [ "$groups" = 13 ] || fail "$theme: $name has $groups groups, expected 13"
+            bad="$(grep -E '^(Background|Foreground|Decoration)[A-Za-z]+=' "$scheme" | grep -cvE '=[0-9]{1,3},[0-9]{1,3},[0-9]{1,3}$' || true)"
+            [ "$bad" = 0 ] || fail "$theme: $name has $bad colours that are not r,g,b"
+            grep -qx "Name=$name" "$scheme" || fail "$theme: $name.colors is not named $name"
+        }
+    done
+    cmp -s <(sed -n '/^\[Colors:Button\]/,/^\[General\]/p' "$sandbox/.local/share/color-schemes/Othala.colors") \
+        <(sed -n '/^\[Colors:Button\]/,/^\[General\]/p' "$sandbox/.local/share/color-schemes/OthalaAlt.colors") ||
+        fail "$theme: Othala and OthalaAlt differ in their colours"
+    check_output "$theme" "$sandbox/.config/kdeglobals" "kdeglobals"
+    check_output "$theme" "$sandbox/.config/kcminputrc" "kcminputrc"
 
     for version in 3 4; do
         check_output "$theme" "$sandbox/.config/gtk-$version.0/settings.ini" "GTK $version settings"

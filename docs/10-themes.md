@@ -199,6 +199,7 @@ application is told, and the templates those files are rendered from.
 | `gtk3` `gtk4` | `~/.config/gtk-{3,4}.0/settings.ini` and `gtk.css` | a `gsettings` poke, which the portal broadcasts |
 | `qt` | `~/.config/qt{5,6}ct/…` and `colors/othala.conf` | none: restart the application |
 | `mako` | `~/.config/mako/config` | `makoctl reload` |
+| `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors`; fonts, icons and cursor merged into `~/.config/kdeglobals` and `kcminputrc` | the colour scheme is re-applied under its other name, then KWin reconfigures |
 | `fuzzel` | `~/.config/fuzzel/fuzzel.ini` | none: read at launch |
 | `hyprlock` | `~/.config/hypr/hyprlock.conf` | none: read at launch |
 | `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup |
