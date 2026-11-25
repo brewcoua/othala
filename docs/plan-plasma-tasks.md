@@ -120,12 +120,20 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 
 **1.4 Emitter outputs that merge** (agent, cli, after 1.1 and 1.2)
 - Files: `src/emit/spec.rs`, `src/emit/render.rs`, `src/theme/apply.rs` (only where outputs are
-  written), `src/theme/stretch.rs`, `src/theme/screens.rs`.
+  written), `src/theme/screens.rs`.
 - What: `[[output]] merge = "kconfig"` renders the template and merges it through `src/kconfig.rs`
-  instead of replacing the file. `plasma-wallpaper` gains the per-screen form from V5, and
-  `stretch.rs` cuts one image per screen from the geometry `screens.rs` returns, read from
-  `kscreen-doctor -j` when Plasma runs (V7), `hyprctl` otherwise.
+  instead of replacing the file. `screens.rs` reads `kscreen-doctor -j` when Plasma runs (V7),
+  `hyprctl` otherwise.
 - Verify: the CLI gate; a test emitter with a merged output into a fixture `kdeglobals`.
+
+**1.10 Wallpapers as KDE packages** (agent, cli, after Q5)
+- Files: `src/assets.rs`, `src/cmd/wallpaper.rs`, `src/sys/path.rs` (the wallpaper directory),
+  `src/theme/apply.rs` (the wallpaper hook's argument only), `docs/cli.md` (assets, wallpapers).
+- What: plan-plasma.md section 15. Download into the package layout; generate `metadata.json`;
+  move existing files from `~/.local/share/othala/wallpapers/` once; `plasma-wallpaper` gets the
+  package directory. Hyprland's hyprpaper hook gets the image inside the package until phase 4.
+- Verify: the CLI gate; tests: package layout and `metadata.json` from a manifest entry, the
+  one-time move, a sha256 mismatch still fails.
 
 ### Wave 1c, after 1.4
 

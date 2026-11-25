@@ -126,7 +126,7 @@ what the colour-scheme apply broadcasts.
 | Qt apps | Follow `kdeglobals`. The `qt` emitter and qt5ct/qt6ct go; `QT_QPA_PLATFORMTHEME` is not set (Plasma sets `kde`). |
 | GTK apps | kde-gtk-config (extra) syncs Breeze GTK with the colour scheme. The `gtk` emitter goes, if V2 holds. |
 | Window decoration, Plasma style | Breeze, options in `kwinrc` and `breezerc` fragments |
-| Wallpaper | Hook `plasma-wallpaper`: `plasma-apply-wallpaperimage` for one image; a stretched wallpaper is cut per screen (`stretch.rs`) and set per screen (V5) |
+| Wallpaper | Section 15: wallpapers are KDE wallpaper packages in `~/.local/share/wallpapers/`, chosen in System Settings; a preset switch applies its own with hook `plasma-wallpaper` |
 | Terminal and tools | Unchanged: foot, tmux, nvim and the rest keep their emitters |
 
 The greeter (greetd, tuigreet) keeps its stock look, as today.
@@ -226,11 +226,11 @@ Unverified until checked on this machine, in a Plasma session started next to Hy
 | # | Question |
 |---|---|
 | V1 | Settled 2026-11-25: all of `plasma-meta`'s dependencies except `discover`, `flatpak-kcm` (store), `union` (tech preview), `plasma-login-manager` (greetd stays), `aurorae` (store decorations only), `krdp`, `plasma-welcome`, `oxygen`, `oxygen-sounds`, `breeze-grub`, `plasma-keyboard`, `drkonqi`, `plasma-browser-integration`, `kup` (snapper covers it), `plasma-thunderbolt` (no Thunderbolt). Kept by choice: `print-manager`, `kwallet-pam` with `ksshaskpass` (needs a `pam_kwallet5` line in greetd's PAM stack), `plasma-vault`. |
-| V2 | Does a GTK 3 and a GTK 4 app follow a custom `.colors` through kde-gtk-config, with no `gtk.css` of ours |
+| V2 | Settled 2026-11-25, visual check pending: `plasma-apply-colorscheme` regenerates `~/.config/gtk-{3,4}.0/colors.css` (`theme_selected_bg_color_breeze` followed a test scheme) and kde-gtk-config appends `@import 'colors.css';` to whatever `gtk.css` is there, so othala's `gtk.css` must go. The GTK theme lives only in GTK's `settings.ini` (`org.kde.GtkConfig.setGtkTheme` over D-Bus); a fresh machine gets Breeze, this one had Adwaita from othala's old file and was set to Breeze. |
 | V3 | Dropped 2026-11-25: `desktop` settings are removed (section 8), so no mapping is needed. |
-| V4 | Do kglobalacceld and KWin pick up `kglobalshortcutsrc` and `kwinrulesrc` changes without a relogin, and with which call |
-| V5 | `plasma-apply-wallpaperimage` scope (all screens?), and setting one image per screen through the scripting API |
-| V6 | A look-and-feel package with only a layout script and defaults: does `plasma-apply-lookandfeel --resetLayout` build the panels as written |
+| V4 | Partly settled 2026-11-25: kglobalaccel runs inside `kwin_wayland`; a `kglobalshortcutsrc` edit is not picked up by `qdbus6 org.kde.KWin /KWin reconfigure` (Meta+F11 on Close Window stayed unbound), so binds apply at next login. Pending at the next login: whether the edit took and survived logout (test edit left in place; backup in the session scratchpad). `kwinrulesrc` reload on `reconfigure` not yet tested. |
+| V5 | Settled 2026-11-25: `plasma-apply-wallpaperimage` sets every desktop containment (one per output, the disabled KVM's included), and accepts a wallpaper package directory. Per screen: `evaluateScript` with `desktops()`, `d.currentConfigGroup = ['Wallpaper','org.kde.image','General']`, `d.writeConfig('Image', ...)` works; `screenGeometry()` reports a placeholder for a disabled output, so screens are matched by geometry against enabled `kscreen-doctor` outputs. |
+| V6 | Settled 2026-11-25: a package with `metadata.json` and `contents/layouts/org.kde.plasma.desktop-layout.js` only builds the panels as written (`screenCount` counts enabled outputs only). Without `contents/defaults` it also falls back to Breeze Light's colour scheme, icons and decoration colours, so the package ships `contents/defaults` and the theme is applied after the layout. `plasma-apply-lookandfeel -a <other>` without `--resetLayout` keeps the panels. |
 | V7 | Read side settled 2026-11-25: `kscreen-doctor -j` gives `.outputs[]` with `name`, `id`, `connected`, `enabled`, `priority` (1 is primary), `pos`, `scale`, `currentModeId`, `rotation`. A third connected output, `HDMI-A-2`, is the KVM controller, disabled, and stays out of the layout (`display` must not enable it). Setting primary, position and mode not yet checked. |
 | V8 | Does writing `kdeglobals` `[Colors:*]` through the alternate-name apply repaint running Qt and GTK apps |
 | V9 | Custom Tiling: layouts per screen, the Shift-drag drop, and the Meta+T editor on 6.8.2 |
@@ -244,6 +244,11 @@ Results go into this page, replacing the question with the answer and the date.
 - **Q3.** `kwinrulesrc` lists rules by id in `[General] rules=`. Owning that key drops rules added in
   System Settings at the next `link`; not owning it means our rules need their ids listed by hand.
   Decide after V4.
+
+- **Q5.** `match_wallpaper = true` (this machine) derives the colours from the wallpaper. A wallpaper
+  picked in System Settings is invisible to othala, so the colours no longer follow it. Keep colours
+  following only through `othala theme wallpaper <id>`, use Plasma's built-in accent-from-wallpaper
+  instead, or drop `match_wallpaper`?
 
 Settled 2026-11-25: Q1 and Q2 in section 11; Q4, the shell repository on GitLab, handled by the
 user.
@@ -281,3 +286,32 @@ basics"); `firewalld.service` joins `UNITS` in `src/system.rs`, enabled, not sta
 | # | Question |
 |---|---|
 | V12 | NetBird's interface name on this machine once `netbird@` runs (`ip -br link`); `wt0` unless set otherwise |
+
+## 15. Wallpapers in System Settings
+
+Decided 2026-11-25: Plasma's wallpaper page is the gallery. `othala assets` downloads each wallpaper
+of `assets/wallpapers.json` (sha256-pinned, as today) as a KDE wallpaper package, straight into
+`~/.local/share/wallpapers/`, the directory System Settings lists:
+
+```text
+~/.local/share/wallpapers/wallhaven-1qkod1/
+├── metadata.json            # KPlugin Id (the manifest id), Name, Authors [{Name: attribution}]
+└── contents/images/6144x3456.png
+```
+
+Checked on this machine: the layout matches Plasma's own (`/usr/share/wallpapers/Air`), and
+`plasma-apply-wallpaperimage <package dir>` applies it as a package, Plasma picking the image
+size. Not yet checked: that the page lists it with its name and author (visual, U1).
+
+- `Name` comes from the manifest's first tags, title-cased; the manifest gains an optional `name`
+  to override it.
+- A preset switch applies the preset's own wallpaper: hook `plasma-wallpaper` runs
+  `plasma-apply-wallpaperimage <package dir>` on every screen.
+- Picking another wallpaper, per screen or for all, is System Settings' job. othala does not
+  track it.
+- `~/.local/share/othala/wallpapers/` goes; `assets` moves existing files once instead of
+  downloading again.
+- `wallpaper_mode` `stretch`, its cache and `src/theme/stretch.rs` go: no stock Plasma equivalent,
+  and `split` is what System Settings does per screen.
+
+Open: Q5, below.
