@@ -38,16 +38,47 @@ fn machine(s: &Sandbox) {
 }
 
 #[test]
-fn setup_has_ten_steps_and_each_module_gates_its_own() {
+fn setup_has_eleven_steps_and_each_module_gates_its_own() {
     let names: Vec<&str> = ORDER.iter().map(|s| s.name()).collect();
     assert_eq!(
         names,
-        ["checkout", "modules", "assets", "index", "theme", "plugins", "shell", "services", "defaults", "login-shell"]
+        [
+            "checkout",
+            "modules",
+            "assets",
+            "index",
+            "layout",
+            "theme",
+            "plugins",
+            "shell",
+            "services",
+            "defaults",
+            "login-shell"
+        ]
     );
-    assert_eq!(gate(Step::Index), Some("theme"));
-    assert_eq!(gate(Step::Plugins), Some("nvim"));
-    assert_eq!(gate(Step::Defaults), Some("hyprland"));
-    assert_eq!(gate(Step::Modules), None);
+    let s = arch();
+    let ctx = s.ctx("othala setup");
+    assert_eq!(gate(&ctx, Step::Index).unwrap(), Some("theme"));
+    assert_eq!(gate(&ctx, Step::Plugins).unwrap(), Some("nvim"));
+    assert_eq!(gate(&ctx, Step::Layout).unwrap(), Some("plasma"));
+    assert_eq!(gate(&ctx, Step::Defaults).unwrap(), Some("hyprland"));
+    assert_eq!(gate(&ctx, Step::Modules).unwrap(), None);
+}
+
+#[test]
+fn services_and_defaults_follow_hyprland_while_plasma_is_not_a_module() {
+    if paths::var("OTHALA_OS_ID").is_some() {
+        return;
+    }
+    let s = arch();
+    machine(&s);
+    s.put(&s.repo().join("modules/tools/plasma/module.json"), r#"{"label":"Plasma","description":"d"}"#);
+    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\"]\n");
+    let ctx = s.ctx("othala setup");
+    assert_eq!(gate(&ctx, Step::Services).unwrap(), Some("hyprland"));
+    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\", \"plasma\"]\n");
+    assert_eq!(gate(&ctx, Step::Services).unwrap(), Some("plasma"));
+    assert_eq!(gate(&ctx, Step::Defaults).unwrap(), Some("plasma"));
 }
 
 #[test]
@@ -102,7 +133,7 @@ fn steps_run_only_for_the_modules_they_serve() {
     s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\", \"nvim\"]\n");
     let ctx = s.ctx("othala setup");
     let off: Vec<&str> = ORDER.iter().filter(|st| gated_off(&ctx, **st).unwrap()).map(|st| st.name()).collect();
-    assert_eq!(off, ["shell", "services", "defaults", "login-shell"]);
+    assert_eq!(off, ["layout", "shell", "services", "defaults", "login-shell"]);
     assert_eq!(runs(&ctx, &ORDER), 6);
 }
 
@@ -148,13 +179,42 @@ fn default_applications_are_set_and_the_rest_of_mimeapps_kept() {
     assert!(once.contains("video/mp4=mpv.desktop;\n"), "{once}");
     assert!(once.contains("text/html=librewolf.desktop;\n"), "{once}");
     assert!(!once.contains("feh"), "{once}");
-    assert_eq!(with_defaults(&once, &["astral-images.desktop".to_owned()]), once);
+    assert_eq!(with_defaults(&once, &["astral-images.desktop".to_owned()], IMAGE_FALLBACK), once);
 }
 
 #[test]
 fn a_missing_mimeapps_gets_the_section() {
-    let fresh = with_defaults("", &[]);
+    let fresh = with_defaults("", &[], IMAGE_FALLBACK);
     assert!(fresh.starts_with("[Default Applications]\nimage/png="), "{fresh}");
     assert_eq!(fresh.lines().count(), 1 + IMAGE_TYPES.len() + VIDEO_TYPES.len());
-    assert_eq!(with_defaults(&fresh, &[]), fresh);
+    assert_eq!(with_defaults(&fresh, &[], IMAGE_FALLBACK), fresh);
+    let plasma = with_defaults("", &[], IMAGE_PLASMA);
+    assert!(plasma.contains("image/png=org.kde.gwenview.desktop;\n"), "{plasma}");
+}
+
+const APPLY: &str = "plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout";
+
+#[test]
+fn the_layout_is_applied_in_a_plasma_session() {
+    let s = arch();
+    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+    assert!(layout(&s.ctx("othala setup")));
+    assert!(s.commands().iter().any(|c| c == APPLY), "{:?}", s.commands());
+}
+
+#[test]
+fn the_layout_waits_for_a_session_a_tool_and_a_package() {
+    let s = arch();
+    assert!(!layout(&s.ctx("othala setup")));
+    assert!(!s.commands().iter().any(|c| c == APPLY));
+
+    let s = arch();
+    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+    s.missing(&["plasma-apply-lookandfeel"]);
+    assert!(!layout(&s.ctx("othala setup")));
+
+    let s = arch();
+    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+    s.fake.on(APPLY, FakeRunner::fail(1, "Could not find theme"));
+    assert!(!layout(&s.ctx("othala setup")));
 }

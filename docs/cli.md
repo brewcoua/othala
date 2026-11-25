@@ -380,7 +380,7 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 
 ### Setup
 
-`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs ten steps in this order, each a command that exists on its own:
+`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs eleven steps in this order, each a command that exists on its own:
 
 | Step | Runs only while enabled | Does |
 |---|---|---|
@@ -388,11 +388,12 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 | `modules` | always | The picker, then `module add` for the choice. |
 | `assets` | `theme` | `assets fetch`. A preset that matches its colours to its wallpaper cannot resolve without the image, so it comes before the theme. |
 | `index` | `theme` | `theme index`. |
+| `layout` | `plasma` | `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout`, which replaces the panels, so it runs once: only a success is recorded. It needs a running Plasma session (`plasmashell`); from a TTY, without `plasma-apply-lookandfeel`, or when the command fails (the look-and-feel package is not installed), it warns, `run othala setup again from a Plasma session`, and the step stays unfinished so the next plain `othala setup` retries it. Before `theme`, because the look-and-feel's defaults override colours. Applying it again later is the plain `plasma-apply-lookandfeel` command. |
 | `theme` | `theme` | Applies a preset, keeping the overrides a re-run should keep (not `preset use`, which clears them). |
 | `plugins` | `nvim` | `sync plugins`. |
 | `shell` | `shell` | `shell use` for the backend. |
-| `services` | `hyprland` | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
-| `defaults` | `hyprland` | Default applications for pictures and video in `mimeapps.list`, the shell backend's viewers first. |
+| `services` | `plasma` (`hyprland` while `plasma` is not enabled) | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
+| `defaults` | `plasma` (`hyprland` while `plasma` is not enabled) | Default applications for pictures and video in `mimeapps.list`, the shell backend's viewers first, then `org.kde.gwenview.desktop` for pictures (`swayimg.desktop` while `plasma` is not enabled). |
 | `login-shell` | `zsh` | `chsh` to zsh, last, so a failure never leaves an account with an unusable shell. |
 
 A step whose module is not enabled is skipped and counts as done. `--only <step>` runs the step whatever is enabled.

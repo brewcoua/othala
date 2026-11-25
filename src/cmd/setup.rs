@@ -6,7 +6,8 @@
 //!
 //! The checkout comes first because the modules are listed in it; the
 //! picker and `module add` come next, because everything after them is gated
-//! on which modules ended up enabled. Assets come before the theme, because
+//! on which modules ended up enabled. The layout comes before the theme,
+//! because the look-and-feel's defaults override colours. Assets come before the theme, because
 //! a preset that matches its colours to its wallpaper cannot resolve without
 //! the image, and the theme after `module add`, because the fragments it
 //! writes are only read through configs that are already linked. The default
@@ -30,7 +31,7 @@ use crate::module::{self, Module};
 use crate::names::{BackendName, ModuleName, PresetName};
 use crate::platform;
 use crate::sys::fs::ambient_stat;
-use crate::sys::{Loc, Root};
+use crate::sys::{Cmd, Loc, Root};
 use crate::theme::apply::Wallpaper;
 use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::fs::WriteFile;
@@ -41,11 +42,12 @@ use crate::{compat, shell, theme};
 const FILE: &str = "setup.json";
 
 /// Every step, in order.
-pub const ORDER: [Step; 10] = [
+pub const ORDER: [Step; 11] = [
     Step::Checkout,
     Step::Modules,
     Step::Assets,
     Step::Index,
+    Step::Layout,
     Step::Theme,
     Step::Plugins,
     Step::Shell,
@@ -66,6 +68,7 @@ const USER_UNITS: [&str; 5] =
 /// backend.
 const IMAGE_TYPES: [&str; 10] = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "svg+xml", "avif", "heif", "jxl"];
 const IMAGE_FALLBACK: &str = "swayimg.desktop";
+const IMAGE_PLASMA: &str = "org.kde.gwenview.desktop";
 const VIDEO_TYPES: [&str; 8] = ["mp4", "webm", "x-matroska", "quicktime", "x-msvideo", "mpeg", "ogg", "3gpp"];
 const VIDEO_APPS: &str = "mpv.desktop;";
 const DEFAULTS_SECTION: &str = "[Default Applications]";
@@ -80,21 +83,27 @@ pub struct Options {
 }
 
 /// The module a step serves: the step runs only while it is enabled.
-fn gate(step: Step) -> Option<&'static str> {
-    match step {
+/// `Services` and `Defaults` serve `plasma` once it is enabled, `hyprland` until then.
+fn gate(ctx: &Ctx, step: Step) -> Result<Option<&'static str>> {
+    Ok(match step {
         Step::Checkout | Step::Modules => None,
         Step::Assets | Step::Index | Step::Theme => Some("theme"),
+        Step::Layout => Some("plasma"),
         Step::Plugins => Some("nvim"),
         Step::Shell => Some("shell"),
-        Step::Services | Step::Defaults => Some("hyprland"),
+        Step::Services | Step::Defaults => Some(if enabled(ctx, "plasma")? { "plasma" } else { "hyprland" }),
         Step::LoginShell => Some("zsh"),
-    }
+    })
+}
+
+fn enabled(ctx: &Ctx, name: &str) -> Result<bool> {
+    let all = module::all(&ctx.sys)?;
+    Ok(module::enabled(&ctx.sys, &all)?.iter().any(|n| n.as_str() == name))
 }
 
 fn gated_off(ctx: &Ctx, step: Step) -> Result<bool> {
-    let Some(name) = gate(step) else { return Ok(false) };
-    let all = module::all(&ctx.sys)?;
-    Ok(!module::enabled(&ctx.sys, &all)?.iter().any(|n| n.as_str() == name))
+    let Some(name) = gate(ctx, step)? else { return Ok(false) };
+    Ok(!enabled(ctx, name)?)
 }
 
 /// How many of `steps` will run: those whose module is enabled. Falls back
@@ -122,15 +131,21 @@ pub fn setup(ctx: &Ctx, opts: &Options) -> Result<ExitCode> {
     let total = if todo.contains(&Step::Modules) { todo.len() } else { runs(ctx, &todo) };
     let mut steps = Steps::new(total, log);
     for (i, step) in todo.iter().copied().enumerate() {
+        let mut applied = true;
         // `--only` is an explicit ask, whatever is enabled.
         if opts.only.is_none() && gated_off(ctx, step)? {
-            tracing::debug!("skipping {}: {} is not enabled", step.name(), gate(step).unwrap_or_default());
+            tracing::debug!("skipping {}: {} is not enabled", step.name(), gate(ctx, step)?.unwrap_or_default());
         } else {
             steps.next(step.name());
-            let resume = format!("fix it, then run othala setup (or othala setup --from {})", step.name());
-            steps.must(&resume, run_step(ctx, opts, step))?;
+            if step == Step::Layout {
+                // Applying replaces the panels, so only a success counts as done; a miss is retried.
+                applied = layout(ctx);
+            } else {
+                let resume = format!("fix it, then run othala setup (or othala setup --from {})", step.name());
+                steps.must(&resume, run_step(ctx, opts, step))?;
+            }
         }
-        if !progress.done.contains(&step) {
+        if applied && !progress.done.contains(&step) {
             progress.done.push(step);
         }
         write_progress(ctx, FILE, &progress)?;
@@ -148,6 +163,10 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
         Step::Modules => modules(ctx, opts),
         Step::Assets => ok(super::assets::run(ctx, Some(AssetsCmd::Fetch { ids: Vec::new() }))),
         Step::Index => ok(super::theme::run(ctx, Some(ThemeCmd::Index))),
+        Step::Layout => {
+            layout(ctx);
+            Ok(())
+        }
         Step::Theme => {
             let name = choose_preset(ctx, opts.preset.clone())?;
             // Not `preset use`, which would clear the overrides a re-run should keep.
@@ -315,6 +334,34 @@ fn choose_backend(ctx: &Ctx, asked: Option<BackendName>) -> Result<BackendName> 
     Ok(name)
 }
 
+/// Applies the plasma module's look-and-feel, which replaces the panels. Warns and returns false
+/// when it cannot: outside a Plasma session, without the tool, or when the command fails, as it
+/// does while the package is not installed.
+fn layout(ctx: &Ctx) -> bool {
+    let _span = tracing::info_span!("layout").entered();
+    let sys = &ctx.sys;
+    if !theme::screens::plasma_runs(sys) {
+        tracing::warn!("no Plasma session; run othala setup again from a Plasma session");
+        return false;
+    }
+    if !sys.run.has("plasma-apply-lookandfeel") {
+        tracing::warn!("plasma-apply-lookandfeel is missing; run othala setup again once Plasma is installed");
+        return false;
+    }
+    let cmd = Cmd::new("plasma-apply-lookandfeel").args(["-a", "dev.othala.desktop", "--resetLayout"]);
+    match sys.run.run(&cmd) {
+        Ok(o) if o.ok() => true,
+        Ok(o) => {
+            tracing::warn!("applying dev.othala.desktop failed ({}); run othala setup again", o.stderr_line());
+            false
+        }
+        Err(e) => {
+            tracing::warn!("applying dev.othala.desktop failed ({e:#}); run othala setup again");
+            false
+        }
+    }
+}
+
 /// The user units the desktop needs, those this machine has.
 fn services(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("services").entered();
@@ -346,18 +393,18 @@ fn defaults(ctx: &Ctx) -> Result<()> {
         Some(name) => shell::try_read(sys, &name)?.map(|p| p.image_apps).unwrap_or_default(),
         None => Vec::new(),
     };
+    let fallback = if enabled(ctx, "plasma")? { IMAGE_PLASMA } else { IMAGE_FALLBACK };
     let mut txn = ctx.txn("defaults");
-    txn.push(WriteFile::new(loc, with_defaults(&old, &viewers), 0o644));
+    txn.push(WriteFile::new(loc, with_defaults(&old, &viewers, fallback), 0o644));
     txn.run()?;
     Ok(())
 }
 
 /// `mimeapps` with ours first in its `[Default Applications]`, replacing any
 /// earlier choice for the same types. `viewers` are tried before the
-/// fallback for pictures.
-fn with_defaults(mimeapps: &str, viewers: &[String]) -> String {
-    let image_apps: String =
-        viewers.iter().map(String::as_str).chain([IMAGE_FALLBACK]).flat_map(|a| [a, ";"]).collect();
+/// `fallback` for pictures.
+fn with_defaults(mimeapps: &str, viewers: &[String], fallback: &str) -> String {
+    let image_apps: String = viewers.iter().map(String::as_str).chain([fallback]).flat_map(|a| [a, ";"]).collect();
     let ours: Vec<String> = IMAGE_TYPES
         .iter()
         .map(|t| format!("image/{t}={image_apps}"))

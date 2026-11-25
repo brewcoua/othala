@@ -487,6 +487,8 @@ pub enum SetupStep {
     Assets,
     /// The theme catalogue.
     Index,
+    /// The panel layout of the plasma module, applied once.
+    Layout,
     Theme,
     Plugins,
     Shell,
@@ -504,6 +506,7 @@ impl SetupStep {
             Self::Modules => "modules",
             Self::Assets => "assets",
             Self::Index => "index",
+            Self::Layout => "layout",
             Self::Theme => "theme",
             Self::Plugins => "plugins",
             Self::Shell => "shell",
