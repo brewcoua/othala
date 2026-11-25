@@ -14,6 +14,7 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::sys::fs::{ambient_sockets, ambient_subdirs};
+use crate::sys::path::{Loc, Root};
 use crate::sys::{Cmd, Sys};
 use crate::txn::op::{Action, Precheck, Reversibility, Stash, Undo};
 
@@ -46,6 +47,14 @@ pub enum Hook {
     Makoctl,
     /// Signal a process by exact name, when it runs.
     Signal { process: String, signal: String },
+    /// `qdbus6 org.kde.KWin /KWin reconfigure`, in a Plasma session.
+    KwinReconfigure,
+    /// Apply whichever of the `Othala` and `OthalaAlt` colour schemes is not
+    /// active, in a Plasma session.
+    PlasmaColorscheme,
+    /// Set the wallpaper on every desktop, in a Plasma session: an image or
+    /// a wallpaper package directory.
+    PlasmaWallpaper { path: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +112,22 @@ fn each(sys: &Sys, what: &str, cmds: Vec<Cmd>) -> Result<Option<String>> {
     Ok(Some(format!("{ok} of {total}")))
 }
 
+/// The scheme to apply given the `kdeglobals` text. Applying the active name
+/// does nothing, so the Othala schemes alternate.
+fn next_colorscheme(kdeglobals: Option<&str>) -> &'static str {
+    let mut in_general = false;
+    let mut active = None;
+    for line in kdeglobals.unwrap_or_default().lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_general = line == "[General]";
+        } else if in_general && let Some(v) = line.strip_prefix("ColorScheme=") {
+            active = Some(v.trim());
+        }
+    }
+    if active == Some("Othala") { "OthalaAlt" } else { "Othala" }
+}
+
 fn check(sys: &Sys, c: &Cmd, warning: &str) -> Result<()> {
     match sys.run.run(c) {
         Ok(o) if o.ok() => Ok(()),
@@ -128,6 +153,9 @@ impl Action for Reload {
             Hook::BatCache => "rebuild bat's theme cache".into(),
             Hook::Makoctl => "reload mako".into(),
             Hook::Signal { process, signal } => format!("send SIG{signal} to {process}"),
+            Hook::KwinReconfigure => "reconfigure KWin".into(),
+            Hook::PlasmaColorscheme => "apply the Plasma colour scheme".into(),
+            Hook::PlasmaWallpaper { .. } => "set the Plasma wallpaper".into(),
         }
     }
 
@@ -146,6 +174,11 @@ impl Action for Reload {
             Hook::BatCache => sys.run.has("bat"),
             Hook::Makoctl => sys.run.has("makoctl") && running(sys, "mako"),
             Hook::Signal { process, .. } => running(sys, process),
+            Hook::KwinReconfigure => sys.run.has("qdbus6") && running(sys, "kwin_wayland"),
+            Hook::PlasmaColorscheme => sys.run.has("plasma-apply-colorscheme") && running(sys, "plasmashell"),
+            Hook::PlasmaWallpaper { path } => {
+                sys.run.has("plasma-apply-wallpaperimage") && running(sys, "plasmashell") && !path.is_empty()
+            }
         };
         Ok(if needed { Precheck::Ready } else { Precheck::AlreadyDone })
     }
@@ -223,6 +256,28 @@ impl Action for Reload {
                 sys,
                 &cmd("pkill").arg("-x").arg(format!("-{signal}")).arg(process),
                 &format!("could not signal {process}"),
+            )?,
+            Hook::KwinReconfigure => check(
+                sys,
+                &cmd("qdbus6").args(["org.kde.KWin", "/KWin", "reconfigure"]),
+                "KWin reconfigure failed; the new settings apply at next login",
+            )?,
+            Hook::PlasmaColorscheme => {
+                let loc = Loc::under(Root::Home, &sys.paths.home, &sys.paths.config_home.join("kdeglobals"))?;
+                let text = sys.fs.read_string(&loc).unwrap_or_else(|e| {
+                    tracing::debug!("{e:#}");
+                    None
+                });
+                check(
+                    sys,
+                    &cmd("plasma-apply-colorscheme").arg(next_colorscheme(text.as_deref())),
+                    "plasma-apply-colorscheme failed; the colours apply at next login",
+                )?;
+            }
+            Hook::PlasmaWallpaper { path } => check(
+                sys,
+                &cmd("plasma-apply-wallpaperimage").arg(path),
+                "plasma-apply-wallpaperimage failed; the wallpaper applies at next login",
             )?,
         }
         Ok(None)
@@ -303,6 +358,26 @@ mod tests {
         fake.on("makoctl", FakeRunner::fail(1, "no"));
         let e = Reload::new(Hook::Makoctl).apply(&sys, &Undo::Nothing).unwrap_err();
         assert_eq!(e.to_string(), "makoctl reload failed; the new colours apply at next start");
+    }
+
+    #[test]
+    fn plasma_hooks_without_plasma_are_already_done() {
+        let (sys, fake, _d) = sys(false);
+        fake.on("pgrep", FakeRunner::fail(1, ""));
+        for hook in [Hook::KwinReconfigure, Hook::PlasmaColorscheme, Hook::PlasmaWallpaper { path: "/w".into() }] {
+            assert_eq!(Reload::new(hook).precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::AlreadyDone);
+        }
+    }
+
+    #[test]
+    fn the_colorscheme_alternates() {
+        let general = |v: &str| format!("[Icons]\nColorScheme=x\n[General]\nfoo=1\nColorScheme={v}\n");
+        assert_eq!(next_colorscheme(Some(&general("Othala"))), "OthalaAlt");
+        assert_eq!(next_colorscheme(Some(&general("OthalaAlt"))), "Othala");
+        assert_eq!(next_colorscheme(Some(&general("BreezeDark"))), "Othala");
+        assert_eq!(next_colorscheme(Some("[Icons]\nColorScheme=Othala\n")), "Othala");
+        assert_eq!(next_colorscheme(Some("[General]\nfoo=1\n")), "Othala");
+        assert_eq!(next_colorscheme(None), "Othala");
     }
 
     #[test]

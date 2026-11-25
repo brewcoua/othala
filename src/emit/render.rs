@@ -190,6 +190,9 @@ fn hook(sys: &Sys, spec: &HookSpec, state: &State, first: Option<&Loc>) -> Resul
         HookSpec::BatCache => Hook::BatCache,
         HookSpec::Makoctl => Hook::Makoctl,
         HookSpec::Signal { process, signal } => Hook::Signal { process: process.clone(), signal: signal.clone() },
+        HookSpec::KwinReconfigure => Hook::KwinReconfigure,
+        HookSpec::PlasmaColorscheme => Hook::PlasmaColorscheme,
+        HookSpec::PlasmaWallpaper { path } => Hook::PlasmaWallpaper { path: path.clone() },
     })
 }
 
@@ -270,7 +273,9 @@ fn fallback_hook(sys: &Sys, spec: &HookSpec, first: Option<&Loc>) -> Option<Hook
         HookSpec::BatCache => Hook::BatCache,
         HookSpec::Makoctl => Hook::Makoctl,
         HookSpec::Signal { process, signal } => Hook::Signal { process: process.clone(), signal: signal.clone() },
-        HookSpec::Hyprpaper | HookSpec::Gsettings => return None,
+        HookSpec::KwinReconfigure => Hook::KwinReconfigure,
+        HookSpec::PlasmaColorscheme => Hook::PlasmaColorscheme,
+        HookSpec::Hyprpaper | HookSpec::Gsettings | HookSpec::PlasmaWallpaper { .. } => return None,
     })
 }
 
