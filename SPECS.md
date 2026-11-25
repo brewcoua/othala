@@ -1010,13 +1010,17 @@ lock = 5
 [modules]                    # absent: every module this platform runs
 enabled = ["zsh", "nvim", "theme"]
 
+[merge.keep]                 # merged keys changed by hand that othala leaves alone
+".config/kglobalshortcutsrc" = ["[services][foot.desktop] _launch"]
+
 [packages]
 extra = []
 ```
 
 `othala theme set` and `othala theme unset` own the `[overrides]` and `[overrides.<table>]`
 sections, `othala desktop set` and `desktop unset` own `[input]`, `[input.touchpad]` and `[idle]`,
-and neither touches anything else in the file. A file from before presets reads `theme = "…"` as
+the "keep yours always" answer of `othala link` adds to `[merge.keep]` (cli docs/cli.md, Hand edits
+of merged keys), and none touches anything else in the file. A file from before presets reads `theme = "…"` as
 `preset`, and its `[overrides.layout]` is dropped with a warning. The file is edited in place with `toml_edit`, so comments
 and ordering survive everywhere, inside those sections included.
 
