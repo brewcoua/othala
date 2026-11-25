@@ -117,6 +117,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `system/etc/greetd/config.toml`'s.
 - Verify: the config gate. `firewall-cmd --check-config` needs root and runs on this machine at
   1.7.
+- Status: done in config `4868a11`.
 
 ### Wave 1b, after wave 1a.
 
