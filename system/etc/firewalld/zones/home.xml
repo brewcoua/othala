@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Networks you trust: the NetworkManager connections marked home on each
+  machine (docs/01-bootstrap.md).
+
+  `othala system` copies this to /etc/firewalld/zones/home.xml with sudo.
+  Copied, not symlinked: firewalld runs as root, and a root daemon reading its
+  rules out of a checkout the user can write is a bad trade for a link. The
+  file replaces the stock zone of the same name in /usr/lib/firewalld/zones,
+  keeping the name and dropping its other services. Elements are
+  firewalld.zone(5).
+
+  No interface is bound here. A connection joins the zone with
+      nmcli connection modify '<name>' connection.zone home
+  which is per machine, so it cannot live in this file. No `target`
+  attribute: the default rejects everything not allowed below.
+-->
+<zone>
+  <short>Home</short>
+  <description>Trusted home networks. DHCPv6, mDNS and t3code are accepted.</description>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+  <service name="t3code"/>
+</zone>

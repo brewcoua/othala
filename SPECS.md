@@ -367,6 +367,7 @@ starts a session, runs when no session exists, or is a system bus service:
 | `bluetooth.service` | BlueZ, which astral's Bluetooth panel drives over D-Bus |
 | `power-profiles-daemon.service` | the power profiles astral's control centre switches between |
 | `systemd-timesyncd.service` | keeps the clock on time over NTP, which is what `timedatectl set-ntp true` enables. A clock left to drift fails package signatures and TLS once it is far enough off, and a dual boot with Windows moves it by hours |
+| `firewalld.service` | the host firewall. Without it t3code, which listens on every address, is open to any network the machine joins. Zones and services are `system/etc/firewalld/`; firewalld rejects incoming traffic the zone does not allow, which is why `ssh` is allowed over NetBird only |
 
 Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
 bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's

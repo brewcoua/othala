@@ -9,6 +9,7 @@
         "btrfs-progs",
         "curl",
         "efibootmgr",
+        "firewalld",
         "gnupg",
         "grub",
         "linux-lts",

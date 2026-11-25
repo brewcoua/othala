@@ -204,6 +204,30 @@ Two ordering facts, because both bite quietly:
   snap-pac's pre-transaction hook carries `AbortOnFail` — see
   [`91-troubleshooting.md`](91-troubleshooting.md).
 
+## The firewall
+
+The same step installs the firewall's zones and enables `firewalld.service`, without starting it.
+The package comes with the `base` module. Files are copied, not symlinked, for the reason the
+greeter's is.
+
+| Zone | Bound to | Accepts |
+|---|---|---|
+| `public` (default) | Any interface or connection not bound elsewhere | `dhcpv6-client`, `mdns` |
+| `home` | The NetworkManager connections you mark home | `dhcpv6-client`, `mdns`, `t3code` |
+| `netbird` | Interface `wt0` | `ssh`, `t3code` |
+
+Everything else incoming is rejected. Outgoing traffic and ICMP echo are allowed. `t3code` is a
+service of ours: `3773/tcp`. ssh is reachable over NetBird only.
+
+Marking a network home is per machine, so nothing in the checkout does it. Run this once for each
+trusted connection, with the name `nmcli connection show` prints:
+
+```sh
+nmcli connection modify 'Wired connection 1' connection.zone home
+```
+
+Until you do, t3code is reachable over NetBird only.
+
 ## Environment
 
 | Variable | Effect |

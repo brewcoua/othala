@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The NetBird overlay network (docs/01-bootstrap.md).
+
+  `othala system` copies this to /etc/firewalld/zones/netbird.xml with sudo.
+  Copied, not symlinked: firewalld runs as root, and a root daemon reading its
+  rules out of a checkout the user can write is a bad trade for a link. This
+  zone is not in firewalld's stock set. Elements are firewalld.zone(5).
+
+  wt0 is NetBird's default interface name. If a machine names it otherwise,
+  the zone binds nothing and that traffic falls back to the default zone.
+  This is the only zone that accepts ssh. No `target` attribute: the default
+  rejects everything not allowed below.
+-->
+<zone>
+  <short>NetBird</short>
+  <description>Peers on the NetBird network. ssh and t3code are accepted.</description>
+  <service name="ssh"/>
+  <service name="t3code"/>
+  <interface name="wt0"/>
+</zone>

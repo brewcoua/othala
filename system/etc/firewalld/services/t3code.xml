@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  t3code's web server (docs/01-bootstrap.md).
+
+  `othala system` copies this to /etc/firewalld/services/t3code.xml with sudo.
+  Copied, not symlinked: firewalld runs as root, and a root daemon reading its
+  rules out of a checkout the user can write is a bad trade for a link.
+  Elements are firewalld.service(5).
+
+  t3code listens on 0.0.0.0:3773, so the zones decide who reaches it: the
+  home and netbird zones list this service, public does not.
+-->
+<service>
+  <short>t3code</short>
+  <description>t3code web server, reached from a phone on the LAN or over NetBird.</description>
+  <port protocol="tcp" port="3773"/>
+</service>
