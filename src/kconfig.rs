@@ -17,12 +17,18 @@ fn group_name(group: &[impl AsRef<str>]) -> String {
     group.iter().fold(String::new(), |out, g| out + "[" + g.as_ref() + "]")
 }
 
+/// The `$` flags of a group or key, `$i`, `$e`, `$d` or `$a` and their combinations. A group may itself start with
+/// `$`, as `[kwin][$InverseAction]` does.
+fn is_flags(s: &str) -> bool {
+    s.strip_prefix('$').is_some_and(|f| !f.is_empty() && f.chars().all(|c| "aide".contains(c)))
+}
+
 /// The group path of a header line, and its `$` flags (a last `[$i]` segment).
 fn header(line: &str) -> Option<(Vec<&str>, Option<&str>)> {
     let line = line.trim_end();
     let inner = line.strip_prefix('[')?.strip_suffix(']')?;
     let mut path: Vec<&str> = inner.split("][").collect();
-    let flags = path.last().filter(|s| s.starts_with('$')).copied();
+    let flags = path.last().filter(|s| is_flags(s)).copied();
     if flags.is_some() {
         path.pop();
     }
@@ -113,7 +119,7 @@ fn locate(shown: &str, lines: &[String], e: &Entry) -> Result<Spot> {
         } else if inside && let Some(k) = key_line(line) {
             spot.after = Some(i);
             // `key[$e]` is the same key with a flag; `key[fr]` is another key
-            if k.base == e.key && k.suffix.is_none_or(|s| s.starts_with('$')) {
+            if k.base == e.key && k.suffix.is_none_or(is_flags) {
                 if k.suffix.is_some_and(|s| s.contains('i')) {
                     return Err(immutable(shown, e));
                 }
@@ -238,5 +244,12 @@ mod tests {
             assert!(msg.contains("~/rc") && msg.contains("`k`") && msg.contains("[A]"), "{msg}");
         }
         assert!(merge("~/rc", "[A]\nj[$i]=0\n", &fragment("[A]\nk=1\n")).is_ok());
+    }
+
+    #[test]
+    fn a_dollar_subgroup_is_a_group_not_flags() {
+        let target = "[kwin]\nk=0\n\n[kwin][$InverseAction]\nk=x\n";
+        assert_eq!(merged(target, "[kwin]\nk=1\n"), "[kwin]\nk=1\n\n[kwin][$InverseAction]\nk=x\n");
+        assert_eq!(merged(target, "[kwin][$InverseAction]\nk=y\n"), target.replace("k=x", "k=y"));
     }
 }
