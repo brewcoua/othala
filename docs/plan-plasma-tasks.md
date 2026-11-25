@@ -131,6 +131,8 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   instead of replacing the file. `screens.rs` reads `kscreen-doctor -j` when Plasma runs (V7),
   `hyprctl` otherwise.
 - Verify: the CLI gate; a test emitter with a merged output into a fixture `kdeglobals`.
+- Status: done. Plasma detection in `screens.rs` is its own `plasma_runs` (no Hyprland session and
+  `pgrep -x plasmashell` prints a pid).
 
 ### Wave 1c, after 1.4 (parallel: 1.6, 1.10)
 
