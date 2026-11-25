@@ -174,6 +174,8 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   machine after `othala update`.
 - Moved 2026-11-25, at the user's call: released once phases 1 and 2 are merged, right before 3.1,
   with the firewall rollout in the same sitting. Until then the gates run against a debug build.
+- Status: released 2026-11-25 (`v0.19.0`, cli `3942cfd`; config `aa39ecf` requires it). The firewall
+  rollout happens in the 3.1 sitting.
 
 ## Phase 2: the plasma module
 
