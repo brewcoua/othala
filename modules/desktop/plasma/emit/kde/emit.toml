@@ -30,3 +30,6 @@ hook = "plasma-colorscheme"
 
 [[reload]]
 hook = "kwin-reconfigure"
+
+[[reload]]
+hook = "plasma-wallpaper"

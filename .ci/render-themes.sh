@@ -19,7 +19,8 @@ require_cmd jq
 
 othala="$(find_othala)"
 
-real_wallpapers="$OTHALA_DATA_DIR/wallpapers"
+# KDE wallpaper packages, <id>/contents/images/<file>, where othala assets puts them.
+real_wallpapers="${XDG_DATA_HOME:-$HOME/.local/share}/wallpapers"
 sandbox="$(mktemp -d "${TMPDIR:-/tmp}/othala-render.XXXXXX")"
 trap 'rm -rf "$sandbox"' EXIT
 
@@ -42,14 +43,12 @@ IsRelative=1
 Path=othala.default
 Default=1
 INI
-# Copies, not a link: othala refuses a path that leads out of its data
-# directory, and the presets need a handful of images at most.
-mkdir -p "$sandbox/.local/share/othala/wallpapers"
+# Copies, not a link: othala refuses a path that leads out of the sandbox's
+# home, and the presets need a handful of images at most.
+mkdir -p "$sandbox/.local/share/wallpapers"
 if [ -d "$real_wallpapers" ]; then
     for id in $(jq -r '.wallpaper // empty' "$OTHALA_ROOT"/presets/*/preset.json | sort -u); do
-        for f in "$real_wallpapers/$id".*; do
-            [ -f "$f" ] && cp "$f" "$sandbox/.local/share/othala/wallpapers/"
-        done
+        [ -d "$real_wallpapers/$id/contents/images" ] && cp -r "$real_wallpapers/$id" "$sandbox/.local/share/wallpapers/"
     done
 fi
 
@@ -105,7 +104,7 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     if [ "$(jq -r '.match_wallpaper // false' "$theme_file")" = true ]; then
         wallpaper="$(jq -r '.wallpaper // empty' "$theme_file")"
         if ! ensure_cmd matugen || [ ! -d "$real_wallpapers" ] ||
-            ! compgen -G "$sandbox/.local/share/othala/wallpapers/$wallpaper.*" >/dev/null; then
+            ! compgen -G "$sandbox/.local/share/wallpapers/$wallpaper/contents/images/*" >/dev/null; then
             log_warn "$theme: skipped, matching colours to a wallpaper needs matugen and $wallpaper installed"
             skipped=$((skipped + 1))
             continue

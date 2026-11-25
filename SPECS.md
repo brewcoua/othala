@@ -625,7 +625,8 @@ not land in the checkout or `/etc`.
 Reloads are built into the CLI, never a command from the spec: `hyprctl-reload`, `hyprpaper`,
 `tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, `kwin-reconfigure`, `plasma-colorscheme`
 (alternates the `Othala` and `OthalaAlt` schemes, since re-applying the active name does nothing),
-`plasma-wallpaper` with a `path` (an image or a wallpaper package), and `signal` with a `process`
+`plasma-wallpaper` (the theme's wallpaper: its package, or the image when it is in none), and
+`signal` with a `process`
 and a `signal`. A reload hook must succeed when the application is not running: a theme switch cannot
 fail because nothing was listening. Every output of every emitter is rendered before anything is
 written, and then all of them are written in one transaction, so a template that fails leaves
@@ -701,8 +702,11 @@ data it presents.
 }
 ```
 
-`othala setup` downloads to `~/.local/share/othala/wallpapers/`, verifies every `sha256`, and skips
-files already present and matching. A checksum mismatch is a hard failure, not a warning: it
+`othala setup` downloads to `~/.local/share/wallpapers/`, verifies every `sha256`, and skips
+files already present and matching. Each lands as a KDE wallpaper package, so System Settings' wallpaper page lists it:
+`~/.local/share/wallpapers/<id>/metadata.json` (the id, `name` or else the first two tags
+title-cased as the title, `attribution` as the author) and `contents/images/<W>x<H>.<ext>`. An
+optional `name` sets the title. A checksum mismatch is a hard failure, not a warning: it
 means the file at the other end is not the file the manifest describes, and deciding which of
 the two is right is a person's job.
 
@@ -1022,10 +1026,10 @@ wallpaper set with `othala theme wallpaper`, and under `split` each monitor's pi
 
 ```toml
 preset = "aurora"
-wallpaper = "/home/me/.local/share/othala/wallpapers/wallhaven-ml3prm.jpg"  # when overridden
+wallpaper = "/home/me/.local/share/wallpapers/wallhaven-ml3prm/contents/images/3840x2160.jpg"  # when overridden
 
 [screens]                    # under split
-DP-2 = "/home/me/.local/share/othala/wallpapers/wallhaven-3qkggv.jpg"
+DP-2 = "/home/me/.local/share/wallpapers/wallhaven-3qkggv/contents/images/3840x2160.jpg"
 
 [overrides]
 wallpaper_mode = "split"

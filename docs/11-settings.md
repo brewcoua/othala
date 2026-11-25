@@ -109,5 +109,5 @@ specified in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/bl
 ## Everything is local
 
 The Appearance page lists only what is already installed: a wallpaper appears only if the file is
-present under `~/.local/share/othala/wallpapers`. No network call, no install step, no spinner
+present under `~/.local/share/wallpapers`. No network call, no install step, no spinner
 on switch. That is what "everything preinstalled" buys.
