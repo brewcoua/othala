@@ -155,7 +155,6 @@ Changed:
 | `merge/` | JSON only (`src/merge.rs`) | JSON and KConfig (section 5) |
 | Emitter outputs | Replace the target | Also `merge = "kconfig"` |
 | Reload hooks (`src/txn/ops/reload.rs`) | `hyprctl-reload`, `hyprpaper`, ... | Adds `kwin-reconfigure`, `plasma-colorscheme`, `plasma-wallpaper`; the Hyprland two go |
-| `desktop` `[input]`/`[idle]` (`src/desktop.rs`) | `hypr-input.lua`, `hypridle.conf` | The same keys written to `kcminputrc`, `kxkbrc`, `powerdevilrc`, `kscreenlockerrc` (mapping from V3) |
 | `display` (`src/cmd/display.rs`, `src/theme/screens.rs`) | `hyprctl monitors` | `kscreen-doctor -j` and `kscreen-doctor output.<n>.*`; `--unbind` goes |
 | `hardware` (`src/hardware.rs`) | `generated/hypr-hardware.lua` | `~/.config/environment.d/90-othala-hardware.conf` (`KWIN_DRM_DEVICES` replaces `AQ_DRM_DEVICES` in the comment; NVIDIA variables as today) |
 | `setup` | Steps `Shell`, `Services` and `Defaults` gated on `shell` and `hyprland` | `Shell` goes; `Services` and `Defaults` gated on `plasma`; a `Layout` step applies the look-and-feel once |
@@ -164,7 +163,9 @@ Changed:
 Removed: the shell checkout (`Checkout::Shell`, `OTHALA_SHELL_ROOT`, `OTHALA_SHELL_REPO`,
 `SHELL_SCHEMA`), `src/shell.rs`, `src/cmd/shell.rs`, `emit --stdin` preview for the shell, the
 shell profile's `image_apps` (the image default becomes `org.kde.gwenview.desktop`),
-`tests/fixtures/shell/`. [contract.md](contract.md) is the CLI-shell contract; with no shell, what
+`tests/fixtures/shell/`, and the `desktop` command with `src/desktop.rs` and `local.toml`'s
+`[input]`/`[idle]`: decided 2026-11-25, System Settings owns keyboard, pointer and idle, set once
+per machine; an old `local.toml` still carrying them warns and is otherwise ignored. [contract.md](contract.md) is the CLI-shell contract; with no shell, what
 stays true of it (checkouts, compat, state files) moves to [cli.md](cli.md) and the page goes.
 
 The `RENAMED` map gets `hyprland` to `plasma` and `shell` to nothing, so `othala update` rewrites
@@ -226,7 +227,7 @@ Unverified until checked on this machine, in a Plasma session started next to Hy
 |---|---|
 | V1 | Settled 2026-11-25: all of `plasma-meta`'s dependencies except `discover`, `flatpak-kcm` (store), `union` (tech preview), `plasma-login-manager` (greetd stays), `aurorae` (store decorations only), `krdp`, `plasma-welcome`, `oxygen`, `oxygen-sounds`, `breeze-grub`, `plasma-keyboard`, `drkonqi`, `plasma-browser-integration`, `kup` (snapper covers it), `plasma-thunderbolt` (no Thunderbolt). Kept by choice: `print-manager`, `kwallet-pam` with `ksshaskpass` (needs a `pam_kwallet5` line in greetd's PAM stack), `plasma-vault`. |
 | V2 | Does a GTK 3 and a GTK 4 app follow a custom `.colors` through kde-gtk-config, with no `gtk.css` of ours |
-| V3 | The KConfig file, group and key for each of the 15 `[input]`/`[idle]` keys (`docs/cli.md#desktop-settings`), read back with `kreadconfig6` after setting them in System Settings |
+| V3 | Dropped 2026-11-25: `desktop` settings are removed (section 8), so no mapping is needed. |
 | V4 | Do kglobalacceld and KWin pick up `kglobalshortcutsrc` and `kwinrulesrc` changes without a relogin, and with which call |
 | V5 | `plasma-apply-wallpaperimage` scope (all screens?), and setting one image per screen through the scripting API |
 | V6 | A look-and-feel package with only a layout script and defaults: does `plasma-apply-lookandfeel --resetLayout` build the panels as written |

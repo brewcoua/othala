@@ -116,7 +116,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 - Verify: the config gate. `firewall-cmd --check-config` needs root and runs on this machine at
   1.7.
 
-### Wave 1b, after wave 1a. Owner of `docs/cli.md`: 1.5.
+### Wave 1b, after wave 1a.
 
 **1.4 Emitter outputs that merge** (agent, cli, after 1.1 and 1.2)
 - Files: `src/emit/spec.rs`, `src/emit/render.rs`, `src/theme/apply.rs` (only where outputs are
@@ -126,13 +126,6 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `stretch.rs` cuts one image per screen from the geometry `screens.rs` returns, read from
   `kscreen-doctor -j` when Plasma runs (V7), `hyprctl` otherwise.
 - Verify: the CLI gate; a test emitter with a merged output into a fixture `kdeglobals`.
-
-**1.5 `desktop` settings to KConfig** (agent, cli, after 1.1)
-- Files: `src/desktop.rs`, `src/cmd/desktop.rs`, `docs/cli.md` (Desktop settings).
-- What: the 15 whitelisted keys write their KConfig keys (V3 table, pasted in the brief) through
-  `src/kconfig.rs` when the `plasma` module is enabled, the Hyprland files otherwise. Reload: the
-  call V4 found, or a note that the change applies at next login.
-- Verify: the CLI gate; one test per key, value in, KConfig line out.
 
 ### Wave 1c, after 1.4
 
@@ -261,7 +254,8 @@ After 3.2. Wave 4a is parallel: config and CLI do not share files.
 - Files: `src/shell.rs`, `src/cmd/shell.rs` (removed), `src/cli.rs`, `src/cmd/mod.rs`,
   `src/repo.rs`, `src/compat.rs`, `src/paths.rs`, `src/context.rs`, `src/cmd/setup.rs`,
   `src/cmd/bootstrap.rs` (checkout of the shell), `src/cmd/display.rs`, `src/theme/screens.rs`,
-  `src/hardware.rs`, `src/cmd/hardware.rs`, `src/desktop.rs`, `src/txn/ops/reload.rs`,
+  `src/hardware.rs`, `src/cmd/hardware.rs`, `src/desktop.rs` and `src/cmd/desktop.rs` (removed),
+  `src/theme/local_toml.rs`, `src/txn/ops/reload.rs`,
   `src/emit/spec.rs`, `src/doctor/checks.rs`, `src/module.rs` (`RENAMED`), `tests/` and
   `tests/fixtures/shell/` (removed), snapshots, `docs/cli.md`, `docs/contract.md` (removed),
   `README.md`.
@@ -269,7 +263,8 @@ After 3.2. Wave 4a is parallel: config and CLI do not share files.
   fallback. `RENAMED`: `hyprland` to `plasma`, `shell` to nothing. What stays true of
   contract.md moves into cli.md. `cli.rs:22`'s description says Plasma.
 - Verify: the CLI gate; `grep -rn 'hypr\|shell_root\|SHELL_SCHEMA\|quickshell' src tests` empty.
-- Accept: a `local.toml` naming `hyprland` and `shell` reads as `plasma` after `othala update`.
+- Accept: a `local.toml` naming `hyprland` and `shell` reads as `plasma` after `othala update`;
+  one with `[input]` or `[idle]` warns once and applies the rest.
 
 **4.3 Inter replaces Rubik** (agent, config)
 - Files: `presets/aurora/preset.json`, `presets/daybreak/preset.json`,
