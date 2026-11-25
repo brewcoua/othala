@@ -24,7 +24,9 @@ use minijinja::{AutoEscape, Environment, UndefinedBehavior};
 use serde_json::{Map, Value, json};
 
 use super::Emitter;
-use super::spec::{Each, HookSpec, Input, Output};
+use super::spec::{Each, HookSpec, Input, Merge, Output};
+use crate::error::hinted;
+use crate::kconfig;
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::model::State;
 use crate::txn::ops::fs::WriteFile;
@@ -196,6 +198,25 @@ fn hook(sys: &Sys, spec: &HookSpec, state: &State, first: Option<&Loc>) -> Resul
     })
 }
 
+/// `text`'s keys set in the file at `loc`, which keeps the keys it has that `text` lacks. The
+/// file's mode stays, so a merge that changes nothing is already done.
+fn merged(sys: &Sys, loc: Loc, text: &str) -> Result<WriteFile> {
+    let shown = sys.show(&loc);
+    let (now, mode) = match sys.fs.lstat(&loc)? {
+        None => (String::new(), MODE),
+        Some(m) if m.kind == Kind::File => (sys.fs.read_string(&loc)?.unwrap_or_default(), m.mode),
+        Some(m) if m.kind == Kind::Symlink => {
+            return Err(hinted(
+                format!("{shown} is a link, and the program that owns it would write through it into the checkout"),
+                "move the link aside (rm it, or copy its content over it) and run the command again",
+            ));
+        }
+        Some(_) => bail!("{shown} is not a file"),
+    };
+    let merged = kconfig::merge(&shown, &now, &kconfig::parse(&shown, text)?)?;
+    Ok(WriteFile::new(loc, merged, mode))
+}
+
 /// Render every output of `emitter`. Nothing is written.
 pub fn render(sys: &Sys, emitter: &Emitter, state: &State) -> Result<Rendered> {
     let name = emitter.name.to_string();
@@ -219,7 +240,10 @@ pub fn render(sys: &Sys, emitter: &Emitter, state: &State) -> Result<Rendered> {
             let loc = output_loc(sys, &name, &path)?;
             let tmpl = env.get_template(&out.template).map_err(|e| anyhow!("emitter {name}: {e}"))?;
             let text = tmpl.render(&ctx).map_err(|e| anyhow!("emitter {name}: render failed for {path}: {e}"))?;
-            files.push(WriteFile::new(loc, text, MODE));
+            files.push(match out.merge {
+                None => WriteFile::new(loc, text, MODE),
+                Some(Merge::Kconfig) => merged(sys, loc, &text)?,
+            });
         }
     }
 
@@ -294,4 +318,57 @@ fn contexts(sys: &Sys, base: &Map<String, Value>, out: &Output) -> Result<Vec<Ma
             })
             .collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::names::PresetName;
+    use crate::paths::Paths;
+    use crate::sys::proc::FakeRunner;
+    use crate::testing::Sandbox;
+    use crate::theme::apply::{self, Request, Wallpaper};
+    use crate::txn::op::Action as _;
+    use crate::txn::{Op, Precheck, Txn};
+
+    /// A resolved theme from the fixture repository.
+    fn state(home: &Path) -> State {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/config");
+        let sys = Sys::new(Paths::under(home, &repo), Arc::new(FakeRunner::new()));
+        let preset = PresetName::try_from("ember".to_owned()).unwrap();
+        apply::plan(&sys, &Request { preset, wallpaper: Wallpaper::Own, overrides: None, pin: false }).unwrap().state
+    }
+
+    fn plan(s: &Sandbox, state: &State) -> Vec<WriteFile> {
+        let e = crate::emit::all(&s.sys).unwrap().pop().unwrap();
+        render(&s.sys, &e, state).unwrap().files
+    }
+
+    #[test]
+    fn a_merged_output_sets_its_keys_keeps_the_others_and_a_second_apply_writes_nothing() {
+        let s = Sandbox::new();
+        let dir = s.repo().join("modules/desktop/kde");
+        s.put(&dir.join("module.json"), r#"{"label":"x","description":"d","emit":["kde"]}"#);
+        s.put(
+            &dir.join("emit/kde/emit.toml"),
+            "[[output]]\npath = \"{{ paths.home }}/.config/kdeglobals\"\ntemplate = \"kdeglobals.j2\"\nmerge = \"kconfig\"\n",
+        );
+        s.put(&dir.join("emit/kde/kdeglobals.j2"), "[General]\nColorScheme=Othala-{{ variant }}\n");
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"kde\"]\n");
+        let target = s.home().join(".config/kdeglobals");
+        s.put(&target, "[General]\nColorScheme=Old\nMine = 1\n\n[KDE]\nWidgetStyle=Breeze\n");
+        let state = state(s.home());
+
+        let first = plan(&s, &state);
+        let mut txn = Txn::new(&s.sys, "theme", "test", false);
+        txn.extend(first.into_iter().map(Op::from));
+        txn.run().unwrap();
+        let want = format!("[General]\nColorScheme=Othala-{}\nMine = 1\n\n[KDE]\nWidgetStyle=Breeze\n", state.variant);
+        assert_eq!(s.read(&target).as_deref(), Some(want.as_str()));
+
+        let again = plan(&s, &state);
+        assert!(again.iter().all(|w| matches!(w.precheck(&s.sys).unwrap(), Precheck::AlreadyDone)));
+    }
 }

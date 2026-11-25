@@ -14,6 +14,8 @@
 //! vars = { tool = "qt5ct" }      # optional: extra template values
 //! fallback = "foot.ini"          # optional: a file of the emitter's directory, written
 //!                                # where the output is missing, until a theme renders it
+//! merge = "kconfig"              # optional: set the rendered keys in the existing file
+//!                                # (a `KConfig` one) instead of replacing it
 //!
 //! [[reload]]
 //! hook = "tmux"                  # a built-in hook, never a command
@@ -56,6 +58,15 @@ pub struct Output {
     /// A static file beside the template, for a machine with no theme yet.
     #[serde(default)]
     pub fallback: Option<String>,
+    /// Set the rendered keys in the file that is there, keeping the rest.
+    #[serde(default)]
+    pub merge: Option<Merge>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Merge {
+    Kconfig,
 }
 
 /// Outputs whose number depends on the machine.
@@ -108,6 +119,12 @@ mod tests {
         let f: Spec =
             toml_edit::de::from_str("[[output]]\npath = \"a\"\ntemplate = \"b\"\nfallback = \"c\"\n").unwrap();
         assert_eq!(f.output[0].fallback.as_deref(), Some("c"));
+        let m: Spec =
+            toml_edit::de::from_str("[[output]]\npath = \"a\"\ntemplate = \"b\"\nmerge = \"kconfig\"\n").unwrap();
+        assert_eq!(m.output[0].merge, Some(Merge::Kconfig));
+        assert!(
+            toml_edit::de::from_str::<Spec>("[[output]]\npath = \"a\"\ntemplate = \"b\"\nmerge = \"json\"\n").is_err()
+        );
         assert!(toml_edit::de::from_str::<Spec>("[[reload]]\nhook = \"sh\"\n").is_err());
         let k: Spec = toml_edit::de::from_str(
             "[[reload]]\nhook = \"kwin-reconfigure\"\n\n[[reload]]\nhook = \"plasma-colorscheme\"\n\n\
