@@ -1,5 +1,8 @@
 //! Wallpapers and fonts (config repo SPECS.md §5).
 //!
+//! A wallpaper is a KDE wallpaper package, so System Settings lists it
+//! (docs/cli.md#assets): `<id>/metadata.json` and `<id>/contents/images/<W>x<H>.<ext>`.
+//!
 //! Every theme a machine can switch to has to be installed before the
 //! Appearance page opens, because switching provisions nothing: no download, no
 //! spinner, no install step (docs/cli.md#assets). That makes this the one
@@ -7,9 +10,12 @@
 //! `assets fetch` and `wallpaper add` and `tag`.
 
 use anyhow::{Context, Result};
+use image::ImageReader;
 use indexmap::IndexMap;
 use serde::Deserialize;
+use serde_json::json;
 
+use std::io::Cursor;
 use std::time::Duration;
 
 use crate::error::{hinted, user};
@@ -18,6 +24,8 @@ use crate::sys::net;
 use crate::sys::{Cmd, Kind, Loc, Root, Sys};
 use crate::theme::model::{Manifest, WallpaperMeta};
 use crate::theme::{self, read_json, thumbs};
+use crate::txn::op::Op;
+use crate::txn::ops::fs::{Move, WriteFile};
 use crate::txn::ops::net::{Fetch, Local, local};
 
 /// The manifest records the extension in `source_url`, because a wallhaven
@@ -48,43 +56,137 @@ pub fn state(sys: &Sys, id: &str, meta: &WallpaperMeta) -> Result<Local> {
     }
 }
 
+/// `<W>x<H>.<ext>`, the name Plasma reads an image's size from.
+pub fn image_name(bytes: &[u8], ext: &str) -> Result<String> {
+    let (w, h) = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.into_dimensions()?;
+    Ok(format!("{w}x{h}.{ext}"))
+}
+
+/// What System Settings calls it: the entry's `name`, else its first tags, else the id.
+fn title(id: &str, meta: &WallpaperMeta) -> String {
+    if let Some(name) = &meta.name {
+        return name.clone();
+    }
+    let tags: Vec<String> = meta
+        .tags
+        .iter()
+        .take(2)
+        .map(|t| {
+            t.split(' ')
+                .map(|w| {
+                    let mut c = w.chars();
+                    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect();
+    if tags.is_empty() { id.to_owned() } else { tags.join(", ") }
+}
+
+/// The package's `metadata.json`.
+fn metadata(id: &str, meta: &WallpaperMeta) -> Result<String> {
+    let mut plugin = json!({"Id": id, "Name": title(id, meta)});
+    if !meta.attribution.is_empty() {
+        plugin["Authors"] = json!([{"Name": meta.attribution}]);
+    }
+    let mut text = serde_json::to_string_pretty(&json!({"KPlugin": plugin}))?;
+    text.push('\n');
+    Ok(text)
+}
+
+fn package(id: &str) -> Result<Loc> {
+    theme::wallpaper_package(id).with_context(|| format!("{id} is not a directory name"))
+}
+
 pub fn fetch_op(id: &str, meta: &WallpaperMeta) -> Result<Fetch> {
-    let name = format!("{id}.{}", ext(&meta.source_url));
     Ok(Fetch {
         id: id.to_owned(),
         url: meta.source_url.clone(),
-        dest: theme::wallpaper_dir()?.join(&name).with_context(|| format!("{id}: {name} is not a file name"))?,
+        dest: package(id)?,
+        ext: ext(&meta.source_url).to_owned(),
+        metadata: metadata(id, meta)?,
         sha256: meta.sha256.clone(),
         bytes: meta.bytes,
     })
 }
 
-/// What `assets fetch` does: the downloads, and how many are already there.
-/// A corrupt file stops it before anything is fetched: repairing it is a
-/// decision about whether the file or the manifest is right (config repo SPECS.md §5.1).
-pub fn plan_fetch(sys: &Sys, manifest: &Manifest, ids: &[String]) -> Result<(Vec<Fetch>, usize)> {
-    let mut ops = Vec::new();
-    let mut present = 0;
+/// A wallpaper already in hand as a package: what `wallpaper add` installs.
+pub fn package_ops(id: &str, meta: &WallpaperMeta, bytes: Vec<u8>) -> Result<Vec<Op>> {
+    let dir = package(id)?;
+    let image = dir.join(&format!("contents/images/{}", image_name(&bytes, ext(&meta.source_url))?))?;
+    Ok(vec![
+        WriteFile::new(dir.join("metadata.json")?, metadata(id, meta)?, 0o644).into(),
+        WriteFile::new(image, bytes, 0o644).into(),
+    ])
+}
+
+/// A wallpaper from before packages: the first `<id>.*` file in the old directory.
+fn legacy_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
+    let dir = theme::legacy_wallpaper_dir()?;
+    let prefix = format!("{id}.");
+    for n in sys.fs.list(&dir)? {
+        let loc = dir.join(&n)?;
+        if n.starts_with(&prefix) && sys.fs.stat(&loc)?.is_some_and(|m| m.kind == Kind::File) {
+            return Ok(Some(loc));
+        }
+    }
+    Ok(None)
+}
+
+/// What `assets fetch` does, and how many wallpapers are already there.
+#[derive(Debug)]
+pub struct FetchPlan {
+    pub ops: Vec<Op>,
+    pub present: usize,
+    pub fetched: usize,
+    pub moved: usize,
+}
+
+/// A wallpaper missing from its package is moved in from the old directory when the file there
+/// matches its entry, and downloaded otherwise. A corrupt package image stops everything before
+/// anything is fetched: repairing it is a decision about whether the file or the manifest is
+/// right (config repo SPECS.md §5.1).
+pub fn plan_fetch(sys: &Sys, manifest: &Manifest, ids: &[String]) -> Result<FetchPlan> {
+    let mut plan = FetchPlan { ops: Vec::new(), present: 0, fetched: 0, moved: 0 };
     for id in ids {
         let meta = &manifest[id.as_str()];
         match state(sys, id, meta)? {
-            Local::Ok => present += 1,
+            Local::Ok => plan.present += 1,
             Local::Corrupt => {
                 return Err(user(format!(
                     "{id}: the local file does not match its checksum; delete it and fetch again, or fix the manifest"
                 )));
             }
-            Local::Missing => ops.push(fetch_op(id, meta)?),
+            Local::Missing => {
+                let old = match legacy_file(sys, id)? {
+                    Some(old) if local(sys, &old, &meta.sha256)? == Local::Ok => Some(old),
+                    _ => None,
+                };
+                if let Some(old) = old {
+                    let bytes = sys.fs.read(&old)?.with_context(|| format!("{id}: {} is gone", sys.show(&old)))?;
+                    let ext = old.file_name().and_then(|n| n.rsplit_once('.')).map_or("", |(_, e)| e);
+                    let dir = package(id)?;
+                    let to = dir.join(&format!("contents/images/{}", image_name(&bytes, ext)?))?;
+                    plan.ops.push(Move { from: old, to }.into());
+                    plan.ops.push(WriteFile::new(dir.join("metadata.json")?, metadata(id, meta)?, 0o644).into());
+                    plan.moved += 1;
+                } else {
+                    plan.ops.push(fetch_op(id, meta)?.into());
+                    plan.fetched += 1;
+                }
+            }
         }
     }
-    Ok((ops, present))
+    Ok(plan)
 }
 
-/// Everything under the wallpaper directory that the manifest does not
-/// describe, plus thumbnails of wallpapers that are no longer installed.
+/// Files left in the old wallpaper directory that the manifest does not describe, plus
+/// thumbnails of wallpapers that are no longer installed. Packages are not listed: the
+/// directory they live in is System Settings' too, and holds the user's own.
 pub fn orphans(sys: &Sys, manifest: &Manifest) -> Result<Vec<Loc>> {
     let mut out = Vec::new();
-    let dir = theme::wallpaper_dir()?;
+    let dir = theme::legacy_wallpaper_dir()?;
     for name in sys.fs.list(&dir)? {
         let loc = dir.join(&name)?;
         if sys.fs.lstat(&loc)?.is_none_or(|m| m.kind != Kind::File) {
@@ -272,11 +374,12 @@ pub fn check_fonts(sys: &Sys) -> Result<bool> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::sys::fs::{sha256, sha256_hex};
     use crate::sys::proc::FakeRunner;
     use crate::testing::Sandbox;
+    use serde_json::json;
 
     fn manifest(s: &Sandbox) -> Manifest {
         let sum = sha256_hex(&sha256(b"png"));
@@ -290,8 +393,39 @@ mod tests {
         theme::read_manifest(&s.sys).unwrap()
     }
 
+    /// A wallpaper in its package, or in the old directory.
     fn wp(s: &Sandbox, name: &str, content: &str) {
+        let (id, ext) = name.rsplit_once('.').unwrap();
+        s.put(&s.home().join(format!(".local/share/wallpapers/{id}/contents/images/1x1.{ext}")), content);
+    }
+
+    fn old(s: &Sandbox, name: &str, content: &str) {
         s.put(&s.home().join(".local/share/othala/wallpapers").join(name), content);
+    }
+
+    pub(crate) fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::RgbImage::new(w, h).write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png).unwrap();
+        out
+    }
+
+    fn entry(bytes: &[u8], url: &str) -> WallpaperMeta {
+        WallpaperMeta {
+            source_url: url.into(),
+            sha256: sha256_hex(&sha256(bytes)),
+            bytes: bytes.len() as u64,
+            themes: Vec::new(),
+            attribution: "wallhaven.cc/w/x".into(),
+            tags: vec!["digital art".into(), "sunset".into(), "sea".into()],
+            name: None,
+        }
+    }
+
+    fn run(s: &Sandbox, ops: Vec<Op>) -> Result<()> {
+        let ctx = s.ctx("assets");
+        let mut txn = ctx.txn("assets");
+        txn.extend(ops);
+        txn.run().map(drop)
     }
 
     #[test]
@@ -299,10 +433,10 @@ mod tests {
         let s = Sandbox::new();
         let m = manifest(&s);
         wp(&s, "w-a.png", "png");
-        let (ops, present) = plan_fetch(&s.sys, &m, &ids(&m, &[]).unwrap()).unwrap();
-        assert_eq!(present, 1);
-        assert_eq!(ops.len(), 1);
-        assert_eq!(ops[0].dest.rel_str(), "wallpapers/w-b.jpg");
+        let plan = plan_fetch(&s.sys, &m, &ids(&m, &[]).unwrap()).unwrap();
+        assert_eq!((plan.present, plan.fetched, plan.moved), (1, 1, 0));
+        let [Op::Fetch(f)] = &plan.ops[..] else { panic!("{:?}", plan.ops) };
+        assert_eq!(f.dest.rel_str(), ".local/share/wallpapers/w-b");
     }
 
     #[test]
@@ -327,11 +461,101 @@ mod tests {
         let s = Sandbox::new();
         let m = manifest(&s);
         wp(&s, "w-a.png", "png");
-        wp(&s, "stray.jpg", "x");
+        old(&s, "stray.jpg", "x");
+        old(&s, "w-a.png", "png");
         s.put(&s.home().join(".cache/othala/thumbs/w-a.png"), "t");
         s.put(&s.home().join(".cache/othala/thumbs/w-b.png"), "t");
         let got: Vec<String> = orphans(&s.sys, &m).unwrap().iter().map(|l| l.rel_str().to_owned()).collect();
         assert_eq!(got, ["wallpapers/stray.jpg", "thumbs/w-b.png"]);
+    }
+
+    #[test]
+    fn a_package_has_metadata_and_a_sized_image() {
+        let s = Sandbox::new();
+        let bytes = png(3, 2);
+        let mut meta = entry(&bytes, "https://x/w-a.png");
+        let ops = package_ops("w-a", &meta, bytes.clone()).unwrap();
+        run(&s, ops).unwrap();
+        let pkg = s.home().join(".local/share/wallpapers/w-a");
+        assert_eq!(
+            s.sys.fs.read(&package("w-a").unwrap().join("contents/images/3x2.png").unwrap()).unwrap(),
+            Some(bytes)
+        );
+        let v: serde_json::Value = serde_json::from_str(&s.read(&pkg.join("metadata.json")).unwrap()).unwrap();
+        assert_eq!(
+            v,
+            json!({"KPlugin": {"Id": "w-a", "Name": "Digital Art, Sunset", "Authors": [{"Name": "wallhaven.cc/w/x"}]}})
+        );
+        assert_eq!(title("w-a", &WallpaperMeta { tags: Vec::new(), ..meta.clone() }), "w-a");
+        meta.name = Some("Dusk".into());
+        assert_eq!(title("w-a", &meta), "Dusk");
+    }
+
+    #[test]
+    fn a_fetch_downloads_into_the_package() {
+        let s = Sandbox::new();
+        let bytes = png(4, 1);
+        crate::sys::net::fake::serve("https://fetch.test/w-a.png", &bytes);
+        let plan = FetchPlan {
+            ops: vec![fetch_op("w-a", &entry(&bytes, "https://fetch.test/w-a.png")).unwrap().into()],
+            present: 0,
+            fetched: 1,
+            moved: 0,
+        };
+        run(&s, plan.ops).unwrap();
+        let pkg = s.home().join(".local/share/wallpapers/w-a");
+        assert!(pkg.join("contents/images/4x1.png").is_file());
+        assert!(pkg.join("metadata.json").is_file());
+        assert!(!pkg.join("contents/images/download.png").exists());
+    }
+
+    #[test]
+    fn a_checksum_mismatch_fails_and_leaves_nothing() {
+        let s = Sandbox::new();
+        let wanted = png(4, 1);
+        let mut served = wanted.clone();
+        *served.last_mut().unwrap() ^= 1;
+        crate::sys::net::fake::serve("https://mismatch.test/w-a.png", &served);
+        let plan = FetchPlan {
+            ops: vec![fetch_op("w-a", &entry(&wanted, "https://mismatch.test/w-a.png")).unwrap().into()],
+            present: 0,
+            fetched: 1,
+            moved: 0,
+        };
+        let e = run(&s, plan.ops).unwrap_err();
+        assert!(format!("{e:#}").contains("checksum mismatch"), "{e:#}");
+        assert!(!s.home().join(".local/share/wallpapers").exists());
+    }
+
+    #[test]
+    fn an_old_file_moves_into_its_package_once() {
+        let s = Sandbox::new();
+        let bytes = png(5, 3);
+        let m: Manifest = [("w-a".to_owned(), entry(&bytes, "https://x/w-a.png"))].into_iter().collect();
+        let old = Loc::new(Root::Data, "wallpapers").unwrap();
+        s.sys.fs.create_dir_all(&old, 0o755).unwrap();
+        s.sys.fs.write_atomic(&old.join("w-a.png").unwrap(), &bytes, 0o644).unwrap();
+        let plan = plan_fetch(&s.sys, &m, &["w-a".to_owned()]).unwrap();
+        assert_eq!((plan.fetched, plan.moved), (0, 1));
+        run(&s, plan.ops).unwrap();
+        let pkg = s.home().join(".local/share/wallpapers/w-a");
+        assert_eq!(
+            s.sys.fs.read(&package("w-a").unwrap().join("contents/images/5x3.png").unwrap()).unwrap(),
+            Some(bytes)
+        );
+        assert!(pkg.join("metadata.json").is_file());
+        assert!(!s.home().join(".local/share/othala/wallpapers/w-a.png").exists());
+        let again = plan_fetch(&s.sys, &m, &["w-a".to_owned()]).unwrap();
+        assert_eq!((again.present, again.ops.len()), (1, 0));
+    }
+
+    #[test]
+    fn an_old_file_that_does_not_match_is_downloaded_over() {
+        let s = Sandbox::new();
+        let m: Manifest = [("w-a".to_owned(), entry(&png(5, 3), "https://x/w-a.png"))].into_iter().collect();
+        old(&s, "w-a.png", "gif");
+        let plan = plan_fetch(&s.sys, &m, &["w-a".to_owned()]).unwrap();
+        assert_eq!((plan.fetched, plan.moved), (1, 0));
     }
 
     #[test]

@@ -31,15 +31,19 @@ fn fetch(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
     let manifest = theme::read_manifest(sys)?;
     let ids = assets::ids(&manifest, &names(ids))?;
     let _lock = ctx.mutating()?;
-    let (ops, present) = assets::plan_fetch(sys, &manifest, &ids)?;
-    let fetched = ops.len();
+    let assets::FetchPlan { ops, present, fetched, moved } = assets::plan_fetch(sys, &manifest, &ids)?;
     let mut txn = ctx.txn("assets");
-    txn.extend(ops.into_iter().map(Into::into));
+    txn.extend(ops);
     txn.run()?;
     if ctx.dry_run {
-        tracing::info!("wallpapers: {present} already installed, {fetched} would be fetched");
+        tracing::info!("wallpapers: {present} already installed, {moved} would be moved, {fetched} would be fetched");
     } else {
-        tracing::info!("wallpapers: {present} already installed, {fetched} fetched");
+        // The move leaves the old directory empty once every file in it is a package.
+        let old = theme::legacy_wallpaper_dir()?;
+        if moved > 0 && sys.fs.list(&old)?.is_empty() {
+            sys.fs.remove_dir(&old)?;
+        }
+        tracing::info!("wallpapers: {present} already installed, {moved} moved, {fetched} fetched");
     }
     assets::check_fonts(sys)?;
     Ok(ExitCode::SUCCESS)

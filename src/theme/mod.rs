@@ -53,9 +53,19 @@ pub fn fonts_loc() -> Result<Loc> {
     Ok(Loc::new(Root::Repo, "assets/fonts.json")?)
 }
 
-/// Where fetched wallpapers live.
+/// Where fetched wallpapers live: the directory System Settings lists packages from.
 pub fn wallpaper_dir() -> Result<Loc> {
+    Ok(Loc::new(Root::Home, ".local/share/wallpapers")?)
+}
+
+/// Where plain `<id>.<ext>` wallpapers were kept before they became packages.
+pub fn legacy_wallpaper_dir() -> Result<Loc> {
     Ok(Loc::new(Root::Data, "wallpapers")?)
+}
+
+/// A wallpaper's KDE package directory, `<id>/` under [`wallpaper_dir`].
+pub fn wallpaper_package(id: &str) -> Result<Loc> {
+    Ok(wallpaper_dir()?.join(id)?)
 }
 
 pub fn shipped_loc(name: &PresetName) -> Result<Loc> {
@@ -163,15 +173,15 @@ pub fn read_manifest(sys: &Sys) -> Result<Manifest> {
     serde_json::from_value(v).with_context(|| format!("{} is not a wallpaper manifest", sys.fs.abs(&loc).display()))
 }
 
-/// Where a wallpaper lives once assets have been fetched: the first
-/// `<id>.*` under the data directory's `wallpapers/` that is a file.
+/// Where a wallpaper lives once assets have been fetched: the image in its package.
 pub fn wallpaper_file(sys: &Sys, id: &str) -> Result<Option<Loc>> {
-    let dir = wallpaper_dir()?;
-    let prefix = format!("{id}.");
+    package_image(sys, &wallpaper_package(id)?)
+}
+
+/// The first file in a package's `contents/images/` (`<W>x<H>.<ext>`).
+pub fn package_image(sys: &Sys, package: &Loc) -> Result<Option<Loc>> {
+    let dir = package.join("contents/images")?;
     for n in sys.fs.list(&dir)? {
-        if !n.starts_with(&prefix) {
-            continue;
-        }
         let loc = dir.join(&n)?;
         if sys.fs.stat(&loc)?.is_some_and(|m| m.kind == Kind::File) {
             return Ok(Some(loc));

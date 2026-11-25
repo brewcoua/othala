@@ -99,9 +99,7 @@ pub enum HookSpec {
     },
     KwinReconfigure,
     PlasmaColorscheme,
-    PlasmaWallpaper {
-        path: String,
-    },
+    PlasmaWallpaper,
 }
 
 #[cfg(test)]
@@ -130,14 +128,10 @@ mod tests {
         assert!(toml_edit::de::from_str::<Spec>("[[reload]]\nhook = \"sh\"\n").is_err());
         let k: Spec = toml_edit::de::from_str(
             "[[reload]]\nhook = \"kwin-reconfigure\"\n\n[[reload]]\nhook = \"plasma-colorscheme\"\n\n\
-             [[reload]]\nhook = \"plasma-wallpaper\"\npath = \"/w\"\n",
+             [[reload]]\nhook = \"plasma-wallpaper\"\n",
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(
-            k.reload,
-            [HookSpec::KwinReconfigure, HookSpec::PlasmaColorscheme, HookSpec::PlasmaWallpaper { path: "/w".into() }]
-        );
-        assert!(toml_edit::de::from_str::<Spec>("[[reload]]\nhook = \"plasma-wallpaper\"\n").is_err());
+        assert_eq!(k.reload, [HookSpec::KwinReconfigure, HookSpec::PlasmaColorscheme, HookSpec::PlasmaWallpaper]);
         assert!(toml_edit::de::from_str::<Spec>("[[output]]\npaht = \"a\"\n").is_err());
     }
 }

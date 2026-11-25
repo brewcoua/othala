@@ -314,17 +314,27 @@ Resolving a theme that matches its wallpaper runs matugen, which is far too slow
 
 | Command | Contract |
 |---|---|
-| `othala assets fetch [id…]` | Download what is missing, verify every checksum, report the fonts. Defaults to the whole manifest. Re-runnable; called by `othala setup`. |
+| `othala assets fetch [id…]` | Install what is missing as a wallpaper package, verify every checksum, report the fonts. A file from the old `~/.local/share/othala/wallpapers/` whose checksum matches is moved into its package instead of downloaded again, and the old directory goes once it is empty. Defaults to the whole manifest. Re-runnable; called by `othala setup`. |
 | `othala assets verify [id…]` | Change nothing. Report what is missing, corrupt or unrenderable. Non-zero exit on problems. |
-| `othala assets prune [--yes]` | Delete local wallpapers no manifest entry describes, and thumbnails whose wallpaper is gone. |
-| `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
-| `othala wallpaper rm <id>…` | Remove from the manifest, the machine and the thumbnail cache, then rebuild the catalogue. Refuses a wallpaper a theme names, or the one on screen. |
+| `othala assets prune [--yes]` | Delete files left in the old wallpaper directory that no manifest entry describes, and thumbnails whose wallpaper is gone. Packages are never listed: their directory is System Settings' too. |
+| `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it as a package, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
+| `othala wallpaper rm <id>…` | Remove from the manifest, the machine (its package) and the thumbnail cache, then rebuild the catalogue. Refuses a wallpaper a theme names, or the one on screen. |
 | `othala wallpaper tag [id…]` | Fetch wallhaven's tags into the manifest. Defaults to every wallhaven entry. |
 | `othala wallpaper list [word…] [--json]` | The wallpapers on this machine with their colour names and tags, only those matching every word: a word matches the start of one of the id's, the tags' or the colour names' words. |
 
+Each wallpaper is a KDE wallpaper package in `~/.local/share/wallpapers/`, the directory System Settings lists, so it shows in Plasma's wallpaper page:
+
+```text
+~/.local/share/wallpapers/<id>/
+├── metadata.json            # KPlugin Id, Name, Authors [{Name: attribution}]
+└── contents/images/<W>x<H>.<ext>
+```
+
+`Name` is the manifest entry's optional `name`, else its first two tags title-cased and joined with `, `, else the id. The size in the file name is read from the image. The theme's wallpaper path is the image inside the package; the `plasma-wallpaper` reload hook takes no argument and runs `plasma-apply-wallpaperimage` on the package directory of the theme's wallpaper (the image itself when it is a file of the user's own, nothing when there is none).
+
 The manifest format and the fonts file are specified in the config repository's SPECS.md section 5. `add`, `rm` and `tag` change `assets/wallpapers.json` in the config checkout, which is tracked: commit it, or the next `othala repo pull` brings back the old one.
 
-A download lands in a `.part` file and is moved into place only once its checksum matches, so an interrupted fetch leaves nothing that looks installed. A local file that is present but does not match is never silently replaced: `fetch` stops and says so. `prune` deletes data that may exist nowhere else, so it lists every file first and asks; with no terminal to ask it refuses rather than assuming, and `--yes` is how a script means it.
+A download lands in `contents/images/download.<ext>` and is named and kept only once its checksum matches, so an interrupted fetch leaves nothing that looks installed. A local file that is present but does not match is never silently replaced: `fetch` stops and says so. `prune` deletes data that may exist nowhere else, so it lists every file first and asks; with no terminal to ask it refuses rather than assuming, and `--yes` is how a script means it.
 
 `assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the network, apart from the self update, the checkouts and package installs. Resolving a theme, applying one and opening the Settings app work offline, by construction.
 

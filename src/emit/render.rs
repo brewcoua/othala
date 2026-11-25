@@ -29,6 +29,7 @@ use crate::error::hinted;
 use crate::kconfig;
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::model::State;
+use crate::theme::wallpaper_dir;
 use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::reload::Hook;
 
@@ -202,8 +203,22 @@ fn hook(sys: &Sys, spec: &HookSpec, state: &State, first: Option<&Loc>) -> Resul
         HookSpec::Signal { process, signal } => Hook::Signal { process: process.clone(), signal: signal.clone() },
         HookSpec::KwinReconfigure => Hook::KwinReconfigure,
         HookSpec::PlasmaColorscheme => Hook::PlasmaColorscheme,
-        HookSpec::PlasmaWallpaper { path } => Hook::PlasmaWallpaper { path: path.clone() },
+        HookSpec::PlasmaWallpaper => Hook::PlasmaWallpaper { path: plasma_wallpaper(sys, state)? },
     })
+}
+
+/// What `plasma-apply-wallpaperimage` gets: the package directory when the wallpaper is an
+/// image inside one (`<dir>/<id>/contents/images/<file>`), else the image itself, so Plasma
+/// picks the size; empty when there is no wallpaper.
+fn plasma_wallpaper(sys: &Sys, state: &State) -> Result<String> {
+    let Some(image) = state.wallpaper.path.as_deref().filter(|p| !p.is_empty()) else { return Ok(String::new()) };
+    let dir = sys.fs.abs(&wallpaper_dir()?);
+    let package = Path::new(image).strip_prefix(&dir).ok().and_then(|rel| {
+        let mut parts = rel.components();
+        let id = parts.next()?;
+        (parts.count() == 3).then(|| dir.join(id))
+    });
+    Ok(package.map_or_else(|| image.to_owned(), |p| p.display().to_string()))
 }
 
 /// `text`'s keys set in the file at `loc`, which keeps the keys it has that `text` lacks. The
@@ -307,7 +322,7 @@ fn fallback_hook(sys: &Sys, spec: &HookSpec, first: Option<&Loc>) -> Option<Hook
         HookSpec::Signal { process, signal } => Hook::Signal { process: process.clone(), signal: signal.clone() },
         HookSpec::KwinReconfigure => Hook::KwinReconfigure,
         HookSpec::PlasmaColorscheme => Hook::PlasmaColorscheme,
-        HookSpec::Hyprpaper | HookSpec::Gsettings | HookSpec::PlasmaWallpaper { .. } => return None,
+        HookSpec::Hyprpaper | HookSpec::Gsettings | HookSpec::PlasmaWallpaper => return None,
     })
 }
 
@@ -413,5 +428,20 @@ mod tests {
 
         let again = plan(&s, &state);
         assert!(again.iter().all(|w| matches!(w.precheck(&s.sys).unwrap(), Precheck::AlreadyDone)));
+    }
+
+    #[test]
+    fn the_plasma_hook_gets_the_package_or_the_image() {
+        let s = Sandbox::new();
+        let mut state = state(s.home());
+        let dir = s.home().join(".local/share/wallpapers");
+        let mut path = |p: Option<String>| {
+            state.wallpaper.path = p;
+            plasma_wallpaper(&s.sys, &state).unwrap()
+        };
+        let image = dir.join("w-a/contents/images/6144x3456.png").display().to_string();
+        assert_eq!(path(Some(image)), dir.join("w-a").display().to_string());
+        assert_eq!(path(Some("/pics/mine.png".into())), "/pics/mine.png");
+        assert_eq!(path(None), "");
     }
 }

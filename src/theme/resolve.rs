@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 
 use super::model::{Colors, Fonts, PresetSpec, ROLES, SCHEMA, Shape, State, Wallpaper, is_hex};
 use super::stretch::Stretch;
-use super::{matugen, read_manifest, read_scheme, read_shipped, scheme, scheme_loc, wallpaper_file};
+use super::{matugen, read_manifest, read_scheme, read_shipped, scheme, scheme_loc, wallpaper_dir, wallpaper_file};
 use crate::error::hinted;
 use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
@@ -118,7 +118,7 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
             Some(loc) => wp.path = Some(sys.fs.abs(&loc).display().to_string()),
             None => warnings.push(format!(
                 "wallpaper {id} is not installed under {}; colours still apply",
-                sys.paths.data.join("wallpapers").display()
+                sys.show(&wallpaper_dir()?)
             )),
         }
     }

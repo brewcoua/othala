@@ -66,10 +66,11 @@ fn add(ctx: &Ctx, url: &str, id: Option<WallpaperId>) -> Result<ExitCode> {
         themes: Vec::new(),
         attribution,
         tags,
+        name: None,
     };
-    let dest = assets::fetch_op(&id, &meta)?.dest;
+    let ops = assets::package_ops(&id, &meta, bytes)?;
     manifest.insert(id.clone(), meta);
-    write_manifest(ctx, &manifest, vec![WriteFile::new(dest, bytes, 0o644).into()])?;
+    write_manifest(ctx, &manifest, ops)?;
     tracing::info!("added {id} to assets/wallpapers.json; commit it to keep it");
     write_index(ctx)
 }
@@ -95,7 +96,9 @@ fn rm(ctx: &Ctx, ids: &[WallpaperId]) -> Result<ExitCode> {
             return Err(user(format!("{id} is the current wallpaper; pick another first")));
         }
         if let Some(loc) = theme::wallpaper_file(sys, id)? {
-            ops.push(Remove { loc, prune_up_to: None }.into());
+            // The image goes last: it prunes the package's emptied directories.
+            ops.push(Remove { loc: theme::wallpaper_package(id)?.join("metadata.json")?, prune_up_to: None }.into());
+            ops.push(Remove { loc, prune_up_to: Some(theme::wallpaper_dir()?) }.into());
         }
         ops.push(Remove { loc: thumbs::loc(id)?, prune_up_to: None }.into());
         manifest.shift_remove(id);
@@ -216,7 +219,10 @@ mod tests {
                 "w-c": {"source_url": "https://x/w-c.jpg", "sha256": "00", "bytes": 3, "themes": [], "attribution": ""}}"#,
         );
         for f in ["w-a.png", "w-b.jpg", "w-c.jpg"] {
-            s.put(&s.home().join(".local/share/othala/wallpapers").join(f), "x");
+            let (id, ext) = f.split_once('.').unwrap();
+            let pkg = s.home().join(".local/share/wallpapers").join(id);
+            s.put(&pkg.join("metadata.json"), "{}");
+            s.put(&pkg.join(format!("contents/images/1x1.{ext}")), "x");
         }
         s.put(&s.home().join(".cache/othala/thumbs/w-b.png"), "t");
     }
@@ -232,7 +238,8 @@ mod tests {
         rm(&s.ctx("wallpaper"), &[id("w-b")]).unwrap_or_else(|e| panic!("{e:#}"));
         let m = theme::read_manifest(&s.sys).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(m.keys().collect::<Vec<_>>(), ["w-a", "w-c"]);
-        assert!(!s.home().join(".local/share/othala/wallpapers/w-b.jpg").exists());
+        assert!(!s.home().join(".local/share/wallpapers/w-b").exists(), "the whole package goes");
+        assert!(s.home().join(".local/share/wallpapers/w-a").exists());
         assert!(!s.home().join(".cache/othala/thumbs/w-b.png").exists());
         assert!(s.home().join(".local/state/othala/themes.json").exists(), "the catalogue is rebuilt");
     }
