@@ -67,7 +67,7 @@ Plasma is installed next to Hyprland and started from a second TTY; nothing in o
 
 Additive: Hyprland keeps working, and every new path is taken only under Plasma. Release at the end.
 
-### Wave 1a (parallel). Owner of `docs/cli.md`: 1.1. Owner of `src/txn/ops/reload.rs` and `src/emit/spec.rs`: 1.2.
+### Wave 1a (parallel subagents: 1.1, 1.2, 1.3, 1.9; 1.8 by the main session). Owner of `docs/cli.md`: 1.1. Owner of `src/txn/ops/reload.rs` and `src/emit/spec.rs`: 1.2.
 
 **1.1 KConfig fragments in `merge/`** (agent, cli)
 - Files: `src/kconfig.rs` (new: parse, merge, write), `src/merge.rs`, `src/lib.rs`, `docs/cli.md`
@@ -100,6 +100,22 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `KWIN_DRM_DEVICES` and the V11 result.
 - Verify: the CLI gate; snapshot tests per hardware case, as the Lua fragment has.
 
+**1.8 firewalld enabled by `othala system`** (main, cli; one line, no subagent)
+- Files: `src/system.rs`.
+- What: plan-plasma.md section 14. `("firewalld.service", "<what a missing one costs>")` in
+  `UNITS`, with a comment in the style of the others.
+- Verify: the CLI gate.
+
+**1.9 Firewall zones** (agent, config)
+- Files: `modules/system/base/module.json` (`firewalld`), `system/etc/firewalld/zones/public.xml`,
+  `home.xml`, `netbird.xml`, `system/etc/firewalld/services/t3code.xml`, `docs/01-bootstrap.md`
+  (a firewall paragraph: the zones, and the `nmcli ... connection.zone home` line per machine).
+- What: plan-plasma.md section 14, the zone table exactly; firewalld's XML formats
+  (`firewalld.zone(5)`, `firewalld.service(5)`), each file with a header comment like
+  `system/etc/greetd/config.toml`'s.
+- Verify: the config gate. `firewall-cmd --check-config` needs root and runs on this machine at
+  1.7.
+
 ### Wave 1b, after wave 1a. Owner of `docs/cli.md`: 1.5.
 
 **1.4 Emitter outputs that merge** (agent, cli, after 1.1 and 1.2)
@@ -130,6 +146,11 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 
 **1.7 Schema and release** (main)
 - `CONFIG_SCHEMA` to 7 in `src/compat.rs`, `docs/cli.md` schema paragraph; release 0.19.0.
+- Firewall on this machine: `othala sync pkg base`, `othala system`, `sudo systemctl start
+  firewalld`, `sudo firewall-cmd --check-config`, `nmcli connection modify 'Wired connection 1'
+  connection.zone home`. Check: `firewall-cmd --get-active-zones` shows `home` on `enp14s0`; the
+  phone reaches `:3773` on the LAN; ssh from the LAN is refused; with NetBird up, V12 answered and
+  ssh works over it.
 - Accept: the release installs with `othala self update`; Hyprland session unchanged on this
   machine after `othala update`.
 

@@ -199,7 +199,8 @@ of hypr files, the hypr renders in `render-themes.sh`), the `gtk` and `qt` emitt
 
 From extra: a curated subset of `plasma-meta`'s dependencies (V1 settles the list; at least
 `plasma-desktop`, `kwin`, `kscreen`, `powerdevil`, `plasma-nm`, `plasma-pa`, `bluedevil`,
-`kde-gtk-config`, `breeze-gtk`, `xdg-desktop-portal-kde`, `kdeplasma-addons`, `plasma-systemmonitor`),
+`kde-gtk-config`, `breeze-gtk`, `xdg-desktop-portal-kde`, `kdeplasma-addons`, `plasma-systemmonitor`,
+`plasma-firewall`),
 plus `spectacle`, `gwenview`, `dolphin`, `ark`, `gamemode`, `papirus-icon-theme`. Kept from the
 hyprland module where still used: `bluez`, `bluez-utils`, `networkmanager`, `power-profiles-daemon`,
 `ddcutil`, `playerctl`, `wl-clipboard`, `xdg-utils`.
@@ -223,17 +224,17 @@ Unverified until checked on this machine, in a Plasma session started next to Hy
 
 | # | Question |
 |---|---|
-| V1 | Which `plasma-meta` dependencies to leave out (`discover`, `plasma-welcome`, `drkonqi`, ...) |
+| V1 | Settled 2026-11-25: all of `plasma-meta`'s dependencies except `discover`, `flatpak-kcm` (store), `union` (tech preview), `plasma-login-manager` (greetd stays), `aurorae` (store decorations only), `krdp`, `plasma-welcome`, `oxygen`, `oxygen-sounds`, `breeze-grub`, `plasma-keyboard`, `drkonqi`, `plasma-browser-integration`, `kup` (snapper covers it), `plasma-thunderbolt` (no Thunderbolt). Kept by choice: `print-manager`, `kwallet-pam` with `ksshaskpass` (needs a `pam_kwallet5` line in greetd's PAM stack), `plasma-vault`. |
 | V2 | Does a GTK 3 and a GTK 4 app follow a custom `.colors` through kde-gtk-config, with no `gtk.css` of ours |
 | V3 | The KConfig file, group and key for each of the 15 `[input]`/`[idle]` keys (`docs/cli.md#desktop-settings`), read back with `kreadconfig6` after setting them in System Settings |
 | V4 | Do kglobalacceld and KWin pick up `kglobalshortcutsrc` and `kwinrulesrc` changes without a relogin, and with which call |
 | V5 | `plasma-apply-wallpaperimage` scope (all screens?), and setting one image per screen through the scripting API |
 | V6 | A look-and-feel package with only a layout script and defaults: does `plasma-apply-lookandfeel --resetLayout` build the panels as written |
-| V7 | `kscreen-doctor -j` output shape for the two outputs here, and setting primary, position and mode |
+| V7 | Read side settled 2026-11-25: `kscreen-doctor -j` gives `.outputs[]` with `name`, `id`, `connected`, `enabled`, `priority` (1 is primary), `pos`, `scale`, `currentModeId`, `rotation`. A third connected output, `HDMI-A-2`, is the KVM controller, disabled, and stays out of the layout (`display` must not enable it). Setting primary, position and mode not yet checked. |
 | V8 | Does writing `kdeglobals` `[Colors:*]` through the alternate-name apply repaint running Qt and GTK apps |
 | V9 | Custom Tiling: layouts per screen, the Shift-drag drop, and the Meta+T editor on 6.8.2 |
 | V10 | Does KWin rewrite a merged key on exit (a key we own reverting is a merge bug or a KWin default to set elsewhere) |
-| V11 | The two GPUs here (RX 9070, Raphael iGPU): which one KWin drives by default, and whether `KWIN_DRM_DEVICES` is needed |
+| V11 | Settled 2026-11-25: KWin renders on the RX 9070 (card1, `boot_vga` 1) with no variable set, and all three outputs are on that card. `KWIN_DRM_DEVICES` is only named in the comment for machines that need it. |
 
 Results go into this page, replacing the question with the answer and the date.
 
@@ -245,3 +246,37 @@ Results go into this page, replacing the question with the answer and the date.
 
 Settled 2026-11-25: Q1 and Q2 in section 11; Q4, the shell repository on GitLab, handled by the
 user.
+
+## 14. Firewall
+
+Added 2026-11-25. No firewall runs on this machine today, and t3code listens on `0.0.0.0:3773`.
+Independent of Plasma: it lands in phase 1, before the switch.
+
+firewalld (extra), not ufw: native nftables backend, Fedora's default (the same tool on both
+distributions othala targets), zones bound to interfaces and NetworkManager connections, and the
+D-Bus API `plasma-firewall` (extra) uses for System Settings → Firewall.
+
+| Zone | Bound to | Incoming allowed |
+|---|---|---|
+| `public` (default) | any interface or connection not bound elsewhere: unknown Wi-Fi, a new cable | `dhcpv6-client`, `mdns` (printer discovery for print-manager) |
+| `home` (stock zone, our services) | NetworkManager connections the user marks as home, per machine: `nmcli connection modify '<name>' connection.zone home` | `dhcpv6-client`, `mdns`, `t3code` |
+| `netbird` (new) | interface `wt0`, NetBird's default name (V12) | `ssh`, `t3code` |
+
+Everything else incoming is rejected; outgoing is allowed; ICMP echo stays allowed; denied packets
+are not logged (`LogDenied=off`, firewalld's default). ssh is reachable over NetBird only, as the
+user asked; on this machine the wired connection (`Wired connection 1`) is marked `home`, so the
+phone reaches t3code on the LAN.
+
+Files, copied root-owned by `othala system` like greetd's (config's `system/etc/`):
+
+- `firewalld/firewalld.conf` is not shipped: the stock one already has `DefaultZone=public`.
+- `firewalld/zones/public.xml`, `home.xml`, `netbird.xml`.
+- `firewalld/services/t3code.xml`: `3773/tcp`.
+
+`firewalld` joins `modules/system/base` (its description already covers "security and network
+basics"); `firewalld.service` joins `UNITS` in `src/system.rs`, enabled, not started, like the rest.
+`plasma-firewall` joins the plasma module's packages.
+
+| # | Question |
+|---|---|
+| V12 | NetBird's interface name on this machine once `netbird@` runs (`ip -br link`); `wt0` unless set otherwise |
