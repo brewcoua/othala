@@ -242,5 +242,34 @@ pub fn hypr_fragment(hw: &Hardware) -> String {
     s
 }
 
+/// `~/.config/environment.d/90-othala-hardware.conf`, read by the systemd
+/// user manager, which is where a Plasma session gets its environment. The
+/// same decisions as [`hypr_fragment`] in `KEY=value` form; both are
+/// written until the Hyprland one is removed.
+pub fn environment_fragment(hw: &Hardware) -> String {
+    let mut s = format!("# {BANNER}\n#\n# Session environment for {hw}.\n");
+    if hw.has(Vendor::Nvidia) {
+        s.push_str(
+            "\n# The proprietary stack needs to be named explicitly: GBM for the backend,\n# and its own VA-API \
+             and GLX vendors.\nGBM_BACKEND=nvidia-drm\n__GLX_VENDOR_LIBRARY_NAME=nvidia\nLIBVA_DRIVER_NAME=nvidia\n\
+             NVD_BACKEND=direct\n",
+        );
+    }
+    if hw.gpus.len() > 1 {
+        s.push_str(
+            "\n# More than one GPU, and which one should drive the session is a choice\n# othala cannot make for \
+             you: the discrete card is faster, the integrated one\n# lasts longer on battery. KWin uses the boot \
+             GPU unless told otherwise.\n# To pick one, set KWIN_DRM_DEVICES in a later file of this directory, \
+             such as\n# ~/.config/environment.d/95-local.conf (a colon-separated list; the first is\n# the \
+             primary):\n#\n#   KWIN_DRM_DEVICES=/dev/dri/by-path/pci-<primary>-card\n#\n# ls -l /dev/dri/by-path \
+             lists the candidates.\n",
+        );
+    }
+    if !hw.has(Vendor::Nvidia) && hw.gpus.len() <= 1 {
+        s.push_str("#\n# Nothing to set: mesa needs no help naming its own driver.\n");
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests;

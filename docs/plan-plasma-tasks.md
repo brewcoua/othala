@@ -99,6 +99,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `hypr-hardware.lua`; both are written until phase 4 removes the Lua one. Multi-GPU comment names
   `KWIN_DRM_DEVICES` and the V11 result.
 - Verify: the CLI gate; snapshot tests per hardware case, as the Lua fragment has.
+- Status: done.
 
 **1.8 firewalld enabled by `othala system`** (main, cli; one line, no subagent)
 - Files: `src/system.rs`.
