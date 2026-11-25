@@ -228,6 +228,9 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
 - Verify: `kpackagetool6 -t Plasma/LookAndFeel --show dev.othala.desktop` finds it after `link`;
   in the tty2 session `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout` builds the
   panels (main checks this at merge).
+- Status: done in config `1be26f1`. Checked live: one panel, `top`, on screen 0 = 1920,0 1920x1080
+  (DP-2, the primary); a new `Panel` with no `.screen` lands on the primary. `contents/defaults`
+  names BreezeDark; setup applies the theme after it. SPECS.md 2.2 classifies `plasma` as stowed.
 
 ### Wave 2b, after 2.1 to 2.4
 
