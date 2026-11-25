@@ -144,6 +144,9 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   package directory. Hyprland's hyprpaper hook gets the image inside the package until phase 4.
 - Verify: the CLI gate; tests: package layout and `metadata.json` from a manifest entry, the
   one-time move, a sha256 mismatch still fails.
+- Status: done (cli `5f45fc7`, config `f24afce`). `plasma-wallpaper` lost its `path`: it takes the
+  theme's wallpaper (its package, else the image), and the `kde` emitter runs it. `assets prune`
+  no longer touches `~/.local/share/wallpapers/`, which is shared with System Settings.
 
 **1.6 `display` on kscreen-doctor** (agent, cli)
 - Files: `src/cmd/display.rs`, `src/theme/screens.rs` (only if 1.4 left a gap).
