@@ -14,6 +14,7 @@ pub mod doctor;
 pub mod emit;
 pub mod error;
 pub mod hardware;
+pub mod kconfig;
 pub mod link;
 pub mod merge;
 pub mod module;

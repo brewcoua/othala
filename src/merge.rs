@@ -1,11 +1,13 @@
-//! Merged JSON files: `modules/<layer>/<name>/merge/<path>` sets top-level keys
-//! of `~/<path>`, which a program rewrites as it runs and so cannot be a link
+//! Merged files: `modules/<layer>/<name>/merge/<path>` sets top-level keys (JSON)
+//! or keys in their groups (`KConfig`, any name not ending in `.json`) of
+//! `~/<path>`, which a program rewrites as it runs and so cannot be a link
 //! into the checkout.
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value};
 
 use crate::error::hinted;
+use crate::kconfig;
 use crate::module::{self, Module};
 use crate::names::ModuleName;
 use crate::sys::{Kind, Loc, Root, Sys};
@@ -25,10 +27,23 @@ impl Pending {
     }
 }
 
+/// A target's content: top-level keys for a `.json` path, text for `KConfig`.
+#[derive(Clone, PartialEq)]
+enum Content {
+    Json(Map<String, Value>),
+    Kconfig(String),
+}
+
+/// What one module file sets.
+enum Ours {
+    Json(Map<String, Value>),
+    Kconfig(Vec<kconfig::Entry>),
+}
+
 struct Target {
     loc: Loc,
-    now: Map<String, Value>,
-    merged: Map<String, Value>,
+    now: Content,
+    merged: Content,
     mode: u32,
 }
 
@@ -43,13 +58,17 @@ fn object(sys: &Sys, loc: &Loc, text: &str) -> Result<Map<String, Value>> {
     }
 }
 
-/// The target as it is now: `{}` when missing, a refusal for a link.
-fn read_target(sys: &Sys, loc: &Loc) -> Result<(Map<String, Value>, u32)> {
-    let Some(meta) = sys.fs.lstat(loc)? else { return Ok((Map::new(), 0o644)) };
+/// The target as it is now: empty when missing, a refusal for a link.
+fn read_target(sys: &Sys, loc: &Loc, json: bool) -> Result<(Content, u32)> {
+    let Some(meta) = sys.fs.lstat(loc)? else {
+        let empty = if json { Content::Json(Map::new()) } else { Content::Kconfig(String::new()) };
+        return Ok((empty, 0o644));
+    };
     match meta.kind {
         Kind::File => {
             let text = sys.fs.read_string(loc)?.unwrap_or_default();
-            Ok((object(sys, loc, &text)?, meta.mode))
+            let content = if json { Content::Json(object(sys, loc, &text)?) } else { Content::Kconfig(text) };
+            Ok((content, meta.mode))
         }
         Kind::Symlink => Err(hinted(
             format!(
@@ -74,7 +93,7 @@ fn files(sys: &Sys, m: &Module) -> Result<Vec<(String, Loc)>> {
                 let rel = loc.rel_str().strip_prefix(top.rel_str()).unwrap_or_default().trim_start_matches('/');
                 out.push((rel.to_owned(), loc));
             }
-            _ => bail!("{} is not a file; merge/ holds JSON files", sys.show(&loc)),
+            _ => bail!("{} is not a file; merge/ holds files", sys.show(&loc)),
         }
     }
     Ok(out)
@@ -92,22 +111,39 @@ pub fn plan(sys: &Sys, names: &[ModuleName]) -> Result<Vec<Pending>> {
     let mut targets: Vec<Target> = Vec::new();
     for name in names {
         for (rel, loc) in files(sys, module::find(&all, name)?)? {
-            let ours = object(sys, &loc, &sys.fs.read_string(&loc)?.unwrap_or_default())?;
+            let text = sys.fs.read_string(&loc)?.unwrap_or_default();
+            let json = std::path::Path::new(&rel).extension().is_some_and(|e| e == "json");
+            let ours = if json {
+                Ours::Json(object(sys, &loc, &text)?)
+            } else {
+                Ours::Kconfig(kconfig::parse(&sys.show(&loc), &text)?)
+            };
             let loc = Loc::new(Root::Home, &rel)?;
             let at = if let Some(at) = targets.iter().position(|t| t.loc == loc) {
                 at
             } else {
-                let (now, mode) = read_target(sys, &loc)?;
+                let (now, mode) = read_target(sys, &loc, json)?;
                 targets.push(Target { loc, merged: now.clone(), now, mode });
                 targets.len() - 1
             };
-            targets[at].merged.extend(ours);
+            let shown = sys.show(&targets[at].loc);
+            match (&mut targets[at].merged, ours) {
+                (Content::Json(merged), Ours::Json(ours)) => merged.extend(ours),
+                (Content::Kconfig(merged), Ours::Kconfig(ours)) => *merged = kconfig::merge(&shown, merged, &ours)?,
+                _ => unreachable!("a target's kind follows its name"),
+            }
         }
     }
     targets
         .into_iter()
         .filter(|t| t.now != t.merged)
-        .map(|t| Ok(Pending { loc: t.loc, text: serde_json::to_string_pretty(&t.merged)? + "\n", mode: t.mode }))
+        .map(|t| {
+            let text = match t.merged {
+                Content::Json(m) => serde_json::to_string_pretty(&m)? + "\n",
+                Content::Kconfig(text) => text,
+            };
+            Ok(Pending { loc: t.loc, text, mode: t.mode })
+        })
         .collect()
 }
 
@@ -176,5 +212,40 @@ pub(crate) mod tests {
         let e = link(&s.ctx("othala link"), Vec::new()).unwrap_err();
         assert!(format!("{e:#}").contains("not a JSON object"), "{e:#}");
         assert_eq!(s.read(&target(&s)).as_deref(), Some("[1]"));
+    }
+
+    const RC: &str = ".config/kdeglobalsrc";
+
+    fn kde(s: &Sandbox, fragment: &str) {
+        let dir = s.repo().join("modules/tools/kde");
+        s.put(&dir.join("module.json"), r#"{"label":"x","description":"d"}"#);
+        s.put(&dir.join("merge").join(RC), fragment);
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"kde\"]\n");
+    }
+
+    #[test]
+    fn a_kconfig_fragment_merges_keeps_hand_edits_and_a_second_link_writes_nothing() {
+        let s = Sandbox::new();
+        kde(&s, "[General]\nColorScheme=Dark\n");
+        let rc = s.home().join(RC);
+        s.put(&rc, "[General]\nColorScheme=Light\nMine = 1\n\n[Hand]\nx=y\n");
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        let want = "[General]\nColorScheme=Dark\nMine = 1\n\n[Hand]\nx=y\n";
+        assert_eq!(s.read(&rc).as_deref(), Some(want));
+        assert!(plan(&s.sys, &["kde".try_into().unwrap()]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_missing_kconfig_target_is_created_and_a_link_is_refused() {
+        let s = Sandbox::new();
+        kde(&s, "[General]\nColorScheme=Dark\n");
+        link(&s.ctx("othala link"), Vec::new()).unwrap();
+        assert_eq!(s.read(&s.home().join(RC)).as_deref(), Some("[General]\nColorScheme=Dark\n"));
+        let s = Sandbox::new();
+        kde(&s, "[General]\nColorScheme=Dark\n");
+        s.put(&s.home().join("real"), "");
+        s.symlink("../real", &s.home().join(RC));
+        let e = link(&s.ctx("othala link"), Vec::new()).unwrap_err();
+        assert!(format!("{e:#}").contains("is a link"), "{e:#}");
     }
 }
