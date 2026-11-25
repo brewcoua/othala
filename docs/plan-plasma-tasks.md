@@ -71,7 +71,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 
 **1.1 KConfig fragments in `merge/`** (agent, cli)
 - Files: `src/kconfig.rs` (new: parse, merge, write), `src/merge.rs`, `src/lib.rs`, `docs/cli.md`
-  (The linker, Merged JSON files, renamed Merged files).
+  (The linker, Merged files).
 - What: plan-plasma.md section 5. A `merge/` file not ending in `.json` is a KConfig fragment;
   the subset and the rejections as listed there. Order: existing groups keep their place, new keys
   append at the end of their group, new groups at the end of the file. Same transaction, backup,
@@ -80,6 +80,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   nested groups and escapes byte-identical; a fragment changing one key changes one line; a new
   group appends; each rejected form errors with the file and line; an immutable target key errors.
 - Accept: a second `link` writes nothing; a target edited by hand outside our keys is kept.
+- Status: done.
 
 **1.2 Plasma reload hooks** (agent, cli)
 - Files: `src/txn/ops/reload.rs`, `src/emit/spec.rs`.
@@ -90,6 +91,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `plasma-apply-wallpaperimage <path>`; per-screen comes in 1.4. Each prechecks the program like
   `Gsettings` does; outside a Plasma session they are `AlreadyDone`, not errors.
 - Verify: the CLI gate; spec parsing tests for the three, as for `signal`.
+- Status: done; hook names in config SPECS.md section 3.5.
 - Accept: the hooks run through `Cmd` (argv only, no shell); missing programs skip with a debug log.
 
 **1.3 Hardware fragment for Plasma** (agent, cli)

@@ -92,7 +92,7 @@ Dropped: lyrics, bongocat, cava, the frame drawers, the workspaces dashboard tab
 ## 5. Configuration: KConfig merge
 
 Plasma rewrites its rc files as it runs, so they cannot be links into the checkout; the same
-problem the `merge/` directory solves for JSON ([cli.md](cli.md#the-linker), Merged JSON files). Decided: `merge/` also takes
+problem the `merge/` directory solves for JSON ([cli.md](cli.md#the-linker), Merged files). Decided: `merge/` also takes
 KConfig files. A file under `merge/` whose name does not end in `.json` is a KConfig fragment:
 every key it sets is written into `~/<path>`, in its group, and every other group and key is left
 alone. This is plasma-manager's default mode, without Nix and without shelling out to

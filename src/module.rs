@@ -231,7 +231,7 @@ impl Module {
         Ok(self.dir.join("home")?)
     }
 
-    /// The JSON files merged into `$HOME`.
+    /// The files merged into `$HOME`: JSON, or `KConfig` for any other name.
     pub fn merge_dir(&self) -> Result<Loc> {
         Ok(self.dir.join("merge")?)
     }
