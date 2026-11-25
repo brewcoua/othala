@@ -10,7 +10,7 @@
 //! [[output]]
 //! path = "{{ paths.generated }}/foot.ini"   # a template itself
 //! template = "foot.ini.j2"
-//! each = "librewolf-profile"     # optional: one output per profile
+//! each = "librewolf-profile"     # optional: one output per profile (or "preset")
 //! vars = { tool = "qt5ct" }      # optional: extra template values
 //! fallback = "foot.ini"          # optional: a file of the emitter's directory, written
 //!                                # where the output is missing, until a theme renders it
@@ -76,6 +76,8 @@ pub enum Each {
     /// Every LibreWolf profile in `~/.librewolf/profiles.ini` that exists,
     /// as `profile`.
     LibrewolfProfile,
+    /// Every shipped preset, by name, as `preset`.
+    Preset,
 }
 
 /// A reload hook as a spec names it; [`crate::txn::ops::reload::Hook`] is

@@ -315,17 +315,19 @@ fn fallback_hook(sys: &Sys, spec: &HookSpec, first: Option<&Loc>) -> Option<Hook
 fn contexts(sys: &Sys, base: &Map<String, Value>, out: &Output) -> Result<Vec<Map<String, Value>>> {
     let mut ctx = base.clone();
     ctx.insert("vars".into(), Value::Object(out.vars.clone()));
-    Ok(match out.each {
-        None => vec![ctx],
-        Some(Each::LibrewolfProfile) => librewolf_profiles(sys)?
-            .into_iter()
-            .map(|p| {
-                let mut c = ctx.clone();
-                c.insert("profile".into(), p.into());
-                c
-            })
-            .collect(),
-    })
+    let (key, values) = match out.each {
+        None => return Ok(vec![ctx]),
+        Some(Each::LibrewolfProfile) => ("profile", librewolf_profiles(sys)?),
+        Some(Each::Preset) => ("preset", crate::theme::shipped_names(sys)?.iter().map(ToString::to_string).collect()),
+    };
+    Ok(values
+        .into_iter()
+        .map(|v| {
+            let mut c = ctx.clone();
+            c.insert(key.into(), v.into());
+            c
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -352,6 +354,29 @@ mod tests {
     fn plan(s: &Sandbox, state: &State) -> Vec<WriteFile> {
         let e = crate::emit::all(&s.sys).unwrap().pop().unwrap();
         render(&s.sys, &e, state).unwrap().files
+    }
+
+    #[test]
+    fn each_preset_makes_one_file_per_shipped_preset() {
+        let s = Sandbox::new();
+        let dir = s.repo().join("modules/desktop/kde");
+        s.put(&dir.join("module.json"), r#"{"label":"x","description":"d","emit":["actions"]}"#);
+        s.put(
+            &dir.join("emit/actions/emit.toml"),
+            "[[output]]\npath = \"{{ paths.home }}/{{ preset }}.desktop\"\ntemplate = \"p.j2\"\neach = \"preset\"\n",
+        );
+        s.put(&dir.join("emit/actions/p.j2"), "Exec=othala preset use {{ preset }}\n");
+        s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"kde\"]\n");
+        for name in ["nord", "ember"] {
+            s.put(&s.repo().join(format!("presets/{name}/preset.json")), "{}");
+        }
+        s.put(&s.repo().join("presets/not-one/README.md"), "");
+        let files = plan(&s, &state(s.home()));
+        let got: Vec<_> = files.iter().map(|w| (w.loc.rel_str(), std::str::from_utf8(&w.content).unwrap())).collect();
+        assert_eq!(
+            got,
+            [("ember.desktop", "Exec=othala preset use ember\n"), ("nord.desktop", "Exec=othala preset use nord\n")]
+        );
     }
 
     #[test]
