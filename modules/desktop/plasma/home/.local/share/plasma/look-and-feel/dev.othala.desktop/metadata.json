@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "othala"
+            }
+        ],
+        "Category": "",
+        "Description": "othala panel layout",
+        "Id": "dev.othala.desktop",
+        "License": "MIT",
+        "Name": "othala"
+    },
+    "X-Plasma-APIVersion": "2"
+}
