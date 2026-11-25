@@ -1,27 +1,20 @@
 {
   "label": "Theme",
-  "description": "matugen and the fonts the generated themes use.",
+  "description": "The fonts the generated themes use.",
   "requires": [],
   "install": [
     {
       "kind": "pkg",
       "arch": [
         "inter-font",
-        "matugen",
         "noto-fonts-cjk",
-        {
-          "name": "ttf-rubik-vf",
-          "aur": true
-        },
         "ttf-jetbrains-mono-nerd"
       ],
       "fedora": [
         "google-noto-sans-cjk-fonts",
         "google-noto-serif-cjk-fonts",
-        "google-rubik-fonts",
         "jetbrains-mono-fonts",
-        "rsms-inter-fonts",
-        "matugen"
+        "rsms-inter-fonts"
       ]
     },
     {

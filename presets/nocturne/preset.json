@@ -1,7 +1,6 @@
 {
   "name": "Nocturne",
   "scheme": "nocturne-dark",
-  "match_wallpaper": false,
   "wallpaper": "wallhaven-og3p6m",
   "shape": {
     "radius": 14,
@@ -11,7 +10,7 @@
     "opacity": 0.94
   },
   "fonts": {
-    "ui": "Rubik",
+    "ui": "Inter",
     "size": 13
   }
 }

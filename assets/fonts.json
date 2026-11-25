@@ -1,9 +1,4 @@
 {
-  "Rubik": {
-    "source": "aur",
-    "package": "ttf-rubik-vf",
-    "used_for": "ui"
-  },
   "Inter": {
     "source": "pacman",
     "package": "inter-font",

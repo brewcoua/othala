@@ -1,7 +1,6 @@
 {
   "name": "Aurora",
   "scheme": "nocturne-dark",
-  "match_wallpaper": true,
   "wallpaper": "wallhaven-rrl8rw",
   "shape": {
     "radius": 25,
@@ -11,7 +10,7 @@
     "opacity": 0.9
   },
   "fonts": {
-    "ui": "Rubik",
+    "ui": "Inter",
     "size": 13
   }
 }
