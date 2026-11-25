@@ -4,7 +4,12 @@ p.location = "top";
 p.height = 32;
 p.floating = true;
 p.addWidget("org.kde.plasma.kickoff");
-p.addWidget("org.kde.plasma.pager");
+// Numbers, one screen per cell: KWin's desktops span every screen, which made each cell as wide
+// as both together.
+var pager = p.addWidget("org.kde.plasma.pager");
+pager.currentConfigGroup = ["General"];
+pager.writeConfig("displayedText", "Number");
+pager.writeConfig("showOnlyCurrentScreen", true);
 p.addWidget("org.kde.plasma.icontasks");
 p.addWidget("org.kde.plasma.marginsseparator");
 p.addWidget("org.kde.plasma.systemtray");

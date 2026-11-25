@@ -207,7 +207,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `searxng`, `wireplumber`, `plasma` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `searxng`, `wireplumber` |
 | **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
 
@@ -215,7 +215,8 @@ The table names applications, not modules. An application's `home/` is in the mo
 name, except `hypr`, whose files are in the `hyprland` module; its emitters are in the module
 that lists them under `emit`. `hyprland` owns the `hypr`, `hyprlock`, `hyprpaper`, `mako`,
 `fuzzel`, `gtk` and `qt` emitters; every other emitter sits in the module of its application.
-`yazi`, `theme`, `shell`, `documents` and the `system` layer have no `home/`.
+`yazi`, `theme`, `shell`, `documents`, `plasma` and the `system` layer have no `home/`; `plasma`
+merges into its rc files and copies its look-and-feel package (Plasma refuses one made of links).
 
 Several entries have moved since this table was first written, all for the same reason — the
 category follows what the application's own configuration can do, not what would be tidy.

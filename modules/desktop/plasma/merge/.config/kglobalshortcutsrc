@@ -35,21 +35,23 @@ Switch to Desktop 2=Meta+2\tCtrl+F2\tMeta+F2,Ctrl+F2\tMeta+F2,Switch to Desktop 
 Switch to Desktop 3=Meta+3\tCtrl+F3\tMeta+F3,Ctrl+F3\tMeta+F3,Switch to Desktop 3
 Switch to Desktop 4=Meta+4\tCtrl+F4\tMeta+F4,Ctrl+F4\tMeta+F4,Switch to Desktop 4
 Switch to Desktop 5=Meta+5,none,Switch to Desktop 5
-Switch to Desktop 6=Meta+6,none,Switch to Desktop 6
-Switch to Desktop 7=Meta+7,none,Switch to Desktop 7
-Switch to Desktop 8=Meta+8,none,Switch to Desktop 8
-Switch to Desktop 9=Meta+9,none,Switch to Desktop 9
-Switch to Desktop 10=Meta+0,none,Switch to Desktop 10
-Window to Desktop 1=Meta+Shift+1,none,Window to Desktop 1
-Window to Desktop 2=Meta+Shift+2,none,Window to Desktop 2
-Window to Desktop 3=Meta+Shift+3,none,Window to Desktop 3
-Window to Desktop 4=Meta+Shift+4,none,Window to Desktop 4
-Window to Desktop 5=Meta+Shift+5,none,Window to Desktop 5
-Window to Desktop 6=Meta+Shift+6,none,Window to Desktop 6
-Window to Desktop 7=Meta+Shift+7,none,Window to Desktop 7
-Window to Desktop 8=Meta+Shift+8,none,Window to Desktop 8
-Window to Desktop 9=Meta+Shift+9,none,Window to Desktop 9
-Window to Desktop 10=Meta+Shift+0,none,Window to Desktop 10
+# Five desktops: the binds of 6 to 10 are freed
+Switch to Desktop 6=none,none,Switch to Desktop 6
+Switch to Desktop 7=none,none,Switch to Desktop 7
+Switch to Desktop 8=none,none,Switch to Desktop 8
+Switch to Desktop 9=none,none,Switch to Desktop 9
+Switch to Desktop 10=none,none,Switch to Desktop 10
+# Shift+digit arrives as its symbol on a US layout, so Meta+Shift+1 is matched as Meta+!
+Window to Desktop 1=Meta+Shift+1\tMeta+!,none,Window to Desktop 1
+Window to Desktop 2=Meta+Shift+2\tMeta+@,none,Window to Desktop 2
+Window to Desktop 3=Meta+Shift+3\tMeta+#,none,Window to Desktop 3
+Window to Desktop 4=Meta+Shift+4\tMeta+$,none,Window to Desktop 4
+Window to Desktop 5=Meta+Shift+5\tMeta+%,none,Window to Desktop 5
+Window to Desktop 6=none,none,Window to Desktop 6
+Window to Desktop 7=none,none,Window to Desktop 7
+Window to Desktop 8=none,none,Window to Desktop 8
+Window to Desktop 9=none,none,Window to Desktop 9
+Window to Desktop 10=none,none,Window to Desktop 10
 
 [plasmashell]
 # Meta+1 to Meta+9 and Meta+Q belong to the desktops and close above

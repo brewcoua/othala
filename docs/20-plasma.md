@@ -40,8 +40,8 @@ them.
 | `Meta+C` | Centre the window |
 | `Meta+H/J/K/L` | Focus the window to the left, below, above, to the right |
 | `Meta+Shift+H/J/K/L` | Move the window to the next screen in that direction |
-| `Meta+1` to `Meta+0` | Switch to desktop 1 to 10 |
-| `Meta+Shift+1` to `Meta+Shift+0` | Move the window to desktop 1 to 10 |
+| `Meta+1` to `Meta+5` | Switch to desktop 1 to 5 |
+| `Meta+Shift+1` to `Meta+Shift+5` | Move the window to desktop 1 to 5 |
 | `Meta+Tab`, `Meta+Shift+Tab` | Next, previous desktop |
 | `Alt+Tab`, `Alt+Shift+Tab` | Walk through windows |
 | `Meta+Space` | Walk through windows, alternative |
@@ -68,12 +68,16 @@ KWin's stock features:
 
 ## Re-apply the layout
 
-The panels come from the look-and-feel package `dev.othala.desktop`. After a panel has been moved,
-resized or removed, rebuild them:
+The panels come from the look-and-feel package `dev.othala.desktop`, in the plasma module's
+`look-and-feel/`. After a panel has been moved, resized or removed, or the package has changed,
+rebuild them:
 
 ```sh
-plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout
+othala setup --only layout
 ```
+
+This copies the package into `~/.local/share/plasma/look-and-feel/` and applies it. The package is
+copied, not linked, because Plasma ignores package files that are links out of the package.
 
 `--resetLayout` replaces the current panels, including any widget added by hand. Panels added in
 System Settings or by editing the desktop are lost.
