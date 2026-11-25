@@ -244,6 +244,9 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   per shipped preset from the theme index, plus `othala-update.desktop`), `module.json` emit list.
 - What: plan-plasma.md section 7. `Exec=` argv only, `Terminal=true` for `update`.
 - Verify: the config gate; KRunner in the tty2 session finds "othala nord" (main checks at merge).
+- Status: done in config `8f5ec90` by the main session, on a new `each = "preset"` in the CLI
+  (the spec could not iterate presets). Written on theme apply like every output, so the entries
+  appear at the first `preset use` or `theme reapply` with 0.19.0. The KRunner check waits for that.
 
 **2.7 Greeter and docs** (agent, config)
 - Files: `system/etc/greetd/config.toml`, `system/etc/pam.d/greetd` (new: the stock file plus
