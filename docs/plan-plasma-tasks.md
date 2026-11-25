@@ -234,8 +234,8 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   `docs/cli.md` (Setup).
 - What: `Services` and `Defaults` gated on `plasma` when it is enabled (`hyprland` otherwise,
   until phase 4); new `Layout` step, gated on `plasma`, runs `plasma-apply-lookandfeel -a
-  dev.othala.desktop --resetLayout` once, recorded in state so a re-run skips it; `othala desktop
-  layout` re-applies on demand. Image default `org.kde.gwenview.desktop` under `plasma`. Doctor:
+  dev.othala.desktop --resetLayout` once, recorded in state so a re-run skips it; re-applying on demand is
+  the plain `plasma-apply-lookandfeel` command in config `docs/20-plasma.md` (no `desktop` command). Image default `org.kde.gwenview.desktop` under `plasma`. Doctor:
   the Plasma session check of plan-plasma.md section 8.
 - Verify: the CLI gate.
 
