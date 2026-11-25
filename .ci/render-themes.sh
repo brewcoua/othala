@@ -4,7 +4,7 @@
 # HOME so nothing on this machine changes. This is the check that catches an
 # emitter which only works for the preset its author had applied.
 #
-# Every program a reload would reach (gsettings, hyprctl, makoctl, pkill, qdbus6,
+# Every program a reload would reach (gsettings, pkill, qdbus6,
 # plasma-apply-*, pgrep, bat) is a stub earlier on PATH, so a running session, its dconf
 # database and its tmux or Neovim are never touched.
 set -eu
@@ -26,7 +26,7 @@ trap 'rm -rf "$sandbox"' EXIT
 
 mkdir -p "$sandbox/.local/share/othala" "$sandbox/.local/state/othala" "$sandbox/run" \
     "$sandbox/tmux" "$sandbox/stubs"
-for cmd in gsettings hyprctl makoctl pkill bat qdbus6 plasma-apply-colorscheme plasma-apply-wallpaperimage; do
+for cmd in gsettings pkill bat qdbus6 plasma-apply-colorscheme plasma-apply-wallpaperimage; do
     printf '#!/bin/sh\nexit 0\n' >"$sandbox/stubs/$cmd"
 done
 printf '#!/bin/sh\nexit 1\n' >"$sandbox/stubs/pgrep"
@@ -63,7 +63,6 @@ else
 fi
 
 failures=0
-skipped=0
 fail() {
     log_error "$*"
     failures=$((failures + 1))
@@ -101,16 +100,6 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     [ -e "$theme_file" ] || continue
     theme="$(basename "$(dirname "$theme_file")")"
 
-    if [ "$(jq -r '.match_wallpaper // false' "$theme_file")" = true ]; then
-        wallpaper="$(jq -r '.wallpaper // empty' "$theme_file")"
-        if ! ensure_cmd matugen || [ ! -d "$real_wallpapers" ] ||
-            ! compgen -G "$sandbox/.local/share/wallpapers/$wallpaper/contents/images/*" >/dev/null; then
-            log_warn "$theme: skipped, matching colours to a wallpaper needs matugen and $wallpaper installed"
-            skipped=$((skipped + 1))
-            continue
-        fi
-    fi
-
     if ! render "$theme"; then
         fail "$theme: othala preset use failed"
         sed 's/^/    /' "$sandbox/err" >&2
@@ -130,9 +119,7 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     }
 
     check_output "$theme" "$generated/tmux.conf" "tmux fragment"
-    check_output "$theme" "$generated/hypr-theme.lua" "Hyprland fragment"
     check_output "$theme" "$generated/starship.toml" "starship configuration"
-    check_output "$theme" "$sandbox/.config/hypr/hyprpaper.conf" "hyprpaper configuration"
 
     # Plasma reads r,g,b in decimal, so a hex digit that slipped through
     # shows up as a line that is not three numbers. Both names carry the same
@@ -207,8 +194,8 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
             fail "$theme: ${output#"$sandbox/"} is not valid JSON"
     done < <(find "$sandbox/.config" -name '*.jsonc' -print0)
 
-    "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/theme.lua" "$generated/hypr-theme.lua" ||
-        fail "$theme: a generated Lua fragment does not parse"
+    "$OTHALA_ROOT/.ci/check-lua.sh" "$generated/theme.lua" ||
+        fail "$theme: the generated Neovim fragment does not parse"
 
     if ensure_cmd starship; then
         STARSHIP_CONFIG="$generated/starship.toml" starship print-config >/dev/null 2>&1 ||
@@ -222,8 +209,4 @@ if [ "$failures" -gt 0 ]; then
     log_error "$failures problem(s) rendering themes"
     exit 1
 fi
-if [ "$skipped" -gt 0 ]; then
-    log_info "every theme renders through every emitter ($skipped skipped)"
-else
-    log_info "every theme renders through every emitter"
-fi
+log_info "every theme renders through every emitter"

@@ -1,8 +1,0 @@
-{
-  "label": "Desktop shell",
-  "description": "The Quickshell desktop shell, linked from its own checkout by othala shell use.",
-  "requires": [],
-  "install": [],
-  "emit": [],
-  "service": null
-}

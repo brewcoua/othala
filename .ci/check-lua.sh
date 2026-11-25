@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# Syntax-check Lua. Hyprland reads modules/desktop/hyprland/home/**.lua and
-# Neovim reads modules/tools/nvim/home/**.lua, and in both cases a syntax error is only discovered when
-# the session or the editor next starts, which is the worst moment for it.
+# Syntax-check Lua. Neovim reads modules/tools/nvim/home/**.lua, and a syntax error is only discovered when
+# the editor next starts, which is the worst moment for it.
 #
 # Takes files as arguments (pre-commit passes them) or checks every tracked
 # .lua file.

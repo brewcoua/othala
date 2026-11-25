@@ -1,6 +1,0 @@
-# hyprlock's background, clock and input field. hyprlock reads it at every
-# lock, so there is nothing to reload.
-
-[[output]]
-path = "{{ paths.config_home }}/hypr/hyprlock.conf"
-template = "hyprlock.conf.j2"

@@ -53,14 +53,12 @@ mapfile -t generated < <(category Generated)
 
 log_info "§2.2 names ${#stowed[@]} stowed, ${#hybrid[@]} hybrid and ${#generated[@]} generated applications"
 
-# The applications that have a home/, one per line: the module's name, except
-# that the hyprland module's home/ is the hypr application's.
+# The applications that have a home/, one per line: the module's name.
 homes() {
     local dir name
     for dir in "$OTHALA_MODULES_DIR"/*/*/home; do
         [ -d "$dir" ] || continue
         name="$(basename "$(dirname "$dir")")"
-        [ "$name" = hyprland ] && name=hypr
         printf '%s\n' "$name"
     done | sort
 }

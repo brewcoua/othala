@@ -61,7 +61,7 @@ repos:
     hooks:
       - id: lua-syntax
         name: lua syntax
-        description: Hyprland and Neovim only find a syntax error on the next start.
+        description: Neovim only finds a syntax error on the next start.
         entry: .ci/check-lua.sh
         language: script
         files: \.lua$
