@@ -154,6 +154,9 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   layout itself, so there is nothing to write), which also settles `--icc`. `primary` runs
   `kscreen-doctor output.<name>.priority.1`, and `screens::primary` reads KScreen under Plasma,
   ignoring `display.json`.
+  Found live: uwsm leaves `HYPRLAND_INSTANCE_SIGNATURE` in the systemd user environment, so a
+  Plasma session started after Hyprland still has it and `session.hyprland` is true there. Plasma
+  is detected by `plasmashell` alone; phase 4 removes the variable's other readers.
 
 ### Wave 1d
 

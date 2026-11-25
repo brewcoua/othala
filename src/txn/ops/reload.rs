@@ -344,6 +344,7 @@ mod tests {
         assert_eq!(
             fake.commands(),
             [
+                "pgrep -x plasmashell",
                 "hyprctl monitors all -j",
                 "hyprctl hyprpaper wallpaper ,/w.jpg,cover",
                 "hyprctl hyprpaper wallpaper A,/w.jpg,cover",

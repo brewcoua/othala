@@ -154,11 +154,11 @@ struct KScreen {
     outputs: Vec<KOutput>,
 }
 
-/// Whether Plasma shows the monitors: Hyprland is not up and `plasmashell` runs, as the Plasma
-/// reload hooks check. The pid on stdout tells a real answer from a fake runner's silent success.
+/// Whether Plasma shows the monitors: `plasmashell` runs, as the Plasma reload hooks check. Not
+/// `HYPRLAND_INSTANCE_SIGNATURE`, which uwsm leaves in the systemd user environment after
+/// Hyprland exits. The pid on stdout tells a real answer from a fake runner's silent success.
 pub fn plasma_runs(sys: &Sys) -> bool {
-    !sys.paths.session.hyprland
-        && sys.run.has("pgrep")
+    sys.run.has("pgrep")
         && sys
             .run
             .run(&Cmd::new("pgrep").args(["-x", "plasmashell"]))
