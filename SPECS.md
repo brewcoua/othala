@@ -616,8 +616,10 @@ writing an empty string, and templates can neither read files nor run anything. 
 not land in the checkout or `/etc`.
 
 Reloads are built into the CLI, never a command from the spec: `hyprctl-reload`, `hyprpaper`,
-`tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, and `signal` with a `process` and a
-`signal`. A reload hook must succeed when the application is not running: a theme switch cannot
+`tmux`, `nvim`, `gsettings`, `bat-cache`, `makoctl`, `kwin-reconfigure`, `plasma-colorscheme`
+(alternates the `Othala` and `OthalaAlt` schemes, since re-applying the active name does nothing),
+`plasma-wallpaper` with a `path` (an image or a wallpaper package), and `signal` with a `process`
+and a `signal`. A reload hook must succeed when the application is not running: a theme switch cannot
 fail because nothing was listening. Every output of every emitter is rendered before anything is
 written, and then all of them are written in one transaction, so a template that fails leaves
 every file as it was. `othala emit <app>` renders one emitter on its own.
