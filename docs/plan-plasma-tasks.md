@@ -136,7 +136,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 
 ### Wave 1c, after 1.4 (parallel: 1.6, 1.10)
 
-**1.10 Wallpapers as KDE packages** (agent, cli, after Q5)
+**1.10 Wallpapers as KDE packages** (agent, cli)
 - Files: `src/assets.rs`, `src/cmd/wallpaper.rs`, `src/sys/path.rs` (the wallpaper directory),
   `src/theme/apply.rs` (the wallpaper hook's argument only), `docs/cli.md` (assets, wallpapers).
 - What: plan-plasma.md section 15. Download into the package layout; generate `metadata.json`;
@@ -169,6 +169,8 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   ssh works over it.
 - Accept: the release installs with `othala self update`; Hyprland session unchanged on this
   machine after `othala update`.
+- Moved 2026-11-25, at the user's call: released once phases 1 and 2 are merged, right before 3.1,
+  with the firewall rollout in the same sitting. Until then the gates run against a debug build.
 
 ## Phase 2: the plasma module
 
@@ -221,8 +223,8 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
 **2.4 Look-and-feel and panels** (agent, config)
 - Files: `modules/desktop/plasma/home/.local/share/plasma/look-and-feel/dev.othala.desktop/`.
 - What: plan-plasma.md section 7; `metadata.json`, `contents/defaults`, the layout script. One
-  panel per screen (from V6 and the user's choice of edge), stock widgets only, none importing
-  `org.kde.plasma.private.*`.
+  panel, at the top of the primary screen only (the user's choice 2026-11-25: the side screen has
+  none), stock widgets only, none importing `org.kde.plasma.private.*`.
 - Verify: `kpackagetool6 -t Plasma/LookAndFeel --show dev.othala.desktop` finds it after `link`;
   in the tty2 session `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout` builds the
   panels (main checks this at merge).
@@ -293,7 +295,8 @@ After 3.2. Wave 4a is parallel: config and CLI do not share files.
   `docs/12-shell-backends.md` and `docs/20-hyprland.md` (removed), `docs/02-stow.md`,
   `docs/11-settings.md`, `docs/90-maintenance.md`, `docs/91-troubleshooting.md`,
   `docs/99-migration.md` (a dated entry), `SPECS.md`, `README.md`, `.ci/check-lua.sh`,
-  `.ci/render-themes.sh`, `othala.toml`.
+  `.ci/render-themes.sh`, `othala.toml`, `presets/` and `modules/tools/theme/` (`match_wallpaper`
+  and matugen, Q5).
 - What: plan-plasma.md section 9, Removed. `grep -rn 'hypr\|qt6ct\|uwsm\|astral\|quickshell'` is
   empty afterwards outside `docs/99-migration.md`.
 - Verify: the config gate.
@@ -304,6 +307,8 @@ After 3.2. Wave 4a is parallel: config and CLI do not share files.
   `src/cmd/bootstrap.rs` (checkout of the shell), `src/cmd/display.rs`, `src/theme/screens.rs`,
   `src/hardware.rs`, `src/cmd/hardware.rs`, `src/desktop.rs` and `src/cmd/desktop.rs` (removed),
   `src/theme/stretch.rs` (removed, with `wallpaper_mode` `stretch` and its cache),
+  `src/theme/matugen.rs` (removed, with `match_wallpaper`: Q5), `src/theme/` and `src/cmd/` where
+  they read either,
   `src/theme/local_toml.rs`, `src/txn/ops/reload.rs`,
   `src/emit/spec.rs`, `src/doctor/checks.rs`, `src/module.rs` (`RENAMED`), `tests/` and
   `tests/fixtures/shell/` (removed), snapshots, `docs/cli.md`, `docs/contract.md` (removed),

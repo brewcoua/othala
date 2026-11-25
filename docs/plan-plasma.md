@@ -241,14 +241,16 @@ Results go into this page, replacing the question with the answer and the date.
 
 ## 13. Open
 
-- **Q3.** `kwinrulesrc` lists rules by id in `[General] rules=`. Owning that key drops rules added in
-  System Settings at the next `link`; not owning it means our rules need their ids listed by hand.
-  Decide after V4.
+- **Q3.** Settled 2026-11-25: othala owns `[General] rules=` and `count=` in `kwinrulesrc`, one
+  `[othala-*]` group per rule; a rule added in System Settings drops out of the list at the next
+  `link` (documented in config `docs/20-plasma.md`).
 
-- **Q5.** `match_wallpaper = true` (this machine) derives the colours from the wallpaper. A wallpaper
-  picked in System Settings is invisible to othala, so the colours no longer follow it. Keep colours
-  following only through `othala theme wallpaper <id>`, use Plasma's built-in accent-from-wallpaper
-  instead, or drop `match_wallpaper`?
+- **Q5.** Settled 2026-11-25: `match_wallpaper` goes, with matugen and the presets that use it,
+  removed in phase 4 beside `stretch`. Colours come from the preset's scheme only. Rejected: a
+  System Settings add-on that shows a wallpaper's main colours and sorts the gallery by one. The
+  wallpaper page belongs to the `org.kde.image` plugin; adding to it means shipping a whole
+  wallpaper plugin of our own in QML against plasmashell's internal API, the kind of code astral
+  was.
 
 Settled 2026-11-25: Q1 and Q2 in section 11; Q4, the shell repository on GitLab, handled by the
 user.
@@ -314,4 +316,3 @@ size. Not yet checked: that the page lists it with its name and author (visual, 
 - `wallpaper_mode` `stretch`, its cache and `src/theme/stretch.rs` go: no stock Plasma equivalent,
   and `split` is what System Settings does per screen.
 
-Open: Q5, below.
