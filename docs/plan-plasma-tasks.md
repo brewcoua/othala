@@ -105,10 +105,12 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
 - What: plan-plasma.md section 14. `("firewalld.service", "<what a missing one costs>")` in
   `UNITS`, with a comment in the style of the others.
 - Verify: the CLI gate.
+- Status: done.
 
 **1.9 Firewall zones** (agent, config)
 - Files: `modules/system/base/module.json` (`firewalld`), `system/etc/firewalld/zones/public.xml`,
-  `home.xml`, `netbird.xml`, `system/etc/firewalld/services/t3code.xml`, `docs/01-bootstrap.md`
+  `home.xml`, `netbird.xml`, `system/etc/firewalld/services/t3code.xml`, `docs/01-bootstrap.md`,
+  `SPECS.md` (the system units table: a `firewalld.service` row)
   (a firewall paragraph: the zones, and the `nmcli ... connection.zone home` line per machine).
 - What: plan-plasma.md section 14, the zone table exactly; firewalld's XML formats
   (`firewalld.zone(5)`, `firewalld.service(5)`), each file with a header comment like

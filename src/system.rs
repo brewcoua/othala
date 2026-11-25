@@ -33,6 +33,8 @@ pub const UNITS: &[(&str, &str)] = &[
     // NTP: what `timedatectl set-ntp true` enables. A clock left to drift
     // fails package signatures and TLS once it is far enough off.
     ("systemd-timesyncd.service", "the clock will drift"),
+    // The zones config's system/etc/firewalld/ installs only apply once it runs.
+    ("firewalld.service", "nothing will filter incoming connections"),
 ];
 
 pub fn root() -> Loc {
