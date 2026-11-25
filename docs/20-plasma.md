@@ -33,6 +33,8 @@ them.
 
 | Bind | Action |
 |---|---|
+| `Meta+Return` | KRunner (also `Alt+Space`) |
+| `Meta+Shift+Return` | foot |
 | `Meta+Q` | Close the window |
 | `Meta+F` | Fullscreen |
 | `Meta+C` | Centre the window |
@@ -48,12 +50,10 @@ them.
 
 `Meta+1` to `Meta+9` no longer activate task manager entries, since the desktops use them.
 
-Left as Plasma's own: `Meta+arrows` (Quick Tile, below), `Meta+Alt+arrows` (focus), `Alt+Space`
-(KRunner), `Meta+V` (clipboard history) and `Print` (Spectacle).
+Left as Plasma's own: `Meta+arrows` (Quick Tile, below), `Meta+Alt+arrows` (focus), `Meta+V` (clipboard history) and `Print` (Spectacle).
 
-Not carried over, because Plasma cannot bind a key to an arbitrary command without a service
-group: `Meta+Return` for the launcher (KRunner stays on `Alt+Space`) and `Meta+Shift+Return` for
-the terminal. Groups, the scratchpad and the resize mode have no stock equivalent and are dropped.
+An application's bind sits under its desktop file's id, `[services][foot.desktop]`, the way
+System Settings writes one. Groups, the scratchpad and the resize mode have no stock equivalent and are dropped.
 
 Edits to `kglobalshortcutsrc` apply at the next login. Log out and back in after a `link` that changed it.
 

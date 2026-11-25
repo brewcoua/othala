@@ -63,3 +63,11 @@ activate task manager entry 7=none,Meta+7,Activate Task Manager Entry 7
 activate task manager entry 8=none,Meta+8,Activate Task Manager Entry 8
 activate task manager entry 9=none,Meta+9,Activate Task Manager Entry 9
 manage activities=none,Meta+Q,Show Activity Switcher
+
+# Applications: Plasma 6 keeps a launcher's binds under its desktop file's id,
+# as the active keys only.
+[services][org.kde.krunner.desktop]
+_launch=Meta+Return\tAlt+Space\tAlt+F2\tSearch
+
+[services][foot.desktop]
+_launch=Meta+Shift+Return
