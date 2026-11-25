@@ -206,6 +206,13 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   with an empty session. `kwinrc`: virtual desktops, night light, effects kept to the stock set,
   animation speed. Q3 decides how `kwinrulesrc` is owned.
 - Verify: the config gate; in a throwaway HOME, `othala link` twice writes once.
+- Status: done in config `21de7a4` (two links: 7 writes, then nothing). `kwinrulesrc` follows the
+  Q3 recommendation, pending the user. `placement=5` (Centered) was corrected at merge from the
+  name; KWin stores that rule as an integer. Not carried, with no stock way to bind an
+  application without a service group: `Meta+Return` for KRunner (stays `Alt+Space`) and
+  `Meta+Shift+Return` for foot. Live checks at the first login on it: `Meta+Shift+1..0` match on
+  a US layout (KDE may want `Meta+!`), `Meta+Q` closes, `Meta+H/J/K/L` focus, the rules centre
+  pavucontrol and the polkit prompt.
 
 **2.4 Look-and-feel and panels** (agent, config)
 - Files: `modules/desktop/plasma/home/.local/share/plasma/look-and-feel/dev.othala.desktop/`.
