@@ -334,9 +334,10 @@ fn choose_backend(ctx: &Ctx, asked: Option<BackendName>) -> Result<BackendName> 
     Ok(name)
 }
 
-/// Applies the plasma module's look-and-feel, which replaces the panels. Warns and returns false
-/// when it cannot: outside a Plasma session, without the tool, or when the command fails, as it
-/// does while the package is not installed.
+/// Installs the plasma module's look-and-feel and applies it, which replaces the panels. The
+/// package is copied, not linked: Plasma refuses package files that resolve outside the package.
+/// Warns and returns false when it cannot: outside a Plasma session, without the tools, or when a
+/// command fails.
 fn layout(ctx: &Ctx) -> bool {
     let _span = tracing::info_span!("layout").entered();
     let sys = &ctx.sys;
@@ -344,17 +345,32 @@ fn layout(ctx: &Ctx) -> bool {
         tracing::warn!("no Plasma session; run othala setup again from a Plasma session");
         return false;
     }
-    if !sys.run.has("plasma-apply-lookandfeel") {
-        tracing::warn!("plasma-apply-lookandfeel is missing; run othala setup again once Plasma is installed");
-        return false;
-    }
-    let cmd = Cmd::new("plasma-apply-lookandfeel").args(["-a", "dev.othala.desktop", "--resetLayout"]);
-    match sys.run.run(&cmd) {
-        Ok(o) if o.ok() => true,
-        Ok(o) => {
-            tracing::warn!("applying dev.othala.desktop failed ({}); run othala setup again", o.stderr_line());
-            false
+    for tool in ["kpackagetool6", "plasma-apply-lookandfeel"] {
+        if !sys.run.has(tool) {
+            tracing::warn!("{tool} is missing; run othala setup again once Plasma is installed");
+            return false;
         }
+    }
+    let apply = || -> Result<()> {
+        let all = module::all(sys)?;
+        let plasma = module::find(&all, &ModuleName::try_from("plasma".to_owned())?)?;
+        let src = sys.fs.abs(&plasma.dir.join("look-and-feel/dev.othala.desktop")?).display().to_string();
+        let installed = Loc::new(Root::Home, ".local/share/plasma/look-and-feel/dev.othala.desktop/metadata.json")?;
+        // Never `-r`: kpackagetool6 -r on a package that is not installed removes another one.
+        let verb = if sys.fs.exists(&installed)? { "-u" } else { "-i" };
+        for cmd in [
+            Cmd::new("kpackagetool6").args(["-t", "Plasma/LookAndFeel", verb, src.as_str()]),
+            Cmd::new("plasma-apply-lookandfeel").args(["-a", "dev.othala.desktop", "--resetLayout"]),
+        ] {
+            let o = sys.run.run(&cmd)?;
+            if !o.ok() {
+                bail!("{}", o.stderr_line());
+            }
+        }
+        Ok(())
+    };
+    match apply() {
+        Ok(()) => true,
         Err(e) => {
             tracing::warn!("applying dev.othala.desktop failed ({e:#}); run othala setup again");
             false

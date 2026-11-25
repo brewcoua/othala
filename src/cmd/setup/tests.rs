@@ -194,27 +194,52 @@ fn a_missing_mimeapps_gets_the_section() {
 
 const APPLY: &str = "plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout";
 
-#[test]
-fn the_layout_is_applied_in_a_plasma_session() {
+/// A Plasma session and the plasma module, with its look-and-feel package.
+fn plasma() -> Sandbox {
     let s = arch();
     s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
-    assert!(layout(&s.ctx("othala setup")));
-    assert!(s.commands().iter().any(|c| c == APPLY), "{:?}", s.commands());
+    s.put(&s.repo().join("modules/desktop/plasma/module.json"), r#"{"label":"Plasma","description":"d"}"#);
+    s.put(&s.repo().join("modules/desktop/plasma/look-and-feel/dev.othala.desktop/metadata.json"), "{}");
+    s
+}
+
+fn install(s: &Sandbox, verb: &str) -> String {
+    let src = s.repo().join("modules/desktop/plasma/look-and-feel/dev.othala.desktop");
+    format!("kpackagetool6 -t Plasma/LookAndFeel {verb} {}", src.display())
 }
 
 #[test]
-fn the_layout_waits_for_a_session_a_tool_and_a_package() {
+fn the_layout_installs_the_package_then_applies_it() {
+    let s = plasma();
+    assert!(layout(&s.ctx("othala setup")));
+    let cmds = s.commands();
+    let at = |c: &str| cmds.iter().position(|x| x == c);
+    assert!(at(&install(&s, "-i")) < at(APPLY) && at(APPLY).is_some(), "{cmds:?}");
+
+    let s = plasma();
+    s.put(&s.home().join(".local/share/plasma/look-and-feel/dev.othala.desktop/metadata.json"), "{}");
+    assert!(layout(&s.ctx("othala setup")));
+    assert!(s.commands().contains(&install(&s, "-u")), "{:?}", s.commands());
+}
+
+#[test]
+fn the_layout_waits_for_a_session_tools_and_a_working_install() {
     let s = arch();
     assert!(!layout(&s.ctx("othala setup")));
     assert!(!s.commands().iter().any(|c| c == APPLY));
 
-    let s = arch();
-    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
-    s.missing(&["plasma-apply-lookandfeel"]);
-    assert!(!layout(&s.ctx("othala setup")));
+    for tool in ["kpackagetool6", "plasma-apply-lookandfeel"] {
+        let s = plasma();
+        s.missing(&[tool]);
+        assert!(!layout(&s.ctx("othala setup")));
+    }
 
-    let s = arch();
-    s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
+    let s = plasma();
+    s.fake.on(&install(&s, "-i"), FakeRunner::fail(2, "Error: bad package"));
+    assert!(!layout(&s.ctx("othala setup")));
+    assert!(!s.commands().iter().any(|c| c == APPLY), "nothing applied after a failed install");
+
+    let s = plasma();
     s.fake.on(APPLY, FakeRunner::fail(1, "Could not find theme"));
     assert!(!layout(&s.ctx("othala setup")));
 }
