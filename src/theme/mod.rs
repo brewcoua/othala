@@ -223,7 +223,23 @@ pub fn wallpaper_override(sys: &Sys) -> Option<PathBuf> {
     if w.get("override")?.as_bool() != Some(true) {
         return None;
     }
-    w.get("path")?.as_str().filter(|p| !p.is_empty()).map(PathBuf::from)
+    w.get("path")?.as_str().filter(|p| !p.is_empty()).map(|p| PathBuf::from(current_path(sys, p)))
+}
+
+/// A wallpaper path from an older state file: one under [`legacy_wallpaper_dir`] that has since
+/// moved into its package reads as the package's image. Any other path is returned as is.
+pub fn current_path(sys: &Sys, path: &str) -> String {
+    let moved = || -> Option<String> {
+        let legacy = legacy_wallpaper_dir().ok()?;
+        let name = std::path::Path::new(path).strip_prefix(sys.fs.abs(&legacy)).ok()?;
+        if sys.fs.exists(&legacy.join(name.to_str()?).ok()?).ok()? {
+            return None;
+        }
+        let id = name.file_stem()?.to_str()?;
+        let image = wallpaper_file(sys, id).ok()??;
+        Some(sys.fs.abs(&image).display().to_string())
+    };
+    moved().unwrap_or_else(|| path.to_owned())
 }
 
 #[cfg(test)]

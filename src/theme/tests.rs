@@ -436,3 +436,25 @@ fn a_legacy_theme_key_in_local_toml_is_the_base_and_is_rewritten() {
     assert_eq!(p.base.as_str(), "ember");
     assert!(p.render().contains("preset = \"ember\""));
 }
+
+#[test]
+fn a_wallpaper_path_from_before_packages_reads_as_the_package_image() {
+    let f = fixture();
+    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    let home = f.t.path().join("home");
+    std::fs::create_dir_all(home.join(".local/share/wallpapers/w/contents/images")).unwrap();
+    let image = home.join(".local/share/wallpapers/w/contents/images/200x200.png");
+    image::RgbImage::from_pixel(200, 200, image::Rgb([255, 0, 0])).save(&image).unwrap();
+    let image = std::fs::canonicalize(&image).unwrap().display().to_string();
+    set(&f, &image, None, Some(serde_json::json!({ "wallpaper_mode": "split" })));
+
+    let state = home.join(".local/state/othala/theme.json");
+    let old = home.join(".local/share/othala/wallpapers/w.png").display().to_string();
+    let text = std::fs::read_to_string(&state).unwrap().replace(&image, &old);
+    std::fs::write(&state, text).unwrap();
+
+    let s = carry(&f, &serde_json::json!({}));
+    assert_eq!(s.wallpaper.path.as_deref(), Some(image.as_str()));
+    let s = carry(&f, &serde_json::json!({ "wallpaper_mode": "split" }));
+    assert_eq!(screens(&s), [("A", image.as_str()), ("B", image.as_str())]);
+}

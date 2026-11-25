@@ -194,8 +194,11 @@ fn picks(
     primary: Option<&str>,
     prev: Option<&State>,
 ) -> Result<(BTreeMap<String, String>, Option<PathBuf>)> {
-    let carried =
-        || prev.filter(|p| p.wallpaper.mode == Mode::Split).map(|p| p.wallpaper.screens.clone()).unwrap_or_default();
+    let carried = || {
+        prev.filter(|p| p.wallpaper.mode == Mode::Split)
+            .map(|p| p.wallpaper.screens.iter().map(|(k, v)| (k.clone(), super::current_path(sys, v))).collect())
+            .unwrap_or_default()
+    };
     Ok(match wallpaper {
         Wallpaper::Own => (BTreeMap::new(), None),
         Wallpaper::Carry => (carried(), wallpaper_override(sys)),
