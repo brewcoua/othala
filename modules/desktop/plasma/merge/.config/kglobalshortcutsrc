@@ -1,0 +1,65 @@
+# Hyprland's binds on KDE actions. Only actions whose binding changes are
+# listed; value is `active\tdefault,default,Friendly name`, the default and
+# the name as KDE writes them.
+
+[ksmserver]
+# Meta+L is free for focus right
+Lock Session=Screensaver\tMeta+Esc,Screensaver\tMeta+L,Lock Session
+Log Out=Ctrl+Alt+Del\tMeta+Shift+E,Ctrl+Alt+Del,Show Logout Screen
+
+[kwin]
+Window Close=Meta+Q\tAlt+F4,Alt+F4,Close Window
+Window Fullscreen=Meta+F,none,Make Window Fullscreen
+Window Move Center=Meta+C,none,Move Window to the Center
+
+# Focus, home row (Meta+Alt+arrows stay); Meta+arrows stay Quick Tile
+Switch Window Left=Meta+H\tMeta+Alt+Left,Meta+Alt+Left,Switch to Window to the Left
+Switch Window Down=Meta+J\tMeta+Alt+Down,Meta+Alt+Down,Switch to Window Below
+Switch Window Up=Meta+K\tMeta+Alt+Up,Meta+Alt+Up,Switch to Window Above
+Switch Window Right=Meta+L\tMeta+Alt+Right,Meta+Alt+Right,Switch to Window to the Right
+
+# Move to the next screen in that direction
+Window One Screen to the Left=Meta+Shift+H\tMeta+Shift+Left,none,Move Window One Screen to the Left
+Window One Screen Down=Meta+Shift+J\tMeta+Shift+Down,none,Move Window One Screen Down
+Window One Screen Up=Meta+Shift+K\tMeta+Shift+Up,none,Move Window One Screen Up
+Window One Screen to the Right=Meta+Shift+L\tMeta+Shift+Right,none,Move Window One Screen to the Right
+
+# Meta+Tab cycles desktops, so the window switcher keeps Alt+Tab only
+Switch to Next Desktop=Meta+Tab,none,Switch to Next Desktop
+Switch to Previous Desktop=Meta+Shift+Tab,none,Switch to Previous Desktop
+Walk Through Windows=Alt+Tab,Alt+Tab\tMeta+Tab,Walk Through Windows
+Walk Through Windows (Reverse)=Alt+Shift+Tab,Alt+Shift+Tab\tMeta+Shift+Tab,Walk Through Windows (Reverse)
+Walk Through Windows Alternative=Meta+Space,none,Walk Through Windows Alternative
+Switch to Desktop 1=Meta+1\tCtrl+F1\tMeta+F1,Ctrl+F1\tMeta+F1,Switch to Desktop 1
+Switch to Desktop 2=Meta+2\tCtrl+F2\tMeta+F2,Ctrl+F2\tMeta+F2,Switch to Desktop 2
+Switch to Desktop 3=Meta+3\tCtrl+F3\tMeta+F3,Ctrl+F3\tMeta+F3,Switch to Desktop 3
+Switch to Desktop 4=Meta+4\tCtrl+F4\tMeta+F4,Ctrl+F4\tMeta+F4,Switch to Desktop 4
+Switch to Desktop 5=Meta+5,none,Switch to Desktop 5
+Switch to Desktop 6=Meta+6,none,Switch to Desktop 6
+Switch to Desktop 7=Meta+7,none,Switch to Desktop 7
+Switch to Desktop 8=Meta+8,none,Switch to Desktop 8
+Switch to Desktop 9=Meta+9,none,Switch to Desktop 9
+Switch to Desktop 10=Meta+0,none,Switch to Desktop 10
+Window to Desktop 1=Meta+Shift+1,none,Window to Desktop 1
+Window to Desktop 2=Meta+Shift+2,none,Window to Desktop 2
+Window to Desktop 3=Meta+Shift+3,none,Window to Desktop 3
+Window to Desktop 4=Meta+Shift+4,none,Window to Desktop 4
+Window to Desktop 5=Meta+Shift+5,none,Window to Desktop 5
+Window to Desktop 6=Meta+Shift+6,none,Window to Desktop 6
+Window to Desktop 7=Meta+Shift+7,none,Window to Desktop 7
+Window to Desktop 8=Meta+Shift+8,none,Window to Desktop 8
+Window to Desktop 9=Meta+Shift+9,none,Window to Desktop 9
+Window to Desktop 10=Meta+Shift+0,none,Window to Desktop 10
+
+[plasmashell]
+# Meta+1 to Meta+9 and Meta+Q belong to the desktops and close above
+activate task manager entry 1=none,Meta+1,Activate Task Manager Entry 1
+activate task manager entry 2=none,Meta+2,Activate Task Manager Entry 2
+activate task manager entry 3=none,Meta+3,Activate Task Manager Entry 3
+activate task manager entry 4=none,Meta+4,Activate Task Manager Entry 4
+activate task manager entry 5=none,Meta+5,Activate Task Manager Entry 5
+activate task manager entry 6=none,Meta+6,Activate Task Manager Entry 6
+activate task manager entry 7=none,Meta+7,Activate Task Manager Entry 7
+activate task manager entry 8=none,Meta+8,Activate Task Manager Entry 8
+activate task manager entry 9=none,Meta+9,Activate Task Manager Entry 9
+manage activities=none,Meta+Q,Show Activity Switcher
