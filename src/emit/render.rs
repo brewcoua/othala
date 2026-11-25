@@ -62,6 +62,14 @@ fn environment(state: &State) -> Environment<'static> {
     env.set_lstrip_blocks(true);
     env.set_auto_escape_callback(|_| AutoEscape::None);
     env.add_filter("hex", |s: String| s.replace('#', ""));
+    // KDE colour schemes take `r,g,b` in decimal.
+    env.add_filter("rgb", |s: String| {
+        let channel = |i: usize| s.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (s.len(), channel(1), channel(3), channel(5)) {
+            (7, Some(r), Some(g), Some(b)) => Ok(format!("{r},{g},{b}")),
+            _ => Err(minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, format!("{s} is not #rrggbb"))),
+        }
+    });
     let (name, preset, scheme, at) =
         (state.name.clone(), state.preset.to_string(), state.scheme.to_string(), state.applied_at.clone());
     env.add_function("header", move |p: String| {
@@ -344,6 +352,16 @@ mod tests {
     fn plan(s: &Sandbox, state: &State) -> Vec<WriteFile> {
         let e = crate::emit::all(&s.sys).unwrap().pop().unwrap();
         render(&s.sys, &e, state).unwrap().files
+    }
+
+    #[test]
+    fn rgb_gives_decimal_channels_and_refuses_anything_else() {
+        let s = Sandbox::new();
+        let env = environment(&state(s.home()));
+        let rgb = |c: &str| env.render_str("{{ c | rgb }}", minijinja::context! { c });
+        assert_eq!(rgb("#ff8000").unwrap(), "255,128,0");
+        assert!(rgb("ff8000").is_err());
+        assert!(rgb("#ff80zz").is_err());
     }
 
     #[test]
