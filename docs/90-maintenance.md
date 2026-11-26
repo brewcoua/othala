@@ -50,8 +50,8 @@ Four things about `othala update` worth knowing:
   snapper pre/post pair, and every other step writes into `$HOME`, which is on `@home` and
   deliberately not snapshotted.
 
-`othala update` does not touch the plugins or the shell backend: both move only when you decide
-they should, which is what the next two sections are about.
+`othala update` does not touch the plugins: they move only when you decide they should, which is
+what a later section is about.
 
 ## Updating the repository
 
@@ -63,11 +63,10 @@ othala sync pkg        # a module gained a package
 othala hardware        # modules/system/hardware/hardware.json changed, or the GPU did
 othala link            # a new module, or a file that moved between modules
 othala theme reapply    # an emitter or a scheme changed
-othala shell restart   # a shell backend's QML or config changed
 othala system          # a root-owned file under system/ changed
 ```
 
-The six steps are separate because they answer different questions, and running the wrong one
+The five steps are separate because they answer different questions, and running the wrong one
 wastes time rather than causing harm:
 
 - **`othala sync pkg`** matters when a module's `install` recipe changed. It runs every recipe of the
@@ -92,8 +91,6 @@ wastes time rather than causing harm:
   detection says something different, and regenerates the initramfs or the boot menu only then.
   Kernel parameters of your own go in `/etc/default/grub.local`, which othala never writes
   ([SPECS.md](../SPECS.md) §2.4).
-- **`othala shell restart`** matters when the shell backend's own files changed. QML is read at
-  start, so a repaint driven by `theme.json` will not pick up new components.
 - **`othala system`** matters when anything under `system/` changed — the greeter's config, the
   boot loader's, the snapshot policy, the `grub-mkconfig` pacman hook. These are the only files
   othala manages that are *not* symlinks, so a pull updates the checkout and nothing else; the copy
@@ -105,8 +102,7 @@ wastes time rather than causing harm:
   pacman hook only fires on a kernel change.
 
 Hand-written configs need nothing: they are symlinks, so a pull updates them in place. A zsh change
-lands at the next prompt, an nvim change at the next launch, a Hyprland change after
-`hyprctl reload`.
+lands at the next prompt, an nvim change at the next launch.
 
 ## Updating plugins
 
@@ -133,8 +129,7 @@ committed `lazy-lock.json` — restore, not update, so a machine reproduces the 
 to work — and clones tpm and runs its installer. It is what `othala setup` calls, and the right command
 after a pull that changed the lockfile.
 
-Everything else — zsh completions and highlighting, starship, the CLI toolbelt, Hyprland, the
-Quickshell runtime — is a system package and moves with `pacman -Syu`.
+Everything else — zsh completions and highlighting, starship, the CLI toolbelt, Plasma — is a system package and moves with `pacman -Syu`.
 
 ## Snapshots
 
@@ -304,9 +299,8 @@ What it checks, in order:
 | Hardware | — | nothing detected; a hardware package missing; an `/etc` drop-in missing or stale; an initramfs older than the drop-in |
 | Links | a link points at a missing file; a path is occupied by something othala does not own | files not linked yet |
 | Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `modules/` |
-| Theme | the active theme no longer exists; a fragment is missing; the theme does not render | no theme applied; `matugen` absent |
+| Theme | the active theme no longer exists; a fragment is missing; the theme does not render | no theme applied |
 | Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the themes name is missing |
-| Shell backend | recorded backend is gone; files not linked; `generated/hypr-shell.lua` missing; a replaced daemon is running alongside | no backend installed |
 | System files | — | a file under `system/` is not installed or differs; one of the units is absent or not enabled |
 | Boot | `/boot` is a separate filesystem; `grub.cfg` is missing or older than a kernel | `/` is not btrfs; `/.snapshots` missing or unreadable; snapshots piling up |
 | State | a transaction did not finish | no `local.toml` yet |
@@ -376,9 +370,8 @@ The repository is machine-agnostic; per-machine facts live in one untracked file
 2. Bootstrap it and set it up with `othala setup` ([01-bootstrap.md](01-bootstrap.md)).
 3. Write `~/.config/othala/local.toml` — hostname, profile (`laptop` / `desktop`), the active theme,
    any overrides, extra packages. It is gitignored; nothing in it is ever committed.
-4. Write `~/.config/hypr/local.lua` for the monitor layout ([20-hyprland.md](20-hyprland.md)).
-   Also untracked, for the same reason: a monitor arrangement is true of a desk, not of a
-   repository.
+4. Set the monitor layout, keyboard and pointer in System Settings ([20-plasma.md](20-plasma.md)):
+   they are true of a desk, not of a repository.
 5. `othala doctor`.
 
 Nothing else is per-machine. If you find yourself wanting an `if hostname == …` in a tracked file,
@@ -395,7 +388,7 @@ othala theme unset shape.radius
 othala theme unset --all
 ```
 
-This is the same mechanism the Settings app's Appearance page uses ([11-settings.md](11-settings.md)).
+The commands are listed in [11-settings.md](11-settings.md).
 Choosing a shipped preset clears the overrides; otherwise they outlive a change of scheme or wallpaper, which is occasionally surprising —
 `othala theme show` prints the resolved state, and `othala theme unset --all` returns to the preset as
 its author wrote it.

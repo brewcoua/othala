@@ -19,10 +19,10 @@ modules/tools/zsh/home/.zshenv                       →   ~/.zshenv
 modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
-Modules with a `home/` today: `hyprland` (the `hypr` application), `zsh`, `nvim`, `foot`, `tmux`,
+Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
 `git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `claude` (Claude Code's settings; [`24-agents.md`](24-agents.md)), `pi` ([`25-pi.md`](25-pi.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
-`greeter`, `snapper`, `hardware`, `shell`, `theme`, `yazi`, `btop`, `documents`) have nothing to link.
+`greeter`, `snapper`, `hardware`, `plasma`, `theme`, `yazi`, `btop`, `documents`) have nothing to link.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 ([`01-bootstrap.md`](01-bootstrap.md)).
 
@@ -30,14 +30,10 @@ The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 `~/.config/othala/local.toml`; while that key is absent, every module the platform runs.
 `othala module list` shows which are enabled.
 
-Shell backends are not modules. They have their own stow directories under
-`shells/<name>/stow/` in the shell repository, linked and unlinked by `othala shell use` rather
-than by `othala link` ([`12-shell-backends.md`](12-shell-backends.md)).
-
 ## The four rules
 
 **Never fold.** Stow's default "tree folding" replaces a missing target directory with a single
-symlink, so `~/.config/hypr` becomes a link *into the repository*. Anything written there
+symlink, so `~/.config/foot` becomes a link *into the repository*. Anything written there
 afterwards — including a generated fragment — lands in the working tree and turns up as an
 untracked file. `othala link` creates real directories and links individual files, each link
 relative, as stow wrote them.
@@ -66,8 +62,8 @@ breaks theme switching or clobbers a tracked file.
 | Category | Meaning | Applications |
 |---|---|---|
 | **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `searxng`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `hypr`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
-| **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | `hyprpaper`, `mako`, `gtk-3.0`, `gtk-4.0`, `qt5ct`, `qt6ct`, `fuzzel`, `hyprlock`, `btop` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
+| **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | `btop` |
 
 `.ci/check-categories.sh` reads that table out of SPECS.md §2.2 and holds the repository to it:
 an application in two categories, a stowed or hybrid one with no module that has a `home/`, a
@@ -112,7 +108,7 @@ never pruned automatically.
 
 To restore something: copy it back out and re-run `othala link`, which backs it up again on the
 next run. To keep a machine-local change permanently, put it in the file the component reserves
-for that — `~/.config/zsh/conf.d/99-local.zsh`, `~/.config/hypr/local.lua`,
+for that — `~/.config/zsh/conf.d/99-local.zsh`,
 `~/.config/othala/local.toml` — none of which othala tracks or writes over.
 
 ## Commands
