@@ -1,9 +1,8 @@
-# othala owns `rules` and `count`: a rule added by hand is dropped from the
-# list at the next link. Every rule here is named othala-*.
+# othala owns `Order`, the list KWin 6 writes in place of `rules` and `count`:
+# a rule added by hand is dropped from the list at the next link. Every rule here is named othala-*.
 # placement is KWin's Placement::Policy as an integer: 5 is Centered.
 [General]
-count=4
-rules=othala-center-pavucontrol,othala-center-polkit-agent,othala-center-portal-picker,othala-sharing-indicator-nofocus
+Order=othala-center-pavucontrol,othala-center-polkit-agent,othala-center-portal-picker,othala-sharing-indicator-nofocus
 
 [othala-center-pavucontrol]
 Description=Centre the volume mixer

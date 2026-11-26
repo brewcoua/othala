@@ -91,6 +91,7 @@ pending merge, and `othala doctor` warns about it under links.
 To keep your value, change it in the fragment under `modules/desktop/plasma/merge/.config/`, or
 remove the key there. The next `othala link` then leaves it alone.
 
-`kwinrulesrc` is stricter: othala owns its `rules` and `count` keys, so a window rule added in
+`kwinrulesrc` is stricter: othala owns its `[General] Order` key, so a window rule added in
 System Settings is dropped from the list at the next link. Add the rule to the fragment instead,
-named `othala-*`, and list it in `rules=` and `count`.
+named `othala-*`, and list it in `Order=`. KWin 6 converts the older `rules=` and `count=`
+to `Order=` when it saves the file, so the fragment uses `Order=`.
