@@ -1,7 +1,6 @@
 //! The native linker: what `stow --no-folding` did, as planned ops.
 //!
-//! A stow directory (a shell's `shells/<name>/stow/`) holds packages, and a
-//! module's `home/` is a package of its own; a package mirrors `$HOME`. Every file and symlink in it gets a symlink at the
+//! A module's `home/` is a package; a package mirrors `$HOME`. Every file and symlink in it gets a symlink at the
 //! same place under `$HOME`, and every directory a real directory (no
 //! folding: a directory is never replaced by one link). The links are
 //! relative, computed from the link's own directory, exactly as stow wrote

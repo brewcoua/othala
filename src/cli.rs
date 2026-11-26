@@ -92,7 +92,7 @@ pub enum Command {
         #[arg(value_enum, default_value = "all")]
         target: SyncTarget,
         /// With pkg: only these modules and what they require. Default: every
-        /// enabled module and the active shell backend's packages.
+        /// enabled module.
         modules: Vec<ModuleName>,
     },
     /// Wallpapers and fonts (default: verify).

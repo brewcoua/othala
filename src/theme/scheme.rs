@@ -41,7 +41,7 @@ pub fn set(s: &mut Scheme, args: &[String]) -> Result<()> {
     for pair in args.chunks_exact(2) {
         let (role, value) = (&pair[0], &pair[1]);
         if !ROLES.contains(&role.as_str()) {
-            return Err(user(format!("{role} is not a colour role (see docs/contract.md for the 34 roles)")));
+            return Err(user(format!("{role} is not a colour role (see docs/cli.md for the 34 roles)")));
         }
         if !is_hex(value) && !s.palette.contains_key(value) {
             return Err(user(format!("{value} is neither #rrggbb nor a palette key of this scheme")));

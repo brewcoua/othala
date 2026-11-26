@@ -100,7 +100,7 @@ impl Action for Clone {
                     "{} exists and is not a git checkout",
                     sys.fs.root_path(self.checkout.root()).display()
                 ),
-                hint: Some("move it aside, or point OTHALA_ROOT or OTHALA_SHELL_ROOT elsewhere".to_owned()),
+                hint: Some("move it aside, or point OTHALA_ROOT elsewhere".to_owned()),
             });
         }
         if !self.url.starts_with("https://") && !self.url.starts_with("git@") && !self.url.starts_with("ssh://") {

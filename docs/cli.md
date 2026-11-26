@@ -1,51 +1,65 @@
 # The othala CLI
 
-How the `othala` binary behaves: its commands, output and exit codes, transactions, modules, the linker, the maintenance loop, the installer and self update, and how it decides a checkout is compatible. For the interface between the binary and the shell, see [contract.md](contract.md); this page does not repeat it.
+How the `othala` binary behaves: its commands, output and exit codes, transactions, modules, the linker, the maintenance loop, the installer and self update, the files it keeps in the state directory, and how it decides a checkout is compatible.
 
-The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, presets, emitters, assets, packages, system files). The Quickshell desktop lives in the [shell repository](https://gitlab.com/futharkd/othala/shell) ([docs/astral.md](https://gitlab.com/futharkd/othala/shell/-/blob/master/docs/astral.md)).
+The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, presets, emitters, assets, packages, system files).
 
-One statically linked Rust binary, installed at `~/.local/bin/othala` with `oth` as a link to it. It never lives in a checkout and reads two of them.
+One statically linked Rust binary, installed at `~/.local/bin/othala` with `oth` as a link to it. It never lives in a checkout and reads one.
 
 ## Checkouts and environment
 
 | Checkout | Variable | Default | Clone URL (override) |
 |---|---|---|---|
 | config | `OTHALA_ROOT` | `~/.local/share/othala/config` | `https://gitlab.com/futharkd/othala/config.git` (`OTHALA_REPO`) |
-| shell | `OTHALA_SHELL_ROOT` | `~/.local/share/othala/shell` | `https://gitlab.com/futharkd/othala/shell.git` (`OTHALA_SHELL_REPO`) |
 
-Releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). The other paths, and the variables exported to emitters and hooks, are in [contract.md](contract.md) section 1. `othala root` prints the config checkout's path, and `othala cd` is a zsh function in the config repository's `40-alias.zsh` that changes into it, since a program cannot change its parent shell's directory.
+Releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). The other paths are below. `othala root` prints the config checkout's path, and `othala cd` is a zsh function in the config repository's `40-alias.zsh` that changes into it, since a program cannot change its parent shell's directory.
 
-`othala bootstrap` and `othala setup` clone both checkouts over https, so no key is needed, and prints the `git remote set-url` line that switches each to ssh for pushing. `othala repo pull` fetches and fast-forwards both and never merges; a dirty tree or diverged history stops it. In the same transaction it removes the links to files in a module's `home/` that the fast-forward deletes, since `othala link` plans only the files that are there, so a removed module's links would otherwise dangle. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility for each.
+`othala bootstrap` and `othala setup` clone the checkout over https, so no key is needed, and prints the `git remote set-url` line that switches it to ssh for pushing. `othala repo pull` fetches and fast-forwards it and never merges; a dirty tree or diverged history stops it. In the same transaction it removes the links to files in a module's `home/` that the fast-forward deletes, since `othala link` plans only the files that are there, so a removed module's links would otherwise dangle. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility.
+
+### Paths
+
+| Thing | Value |
+|---|---|
+| data dir | `$XDG_DATA_HOME/othala` (`~/.local/share/othala`) |
+| config dir | `$XDG_CONFIG_HOME/othala`, holds `local.toml`, `presets/` and `schemes/` |
+| state dir | `$XDG_STATE_HOME/othala` (`~/.local/state/othala`) |
+| cache dir | `$XDG_CACHE_HOME/othala` |
+| bin dir | `~/.local/bin` |
+| generated | `<state>/generated`; backup `<state>/backup` |
+| modules dir | `<OTHALA_ROOT>/modules`, holding `<layer>/<name>/{module.json,home,emit}` (see Modules) |
+| exported to emitters and hooks | `OTHALA_ROOT OTHALA_CONFIG_DIR OTHALA_STATE_DIR OTHALA_DATA_DIR OTHALA_CACHE_DIR OTHALA_GENERATED_DIR OTHALA_BACKUP_DIR` |
+
+The environment is read once, in `Paths::from_env` (`src/paths.rs`); nothing else reads `OTHALA_*` except the clone URL (`Checkout::url`) and the options of `setup` (`OTHALA_PRESET`). A relative `OTHALA_ROOT` is made absolute against the working directory. The config checkout has no stow directory: a module's `home/` is linked.
 
 ### Migrating from `~/.local/share/othala/repo`
 
 Before the split, one checkout at `~/.local/share/othala/repo` held everything. The first `othala update` after upgrading moves a machine off it, in the `repo` step and one transaction:
 
-1. clone the config and shell checkouts, if they are not there;
-2. check both against the binary (see below);
-3. unlink every package linked from the old checkout, then link the same packages from the new ones, and rewrite `generated/hypr-shell.lua` for the active backend.
+1. clone the config checkout, if it is not there;
+2. check it against the binary (see below);
+3. unlink every package linked from the old checkout, then link the same packages from the new one.
 
-It runs while `repo` exists, so an update that stopped halfway is finished by the next one. It does not delete `repo`: that checkout may hold commits that were never pushed, and removing a git checkout is not something a transaction can undo. It ends with `info: the old checkout is still at ~/.local/share/othala/repo; delete it once othala doctor passes`. A machine with `OTHALA_ROOT` or `OTHALA_SHELL_ROOT` pointing at `repo` is left alone.
+It runs while `repo` exists, so an update that stopped halfway is finished by the next one. It does not delete `repo`: that checkout may hold commits that were never pushed, and removing a git checkout is not something a transaction can undo. It ends with `info: the old checkout is still at ~/.local/share/othala/repo; delete it once othala doctor passes`. A machine with `OTHALA_ROOT` pointing at `repo` is left alone.
 
 ### Compatibility
 
-The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. Each checkout has an `othala.toml` at its root:
+The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. The checkout has an `othala.toml` at its root:
 
 ```toml
 cli = ">=0.12.0"  # a semver requirement on the binary
-schema = 6        # the layout of this checkout's data
+schema = 8        # the layout of this checkout's data
 ```
 
-The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 7`, `SHELL_SCHEMA = 2` in `src/compat.rs`), and every command checks both checkouts first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in a data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every command checks the checkout first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in the data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 is the manifest format of phase 2: `fedora` package lists, the `npm`, `git`, `repo` and `release` recipe kinds, and `distros`. A 0.11 binary reads schema 5 and would misread a schema 6 manifest, so it says `run othala self update`; a 0.12 binary asked to read a schema 5 checkout says `run othala repo pull`. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see [contract.md](contract.md) section 4.
+`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 is the manifest format of phase 2: `fedora` package lists, the `npm`, `git`, `repo` and `release` recipe kinds, and `distros`. A 0.11 binary reads schema 5 and would misread a schema 6 manifest, so it says `run othala self update`; a 0.12 binary asked to read a schema 5 checkout says `run othala repo pull`. Config schema 7 added the KConfig merge, and schema 8 the Plasma layout: the `plasma` module replaces `hyprland` and the shell, and the `gtk` and `qt` emitters go. The separate `schema` field inside `theme.json` and `themes.json` (both `2`) versions the state files; see State files.
 
 ## Commands
 
 | Command | Contract |
 |---|---|
 | `othala bootstrap [--from S\|--only S]` | Arch only: from an installed binary to a machine ready for `setup`, the system layer. Composition only; see Bootstrap below. |
-| `othala setup [--modules M,…] [--preset P] [--shell B] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
+| `othala setup [--modules M,…] [--preset P] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
 | `othala module [list [--json]]` | Every module by layer; `*` marks the enabled ones, and a layer that does not run on this machine is labelled. Alias `mod`. See Modules. |
 | `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
 | `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters, then enable and start its `service`. Refuses a module that does not run here. |
@@ -58,7 +72,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 7`, `SHELL_SC
 | `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
 | `othala theme wallpaper --own` | Drop the wallpaper set by hand for the base preset's own; the overrides stay. |
 | `othala theme reapply` | Re-run the enabled modules' emitters against the current state. Use after editing a scheme. |
-| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `match_wallpaper`, `wallpaper_mode`, `stretch.fit`, `shape.radius`, `colors.primary`. `layout.*` is refused: the layout belongs to the shell. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
+| `othala theme set <key> <value>…` | Write `[overrides…]` into `local.toml`, then apply. Keys are dotted: `scheme`, `wallpaper_mode`, `shape.radius`, `colors.primary`. `layout.*` is refused: the layout belongs to Plasma. A value is read as JSON where it parses and as a string otherwise. Takes any number of pairs. |
 | `othala theme unset <key>…\|--all` | Drop overrides, then apply. |
 | `othala theme index` | Rebuild the catalogue (see The catalogue). |
 | `othala theme check` | Shipped presets, schemes and the wallpaper manifest agree. |
@@ -70,21 +84,16 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 7`, `SHELL_SC
 | `othala scheme copy <src> <new>` | Copy a shipped or user scheme to a user scheme, with `name` set to `<new>`. Refuses a name that is already a scheme, shipped or the user's. |
 | `othala scheme set <name> <role> <value>…` | Edit a user scheme: `<role>` is one of the 34 roles, `<value>` a `#rrggbb` or a key of the scheme's own palette. Nothing is written unless every pair is good. Reapplies the look when it is the scheme in use. Refuses a shipped scheme. |
 | `othala scheme rm <name>` | Delete a user scheme. Refuses a shipped scheme, the one in use, and one a saved preset uses. |
-| `othala desktop show [--json]` | The `[input]` and `[idle]` settings that are set in `local.toml`; `--json` is `{"input": {…}, "idle": {…}}` with touchpad's keys under `input.touchpad`. |
-| `othala desktop set <key> <value>…` | Write `[input]`/`[idle]` keys into `local.toml`, then regenerate `generated/hypr-input.lua` and `generated/hypridle.conf`. See Desktop settings. |
-| `othala desktop unset <key>…` | Drop keys from `local.toml`, back to Hyprland's default or, for a timeout, to never; regenerate the same two files. |
-| `othala emit <app> [--stdout [--stdin]]` | Render one emitter, found in any module whether or not it is enabled, against the current look, or with `--stdin` against a state read from stdin, which is how the shell previews Hyprland. |
+| `othala emit <app> [--stdout]` | Render one emitter, found in any module whether or not it is enabled, against the current look; `--stdout` prints what it would write. |
 | `othala assets fetch\|verify\|prune` | Install, check and tidy the wallpaper collection; report the presets' fonts. See Assets. |
 | `othala wallpaper add <url>\|rm <id>…\|tag\|list [word…]` | Grow, shrink and search the wallpaper collection. See Assets. |
-| `othala shell list\|use <name>\|show\|restart\|stop` | Shell backends, read from the shell checkout. `use` unlinks the old backend, links the new one (and its `lib`), installs its inline packages, regenerates `generated/hypr-shell.lua`, `hypr-input.lua` and `hypridle.conf` (the idle config locks with the backend's `lock` program), reloads Hyprland and runs `start`. Profile format: [contract.md](contract.md) section 3. |
 | `othala system` | Copy the config checkout's `system/` into `/` with sudo, backing up anything that differs, and enable the system units. The files and units are specified in the config repository's SPECS.md section 2.4. |
-| `othala hardware` | Detect the CPU and GPU, install the matching groups of `modules/system/hardware/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `generated/hypr-hardware.lua` and `~/.config/environment.d/90-othala-hardware.conf` (the same decisions as `KEY=value` lines, read by the systemd user manager a Plasma session starts from; the Lua file goes with Hyprland). |
-| `othala display save [--icc <output>=<path>]… [--unbind <ws>]\|reset` | Write the monitor layout Hyprland is running now (`hyprctl monitors all -j`) to `generated/hypr-monitors.lua`, or remove it. `--icc` records an ICC profile for one output, `--unbind` leaves a workspace's monitor binding out. `save` reapplies the theme under a `split` or `stretch` wallpaper. Under Plasma `save` is refused: KScreen keeps the layout, set in System Settings. |
-| `othala display primary <output>` | Record the primary monitor in `display.json`. Under Plasma, make it KScreen's primary (`kscreen-doctor output.<output>.priority.1`) instead; the wallpaper modes then read the monitors and the primary from `kscreen-doctor -j`. |
-| `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module, plus the active backend's inline packages. It never removes. |
+| `othala hardware` | Detect the CPU and GPU, install the matching groups of `modules/system/hardware/hardware.json`, install the two generated `/etc` drop-ins and regenerate what reads them, and write `~/.config/environment.d/90-othala-hardware.conf` (`KEY=value` lines, read by the systemd user manager a Plasma session starts from). |
+| `othala display primary <output>` | Make the output KScreen's primary (`kscreen-doctor output.<output>.priority.1`). KScreen keeps the layout, set in System Settings; the wallpaper modes read the monitors and the primary from `kscreen-doctor -j`, and a `split` wallpaper is reapplied. |
+| `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
 | `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
-| `othala doctor [--json]` | Verify the binary, both checkouts, links, dependencies, services, fragments and unfinished transactions. The theme and assets sections are skipped while the `theme` module is not enabled, the shell section while `shell` is not. The plasma section warns when the `plasma` module is enabled and no `plasmashell` runs. Non-zero exit on problems; warnings do not count. |
+| `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. The theme and assets sections are skipped while the `theme` module is not enabled. The plasma section warns when the `plasma` module is enabled and no `plasmashell` runs. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
 | `othala repo pull\|status` | See Checkouts and environment. |
@@ -96,7 +105,7 @@ The binary knows one schema per kind of checkout (`CONFIG_SCHEMA = 7`, `SHELL_SC
 
 Global options: `-n`/`--dry-run` (every mutating command: print the plan, change nothing), `-v`/`-q`, `--color auto|always|never`, `-y`/`--yes` (answer confirmations) and `--no-input` (never prompt). They may trail the command, except after `snapshot`.
 
-`local.toml` names the base look with `preset = "<name>"`, above the `[overrides]` sections. Themes are no longer a concept: the old looks are shipped, read-only presets. A file from before reads the same without a migration step: `theme = "<name>"` is accepted as `preset` (in user presets too) and is rewritten as `preset` by the next command that writes the file, and `[overrides.layout]` is dropped with one warning (`othala theme unset layout` removes it), because the bar and its layout are the shell's own settings now.
+`local.toml` names the base look with `preset = "<name>"`, above the `[overrides]` sections. Themes are no longer a concept: the old looks are shipped, read-only presets. A file from before reads the same without a migration step: `theme = "<name>"` is accepted as `preset` (in user presets too) and is rewritten as `preset` by the next command that writes the file, and `[overrides.layout]` is dropped with one warning (`othala theme unset layout` removes it), because the layout is Plasma's now. The `[input]` and `[idle]` tables, which `othala desktop` kept before System Settings took keyboard, pointer and idle over, are no longer read; `othala update` warns about them once and leaves the file alone. A `[modules] enabled` naming `hyprland` or `shell` is rewritten by `othala update`: `hyprland` reads as `plasma`, `shell` is dropped.
 
 ## Output, prompts and exit codes
 
@@ -108,7 +117,7 @@ The CLI prompts only when stdin and stderr are both terminals and neither `--no-
 
 Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, dnf, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.
 
-The commands the shell calls, and the `error: ` line format it relies on, are frozen in [contract.md](contract.md) section 5.
+A program that drives the binary can rely on these: on failure the exit code is not 0 and stderr carries a last line `error: <message>`, in the form `level: message` that `src/ui/log.rs` documents as byte-stable (a pipe is not a terminal, so no glyphs); every `Mark::Error`, `Failed`, `Blocked` and `RevertFailed` renders as `error`. `--json` exists on `theme show` (the state file as written), `preset list`, `scheme list`, `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show` and `self update --check`.
 
 ## Transactions
 
@@ -148,7 +157,7 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | `emit` | [emitter name] | The emitters in the module's `emit/`. The list must match the directories there that hold an `emit.toml`, or loading fails. An emitter name in two modules is an error. |
 | `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` enables and starts it after linking (`daemon-reload`, then `enable --now`); a unit that fails to start is a warning, and the module stays added. `module rm` disables and stops it before unlinking. |
 
-**Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set: `arch` or `fedora`. Any other value means no layer runs and `module add` refuses everything. Arch installs with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`); Fedora installs with `dnf`, has no AUR and does not install a shell backend's inline packages. `othala bootstrap` provisions Arch only; every other command runs on both. `doctor` warns on a distribution that is not Arch, and does not check the hardware packages on Fedora, whose `hardware.json` lists pacman packages only.
+**Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set: `arch` or `fedora`. Any other value means no layer runs and `module add` refuses everything. Arch installs with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`); Fedora installs with `dnf`, has no AUR. `othala bootstrap` provisions Arch only; every other command runs on both. `doctor` warns on a distribution that is not Arch, and does not check the hardware packages on Fedora, whose `hardware.json` lists pacman packages only.
 
 ### Recipes
 
@@ -221,19 +230,19 @@ enabled = ["zsh", "nvim"]
 
 Every command that acts on modules uses the enabled list plus what it requires, transitively, each module after the ones it requires. With no `[modules]` table, the enabled list is every module whose layer runs on this machine, so a machine that never chose gets every module that runs on it. An `enabled = []` is an explicit empty list. `module add` and `module rm` rewrite the list in place, leaving the rest of the file and its comments alone; the first `rm` on a machine with no table writes the default list less the module. The commands that read the list are `link`, `unlink`, `sync pkg`, `theme reapply` (through the emitters), `doctor`, `diff` and `update`.
 
-**Migration.** The first `othala update` after the pull that brings schema 5 runs once, right after the checkout compatibility check. A machine with no `[modules]` table gets `enabled` set to the modules it has links for, the modules with no `home/` that run here (they leave no link to find, and their packages and emitters were in use), and what they all require, so nothing it uses is dropped. A module counts as linked when a link at one of its `home/` paths points into that `home/` or, for a pull that has just deleted `stow/<package>/`, into the old stow package of that name (`hyprland` was `hypr`). The same transaction relinks those modules from `home/`, and removes links into the old `stow/` whose target no longer exists and which no module replaces. A machine with no such links keeps the default and no table is written. Writing the table is what makes the next run a no-op; a machine that already has one is left alone.
+**Migration.** The first `othala update` after the pull that brings schema 5 runs once, right after the checkout compatibility check. A machine with no `[modules]` table gets `enabled` set to the modules it has links for, the modules with no `home/` that run here (they leave no link to find, and their packages and emitters were in use), and what they all require, so nothing it uses is dropped. A module counts as linked when a link at one of its `home/` paths points into that `home/` or, for a pull that has just deleted `stow/<package>/`, into the old stow package of that name . The same transaction relinks those modules from `home/`, and removes links into the old `stow/` whose target no longer exists and which no module replaces. A machine with no such links keeps the default and no table is written. Writing the table is what makes the next run a no-op; a machine that already has one is left alone.
 
 **Renamed modules.** When a module is split, renamed or removed, `RENAMED` in `src/module.rs` maps the old name to its successors: `agents` became `agents-common` and `opencode` in 0.13.0, and `agents-common` became `claude` and `opencode` was removed in 0.18.0 (`agents` now maps to `claude`). A name in the enabled list that the checkout no longer has, and that `RENAMED` knows, reads as those of its successors the checkout has, or as nothing. Any other name the checkout lacks is skipped with a warning, and stays in `local.toml`. `othala update` writes the mapped list back to `local.toml` after the pull, logging `renamed agents-common to claude` or `opencode was removed`; the pull has already removed the links into the old modules' `home/`, and the link step makes the successors'. A name the checkout still has is never renamed.
 
 ## The linker
 
-`othala link` is a native linker with the semantics of `stow --target "$HOME" --no-folding --restow`, so a tree stow linked is already in the state it plans. A package is a directory whose contents mirror `$HOME`. In the config checkout a module's `home/` is its package, named after the module, and a module without a `home/` has nothing to link; there is no `stow/` directory. A backend of the shell checkout is still a stow directory, `<shell_root>/shells/<name>/stow`, each directory in it a package, and the backend's `lib` is linked per file the same way. No package is named in the code. `link` and `unlink` with no module name act on the enabled modules; a name that is not a module is an error. Four constraints apply, each because the alternative causes a specific failure.
+`othala link` is a native linker with the semantics of `stow --target "$HOME" --no-folding --restow`, so a tree stow linked is already in the state it plans. A package is a directory whose contents mirror `$HOME`. In the config checkout a module's `home/` is its package, named after the module, and a module without a `home/` has nothing to link; there is no `stow/` directory. No package is named in the code. `link` and `unlink` with no module name act on the enabled modules; a name that is not a module is an error. Four constraints apply, each because the alternative causes a specific failure.
 
-**Never fold.** Stow's default "tree folding" replaces a missing target directory with a single symlink, so `~/.config/hypr` becomes a link into the checkout. Anything written into that directory afterwards, including a generated fragment, lands inside the working tree and shows up as an untracked file. The linker creates real directories and links individual files, with a relative link computed from the link's own directory, exactly as stow wrote them. Stow's default ignore list is honoured and nothing else: version-control names and editor backups anywhere, `README*`, `LICENSE*` and `COPYING` at a package's top level.
+**Never fold.** Stow's default "tree folding" replaces a missing target directory with a single symlink, so `~/.config/foot` becomes a link into the checkout. Anything written into that directory afterwards, including a generated fragment, lands inside the working tree and shows up as an untracked file. The linker creates real directories and links individual files, with a relative link computed from the link's own directory, exactly as stow wrote them. Stow's default ignore list is honoured and nothing else: version-control names and editor backups anywhere, `README*`, `LICENSE*` and `COPYING` at a package's top level.
 
 **Never adopt.** Stow's `--adopt` resolves a conflict by moving the user's existing file into the checkout, silently overwriting tracked content with whatever was on the machine. The linker has no such mode; a conflict is backed up instead.
 
-**Re-linking is a no-op; `unlink` removes.** A link already in place is skipped, which is what makes `othala link` idempotent. `othala unlink <package>` removes exactly the links that point into that package, which is what makes a shell backend swap clean. A link counts as ours only when it resolves into a checkout, and a symlinked parent directory is never followed out of `$HOME`.
+**Re-linking is a no-op; `unlink` removes.** A link already in place is skipped, which is what makes `othala link` idempotent. `othala unlink <package>` removes exactly the links that point into that package, which is what makes a module's removal clean. A link counts as ours only when it resolves into a checkout, and a symlinked parent directory is never followed out of `$HOME`.
 
 **Files that leave a package.** `link` removes a link into the checkout whose file is gone, in every directory of the packages it links, as stow did. It also walks the subdirectories no package has any more, so a whole subtree that left a module goes too, with the directories it empties; a directory holding a file or a link that is not ours is left, and nothing below it is read. A directory where a link now belongs, holding only such links, is replaced by the link without a backup: a skill directory of file links becomes one link into a clone.
 
@@ -243,7 +252,7 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 
 **Merged outputs.** An output with `merge = "kconfig"` is read as a KConfig fragment and its keys are set in the existing file, the way a `merge/` file is: keys othala does not set are kept, a missing file is created, and nothing is written when the result equals the file. Without `merge` the output replaces the file. `"kconfig"` is the only value.
 
-**Fallback outputs.** An emitter output may name a `fallback`, a static file in its emitter directory (`fallback = "foot.ini"` beside `path` and `template` in `emit.toml`; loading fails when the file is missing). `link`, and `module add` while no preset is active, write each enabled module's fallback to its output path when nothing is there yet (a dangling link counts as something), then run that emitter's reload hooks, except the ones that need a theme (`hyprpaper`, `gsettings`, `plasma-wallpaper`). An existing output is never touched, and the next `theme reapply` or `preset use` overwrites the fallback with the rendered file. The output path renders with `paths`, `vars` and `profile` only. This is what lets a module that includes a generated file, such as foot, work on a machine without the `theme` module. `diff` and `doctor` do not show pending fallbacks.
+**Fallback outputs.** An emitter output may name a `fallback`, a static file in its emitter directory (`fallback = "foot.ini"` beside `path` and `template` in `emit.toml`; loading fails when the file is missing). `link`, and `module add` while no preset is active, write each enabled module's fallback to its output path when nothing is there yet (a dangling link counts as something), then run that emitter's reload hooks, except the ones that need a theme (`gsettings`, `plasma-wallpaper`). An existing output is never touched, and the next `theme reapply` or `preset use` overwrites the fallback with the rendered file. The output path renders with `paths`, `vars` and `profile` only. This is what lets a module that includes a generated file, such as foot, work on a machine without the `theme` module. `diff` and `doctor` do not show pending fallbacks.
 
 **Merged files.** A module may hold `merge/`, a tree of JSON and KConfig files that mirrors `home/`. For a program that rewrites its own settings file, a link into the checkout would send those writes into the repository. `link`, and so `module add` and `setup`, read the real file in `$HOME` (missing counts as `{}`), set each top-level key of the module's file in it, and keep every other key and their order, appending new keys at the end. The module's value replaces the file's value for a key it names, whole, with no deeper merge. The file is written as 2-space JSON through the transaction, with a backup, and only when that changes something, so a second `link` writes nothing. A target that is not a JSON object, or is a link, is refused with a hint. A file whose name does not end in `.json` is a KConfig fragment (the rc files of Plasma): every `key=value` it sets goes into the same group of the target, with the value as written (escapes are carried, not interpreted); everything else in the target, comments and blank lines included, stays as it is. A changed value keeps its line and the target's spacing around `=`, a new key goes at the end of its group, a new group at the end of the file. A fragment may hold groups `[Group]` and `[Group][Sub]`, comments and `key=value` lines, and nothing else: `$` flags (`[$i]`, `key[$e]`), localised keys (`key[fr]`) and keys outside a group are refused with the file and line. The target may hold them, and they are carried; only a `$i` on the group or key the fragment sets is refused, naming the file and key, since KConfig would ignore the write. A missing target counts as empty. `unlink` leaves the file. `diff` shows a pending merge and `doctor` warns about it under links.
 
@@ -271,31 +280,30 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 
 The backup directory is never pruned automatically. To restore a file, copy it back and run `othala link` again, which backs it up again.
 
-## Desktop settings
+## State files
 
-`desktop set` keeps keyboard, pointer, touchpad and idle settings in `local.toml`, under `[input]`, `[input.touchpad]` and `[idle]`, edited in place with the rest of the file and its comments left alone. Keys are dotted on the command line (`desktop set input.kb_layout fr idle.lock 5`) and nothing outside this list is accepted:
+The binary writes these under `<state>` (`~/.local/state/othala`); emitters and the prompt read them.
 
-| Key | Value |
+`theme.json` (`State`, `src/theme/model.rs`) is the resolved look, pretty JSON and a trailing newline (`State::to_bytes`):
+
+| Field | Type |
 |---|---|
-| `input.kb_layout`, `input.kb_variant`, `input.kb_options` | text |
-| `input.repeat_rate`, `input.repeat_delay` | whole number, 0 or more |
-| `input.sensitivity` | number, -1 to 1 |
-| `input.accel_profile` | `flat` or `adaptive` |
-| `input.natural_scroll` | `true` or `false` |
-| `input.touchpad.natural_scroll`, `.tap_to_click`, `.disable_while_typing` | `true` or `false` |
-| `input.touchpad.scroll_factor` | number above 0 |
-| `idle.lock`, `idle.screen_off`, `idle.suspend` | minutes, whole number; 0 is never |
+| `preset` | PresetName: the shipped preset the look is based on |
+| `name` | string |
+| `scheme` | SchemeName |
+| `variant` | `"dark"` or `"light"` |
+| `wallpaper` | `{id: string?, path: string?, override: bool, mode: "duplicate"\|"split", screens: {monitor: file}}` (`Wallpaper`) |
+| `colors` | role -> `#rrggbb`, 34 roles (`ROLES`): base surface surface_alt overlay on_surface on_surface_dim primary on_primary secondary on_secondary tertiary accent success warning error on_error border border_active ansi0..ansi15 |
+| `shape` | `{radius:u32, gap:u32, border:u32, blur:bool, opacity:number}` (`Shape`) |
+| `fonts` | `{ui:string, mono:string, size:number}` (`Fonts`) |
+| `applied_at` | string (UTC stamp); absent in catalogue entries |
+| `schema` | int, currently 2 (`theme::model::SCHEMA`); separate from the checkout schema. 0 or absent in a file written before it existed |
 
-Two files are rendered from them in the same transaction as `local.toml`:
-
-- `generated/hypr-input.lua`, an `hl.config({ input = … })` of only the keys that are set, required after `conf.d/30-input.lua` and before `local.lua`. It is written even when empty, so the require never fails. `hyprctl reload` runs when it changed.
-- `generated/hypridle.conf`, always written: `general` with `lock_cmd` set to the active backend's `lock` program (`hyprlock` when there is none), `before_sleep_cmd = loginctl lock-session` and `after_sleep_cmd = hyprctl dispatch dpms on`, then one `listener` per non-zero timeout: `lock` runs `loginctl lock-session`, `screen_off` turns the screens off and back on, `suspend` runs `systemctl suspend`. When it changed, hypridle is restarted (`pkill -x hypridle; setsid -f hypridle -c <path>`).
-
-Both reloads are skipped outside a Hyprland session. `shell use` writes the two files too, because `lock_cmd` follows the backend, and restarts hypridle if its config changed.
+`themes.json` is the catalogue, described next. Its top level is `schema` (the same constant), `generated_at`, `presets[]`, `schemes[]`, `wallpapers[]`, `broken[]` and `overrides{}`; a user preset's `preset` is its own name, and shipped presets come first, sorted, then the user's. A user scheme (in `~/.config/othala/schemes/`) has `user` true.
 
 ## The catalogue
 
-The shell must not resolve a preset, yet it shows what every preset would look like before any is applied. The reconciliation is a file. `othala theme index` resolves every preset, shipped and the user's, and writes `~/.local/state/othala/themes.json`, which the shell watches the way it watches `theme.json`, so a hover preview is a binding rather than a subprocess. The file's top-level shape is in [contract.md](contract.md) section 4; the entries are these:
+Showing what every preset would look like before any is applied must not mean resolving each one on the spot. The reconciliation is a file. `othala theme index` resolves every preset, shipped and the user's, and writes `~/.local/state/othala/themes.json`, so a preview can read it rather than run a subprocess. The entries are these:
 
 ```jsonc
 {
@@ -318,15 +326,13 @@ The shell must not resolve a preset, yet it shows what every preset would look l
 }
 ```
 
-A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the Appearance page the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand. A shell that finds no catalogue builds one, once.
+A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the Appearance page the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand.
 
 `colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `othala wallpaper list orange dark` matches, along with the id and the tags.
 
 ### Thumbnails
 
 `~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the wallpaper gallery must not decode originals at open time. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error: the Appearance page falls back to the full-size image.
-
-Resolving a theme that matches its wallpaper runs matugen, which is far too slow to repeat for every theme on every catalogue build, so matugen output is cached under `~/.cache/othala/matugen/`, keyed by the image path, its mtime and size, and the variant.
 
 ## Assets
 
@@ -408,20 +414,19 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 
 ### Setup
 
-`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs eleven steps in this order, each a command that exists on its own:
+`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs ten steps in this order, each a command that exists on its own:
 
 | Step | Runs only while enabled | Does |
 |---|---|---|
 | `checkout` | always | As bootstrap's. The modules are listed in the checkout, so it comes first. |
 | `modules` | always | The picker, then `module add` for the choice. |
-| `assets` | `theme` | `assets fetch`. A preset that matches its colours to its wallpaper cannot resolve without the image, so it comes before the theme. |
+| `assets` | `theme` | `assets fetch`. The wallpaper is part of the look the theme applies, so it comes before the theme. |
 | `index` | `theme` | `theme index`. |
 | `layout` | `plasma` | Copies the plasma module's `look-and-feel/dev.othala.desktop` into `~/.local/share/plasma/look-and-feel/` with `kpackagetool6 -t Plasma/LookAndFeel` (`-i`, or `-u` once installed), then runs `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout`. The package is copied, not linked, because Plasma refuses package files that resolve outside the package. Applying replaces the panels, so the step runs once: only a success is recorded. It needs a running Plasma session (`plasmashell`); from a TTY, without `kpackagetool6` or `plasma-apply-lookandfeel`, or when either command fails, it warns, `run othala setup again from a Plasma session`, and the step stays unfinished so the next plain `othala setup` retries it. Before `theme`, because the look-and-feel's defaults override colours. `othala setup --only layout` installs and applies it again. |
 | `theme` | `theme` | Applies a preset, keeping the overrides a re-run should keep (not `preset use`, which clears them). |
 | `plugins` | `nvim` | `sync plugins`. |
-| `shell` | `shell` | `shell use` for the backend. |
-| `services` | `plasma` (`hyprland` while `plasma` is not enabled) | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
-| `defaults` | `plasma` (`hyprland` while `plasma` is not enabled) | Default applications for pictures and video in `mimeapps.list`, the shell backend's viewers first, then `org.kde.gwenview.desktop` for pictures (`swayimg.desktop` while `plasma` is not enabled). |
+| `services` | `plasma` | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
+| `defaults` | `plasma` | Default applications for pictures and video in `mimeapps.list`: `org.kde.gwenview.desktop` for pictures, `mpv.desktop` for video. |
 | `login-shell` | `zsh` | `chsh` to zsh, last, so a failure never leaves an account with an unusable shell. |
 
 A step whose module is not enabled is skipped and counts as done. `--only <step>` runs the step whatever is enabled.
@@ -429,7 +434,7 @@ A step whose module is not enabled is skipped and counts as done. `--only <step>
 The `modules` step is the choice. `--modules a,b` names the modules (what they require comes too). Without it, on a terminal, a multi-select lists the modules that run on this machine as `name  label`, the enabled ones ticked. Without a terminal the enabled ones are kept. Before anything changes, a summary shows what each new module does, then `go ahead?` (default yes):
 
 ```text
-theme  install   pkg (dnf): google-noto-sans-cjk-fonts … matugen
+theme  install   pkg (dnf): google-noto-sans-cjk-fonts …
 nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
        link      12 files
        requires  theme
@@ -437,7 +442,7 @@ nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
 
 `install` rows are the same lines as `module show` (shortened here). `requires` names what a module needs that was not chosen; it is added too. A module that was enabled and is not chosen goes through `module rm`: it is unlinked and its packages stay installed. On a machine with no `[modules]` table, the first run writes an empty list so `module add` does every module chosen.
 
-`--preset` (`OTHALA_PRESET`) names the preset for the `theme` step; without it the preset in `local.toml`, else a choice on a terminal, else `nocturne` with a warning. `--shell` (`OTHALA_SHELL_BACKEND`) names the backend; without it the active one, the only one, or a choice, and several with no terminal is an error (`pass --shell <name>`).
+`--preset` (`OTHALA_PRESET`) names the preset for the `theme` step; without it the preset in `local.toml`, else a choice on a terminal, else `nocturne` with a warning.
 
 Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `bootstrap.json` and handled the same way: a re-run resumes at the first unfinished step, `--from` and `--only` override, and a file another version wrote is discarded. It ends with `setup complete; othala doctor checks the result`.
 
