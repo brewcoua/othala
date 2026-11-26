@@ -42,7 +42,6 @@ const ENV_ALLOW: &[&str] = &[
     "TZ",
     "DISPLAY",
     "WAYLAND_DISPLAY",
-    "HYPRLAND_INSTANCE_SIGNATURE",
     "DBUS_SESSION_BUS_ADDRESS",
     "SSH_AUTH_SOCK",
     "GNUPGHOME",
@@ -198,7 +197,7 @@ impl fmt::Display for Cmd {
 }
 
 /// POSIX shell quoting, for display and for the rare generated file that
-/// another program hands to a shell (the Hyprland exec line).
+/// another program hands to a shell.
 pub fn quote(s: &str) -> String {
     if !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_./=:,+@%^".contains(&b)) {
         return s.to_owned();

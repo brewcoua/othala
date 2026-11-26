@@ -1,52 +1,26 @@
-//! The monitors Hyprland (or Plasma, when it runs) shows now, for `othala display` and the wallpaper
+//! The monitors Plasma shows now, from `kscreen-doctor`, for `othala display` and the wallpaper
 //! modes (config repo SPECS.md §5.1).
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
-use crate::sys::{Cmd, Loc, Root, Sys};
+use crate::sys::{Cmd, Sys};
 
-/// One entry of `hyprctl monitors all -j`, as much of it as othala reads.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// A connected output, as much of it as othala reads.
+#[derive(Clone, Debug, Default)]
 pub struct Monitor {
     pub name: String,
-    #[serde(default)]
-    pub description: String,
     pub width: u32,
     pub height: u32,
     /// Millimetres; 0 when the display does not say (projectors, some TVs).
-    #[serde(default)]
     pub physical_width: u32,
-    #[serde(default)]
     pub physical_height: u32,
     pub refresh_rate: f64,
     pub x: i32,
     pub y: i32,
     pub scale: f64,
     pub transform: u8,
-    #[serde(default)]
     pub disabled: bool,
-    #[serde(default)]
-    pub vrr: bool,
-    /// The output this one mirrors; `none` when it mirrors nothing.
-    #[serde(default)]
-    pub mirror_of: Option<String>,
-    /// The DRM format, such as `XRGB2101010` at 10 bits a channel.
-    #[serde(default)]
-    pub current_format: String,
-    /// Colour management, as `cm` in a monitor rule.
-    #[serde(default)]
-    pub color_management_preset: Option<String>,
-    #[serde(default)]
-    pub sdr_brightness: Option<f64>,
-    #[serde(default)]
-    pub sdr_saturation: Option<f64>,
-    #[serde(default)]
-    pub sdr_min_luminance: Option<f64>,
-    #[serde(default)]
-    pub sdr_max_luminance: Option<f64>,
 }
 
 impl Monitor {
@@ -74,12 +48,6 @@ impl Monitor {
         let (w, h) = self.pixels();
         (f64::from(w) / self.scale, f64::from(h) / self.scale)
     }
-}
-
-/// What `hyprctl <query> -j` prints, parsed.
-pub fn hyprctl<T: DeserializeOwned>(sys: &Sys, query: &[&str]) -> Result<T> {
-    let json = sys.run.stdout(&Cmd::new("hyprctl").args(query).arg("-j"))?;
-    serde_json::from_str(&json).with_context(|| format!("reading hyprctl {}", query[0]))
 }
 
 /// One entry of `kscreen-doctor -j`'s `outputs`, as much of it as othala reads.
@@ -144,7 +112,6 @@ impl From<KOutput> for Monitor {
             scale: o.scale,
             disabled: !o.enabled,
             name: o.name,
-            ..Self::default()
         }
     }
 }
@@ -154,9 +121,8 @@ struct KScreen {
     outputs: Vec<KOutput>,
 }
 
-/// Whether Plasma shows the monitors: `plasmashell` runs, as the Plasma reload hooks check. Not
-/// `HYPRLAND_INSTANCE_SIGNATURE`, which uwsm leaves in the systemd user environment after
-/// Hyprland exits. The pid on stdout tells a real answer from a fake runner's silent success.
+/// Whether Plasma shows the monitors: `plasmashell` runs, as the Plasma reload hooks check. The
+/// pid on stdout tells a real answer from a fake runner's silent success.
 pub fn plasma_runs(sys: &Sys) -> bool {
     sys.run.has("pgrep")
         && sys
@@ -172,31 +138,18 @@ fn kscreen(sys: &Sys) -> Result<Vec<KOutput>> {
     Ok(all.outputs.into_iter().filter(|o| o.connected).collect())
 }
 
-/// Every monitor, the disabled ones included.
+/// Every connected monitor, the disabled ones included.
 pub fn all(sys: &Sys) -> Result<Vec<Monitor>> {
-    if plasma_runs(sys) {
-        return Ok(kscreen(sys)?.into_iter().map(Monitor::from).collect());
-    }
-    hyprctl(sys, &["monitors", "all"])
+    Ok(kscreen(sys)?.into_iter().map(Monitor::from).collect())
 }
 
-/// `display.json`: what othala keeps about the monitors that Hyprland does
-/// not, which is which one is the primary.
-pub fn display_loc() -> Result<Loc> {
-    Ok(Loc::new(Root::State, "display.json")?)
-}
-
-/// The primary, by output name: the priority-1 output of `kscreen-doctor` under Plasma, which keeps it
-/// itself; else the one set with `othala display primary`.
+/// The primary, by output name: the priority-1 output, which `KScreen` keeps.
 pub fn primary(sys: &Sys) -> Option<String> {
-    if plasma_runs(sys) {
-        return kscreen(sys).ok()?.into_iter().find(|o| o.priority == 1).map(|o| o.name);
-    }
-    super::read_json(sys, &display_loc().ok()?).ok().flatten()?.get("primary")?.as_str().map(str::to_owned)
+    kscreen(sys).ok()?.into_iter().find(|o| o.priority == 1).map(|o| o.name)
 }
 
 /// The monitors showing a picture, the primary first: `primary` when it is
-/// one of them, else the one at 0,0, else the first Hyprland lists.
+/// one of them, else the one at 0,0, else the first `KScreen` lists.
 pub fn enabled(mut monitors: Vec<Monitor>, primary: Option<&str>) -> Vec<Monitor> {
     monitors.retain(|m| !m.disabled);
     let i = primary
@@ -248,23 +201,5 @@ mod tests {
         assert_eq!(primary(&s.sys).as_deref(), Some("DP-2"));
         let shown = enabled(ms, primary(&s.sys).as_deref());
         assert_eq!(shown.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["DP-2", "DP-1"]);
-    }
-
-    #[test]
-    fn kscreen_names_the_primary_under_plasma_over_display_json() {
-        let s = Sandbox::new();
-        plasma(&s);
-        s.put(&s.sys.paths.state.join("display.json"), r#"{"primary":"DP-1"}"#);
-        assert_eq!(primary(&s.sys).as_deref(), Some("DP-2"));
-    }
-
-    #[test]
-    fn without_plasma_hyprctl_is_asked() {
-        let s = Sandbox::new();
-        s.fake.on("pgrep", FakeRunner::fail(1, ""));
-        s.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, "[]"));
-        assert!(all(&s.sys).unwrap().is_empty());
-        assert!(s.commands().iter().all(|c| !c.starts_with("kscreen-doctor")));
-        assert_eq!(primary(&s.sys), None);
     }
 }

@@ -12,14 +12,14 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::names::{BackendName, EmitterName, ModuleName, PresetName, SchemeName, WallpaperId};
+use crate::names::{EmitterName, ModuleName, PresetName, SchemeName, WallpaperId};
 use crate::ui::ColorChoice;
 
 #[derive(Debug, Parser)]
 #[command(
     name = "othala",
     version,
-    about = "Dotfiles, configuration and themes for Arch + Hyprland.",
+    about = "Dotfiles, configuration and themes for Arch + KDE Plasma.",
     propagate_version = true,
     disable_help_subcommand = false,
     after_help = "Environment: OTHALA_ROOT (the checkout), OTHALA_COLOR, OTHALA_LOG (log filter), NO_COLOR."
@@ -100,11 +100,6 @@ pub enum Command {
         #[command(subcommand)]
         cmd: Option<AssetsCmd>,
     },
-    /// Shell backends (default: list).
-    Shell {
-        #[command(subcommand)]
-        cmd: Option<ShellCmd>,
-    },
     /// Take this machine from an installed othala to one ready for `setup`:
     /// the system layer. Run again, it resumes where the last run stopped.
     Bootstrap {
@@ -125,9 +120,6 @@ pub enum Command {
         /// The preset to apply (default: local.toml's, or a choice).
         #[arg(long, env = "OTHALA_PRESET")]
         preset: Option<PresetName>,
-        /// The shell backend (default: the active one, or the only one).
-        #[arg(long, env = "OTHALA_SHELL_BACKEND")]
-        shell: Option<BackendName>,
         /// Run from this step on.
         #[arg(long, value_enum, conflicts_with = "only")]
         from: Option<SetupStep>,
@@ -144,16 +136,10 @@ pub enum Command {
     /// Detect this machine's CPU and GPU, and install what they need: the
     /// vendor's packages, the /etc drop-ins and the session environment.
     Hardware,
-    /// Monitors: keep the layout Hyprland is running now.
+    /// Monitors: keep the layout Plasma is running now.
     Display {
         #[command(subcommand)]
         cmd: DisplayCmd,
-    },
-    /// Keyboard, pointer, touchpad and idle timeouts, kept in local.toml
-    /// (default: show).
-    Desktop {
-        #[command(subcommand)]
-        cmd: Option<DesktopCmd>,
     },
     /// Run a command between a snapper pre/post pair; exits with its status.
     /// Global options go before `snapshot`: everything after is the command's.
@@ -187,10 +173,6 @@ pub enum Command {
         /// Print what it would write, and write nothing.
         #[arg(long)]
         stdout: bool,
-        /// Render a state read from stdin, shaped like theme.json,
-        /// instead of the current one. The shell previews a preset this way.
-        #[arg(long, requires = "stdout")]
-        stdin: bool,
     },
     /// What othala would change, without changing it: links and the theme's
     /// generated files.
@@ -347,23 +329,9 @@ pub enum AssetsCmd {
 
 #[derive(Clone, Debug, Subcommand)]
 pub enum DisplayCmd {
-    /// Write the current layout to generated/hypr-monitors.lua.
-    Save {
-        /// An ICC profile for one output, which Hyprland does not report
-        /// back; repeat for several.
-        #[arg(long, value_name = "OUTPUT=PATH")]
-        icc: Vec<String>,
-        /// Leave this workspace's monitor binding out. Hyprland cannot drop a
-        /// rule live, so the binding ends at the next reload.
-        #[arg(long, value_name = "WORKSPACE")]
-        unbind: Vec<String>,
-    },
-    /// Make one output the primary: the bar under `bar_screens = primary`,
-    /// and the wallpaper colours come from it.
+    /// Make one output the primary: under `split`, the wallpaper colours
+    /// come from it.
     Primary { output: String },
-    /// Remove the saved layout and the primary, back to the fallback in
-    /// 20-monitors.lua and local.lua.
-    Reset,
 }
 
 #[derive(Debug, Subcommand)]
@@ -396,40 +364,6 @@ pub enum ModuleCmd {
     Enable { name: ModuleName },
     /// Do not start a module's service at login.
     Disable { name: ModuleName },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum DesktopCmd {
-    /// The settings that are set.
-    Show {
-        #[arg(long)]
-        json: bool,
-    },
-    /// Set `input.*` and `idle.*` keys, then write the Hyprland and hypridle
-    /// configs: `desktop set input.kb_layout fr idle.lock 5`.
-    Set {
-        #[arg(required = true, num_args = 2.., allow_hyphen_values = true, value_name = "KEY VALUE")]
-        pairs: Vec<String>,
-    },
-    /// Drop keys back to Hyprland's defaults, or to never for a timeout.
-    Unset {
-        #[arg(required = true)]
-        keys: Vec<String>,
-    },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum ShellCmd {
-    /// Every backend; the active one is starred.
-    List,
-    /// Switch to a backend: its packages, its links, and Hyprland's fragment.
-    Use { name: BackendName },
-    /// A backend's profile (default: the active one).
-    Show { name: Option<BackendName> },
-    /// Stop the active backend, then start it.
-    Restart,
-    /// Stop the active backend.
-    Stop,
 }
 
 #[derive(Debug, Subcommand)]
@@ -491,7 +425,6 @@ pub enum SetupStep {
     Layout,
     Theme,
     Plugins,
-    Shell,
     /// The user units the desktop needs.
     Services,
     /// Default applications for pictures and video.
@@ -509,7 +442,6 @@ impl SetupStep {
             Self::Layout => "layout",
             Self::Theme => "theme",
             Self::Plugins => "plugins",
-            Self::Shell => "shell",
             Self::Services => "services",
             Self::Defaults => "defaults",
             Self::LoginShell => "login-shell",
@@ -563,7 +495,6 @@ impl Command {
                 | Self::Completions { .. }
                 | Self::Snapshot { .. }
                 | Self::Display { .. }
-                | Self::Desktop { .. }
                 | Self::Repo(_)
                 | Self::Bootstrap { .. }
                 | Self::Setup { .. }

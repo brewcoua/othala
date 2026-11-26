@@ -19,8 +19,7 @@ impl Env {
         for d in ["home", "stubs", "run"] {
             std::fs::create_dir_all(t.path().join(d)).unwrap();
         }
-        for (cmd, status) in [("gsettings", 0), ("hyprctl", 0), ("makoctl", 0), ("pkill", 0), ("bat", 0), ("pgrep", 1)]
-        {
+        for (cmd, status) in [("gsettings", 0), ("makoctl", 0), ("pkill", 0), ("bat", 0), ("pgrep", 1)] {
             let p = t.path().join("stubs").join(cmd);
             std::fs::write(&p, format!("#!/bin/sh\nexit {status}\n")).unwrap();
             std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -29,7 +28,7 @@ impl Env {
         std::fs::create_dir_all(&local).unwrap();
         std::fs::write(
             local.join("local.toml"),
-            "[modules]\nenabled = [\"hyprland\", \"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
+            "[modules]\nenabled = [\"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
         )
         .unwrap();
         Self { t }
@@ -132,20 +131,6 @@ fn use_show_diff_and_overrides() {
     e.othala().args(["emit", "foot"]).assert().success().stderr(predicate::str::contains("info: emitted foot"));
     assert_eq!(std::fs::read(&foot).unwrap(), rendered);
 
-    // A catalogue entry renders from stdin, which is how the shell previews
-    // a theme it has not applied, and nothing is written.
-    let catalogue: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("themes.json")).unwrap()).unwrap();
-    assert!(catalogue.get("themes").is_none());
-    let entry = &catalogue["presets"][0];
-    assert_eq!(entry["shipped"], true);
-    e.othala()
-        .args(["emit", "foot", "--stdout", "--stdin"])
-        .write_stdin(entry.to_string())
-        .assert()
-        .success()
-        .stdout(predicate::str::contains(format!("({})", entry["preset"].as_str().unwrap())));
-    assert_eq!(std::fs::read(&foot).unwrap(), rendered);
-
     // Overrides land in local.toml and in the resolved theme.
     e.othala().args(["theme", "set", "shape.radius", "3"]).assert().success();
     let local = std::fs::read_to_string(e.home().join(".config/othala/local.toml")).unwrap();
@@ -156,7 +141,7 @@ fn use_show_diff_and_overrides() {
         .args(["theme", "set", "layout.bar_screens", "primary"])
         .assert()
         .code(1)
-        .stderr(predicate::str::contains("the layout moved to the shell"));
+        .stderr(predicate::str::contains("the layout moved to Plasma"));
     e.othala().args(["theme", "set", "nope", "1"]).assert().code(1).stderr(predicate::str::contains("error: "));
     e.othala().args(["theme", "unset", "--all"]).assert().success();
     let state: serde_json::Value = serde_json::from_slice(&std::fs::read(e.state("theme.json")).unwrap()).unwrap();

@@ -20,45 +20,35 @@ use crate::sys::{Cmd, Root, Sys};
 /// not say.
 pub const DEFAULT_URL: &str = "https://gitlab.com/futharkd/othala/config.git";
 
-/// Where it clones the shell checkout from when `OTHALA_SHELL_REPO` does not
-/// say.
-pub const DEFAULT_SHELL_URL: &str = "https://gitlab.com/futharkd/othala/shell.git";
-
-/// The two checkouts the data lives in.
+/// The checkout the data lives in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Checkout {
     /// `$OTHALA_ROOT`: stow, packages, themes, emitters.
     #[default]
     Config,
-    /// `$OTHALA_SHELL_ROOT`: shell backends.
-    Shell,
 }
 
 impl Checkout {
-    /// Both, or just the config when one directory is both (the monorepo).
-    pub fn all(paths: &Paths) -> Vec<Self> {
-        if paths.shell_root == paths.root { vec![Self::Config] } else { vec![Self::Config, Self::Shell] }
+    pub fn all() -> [Self; 1] {
+        [Self::Config]
     }
 
     pub fn root(self) -> Root {
         match self {
             Self::Config => Root::Repo,
-            Self::Shell => Root::Shell,
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Config => "config",
-            Self::Shell => "shell",
         }
     }
 
     pub fn path(self, paths: &Paths) -> &Path {
         match self {
             Self::Config => &paths.root,
-            Self::Shell => &paths.shell_root,
         }
     }
 
@@ -66,7 +56,6 @@ impl Checkout {
     pub fn url(self) -> (&'static str, &'static str) {
         match self {
             Self::Config => ("OTHALA_REPO", DEFAULT_URL),
-            Self::Shell => ("OTHALA_SHELL_REPO", DEFAULT_SHELL_URL),
         }
     }
 }
@@ -259,16 +248,5 @@ mod tests {
     fn not_a_checkout_says_so() {
         let s = Sandbox::new();
         assert!(plan_pull(&s.sys, C, true).unwrap_err().to_string().contains("not a git checkout"));
-    }
-
-    #[test]
-    fn each_checkout_is_its_own_directory() {
-        let s = Sandbox::new();
-        s.put(&s.shell().join(".git/HEAD"), "ref: refs/heads/master\n");
-        assert!(!is_checkout(&s.sys, Checkout::Config));
-        assert!(is_checkout(&s.sys, Checkout::Shell));
-        let _ = head(&s.sys, Checkout::Shell);
-        assert!(s.commands()[0].contains(&s.shell().display().to_string()));
-        assert!(plan_pull(&s.sys, Checkout::Config, true).unwrap_err().to_string().contains("not a git checkout"));
     }
 }

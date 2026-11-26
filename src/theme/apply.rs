@@ -1,13 +1,12 @@
 //! Planning a look change: everything `othala preset use` and friends write,
 //! in one transaction.
 //!
-//! The order is the bash's: local.toml (for `set`/`unset`), the matugen
-//! cache, theme.json, every emitter's files, the catalogue, and the
-//! reloads last. The reloads cannot be undone, so nothing reversible may
+//! The order is the bash's: local.toml (for `set`/`unset`), theme.json,
+//! every emitter's files, the catalogue, and the reloads last. The reloads cannot be undone, so nothing reversible may
 //! come after them; they run only for emitters whose files changed, which
 //! keeps a reapply of the same theme quiet.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -16,7 +15,7 @@ use serde_json::{Map, Value};
 use super::local_toml::{self, LocalToml};
 use super::model::{Mode, State};
 use super::resolve::{keep_stamp, resolve};
-use super::{index, read_state, screens, state_loc, stretch, wallpaper_override};
+use super::{index, read_state, screens, state_loc, wallpaper_override};
 use crate::emit;
 use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
@@ -128,13 +127,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     }
     r.warnings.extend(warnings);
 
-    let mut seen = BTreeSet::new();
-    for w in r.cache {
-        if seen.insert(w.loc.clone()) {
-            ops.push(w.into());
-        }
-    }
-    ops.extend(lay_out(sys, &mut r.state, &r.stretch, &monitors, picks, &mut r.warnings)?);
+    lay_out(&mut r.state, &monitors, picks);
     keep_stamp(&mut r.state, prev.as_ref());
     let mut drift = Vec::new();
     let state = WriteFile::new(state_loc()?, r.state.to_bytes()?, MODE);
@@ -165,11 +158,7 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
     // override or a new preset rather than waiting to be rebuilt by hand.
     if local_changed || index::stale(sys)? {
         let idx = index::build(sys, &overrides).context("could not build the catalogue")?;
-        for w in idx.cache {
-            if seen.insert(w.loc.clone()) {
-                ops.push(w.into());
-            }
-        }
+        ops.extend(idx.cache.into_iter().map(Op::from));
         ops.push(idx.file.into());
     }
 
@@ -214,41 +203,15 @@ fn picks(
     })
 }
 
-/// What each monitor shows, into the state, and the stretched pieces to
-/// cut or drop.
-fn lay_out(
-    sys: &Sys,
-    state: &mut State,
-    how: &stretch::Stretch,
-    monitors: &[screens::Monitor],
-    mut picks: BTreeMap<String, String>,
-    warnings: &mut Vec<String>,
-) -> Result<Vec<Op>> {
-    let mut ops = Vec::new();
+/// What each monitor shows, into the state.
+fn lay_out(state: &mut State, monitors: &[screens::Monitor], mut picks: BTreeMap<String, String>) {
     let wp = &mut state.wallpaper;
-    match (wp.mode, &wp.path) {
-        (Mode::Split, Some(path)) => {
-            // Entering split, every monitor starts on the wallpaper. A
-            // monitor unplugged keeps its pick for when it is back.
-            for m in monitors {
-                picks.entry(m.name.clone()).or_insert_with(|| path.clone());
-            }
-            wp.screens = picks;
+    if let (Mode::Split, Some(path)) = (wp.mode, &wp.path) {
+        // Entering split, every monitor starts on the wallpaper. A
+        // monitor unplugged keeps its pick for when it is back.
+        for m in monitors {
+            picks.entry(m.name.clone()).or_insert_with(|| path.clone());
         }
-        (Mode::Stretch, Some(path)) if !monitors.is_empty() => {
-            let base = state.colors.get("base").map_or("#000000", String::as_str);
-            match stretch::plan(sys, Path::new(path), monitors, how, base) {
-                Ok((pieces, cut)) => {
-                    wp.screens = pieces;
-                    ops.extend(cut);
-                }
-                Err(e) => warnings.push(format!("could not stretch the wallpaper ({e:#}); it shows on every monitor")),
-            }
-        }
-        _ => {}
+        wp.screens = picks;
     }
-    if wp.mode != Mode::Stretch {
-        ops.extend(stretch::clear(sys)?);
-    }
-    Ok(ops)
 }

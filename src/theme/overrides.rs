@@ -62,7 +62,7 @@ pub fn set(overrides: &mut Map<String, Value>, args: &[String]) -> Result<()> {
     for pair in args.chunks_exact(2) {
         check_key(&pair[0])?;
         if pair[0] == "layout" || pair[0].starts_with("layout.") {
-            return Err(user(format!("not an override key: {} (the layout moved to the shell)", pair[0])));
+            return Err(user(format!("not an override key: {} (the layout moved to Plasma)", pair[0])));
         }
         let path: Vec<&str> = pair[0].split('.').collect();
         set_path(overrides, &path, parse_value(&pair[1]));

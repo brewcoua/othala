@@ -21,8 +21,6 @@ pub enum Root {
     Home,
     /// The config checkout, `$OTHALA_ROOT`. Read-only to everything but git.
     Repo,
-    /// The shell checkout, `$OTHALA_SHELL_ROOT`. Read-only to everything but git.
-    Shell,
     /// `$XDG_STATE_HOME/othala`, mode 0700.
     State,
     /// `$XDG_CACHE_HOME/othala`.
@@ -40,7 +38,6 @@ impl Root {
         match self {
             Self::Home => "home",
             Self::Repo => "repo",
-            Self::Shell => "shell",
             Self::State => "state",
             Self::Cache => "cache",
             Self::Config => "config",

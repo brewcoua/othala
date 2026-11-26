@@ -102,7 +102,6 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
                     "name": v.get("name"),
                     "scheme": v.get("scheme"),
                     "wallpaper": v.get("wallpaper"),
-                    "match_wallpaper": v.get("match_wallpaper").and_then(Value::as_bool).unwrap_or(false),
                 })
             })
             .chain(own.iter().map(|(active, name, p)| {
@@ -123,11 +122,7 @@ fn list(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     let marker = |active: bool| if active { "* " } else { "  " };
     for (active, name, v) in shipped {
         let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("-").to_owned();
-        let wallpaper = if v.get("match_wallpaper").and_then(Value::as_bool) == Some(true) {
-            format!("{} (matched)", field("wallpaper"))
-        } else {
-            field("wallpaper")
-        };
+        let wallpaper = field("wallpaper");
         writeln!(out, "{}{name:<16} {:<8} {:<16} {wallpaper}", marker(active), "shipped", field("scheme"))?;
     }
     for (active, name, p) in own {

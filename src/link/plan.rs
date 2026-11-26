@@ -101,14 +101,14 @@ impl Plan {
 struct Frame<'a> {
     sys: &'a Sys,
     home: PathBuf,
-    /// The config and shell checkouts, and the clones of `dir`'s `git`
+    /// The config checkout, and the clones of `dir`'s `git`
     /// recipes.
     roots: Vec<PathBuf>,
 }
 
 impl<'a> Frame<'a> {
     fn new(sys: &'a Sys, dir: &StowDir) -> Self {
-        let mut roots = vec![normalize(&sys.paths.root), normalize(&sys.paths.shell_root)];
+        let mut roots = vec![normalize(&sys.paths.root)];
         roots.extend(dir.clones.iter().map(|c| normalize(&sys.fs.abs(c))));
         Self { sys, home: normalize(&sys.paths.home), roots }
     }

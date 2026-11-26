@@ -217,7 +217,7 @@ fn enable(ctx: &Ctx, all: &[Module], m: &Module, enabled: &mut Vec<ModuleName>) 
     let text = module::set_enabled(&local, enabled)?;
     txn.push(WriteFile::new(local_toml::loc()?, text, 0o644));
 
-    txn.extend(super::sync::install_ops(ctx, all, std::slice::from_ref(&m.name), &[])?);
+    txn.extend(super::sync::install_ops(ctx, all, std::slice::from_ref(&m.name))?);
 
     let dir = StowDir::modules(sys, std::slice::from_ref(&m.name))?;
     let links = link::plan::link(sys, &dir, &dir.packages(sys)?, &stamp())?;

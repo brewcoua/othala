@@ -1,4 +1,4 @@
-//! Where everything lives (docs/contract.md section 1).
+//! Where everything lives (docs/cli.md, Paths).
 //!
 //! The environment is read here, once, and nowhere else. Every other module
 //! gets a [`Paths`] and asks it.
@@ -17,9 +17,6 @@ pub struct Paths {
     /// The config checkout: `$OTHALA_ROOT`, by default
     /// `$XDG_DATA_HOME/othala/config`.
     pub root: PathBuf,
-    /// The shell checkout: `$OTHALA_SHELL_ROOT`, by default
-    /// `$XDG_DATA_HOME/othala/shell`.
-    pub shell_root: PathBuf,
     pub config: PathBuf,
     pub state: PathBuf,
     pub data: PathBuf,
@@ -31,8 +28,7 @@ pub struct Paths {
     pub session: Session,
 }
 
-/// The running desktop session: where applications keep their sockets, and
-/// whether Hyprland is there to be told about a change.
+/// The running desktop session: where applications keep their sockets.
 #[derive(Clone, Debug, Default)]
 pub struct Session {
     /// `$XDG_RUNTIME_DIR`, by default `/run/user/<uid>`.
@@ -41,8 +37,6 @@ pub struct Session {
     pub tmux_tmpdir: PathBuf,
     /// `$TMPDIR`, by default `/tmp`.
     pub tmpdir: PathBuf,
-    /// `HYPRLAND_INSTANCE_SIGNATURE` is set.
-    pub hyprland: bool,
     pub uid: u32,
     pub user: String,
 }
@@ -55,7 +49,6 @@ impl Session {
             runtime_dir: dir("XDG_RUNTIME_DIR", PathBuf::from(format!("/run/user/{uid}"))),
             tmux_tmpdir: dir("TMUX_TMPDIR", PathBuf::from("/tmp")),
             tmpdir: dir("TMPDIR", PathBuf::from("/tmp")),
-            hyprland: var("HYPRLAND_INSTANCE_SIGNATURE").is_some(),
             user: var("USER").or_else(|| var("LOGNAME")).unwrap_or_default(),
             uid,
         }
@@ -80,7 +73,6 @@ impl Paths {
             env::var_os(var).filter(|r| !r.is_empty()).map_or_else(|| data.join(default), PathBuf::from)
         };
         let root = checkout("OTHALA_ROOT", "config");
-        let shell_root = checkout("OTHALA_SHELL_ROOT", "shell");
         let config_home = xdg("XDG_CONFIG_HOME", ".config");
         Ok(Self {
             config: config_home.join("othala"),
@@ -90,7 +82,6 @@ impl Paths {
             cache: xdg("XDG_CACHE_HOME", ".cache").join("othala"),
             bin_dir: home.join(".local/bin"),
             root: absolute(&root)?,
-            shell_root: absolute(&shell_root)?,
             data,
             home,
         })
@@ -112,7 +103,6 @@ impl Paths {
                 ..Session::default()
             },
             root: root.to_path_buf(),
-            shell_root: home.join(".local/share/othala/shell"),
             home: home.to_path_buf(),
         }
     }
@@ -131,7 +121,6 @@ impl Paths {
     pub fn exported(&self) -> Vec<(&'static str, OsString)> {
         vec![
             ("OTHALA_ROOT", self.root.clone().into_os_string()),
-            ("OTHALA_SHELL_ROOT", self.shell_root.clone().into_os_string()),
             ("OTHALA_CONFIG_DIR", self.config.clone().into_os_string()),
             ("OTHALA_STATE_DIR", self.state.clone().into_os_string()),
             ("OTHALA_DATA_DIR", self.data.clone().into_os_string()),

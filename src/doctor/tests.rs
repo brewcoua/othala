@@ -93,12 +93,7 @@ fn sections_of_a_disabled_module_are_skipped() {
     let s = Sandbox::new();
     s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"zsh\"]\n");
     s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"zsh","description":"d"}"#);
-    for (check, name) in [
-        (checks::theme as Check, "theme"),
-        (checks::assets, "theme"),
-        (checks::shell, "shell"),
-        (checks::plasma, "plasma"),
-    ] {
+    for (check, name) in [(checks::theme as Check, "theme"), (checks::assets, "theme"), (checks::plasma, "plasma")] {
         assert_eq!(
             section(&s.sys, check),
             [(Level::Ok, format!("the {name} module is not enabled; nothing to check"))]
@@ -114,22 +109,6 @@ fn plasma_without_a_session_is_a_warning() {
     assert!(matches!(section(&s.sys, checks::plasma)[..], [(Level::Warn, _)]));
     s.fake.on("pgrep -x plasmashell", FakeRunner::stdout(0, "123\n"));
     assert_eq!(section(&s.sys, checks::plasma), [(Level::Ok, "a Plasma session is running".to_owned())]);
-}
-
-#[test]
-fn a_replaced_daemon_still_running_is_a_problem() {
-    let s = Sandbox::new();
-    s.put(&s.repo().join("modules/tools/shell/module.json"), r#"{"label":"shell","description":"d"}"#);
-    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"shell\"]\n");
-    s.put(&s.sys.paths.state.join("shell"), "astral\n");
-    s.put(&s.shell().join("shells/astral/profile.json"), r#"{"name": "astral", "replaces": ["mako"]}"#);
-    s.put(&s.shell().join("shells/astral/stow/.keep"), "");
-    s.fake.on("pgrep -x mako", FakeRunner::stdout(0, "123\n"));
-    let got = section(&s.sys, checks::shell);
-    assert!(
-        got.contains(&(Level::Problem, "mako is running, and astral replaces it; stop and disable it".to_owned())),
-        "{got:?}"
-    );
 }
 
 #[test]

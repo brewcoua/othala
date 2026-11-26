@@ -62,7 +62,7 @@ impl LocalToml {
         }
     }
 
-    /// A table of the file (`[input]`, `[idle]`), subtables included, as
+    /// A table of the file (`[merge]`), subtables included, as
     /// JSON; empty when there is none.
     pub fn section(&self, name: &str) -> Value {
         match self.doc.get(name) {
@@ -71,7 +71,7 @@ impl LocalToml {
         }
     }
 
-    /// Put a scalar at a path of tables (`["input", "touchpad", "tap_to_click"]`),
+    /// Put a scalar at a path of tables (`["modules", "enabled"]`),
     /// making the tables as needed. The rest of the file, comments included,
     /// stays as it is.
     pub fn set_path(&mut self, path: &[&str], v: &Value) -> Result<()> {
@@ -82,6 +82,11 @@ impl LocalToml {
     /// Remove the key at a path of tables, and the tables it leaves empty.
     pub fn unset_path(&mut self, path: &[&str]) {
         remove(self.doc.as_table_mut(), path);
+    }
+
+    /// The tables `othala desktop` used to keep, which System Settings owns now.
+    pub fn dropped_tables(&self) -> Vec<&'static str> {
+        ["input", "idle"].into_iter().filter(|t| self.doc.contains_key(t)).collect()
     }
 
     /// The file as it will be written: a new one starts with [`HEADER`].

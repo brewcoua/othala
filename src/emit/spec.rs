@@ -85,8 +85,6 @@ pub enum Each {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "hook", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum HookSpec {
-    HyprctlReload,
-    Hyprpaper,
     /// Sources the emitter's first output.
     Tmux,
     Nvim,

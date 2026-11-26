@@ -1,8 +1,0 @@
-# hyprpaper's wallpaper.
-
-[[output]]
-path = "{{ paths.config_home }}/hypr/hyprpaper.conf"
-template = "hyprpaper.conf.j2"
-
-[[reload]]
-hook = "hyprpaper"

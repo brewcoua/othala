@@ -87,14 +87,10 @@ pub struct PresetSpec {
     #[serde(default)]
     pub scheme: Option<SchemeName>,
     #[serde(default)]
-    pub match_wallpaper: Option<bool>,
-    #[serde(default)]
     pub wallpaper: Option<String>,
     /// A machine's choice, set as an override rather than by a preset.
     #[serde(default)]
     pub wallpaper_mode: Option<Mode>,
-    #[serde(default)]
-    pub stretch: Option<Value>,
     #[serde(default)]
     pub shape: Option<Value>,
     #[serde(default)]
@@ -153,15 +149,12 @@ pub enum Mode {
     Duplicate,
     /// A picture per monitor.
     Split,
-    /// One picture across them all.
-    Stretch,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Wallpaper {
     pub id: Option<String>,
-    /// The picture: the primary monitor's under `split`, the one cut up
-    /// under `stretch`. Colours matched to the wallpaper come from it.
+    /// The picture: the primary monitor's under `split`.
     pub path: Option<String>,
     /// Set by `othala theme wallpaper <file>`, not by the preset; `reapply`
     /// carries it over.
@@ -169,8 +162,8 @@ pub struct Wallpaper {
     pub forced: bool,
     #[serde(default)]
     pub mode: Mode,
-    /// Monitor name to the file hyprpaper shows there: the picks under
-    /// `split`, the cut pieces under `stretch`, nothing under `duplicate`.
+    /// Monitor name to the file shown there: the picks under `split`,
+    /// nothing under `duplicate`.
     #[serde(default)]
     pub screens: BTreeMap<String, String>,
 }
@@ -179,8 +172,8 @@ pub struct Wallpaper {
 /// against. Raise it with a change to either that the shell would misread.
 pub const SCHEMA: u32 = 2;
 
-/// `$XDG_STATE_HOME/othala/theme.json`: a preset resolved. Read by the shell
-/// (`Theme.qml`), Hyprland and the prompt, so its shape is a contract.
+/// `$XDG_STATE_HOME/othala/theme.json`: a preset resolved. Read by
+/// the emitters and the prompt, so its shape is a contract.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct State {
     /// [`SCHEMA`] when written; 0 in a file from before it, which makes
@@ -192,12 +185,11 @@ pub struct State {
     pub name: String,
     pub scheme: SchemeName,
     pub variant: String,
-    pub match_wallpaper: bool,
     pub wallpaper: Wallpaper,
     pub colors: Colors,
     pub shape: Shape,
     pub fonts: Fonts,
-    /// Absent from a catalogue entry, which is how `emit --stdin` gets one.
+    /// Absent from a catalogue entry.
     #[serde(default)]
     pub applied_at: String,
 }

@@ -8,11 +8,9 @@
 //! picker and `module add` come next, because everything after them is gated
 //! on which modules ended up enabled. The layout comes before the theme,
 //! because the look-and-feel's defaults override colours. Assets come before
-//! the theme too, because a preset that matches its colours to its wallpaper cannot resolve without
-//! the image, and the theme after `module add`, because the fragments it
-//! writes are only read through configs that are already linked. The default
-//! applications name the shell backend's viewers first, so they follow it,
-//! and chsh is last, so a failure never leaves an account with an unusable
+//! the theme too, because the wallpaper is applied with it, and the theme
+//! after `module add`, because the fragments it writes are only read through
+//! configs that are already linked. Chsh is last, so a failure never leaves an account with an unusable
 //! shell.
 
 use std::path::{Path, PathBuf};
@@ -23,12 +21,11 @@ use anyhow::{Result, bail};
 use super::bootstrap::{self, Progress, ok, read_progress, selected, stale, write_progress};
 use super::module::recipe_line;
 use super::steps::{Steps, open_log};
-use crate::cli::{AssetsCmd, SetupStep as Step, ShellCmd, SyncTarget, ThemeCmd};
+use crate::cli::{AssetsCmd, SetupStep as Step, SyncTarget, ThemeCmd};
 use crate::context::Ctx;
-use crate::error::hinted;
 use crate::link::StowDir;
 use crate::module::{self, Module};
-use crate::names::{BackendName, ModuleName, PresetName};
+use crate::names::{ModuleName, PresetName};
 use crate::platform;
 use crate::sys::fs::ambient_stat;
 use crate::sys::{Cmd, Loc, Root};
@@ -37,12 +34,12 @@ use crate::theme::local_toml::LocalToml;
 use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::system::{Chsh, EnableUnit, user_unit_exists};
 use crate::ui::style::dim;
-use crate::{compat, shell, theme};
+use crate::{compat, theme};
 
 const FILE: &str = "setup.json";
 
 /// Every step, in order.
-pub const ORDER: [Step; 11] = [
+pub const ORDER: [Step; 10] = [
     Step::Checkout,
     Step::Modules,
     Step::Assets,
@@ -50,7 +47,6 @@ pub const ORDER: [Step; 11] = [
     Step::Layout,
     Step::Theme,
     Step::Plugins,
-    Step::Shell,
     Step::Services,
     Step::Defaults,
     Step::LoginShell,
@@ -62,13 +58,9 @@ pub const ORDER: [Step; 11] = [
 const USER_UNITS: [&str; 5] =
     ["foot-server.socket", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service", "gpg-agent.socket"];
 
-/// The default applications for these types, in `mimeapps.list`. Each is a
-/// list, and xdg-open and GIO take the first whose desktop file exists: the
-/// shell backend's viewers come first, and are only linked while it is the
-/// backend.
+/// The default applications for these types, in `mimeapps.list`.
 const IMAGE_TYPES: [&str; 10] = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "svg+xml", "avif", "heif", "jxl"];
-const IMAGE_FALLBACK: &str = "swayimg.desktop";
-const IMAGE_PLASMA: &str = "org.kde.gwenview.desktop";
+const IMAGE_APP: &str = "org.kde.gwenview.desktop";
 const VIDEO_TYPES: [&str; 8] = ["mp4", "webm", "x-matroska", "quicktime", "x-msvideo", "mpeg", "ogg", "3gpp"];
 const VIDEO_APPS: &str = "mpv.desktop;";
 const DEFAULTS_SECTION: &str = "[Default Applications]";
@@ -77,23 +69,19 @@ const DEFAULTS_SECTION: &str = "[Default Applications]";
 pub struct Options {
     pub modules: Vec<ModuleName>,
     pub preset: Option<PresetName>,
-    pub shell: Option<BackendName>,
     pub from: Option<Step>,
     pub only: Option<Step>,
 }
 
 /// The module a step serves: the step runs only while it is enabled.
-/// `Services` and `Defaults` serve `plasma` once it is enabled, `hyprland` until then.
-fn gate(ctx: &Ctx, step: Step) -> Result<Option<&'static str>> {
-    Ok(match step {
+fn gate(step: Step) -> Option<&'static str> {
+    match step {
         Step::Checkout | Step::Modules => None,
         Step::Assets | Step::Index | Step::Theme => Some("theme"),
-        Step::Layout => Some("plasma"),
+        Step::Layout | Step::Services | Step::Defaults => Some("plasma"),
         Step::Plugins => Some("nvim"),
-        Step::Shell => Some("shell"),
-        Step::Services | Step::Defaults => Some(if enabled(ctx, "plasma")? { "plasma" } else { "hyprland" }),
         Step::LoginShell => Some("zsh"),
-    })
+    }
 }
 
 fn enabled(ctx: &Ctx, name: &str) -> Result<bool> {
@@ -102,7 +90,7 @@ fn enabled(ctx: &Ctx, name: &str) -> Result<bool> {
 }
 
 fn gated_off(ctx: &Ctx, step: Step) -> Result<bool> {
-    let Some(name) = gate(ctx, step)? else { return Ok(false) };
+    let Some(name) = gate(step) else { return Ok(false) };
     Ok(!enabled(ctx, name)?)
 }
 
@@ -134,7 +122,7 @@ pub fn setup(ctx: &Ctx, opts: &Options) -> Result<ExitCode> {
         let mut applied = true;
         // `--only` is an explicit ask, whatever is enabled.
         if opts.only.is_none() && gated_off(ctx, step)? {
-            tracing::debug!("skipping {}: {} is not enabled", step.name(), gate(ctx, step)?.unwrap_or_default());
+            tracing::debug!("skipping {}: {} is not enabled", step.name(), gate(step).unwrap_or_default());
         } else {
             steps.next(step.name());
             if step == Step::Layout {
@@ -173,10 +161,6 @@ fn run_step(ctx: &Ctx, opts: &Options, step: Step) -> Result<()> {
             ok(super::theme::apply(ctx, name, Wallpaper::Own, None, false))
         }
         Step::Plugins => ok(super::sync::run(ctx, SyncTarget::Plugins, Vec::new())),
-        Step::Shell => {
-            let name = choose_backend(ctx, opts.shell.clone())?;
-            ok(super::shell::run(ctx, Some(ShellCmd::Use { name })))
-        }
         Step::Services => services(ctx),
         Step::Defaults => defaults(ctx),
         Step::LoginShell => {
@@ -307,33 +291,6 @@ fn choose_preset(ctx: &Ctx, asked: Option<PresetName>) -> Result<PresetName> {
     Ok(name)
 }
 
-/// The shell backend: asked for (or `OTHALA_SHELL_BACKEND`), the active
-/// one, the only one there is, or a choice.
-fn choose_backend(ctx: &Ctx, asked: Option<BackendName>) -> Result<BackendName> {
-    let sys = &ctx.sys;
-    let name = if let Some(n) = asked {
-        n
-    } else if let Some(n) = shell::active(sys)? {
-        n
-    } else {
-        let mut names = shell::names(sys)?;
-        if names.len() == 1 {
-            names.remove(0)
-        } else if names.is_empty() {
-            bail!("no shell backends in {}", sys.paths.tilde(&sys.paths.shell_root));
-        } else if ctx.prompt.is_interactive() && !ctx.prompt.assume_yes() {
-            let options = names.iter().map(|n| n.as_str().to_owned()).collect();
-            BackendName::try_from(ctx.prompt.select("which shell backend?", options, 0)?)?
-        } else {
-            return Err(hinted("several shell backends and none chosen", "pass --shell <name>"));
-        }
-    };
-    if shell::try_read(sys, &name)?.is_none() {
-        return Err(hinted(format!("unknown shell backend: {}", name.as_str()), "see othala shell list"));
-    }
-    Ok(name)
-}
-
 /// Installs the plasma module's look-and-feel and applies it, which replaces the panels. The
 /// package is copied, not linked: Plasma refuses package files that resolve outside the package.
 /// Warns and returns false when it cannot: outside a Plasma session, without the tools, or when a
@@ -405,25 +362,18 @@ fn defaults(ctx: &Ctx) -> Result<()> {
     let sys = &ctx.sys;
     let loc = Loc::under(Root::Home, &sys.paths.home, &sys.paths.config_home.join("mimeapps.list"))?;
     let old = sys.fs.read_string(&loc)?.unwrap_or_default();
-    let viewers = match shell::active(sys)? {
-        Some(name) => shell::try_read(sys, &name)?.map(|p| p.image_apps).unwrap_or_default(),
-        None => Vec::new(),
-    };
-    let fallback = if enabled(ctx, "plasma")? { IMAGE_PLASMA } else { IMAGE_FALLBACK };
     let mut txn = ctx.txn("defaults");
-    txn.push(WriteFile::new(loc, with_defaults(&old, &viewers, fallback), 0o644));
+    txn.push(WriteFile::new(loc, with_defaults(&old), 0o644));
     txn.run()?;
     Ok(())
 }
 
 /// `mimeapps` with ours first in its `[Default Applications]`, replacing any
-/// earlier choice for the same types. `viewers` are tried before the
-/// `fallback` for pictures.
-fn with_defaults(mimeapps: &str, viewers: &[String], fallback: &str) -> String {
-    let image_apps: String = viewers.iter().map(String::as_str).chain([fallback]).flat_map(|a| [a, ";"]).collect();
+/// earlier choice for the same types.
+fn with_defaults(mimeapps: &str) -> String {
     let ours: Vec<String> = IMAGE_TYPES
         .iter()
-        .map(|t| format!("image/{t}={image_apps}"))
+        .map(|t| format!("image/{t}={IMAGE_APP};"))
         .chain(VIDEO_TYPES.iter().map(|t| format!("video/{t}={VIDEO_APPS}")))
         .collect();
     let key = |line: &str| line.split_once('=').map(|(k, _)| k.trim().to_owned());

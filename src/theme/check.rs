@@ -25,7 +25,6 @@ fn has_all(v: &Value, key: &str, fields: &[&str]) -> bool {
 fn well_formed(v: &Value) -> bool {
     v.get("name").is_some_and(Value::is_string)
         && v.get("scheme").is_some_and(Value::is_string)
-        && v.get("match_wallpaper").is_none_or(|m| m.is_boolean() || m.is_null())
         && has_all(v, "shape", &["radius", "gap", "border", "blur", "opacity"])
         && has_all(v, "fonts", &["ui", "mono", "size"])
 }
@@ -77,9 +76,6 @@ fn check_presets(sys: &Sys, manifest: &Value, out: &mut Vec<String>) -> Result<(
                     }
                 }
             }
-        }
-        if v.get("match_wallpaper").and_then(Value::as_bool) == Some(true) && wallpaper.is_none() {
-            out.push(format!("preset {name}: match_wallpaper is set but the preset names no wallpaper"));
         }
     }
     Ok(())

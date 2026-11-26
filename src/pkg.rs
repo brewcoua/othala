@@ -191,11 +191,9 @@ pub struct Plan {
     pub warnings: Vec<String>,
 }
 
-/// What `modules` (and what they require) and `inline` (a shell profile's own
-/// packages) declare, less what is installed. Arch uses pacman and the AUR
-/// helper; Fedora uses dnf, and neither the AUR nor a shell's inline
-/// packages exist there.
-pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package], noconfirm: bool) -> Result<Plan> {
+/// What `modules` (and what they require) declare, less what is installed.
+/// Arch uses pacman and the AUR helper; Fedora uses dnf, which has no AUR.
+pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], noconfirm: bool) -> Result<Plan> {
     let modules = module::closure(all, modules)?;
     let distro = platform::distro(sys)
         .ok_or_else(|| user(format!("othala supports Arch and Fedora; this is {}", platform::os_id(sys))))?;
@@ -210,10 +208,6 @@ pub fn plan(sys: &Sys, all: &[Module], modules: &[ModuleName], inline: &[Package
     }
     match distro {
         platform::Distro::Arch => {
-            declared.extend_from_slice(inline);
-            if !inline.is_empty() {
-                p.info.push("the shell's own packages".to_owned());
-            }
             plan_pacman(sys, &declared, noconfirm, &mut p)?;
         }
         platform::Distro::Fedora => plan_dnf(sys, &declared, noconfirm, &mut p)?,
@@ -381,8 +375,8 @@ mod tests {
         v.iter().map(|s| s.parse().unwrap()).collect()
     }
 
-    fn plan_of(s: &Sandbox, modules: &[&str], inline: &[Package], noconfirm: bool) -> Result<Plan> {
-        plan(&s.sys, &module::all(&s.sys)?, &names(modules), inline, noconfirm)
+    fn plan_of(s: &Sandbox, modules: &[&str], noconfirm: bool) -> Result<Plan> {
+        plan(&s.sys, &module::all(&s.sys)?, &names(modules), noconfirm)
     }
 
     #[test]
@@ -401,22 +395,10 @@ mod tests {
         sets(&s);
         s.put(&s.home().join(".config/othala/local.toml"), "[packages]\nextra = [\"btop\"]\n");
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\n"));
-        let p = plan_of(&s, &["dev"], &[], false).unwrap();
+        let p = plan_of(&s, &["dev"], false).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo pacman -S --needed rustup zsh", "paru -S --needed paru-bin btop"]);
         assert_eq!(p.info[0], "modules: base dev");
-    }
-
-    #[test]
-    fn a_shells_inline_packages_install_with_the_sets() {
-        let s = Sandbox::new();
-        sets(&s);
-        let inline = [Package::Repo("quickshell".into()), Package::Flagged { name: "qs-aur".into(), aur: true }];
-        s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\n"));
-        let p = plan_of(&s, &[], &inline, false).unwrap();
-        let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
-        assert_eq!(cmds, ["sudo pacman -S --needed quickshell", "paru -S --needed qs-aur"]);
-        assert_eq!(p.info[0], "the shell's own packages");
     }
 
     #[test]
@@ -425,7 +407,7 @@ mod tests {
         sets(&s);
         s.missing(&["paru", "yay"]);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\n"));
-        let p = plan_of(&s, &["base"], &[], true).unwrap();
+        let p = plan_of(&s, &["base"], true).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.warnings, ["no AUR helper found; paru-bin stay missing (install.sh installs paru)"]);
     }
@@ -435,7 +417,7 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.fake.on("pacman -Qq", FakeRunner::stdout(0, "git\nzsh\nrustup\nparu-bin\n"));
-        let p = plan_of(&s, &["dev"], &[], false).unwrap();
+        let p = plan_of(&s, &["dev"], false).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.info.last().unwrap(), "every declared package is installed");
     }
@@ -444,7 +426,7 @@ mod tests {
     fn unknown_modules_and_bad_names_are_refused() {
         let s = Sandbox::new();
         sets(&s);
-        let e = plan_of(&s, &["nope"], &[], false).unwrap_err();
+        let e = plan_of(&s, &["nope"], false).unwrap_err();
         assert_eq!(e.to_string(), "no module named nope");
         module(&s, "tools", "bad", &[], r#""--overwrite=*""#);
         assert!(module::all(&s.sys).is_err());
@@ -455,7 +437,7 @@ mod tests {
         let s = Sandbox::new();
         sets(&s);
         s.missing(&["pacman"]);
-        let e = plan_of(&s, &["base"], &[], false).unwrap_err();
+        let e = plan_of(&s, &["base"], false).unwrap_err();
         assert!(e.to_string().contains("pacman is missing"));
     }
 
@@ -467,7 +449,7 @@ mod tests {
         if crate::paths::var("OTHALA_OS_ID").is_some() {
             return;
         }
-        let e = plan_of(&s, &["base"], &[], false).unwrap_err();
+        let e = plan_of(&s, &["base"], false).unwrap_err();
         assert!(e.to_string().contains("supports Arch and Fedora"), "{e}");
         assert!(s.commands().is_empty());
     }
@@ -493,8 +475,7 @@ mod tests {
             "rpm -q",
             FakeRunner::stdout(1, "git\npackage cargo is not installed\npackage rust is not installed\n"),
         );
-        let inline = [Package::Repo("quickshell".into())];
-        let p = plan_of(&s, &["dev"], &inline, true).unwrap();
+        let p = plan_of(&s, &["dev"], true).unwrap();
         let cmds: Vec<String> = p.ops.iter().map(|o| o.cmd().display()).collect();
         assert_eq!(cmds, ["sudo dnf install --assumeyes btop cargo rust"]);
         let all = s.commands().join("\n");
@@ -510,7 +491,7 @@ mod tests {
             return;
         }
         s.fake.on("rpm -q", FakeRunner::stdout(0, "git\n"));
-        let p = plan_of(&s, &["base"], &[], false).unwrap();
+        let p = plan_of(&s, &["base"], false).unwrap();
         assert!(p.ops.is_empty());
         assert_eq!(p.info.last().unwrap(), "every declared package is installed");
     }

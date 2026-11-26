@@ -8,7 +8,7 @@ use crate::sys::proc::FakeRunner;
 use crate::testing::Sandbox;
 
 fn opts(only: Option<Step>) -> Options {
-    Options { modules: Vec::new(), preset: None, shell: None, from: None, only }
+    Options { modules: Vec::new(), preset: None, from: None, only }
 }
 
 fn arch() -> Sandbox {
@@ -38,47 +38,17 @@ fn machine(s: &Sandbox) {
 }
 
 #[test]
-fn setup_has_eleven_steps_and_each_module_gates_its_own() {
+fn setup_has_ten_steps_and_each_module_gates_its_own() {
     let names: Vec<&str> = ORDER.iter().map(|s| s.name()).collect();
     assert_eq!(
         names,
-        [
-            "checkout",
-            "modules",
-            "assets",
-            "index",
-            "layout",
-            "theme",
-            "plugins",
-            "shell",
-            "services",
-            "defaults",
-            "login-shell"
-        ]
+        ["checkout", "modules", "assets", "index", "layout", "theme", "plugins", "services", "defaults", "login-shell"]
     );
-    let s = arch();
-    let ctx = s.ctx("othala setup");
-    assert_eq!(gate(&ctx, Step::Index).unwrap(), Some("theme"));
-    assert_eq!(gate(&ctx, Step::Plugins).unwrap(), Some("nvim"));
-    assert_eq!(gate(&ctx, Step::Layout).unwrap(), Some("plasma"));
-    assert_eq!(gate(&ctx, Step::Defaults).unwrap(), Some("hyprland"));
-    assert_eq!(gate(&ctx, Step::Modules).unwrap(), None);
-}
-
-#[test]
-fn services_and_defaults_follow_hyprland_while_plasma_is_not_a_module() {
-    if paths::var("OTHALA_OS_ID").is_some() {
-        return;
-    }
-    let s = arch();
-    machine(&s);
-    s.put(&s.repo().join("modules/tools/plasma/module.json"), r#"{"label":"Plasma","description":"d"}"#);
-    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\"]\n");
-    let ctx = s.ctx("othala setup");
-    assert_eq!(gate(&ctx, Step::Services).unwrap(), Some("hyprland"));
-    s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\", \"plasma\"]\n");
-    assert_eq!(gate(&ctx, Step::Services).unwrap(), Some("plasma"));
-    assert_eq!(gate(&ctx, Step::Defaults).unwrap(), Some("plasma"));
+    assert_eq!(gate(Step::Index), Some("theme"));
+    assert_eq!(gate(Step::Plugins), Some("nvim"));
+    assert_eq!(gate(Step::Layout), Some("plasma"));
+    assert_eq!(gate(Step::Defaults), Some("plasma"));
+    assert_eq!(gate(Step::Modules), None);
 }
 
 #[test]
@@ -133,7 +103,7 @@ fn steps_run_only_for_the_modules_they_serve() {
     s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"theme\", \"nvim\"]\n");
     let ctx = s.ctx("othala setup");
     let off: Vec<&str> = ORDER.iter().filter(|st| gated_off(&ctx, **st).unwrap()).map(|st| st.name()).collect();
-    assert_eq!(off, ["layout", "shell", "services", "defaults", "login-shell"]);
+    assert_eq!(off, ["layout", "services", "defaults", "login-shell"]);
     assert_eq!(runs(&ctx, &ORDER), 6);
 }
 
@@ -167,29 +137,22 @@ fn default_applications_are_set_and_the_rest_of_mimeapps_kept() {
         &file,
         "[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\nimage/png=feh.desktop;\ntext/html=librewolf.desktop;\n",
     );
-    s.put(
-        &s.shell().join("shells/astral/profile.json"),
-        r#"{"name": "astral", "image_apps": ["astral-images.desktop"]}"#,
-    );
-    s.put(&s.sys.paths.state.join("shell"), "astral\n");
     run_step(&s.ctx("othala setup"), &opts(Some(Step::Defaults)), Step::Defaults).unwrap();
     let once = s.read(&file).unwrap();
     assert!(once.starts_with("[Added Associations]\nimage/png=gimp.desktop;\n\n[Default Applications]\n"), "{once}");
-    assert!(once.contains("image/png=astral-images.desktop;swayimg.desktop;\n"), "{once}");
+    assert!(once.contains("image/png=org.kde.gwenview.desktop;\n"), "{once}");
     assert!(once.contains("video/mp4=mpv.desktop;\n"), "{once}");
     assert!(once.contains("text/html=librewolf.desktop;\n"), "{once}");
     assert!(!once.contains("feh"), "{once}");
-    assert_eq!(with_defaults(&once, &["astral-images.desktop".to_owned()], IMAGE_FALLBACK), once);
+    assert_eq!(with_defaults(&once), once);
 }
 
 #[test]
 fn a_missing_mimeapps_gets_the_section() {
-    let fresh = with_defaults("", &[], IMAGE_FALLBACK);
+    let fresh = with_defaults("");
     assert!(fresh.starts_with("[Default Applications]\nimage/png="), "{fresh}");
     assert_eq!(fresh.lines().count(), 1 + IMAGE_TYPES.len() + VIDEO_TYPES.len());
-    assert_eq!(with_defaults(&fresh, &[], IMAGE_FALLBACK), fresh);
-    let plasma = with_defaults("", &[], IMAGE_PLASMA);
-    assert!(plasma.contains("image/png=org.kde.gwenview.desktop;\n"), "{plasma}");
+    assert_eq!(with_defaults(&fresh), fresh);
 }
 
 const APPLY: &str = "plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout";

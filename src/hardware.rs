@@ -215,37 +215,10 @@ pub fn grub_dropin(hw: &Hardware) -> String {
     s
 }
 
-/// `generated/hypr-hardware.lua`, required by `hyprland.lua` before
-/// `local.lua` so that the machine's own file still wins. Not an emitter:
-/// an emitter renders from the resolved theme and re-renders on every theme
-/// switch (config repo SPECS.md §3.5), and hardware is neither.
-pub fn hypr_fragment(hw: &Hardware) -> String {
-    let mut s = format!("-- {BANNER}\n--\n-- Session environment for {hw}.\n");
-    if hw.has(Vendor::Nvidia) {
-        s.push_str(
-            "\n-- The proprietary stack needs to be named explicitly: GBM for the backend,\n-- and its own VA-API \
-             and GLX vendors.\nhl.env(\"GBM_BACKEND\", \"nvidia-drm\")\nhl.env(\"__GLX_VENDOR_LIBRARY_NAME\", \
-             \"nvidia\")\nhl.env(\"LIBVA_DRIVER_NAME\", \"nvidia\")\nhl.env(\"NVD_BACKEND\", \"direct\")\n",
-        );
-    }
-    if hw.gpus.len() > 1 {
-        s.push_str(
-            "\n-- More than one GPU, and which one should drive the session is a choice\n-- othala cannot make for \
-             you: the discrete card is faster, the integrated one\n-- lasts longer on battery. Pick one in \
-             ~/.config/hypr/local.lua:\n--\n--   hl.env(\"AQ_DRM_DEVICES\", \
-             \"/dev/dri/by-path/pci-<primary>-card\")\n--\n-- ls -l /dev/dri/by-path lists the candidates.\n",
-        );
-    }
-    if !hw.has(Vendor::Nvidia) && hw.gpus.len() <= 1 {
-        s.push_str("--\n-- Nothing to set: mesa needs no help naming its own driver.\n");
-    }
-    s
-}
-
 /// `~/.config/environment.d/90-othala-hardware.conf`, read by the systemd
-/// user manager, which is where a Plasma session gets its environment. The
-/// same decisions as [`hypr_fragment`] in `KEY=value` form; both are
-/// written until the Hyprland one is removed.
+/// user manager, which is where a Plasma session gets its environment. Not
+/// an emitter: an emitter renders from the resolved theme and re-renders on
+/// every theme switch (config repo SPECS.md §3.5), and hardware is neither.
 pub fn environment_fragment(hw: &Hardware) -> String {
     let mut s = format!("# {BANNER}\n#\n# Session environment for {hw}.\n");
     if hw.has(Vendor::Nvidia) {

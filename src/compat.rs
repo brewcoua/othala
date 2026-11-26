@@ -1,10 +1,10 @@
 //! Whether this binary and the checkouts belong together.
 //!
 //! The binary updates from releases and the checkouts from git, so either
-//! can be ahead of the other. `othala.toml` at the root of each checkout
-//! (config and shell) says which binaries it needs (`cli`, a semver
-//! requirement) and which layout its data has (`schema`); a binary knows the
-//! one schema it reads for each kind of checkout.
+//! can be ahead of the other. `othala.toml` at the root of the config
+//! checkout says which binaries it needs (`cli`, a semver requirement) and
+//! which layout its data has (`schema`); a binary knows the one schema it
+//! reads.
 
 use anyhow::{Context, Result};
 use serde::Deserialize;
@@ -13,15 +13,13 @@ use crate::error::hinted;
 use crate::repo::Checkout;
 use crate::sys::{Loc, Sys};
 
-/// The layouts this binary reads, one per kind of checkout. Raise one with a
-/// change to that checkout's formats that an older binary would misread.
-pub const CONFIG_SCHEMA: u32 = 7;
-pub const SHELL_SCHEMA: u32 = 2;
+/// The layout this binary reads. Raise it with a change to the checkout's
+/// formats that an older binary would misread.
+pub const CONFIG_SCHEMA: u32 = 8;
 
 fn schema(c: Checkout) -> u32 {
     match c {
         Checkout::Config => CONFIG_SCHEMA,
-        Checkout::Shell => SHELL_SCHEMA,
     }
 }
 
@@ -90,7 +88,7 @@ pub fn check_manifest(c: Checkout, m: &Manifest) -> Option<Mismatch> {
 /// Refuse to act on a checkout this binary does not understand. A checkout
 /// with no `othala.toml` predates the check and is taken as it is.
 pub fn require(sys: &Sys) -> Result<()> {
-    for c in Checkout::all(&sys.paths) {
+    for c in Checkout::all() {
         let Some(m) = read(sys, c)? else {
             tracing::debug!("no othala.toml in the {} checkout; not checking compatibility", c.label());
             continue;
@@ -113,7 +111,7 @@ mod tests {
 
     #[test]
     fn mismatches_name_the_side_to_update() {
-        for c in [Checkout::Config, Checkout::Shell] {
+        for c in Checkout::all() {
             let schema = schema(c);
             assert_eq!(check_manifest(c, &manifest(&format!(">={VERSION}"), schema)), None);
             assert!(matches!(check_manifest(c, &manifest(">=999.0.0", schema)), Some(Mismatch::CliTooOld { .. })));
@@ -137,22 +135,10 @@ mod tests {
     }
 
     #[test]
-    fn the_shell_checkout_is_checked_on_its_own() {
+    fn a_schema_7_checkout_is_told_to_pull() {
         let s = Sandbox::new();
-        s.put(&s.repo().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {CONFIG_SCHEMA}\n"));
-        require(&s.sys).unwrap();
-        s.put(&s.shell().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {}\n", SHELL_SCHEMA + 1));
+        s.put(&s.repo().join("othala.toml"), "cli = \">=0.0.1\"\nschema = 7\n");
         let e = require(&s.sys).unwrap_err();
-        assert!(e.to_string().starts_with("the shell checkout needs"), "{e}");
-        s.put(&s.shell().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {SHELL_SCHEMA}\n"));
-        require(&s.sys).unwrap();
-    }
-
-    #[test]
-    fn one_directory_for_both_is_checked_once() {
-        let mut s = Sandbox::new();
-        s.sys.paths.shell_root = s.sys.paths.root.clone();
-        s.put(&s.repo().join("othala.toml"), &format!("cli = \">=0.0.1\"\nschema = {CONFIG_SCHEMA}\n"));
-        require(&s.sys).unwrap();
+        assert_eq!(crate::error::find_hint(&e).as_deref(), Some("run othala repo pull"));
     }
 }

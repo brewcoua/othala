@@ -362,7 +362,13 @@ pub fn closure(all: &[Module], names: &[ModuleName]) -> Result<Vec<ModuleName>> 
 /// Modules split or renamed in the config repo, with what replaces each. A
 /// `local.toml` that still lists the old name keeps working: see [`renamed`].
 /// A module with no successor was removed.
-pub const RENAMED: &[(&str, &[&str])] = &[("agents", &["claude"]), ("agents-common", &["claude"]), ("opencode", &[])];
+pub const RENAMED: &[(&str, &[&str])] = &[
+    ("agents", &["claude"]),
+    ("agents-common", &["claude"]),
+    ("opencode", &[]),
+    ("hyprland", &["plasma"]),
+    ("shell", &[]),
+];
 
 /// `names` with each one the checkout no longer has but [`RENAMED`] knows
 /// replaced by the successors the checkout has. Any other name stays, for
@@ -462,12 +468,12 @@ mod tests {
             r#"{"label":"Editor","description":"d","requires":["theme"],"emit":["nvim"],"service":"x.service",
                 "install":[{"kind":"pkg","arch":["neovim",{"name":"qs","aur":true}]}]}"#,
         );
-        simple(&s, "desktop", "hyprland", &[]);
+        simple(&s, "desktop", "plasma", &[]);
         simple(&s, "tools", "theme", &[]);
         s.put(&s.repo().join("modules/tools/stray/notes.txt"), "no manifest");
         let all = all(&s.sys).unwrap();
         let found: Vec<_> = all.iter().map(|m| m.name.as_str()).collect();
-        assert_eq!(found, ["hyprland", "nvim", "theme"]);
+        assert_eq!(found, ["nvim", "plasma", "theme"]);
         let nvim = find(&all, &mn("nvim")).unwrap();
         assert_eq!(nvim.layer, Layer::Tools);
         assert_eq!(nvim.manifest.emit[0].as_str(), "nvim");

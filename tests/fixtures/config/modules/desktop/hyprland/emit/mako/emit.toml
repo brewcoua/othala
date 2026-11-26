@@ -1,8 +1,0 @@
-# mako's colours, font and placement. Notifications follow the bar's edge.
-
-[[output]]
-path = "{{ paths.config_home }}/mako/config"
-template = "config.j2"
-
-[[reload]]
-hook = "makoctl"

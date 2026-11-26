@@ -31,8 +31,8 @@ fn reads_a_hybrid_machine() {
     fixture(dir.path(), "GenuineIntel", &[("0x030000", "0x8086"), ("0x038000", "0x10de")]);
     let hw = detect_at(dir.path());
     assert_eq!(hw.gpu_vendors(), [Vendor::Intel, Vendor::Nvidia]);
-    assert!(hypr_fragment(&hw).contains("AQ_DRM_DEVICES"));
-    assert!(hypr_fragment(&hw).contains("GBM_BACKEND"));
+    assert!(environment_fragment(&hw).contains("KWIN_DRM_DEVICES"));
+    assert!(environment_fragment(&hw).contains("GBM_BACKEND"));
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn an_amd_machine_needs_a_module_and_no_parameter() {
     let grub = grub_dropin(&hw);
     assert!(!grub.contains("GRUB_CMDLINE"), "{grub}");
     assert!(grub.contains("grub.local"));
-    assert!(hypr_fragment(&hw).contains("Nothing to set"));
+    assert!(environment_fragment(&hw).contains("Nothing to set"));
 }
 
 #[test]

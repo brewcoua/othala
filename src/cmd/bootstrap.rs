@@ -235,8 +235,7 @@ fn helper(ctx: &Ctx) -> Result<()> {
 pub(super) fn checkout(ctx: &Ctx) -> Result<()> {
     let _span = tracing::info_span!("repo").entered();
     let sys = &ctx.sys;
-    let missing: Vec<Checkout> =
-        Checkout::all(&sys.paths).into_iter().filter(|c| !repo::is_checkout(sys, *c)).collect();
+    let missing: Vec<Checkout> = Checkout::all().into_iter().filter(|c| !repo::is_checkout(sys, *c)).collect();
     if missing.is_empty() {
         if let Err(e) = super::repo::pull(ctx) {
             tracing::warn!("could not update the checkouts ({e:#}); bootstrapping them as they are");
@@ -260,7 +259,7 @@ pub(super) fn checkout(ctx: &Ctx) -> Result<()> {
             }
         }
     }
-    if ctx.dry_run && !Checkout::all(&sys.paths).iter().all(|c| repo::is_checkout(sys, *c)) {
+    if ctx.dry_run && !Checkout::all().iter().all(|c| repo::is_checkout(sys, *c)) {
         return Ok(());
     }
     crate::compat::require(sys)

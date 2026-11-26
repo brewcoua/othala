@@ -28,16 +28,13 @@ impl Sandbox {
         let home = dir.path().join("home");
         let repo = dir.path().join("repo");
         let etc = dir.path().join("etc");
-        let shell = dir.path().join("shell");
-        for d in [&home, &repo, &shell, &etc] {
+        for d in [&home, &repo, &etc] {
             std::fs::create_dir_all(d).unwrap_or_else(|e| panic!("{e}"));
         }
-        let mut paths = Paths::under(&home, &repo);
-        paths.shell_root = shell;
+        let paths = Paths::under(&home, &repo);
         let fs = Fs::new(BTreeMap::from([
             (Root::Home, paths.home.clone()),
             (Root::Repo, paths.root.clone()),
-            (Root::Shell, paths.shell_root.clone()),
             (Root::State, paths.state.clone()),
             (Root::Cache, paths.cache.clone()),
             (Root::Config, paths.config.clone()),
@@ -59,7 +56,6 @@ impl Sandbox {
         BTreeMap::from([
             (Root::Home, p.home.clone()),
             (Root::Repo, p.root.clone()),
-            (Root::Shell, p.shell_root.clone()),
             (Root::State, p.state.clone()),
             (Root::Cache, p.cache.clone()),
             (Root::Config, p.config.clone()),
@@ -88,10 +84,6 @@ impl Sandbox {
         &self.sys.paths.root
     }
 
-    pub fn shell(&self) -> &Path {
-        &self.sys.paths.shell_root
-    }
-
     pub fn etc(&self) -> PathBuf {
         self.dir.path().join("etc")
     }
@@ -115,14 +107,11 @@ impl Sandbox {
     }
 
     /// Copy a file from `tests/fixtures/` into the sandbox, at the same
-    /// place: tests that representative data parses. `shells/` comes from
-    /// the shell fixture and goes to the shell root, the rest from the
-    /// config fixture to the config root.
+    /// place: tests that representative data parses.
     pub fn from_fixture(&self, rel: &str) {
-        let (kind, root) = if rel.starts_with("shells/") { ("shell", self.shell()) } else { ("config", self.repo()) };
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(kind).join(rel);
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/config").join(rel);
         let text = std::fs::read_to_string(&source).unwrap_or_else(|e| panic!("{}: {e}", source.display()));
-        self.put(&root.join(rel), &text);
+        self.put(&self.repo().join(rel), &text);
     }
 
     /// Remove a file or a whole tree.

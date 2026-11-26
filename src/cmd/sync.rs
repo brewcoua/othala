@@ -10,9 +10,8 @@ use crate::context::Ctx;
 use crate::error::UsageError;
 use crate::module::{self, Module};
 use crate::names::ModuleName;
-use crate::pkg::{self, Package};
+use crate::pkg;
 use crate::recipe;
-use crate::shell;
 use crate::txn::Op;
 use crate::txn::ops::guard::GuardFiles;
 
@@ -23,7 +22,7 @@ pub fn run(ctx: &Ctx, target: SyncTarget, modules: Vec<ModuleName>) -> Result<Ex
     }
     let _lock = ctx.mutating()?;
     if target != SyncTarget::Plugins {
-        packages(ctx, modules, &[])?;
+        packages(ctx, modules)?;
     }
     if target != SyncTarget::Pkg {
         plugins(ctx)?;
@@ -31,42 +30,28 @@ pub fn run(ctx: &Ctx, target: SyncTarget, modules: Vec<ModuleName>) -> Result<Ex
     Ok(ExitCode::SUCCESS)
 }
 
-/// Install what `modules` (with what they require) and `inline` declare.
-/// Given neither, every enabled module and the active shell backend's own
-/// packages: `othala shell use` installs a backend's, and installing every
-/// backend's would defeat having backends. Used by `shell use` too.
-pub fn packages(ctx: &Ctx, modules: Vec<ModuleName>, inline: &[Package]) -> Result<()> {
+/// Install what `modules` (with what they require) declare; given none,
+/// every enabled module's.
+pub fn packages(ctx: &Ctx, modules: Vec<ModuleName>) -> Result<()> {
     let sys = &ctx.sys;
     let all = module::all(sys)?;
-    let active;
-    let (modules, inline) = if modules.is_empty() && inline.is_empty() {
-        let mut own = Vec::new();
-        if let Some(name) = shell::active(sys)?
-            && let Some(p) = shell::try_read(sys, &name)?
-        {
-            own = p.packages;
-        }
-        active = own;
-        (module::enabled(sys, &all)?, active.as_slice())
-    } else {
-        (modules, inline)
-    };
-    let ops = install_ops(ctx, &all, &modules, inline)?;
+    let modules = if modules.is_empty() { module::enabled(sys, &all)? } else { modules };
+    let ops = install_ops(ctx, &all, &modules)?;
     let mut txn = ctx.txn("packages");
     txn.extend(ops);
     txn.run()?;
     Ok(())
 }
 
-/// What installing `modules` (with what they require) and `inline` takes, in
+/// What installing `modules` (with what they require) takes, in
 /// order: every module's repository ops, the package batch, then the other
 /// recipes in module and list order. Those run between a pair of
 /// [`GuardFiles`] ops, so an installer's append to a shell rc file does not
 /// land in the config checkout.
-pub(crate) fn install_ops(ctx: &Ctx, all: &[Module], modules: &[ModuleName], inline: &[Package]) -> Result<Vec<Op>> {
+pub(crate) fn install_ops(ctx: &Ctx, all: &[Module], modules: &[ModuleName]) -> Result<Vec<Op>> {
     let sys = &ctx.sys;
     let assume_yes = ctx.prompt.assume_yes();
-    let plan = pkg::plan(sys, all, modules, inline, pkg::noconfirm(assume_yes))?;
+    let plan = pkg::plan(sys, all, modules, pkg::noconfirm(assume_yes))?;
     for line in &plan.info {
         tracing::info!("{line}");
     }
@@ -176,7 +161,7 @@ mod tests {
         ctx.prompt = Prompter::non_interactive(true);
         let all = module::all(&s.sys).unwrap();
         let names = ["a", "b"].map(|n| n.parse().unwrap());
-        let ops = install_ops(&ctx, &all, &names, &[]).unwrap();
+        let ops = install_ops(&ctx, &all, &names).unwrap();
         assert_eq!(kinds(&ops), ["repo", "pkg", "begin", "npm", "git", "release", "link", "end"]);
     }
 
@@ -194,11 +179,11 @@ mod tests {
         s.put(&s.repo().join("modules/tools/b/module.json"), &git("https://h/z.git"));
         let names = ["a", "b"].map(|n| n.parse().unwrap());
         let all = module::all(&s.sys).unwrap();
-        let ops = install_ops(&s.ctx("othala sync"), &all, &names, &[]).unwrap();
+        let ops = install_ops(&s.ctx("othala sync"), &all, &names).unwrap();
         assert_eq!(kinds(&ops), ["begin", "git", "end"]);
         s.put(&s.repo().join("modules/tools/b/module.json"), &git("https://h/other.git"));
         let all = module::all(&s.sys).unwrap();
-        let err = install_ops(&s.ctx("othala sync"), &all, &names, &[]).unwrap_err();
+        let err = install_ops(&s.ctx("othala sync"), &all, &names).unwrap_err();
         assert!(err.to_string().contains("~/z"), "{err}");
     }
 
@@ -214,7 +199,7 @@ mod tests {
             r#"{"label":"A","description":"d","install":[{"kind":"pkg","fedora":["a"]}]}"#,
         );
         let all = module::all(&s.sys).unwrap();
-        let ops = install_ops(&s.ctx("othala sync"), &all, &["a".parse().unwrap()], &[]).unwrap();
+        let ops = install_ops(&s.ctx("othala sync"), &all, &["a".parse().unwrap()]).unwrap();
         assert_eq!(kinds(&ops), ["pkg"]);
     }
 }

@@ -38,7 +38,7 @@ fn fixture() -> Fixture {
     std::fs::create_dir_all(home.join(".config/othala")).unwrap();
     std::fs::write(
         home.join(".config/othala/local.toml"),
-        "[modules]\nenabled = [\"hyprland\", \"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
+        "[modules]\nenabled = [\"bat\", \"btop\", \"foot\", \"librewolf\", \"mpv\", \"nvim\", \"starship\", \"task\", \"tmux\"]\n",
     )
     .unwrap();
     let fake = Arc::new(FakeRunner::new());
@@ -125,16 +125,19 @@ fn emitters_nocturne() {
     insta::assert_snapshot!(rendered(&fixture(), "nocturne"));
 }
 
-/// Two 1000×500 monitors side by side, A the primary.
-const MONITORS: &str = r#"[
-    {"name": "A", "width": 1000, "height": 500, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0},
-    {"name": "B", "width": 1000, "height": 500, "refreshRate": 60, "x": 1000, "y": 0, "scale": 1, "transform": 0}
-]"#;
+/// Two 1000×500 monitors side by side, A the primary, as `kscreen-doctor -j` lists them.
+const MONITORS: &str = r#"{"outputs": [
+    {"name": "A", "connected": true, "enabled": true, "priority": 1, "pos": {"x": 0, "y": 0}, "scale": 1, "rotation": 1,
+     "currentModeId": "1", "size": {"width": 1000, "height": 500},
+     "modes": [{"id": "1", "refreshRate": 60.0, "size": {"width": 1000, "height": 500}}]},
+    {"name": "B", "connected": true, "enabled": true, "priority": 2, "pos": {"x": 1000, "y": 0}, "scale": 1, "rotation": 1,
+     "currentModeId": "1", "size": {"width": 1000, "height": 500},
+     "modes": [{"id": "1", "refreshRate": 60.0, "size": {"width": 1000, "height": 500}}]}
+]}"#;
 
 /// A plain picture in the sandbox, by its path.
 fn picture(f: &Fixture, name: &str, rgb: [u8; 3]) -> String {
     let p = f.t.path().join(name);
-    // Square, so contain leaves bands on a wide canvas.
     image::RgbImage::from_pixel(200, 200, image::Rgb(rgb)).save(&p).unwrap();
     std::fs::canonicalize(&p).unwrap().display().to_string()
 }
@@ -170,7 +173,7 @@ fn screens(s: &State) -> Vec<(&str, &str)> {
 #[test]
 fn split_starts_from_the_wallpaper_and_a_pick_changes_one_monitor() {
     let f = fixture();
-    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    f.fake.on("kscreen-doctor -j", FakeRunner::stdout(0, MONITORS));
     let (one, two, three) =
         (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]), picture(&f, "3.png", [0, 0, 255]));
 
@@ -184,9 +187,6 @@ fn split_starts_from_the_wallpaper_and_a_pick_changes_one_monitor() {
     let s = set(&f, &three, Some("A"), None);
     assert_eq!(screens(&s), [("A", three.as_str()), ("B", two.as_str())]);
     assert_eq!(s.wallpaper.path.as_deref(), Some(three.as_str()));
-
-    let conf = std::fs::read_to_string(f.t.path().join("home/.config/hypr/hyprpaper.conf")).unwrap();
-    assert!(conf.contains(&format!("monitor = B\n    path = {two}")), "{conf}");
 
     let s = carry(&f, &serde_json::json!({}));
     assert_eq!(s.wallpaper.mode, Mode::Duplicate);
@@ -210,33 +210,9 @@ fn own_drops_the_wallpaper_set_by_hand_and_keeps_the_overrides() {
 }
 
 #[test]
-fn stretch_cuts_a_piece_per_monitor_and_duplicate_clears_them() {
+fn without_kscreen_split_warns_and_keeps_the_picks() {
     let f = fixture();
-    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
-    let red = picture(&f, "red.png", [255, 0, 0]);
-
-    let s = set(&f, &red, None, Some(serde_json::json!({ "wallpaper_mode": "stretch" })));
-    assert_eq!(s.wallpaper.path.as_deref(), Some(red.as_str()));
-    assert_eq!(s.wallpaper.screens.len(), 2);
-    for piece in s.wallpaper.screens.values() {
-        let img = image::open(piece).unwrap();
-        assert_eq!((img.width(), img.height()), (1000, 500));
-    }
-
-    let s = carry(&f, &serde_json::json!({ "wallpaper_mode": "stretch", "stretch": { "fit": "contain" } }));
-    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 2, "old pieces go");
-    let a = image::open(&s.wallpaper.screens["A"]).unwrap().to_rgb8();
-    assert_ne!(a.get_pixel(5, 250).0, [255, 0, 0], "contain leaves the outer edge to the base colour");
-    assert_eq!(a.get_pixel(995, 250).0, [255, 0, 0]);
-
-    carry(&f, &serde_json::json!({}));
-    assert_eq!(std::fs::read_dir(f.t.path().join("home/.cache/othala/stretch")).unwrap().count(), 0);
-}
-
-#[test]
-fn without_hyprland_split_warns_and_keeps_the_picks() {
-    let f = fixture();
-    f.fake.on("hyprctl monitors all -j", FakeRunner::fail(1, "HYPRLAND_INSTANCE_SIGNATURE not set"));
+    f.fake.on("kscreen-doctor -j", FakeRunner::fail(1, "no Wayland display"));
     let one = picture(&f, "1.png", [255, 0, 0]);
     let req = Request {
         preset: preset("ember"),
@@ -263,7 +239,7 @@ fn a_state_file_from_before_the_modes_still_reads() {
 #[test]
 fn a_preset_brings_back_the_base_the_overrides_and_every_pick() {
     let f = fixture();
-    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    f.fake.on("kscreen-doctor -j", FakeRunner::stdout(0, MONITORS));
     let (one, two) = (picture(&f, "1.png", [255, 0, 0]), picture(&f, "2.png", [0, 255, 0]));
     set(&f, &one, None, Some(serde_json::json!({ "wallpaper_mode": "split", "shape": { "radius": 3 } })));
     set(&f, &two, Some("B"), None);
@@ -440,7 +416,7 @@ fn a_legacy_theme_key_in_local_toml_is_the_base_and_is_rewritten() {
 #[test]
 fn a_wallpaper_path_from_before_packages_reads_as_the_package_image() {
     let f = fixture();
-    f.fake.on("hyprctl monitors all -j", FakeRunner::stdout(0, MONITORS));
+    f.fake.on("kscreen-doctor -j", FakeRunner::stdout(0, MONITORS));
     let home = f.t.path().join("home");
     std::fs::create_dir_all(home.join(".local/share/wallpapers/w/contents/images")).unwrap();
     let image = home.join(".local/share/wallpapers/w/contents/images/200x200.png");

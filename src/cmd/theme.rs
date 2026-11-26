@@ -114,13 +114,12 @@ fn show(ctx: &Ctx, json: bool) -> Result<ExitCode> {
     }
     let s: State =
         serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?;
-    let matched = if s.match_wallpaper { " matched to wallpaper" } else { "" };
     let wallpaper = s.wallpaper.path.as_deref().or(s.wallpaper.id.as_deref()).unwrap_or("none");
     let sh = &s.shape;
     let colours: Vec<String> =
         s.colors.iter().filter(|(k, _)| !k.starts_with("ansi")).map(|(k, v)| format!("{k}={v}")).collect();
     writeln!(out, "preset:    {} ({})", s.name, s.preset)?;
-    writeln!(out, "scheme:    {} [{}]{matched}", s.scheme, s.variant)?;
+    writeln!(out, "scheme:    {} [{}]", s.scheme, s.variant)?;
     writeln!(out, "wallpaper: {wallpaper}")?;
     writeln!(
         out,
@@ -146,20 +145,17 @@ fn check(ctx: &Ctx) -> Result<ExitCode> {
 }
 
 /// `othala emit <app>`: one emitter against the current look. With
-/// `--stdout`, print what it would write instead; with `--stdin` as well,
-/// render the state on stdin rather than the current one.
-pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool, stdin: bool) -> Result<ExitCode> {
+/// `--stdout`, print what it would write instead.
+pub fn emit(ctx: &Ctx, app: &EmitterName, stdout: bool) -> Result<ExitCode> {
     let _span = tracing::info_span!("emit").entered();
     let sys = &ctx.sys;
-    let state: State = if stdin {
-        serde_json::from_str(&std::io::read_to_string(std::io::stdin())?).context("stdin is not a theme state")?
-    } else {
-        let loc = theme::state_loc()?;
-        let text = sys.fs.read_string(&loc)?.ok_or_else(|| {
-            hinted("no preset is active, so there is nothing to render", "run othala preset use <name>")
-        })?;
-        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?
-    };
+    let loc = theme::state_loc()?;
+    let text = sys
+        .fs
+        .read_string(&loc)?
+        .ok_or_else(|| hinted("no preset is active, so there is nothing to render", "run othala preset use <name>"))?;
+    let state: State =
+        serde_json::from_str(&text).with_context(|| format!("{} is not a theme state", sys.fs.abs(&loc).display()))?;
     let e = emit::find(sys, app)?;
     let rendered = emit::render(sys, &e, &state)?;
     if stdout {

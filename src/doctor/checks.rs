@@ -18,7 +18,7 @@ use crate::sys::{Cmd, Fs, Kind, Loc, Root, Sys};
 use crate::theme::apply::{self, Request, Wallpaper};
 use crate::theme::local_toml::{self, LocalToml};
 use crate::txn::Journal;
-use crate::{assets, module, platform, repo, shell, system, theme};
+use crate::{assets, module, platform, repo, system, theme};
 
 /// A backup stamp for plans doctor makes and never runs.
 const STAMP: &str = "doctor";
@@ -33,7 +33,7 @@ pub fn deps(sys: &Sys, s: &mut Section) -> Result<()> {
 }
 
 pub fn repo(sys: &Sys, s: &mut Section) -> Result<()> {
-    for c in Checkout::all(&sys.paths) {
+    for c in Checkout::all() {
         let (label, root) = (c.label(), sys.paths.tilde(c.path(&sys.paths)));
         if repo::is_checkout(sys, c) {
             s.ok(format!("{label} checkout at {root}"));
@@ -358,21 +358,7 @@ pub fn theme(sys: &Sys, s: &mut Section) -> Result<()> {
             s.problem(format!("the theme does not render: {e:#}"));
         }
     }
-
-    if !sys.run.has("matugen") && any_preset_matches_wallpaper(sys)? {
-        s.warn("matugen is not installed; presets that match colours to their wallpaper cannot be applied");
-    }
     Ok(())
-}
-
-fn any_preset_matches_wallpaper(sys: &Sys) -> Result<bool> {
-    for name in theme::shipped_names(sys)? {
-        let Some(v) = theme::read_shipped(sys, &name)? else { continue };
-        if v.get("match_wallpaper").and_then(serde_json::Value::as_bool) == Some(true) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 /// Wallpapers and fonts. Sizes rather than checksums: doctor is run often,
@@ -410,52 +396,6 @@ pub fn assets(sys: &Sys, s: &mut Section) -> Result<()> {
         Some(fonts) => {
             for (family, f) in fonts {
                 s.warn(format!("font {family} is missing; install {}", f.package));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// The shell backend: is one installed, are its links in place, does
-/// Hyprland know it, and is anything it replaces running alongside it?
-pub fn shell(sys: &Sys, s: &mut Section) -> Result<()> {
-    if disabled(sys, "shell", s)? {
-        return Ok(());
-    }
-    let Some(name) = shell::active(sys)? else {
-        s.warn("no shell backend installed; run othala shell use astral");
-        return Ok(());
-    };
-    let Some(profile) = shell::try_read(sys, &name)? else {
-        s.problem(format!("shell backend {name} is recorded as active but shells/{name} no longer exists"));
-        return Ok(());
-    };
-    s.ok(format!("shell backend {name}"));
-
-    let mut unlinked = 0;
-    for (dir, pkgs) in shell::links(sys, &name, &profile)? {
-        unlinked += link::plan::link(sys, &dir, &pkgs, STAMP)?.pending().count();
-    }
-    if unlinked > 0 {
-        s.problem(format!("{name}: {unlinked} file(s) not linked; run othala shell use {name}"));
-    } else {
-        s.ok(format!("{name}: linked"));
-    }
-
-    let fragment = shell::fragment_loc()?;
-    if sys.fs.exists(&fragment)? {
-        s.ok(format!("Hyprland knows about {name} ({})", sys.show(&fragment)));
-    } else {
-        s.problem(format!("{} is missing; run othala shell use {name}", sys.show(&fragment)));
-    }
-
-    // Two notification daemons is not an error either can report: the
-    // second to ask for the D-Bus name never receives anything, and the
-    // symptom is notifications silently going to the wrong place.
-    if sys.run.has("pgrep") {
-        for stray in &profile.replaces {
-            if sys.run.run(&Cmd::new("pgrep").args(["-x", stray])).is_ok_and(|o| o.ok()) {
-                s.problem(format!("{stray} is running, and {name} replaces it; stop and disable it"));
             }
         }
     }

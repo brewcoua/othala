@@ -4,7 +4,6 @@
 
 pub mod assets;
 pub mod bootstrap;
-pub mod desktop;
 pub mod diff;
 pub mod display;
 pub mod doctor;
@@ -17,7 +16,6 @@ pub mod repo;
 pub mod scheme;
 pub mod selfupdate;
 pub mod setup;
-pub mod shell;
 pub mod steps;
 pub mod sync;
 pub mod system;
@@ -41,8 +39,8 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Root => meta::root(ctx),
         Command::Update => update::update(ctx),
         Command::Bootstrap { from, only } => bootstrap::bootstrap(ctx, &bootstrap::Options { from, only }),
-        Command::Setup { modules, preset, shell, from, only } => {
-            setup::setup(ctx, &setup::Options { modules, preset, shell, from, only })
+        Command::Setup { modules, preset, from, only } => {
+            setup::setup(ctx, &setup::Options { modules, preset, from, only })
         }
         Command::Cd => meta::cd(),
         Command::Completions { shell } => meta::completions(shell),
@@ -51,17 +49,15 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::Module { cmd } => module::run(ctx, cmd),
         Command::Sync { target, modules } => sync::run(ctx, target, modules),
         Command::Assets { cmd } => assets::run(ctx, cmd),
-        Command::Shell { cmd } => shell::run(ctx, cmd),
         Command::System => system::system(ctx),
         Command::Hardware => hardware::hardware(ctx),
         Command::Display { cmd } => display::run(ctx, cmd),
-        Command::Desktop { cmd } => desktop::run(ctx, cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Theme { cmd } => theme::run(ctx, cmd),
         Command::Preset { cmd } => preset::run(ctx, cmd),
         Command::Scheme { cmd } => scheme::run(ctx, cmd),
         Command::Wallpaper { cmd } => wallpaper::run(ctx, cmd),
-        Command::Emit { app, stdout, stdin } => theme::emit(ctx, &app, stdout, stdin),
+        Command::Emit { app, stdout } => theme::emit(ctx, &app, stdout),
         Command::Diff { json } => diff::diff(ctx, json),
         Command::Doctor { json } => doctor::doctor(ctx, json),
         Command::Repo(c) => repo::run(ctx, c),

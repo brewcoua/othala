@@ -3,10 +3,9 @@
 //! A reload is a side effect with nothing to undo and no way to check that
 //! it took, so it never fails a transaction: its failure is a warning, and
 //! the new configuration applies at the application's next start anyway. A
-//! hook with nothing to talk to (no Hyprland session, no tmux server) is
+//! hook with nothing to talk to (no Plasma session, no tmux server) is
 //! already done, which keeps it out of dry runs and logs.
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -26,15 +25,6 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "hook", rename_all = "kebab-case")]
 pub enum Hook {
-    /// `hyprctl reload`, in a Hyprland session.
-    HyprctlReload,
-    /// Point hyprpaper at the wallpaper, in a Hyprland session: `screens`
-    /// by monitor name, `wallpaper` on the rest.
-    Hyprpaper {
-        wallpaper: String,
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        screens: BTreeMap<String, String>,
-    },
     /// `source-file` the configuration in every tmux server of this user.
     Tmux { conf: PathBuf },
     /// Run `:OthalaTheme` in every Neovim listening on a socket.
@@ -145,8 +135,6 @@ fn check(sys: &Sys, c: &Cmd, warning: &str) -> Result<()> {
 impl Action for Reload {
     fn describe(&self, _: &Sys) -> String {
         match &self.hook {
-            Hook::HyprctlReload => "reload Hyprland".into(),
-            Hook::Hyprpaper { .. } => "set the wallpaper in hyprpaper".into(),
             Hook::Tmux { .. } => "reload tmux servers".into(),
             Hook::Nvim => "reload Neovim instances".into(),
             Hook::Gsettings { .. } => "set the GNOME interface settings".into(),
@@ -164,10 +152,7 @@ impl Action for Reload {
     }
 
     fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        let hyprland = sys.paths.session.hyprland;
         let needed = match &self.hook {
-            Hook::HyprctlReload => hyprland,
-            Hook::Hyprpaper { wallpaper, .. } => hyprland && !wallpaper.is_empty(),
             Hook::Tmux { .. } => sys.run.has("tmux") && !tmux_sockets(sys).is_empty(),
             Hook::Nvim => sys.run.has("nvim") && !nvim_sockets(sys).is_empty(),
             Hook::Gsettings { .. } => sys.run.has("gsettings"),
@@ -189,30 +174,6 @@ impl Action for Reload {
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
         match &self.hook {
-            Hook::HyprctlReload => check(sys, &cmd("hyprctl").arg("reload"), "hyprctl reload failed")?,
-            Hook::Hyprpaper { wallpaper, screens } => {
-                // hyprpaper prefers a monitor's own wallpaper to the one for
-                // all, for good, so every monitor gets its own: one left from
-                // split would otherwise outlast a return to duplicate.
-                let names: Vec<String> = match crate::theme::screens::all(sys) {
-                    Ok(ms) => ms.into_iter().filter(|m| !m.disabled).map(|m| m.name).collect(),
-                    Err(e) => {
-                        tracing::debug!("{e:#}");
-                        screens.keys().cloned().collect()
-                    }
-                };
-                let set = |monitor: &str, path: &str| {
-                    check(
-                        sys,
-                        &cmd("hyprctl").args(["hyprpaper", "wallpaper", &format!("{monitor},{path},cover")]),
-                        "hyprpaper is not running; the wallpaper applies at next start",
-                    )
-                };
-                set("", wallpaper)?;
-                for n in &names {
-                    set(n, screens.get(n).unwrap_or(wallpaper))?;
-                }
-            }
             Hook::Tmux { conf } => {
                 let cmds = tmux_sockets(sys)
                     .into_iter()
@@ -300,10 +261,9 @@ mod tests {
     use crate::paths::Paths;
     use crate::sys::proc::FakeRunner;
 
-    fn sys(hyprland: bool) -> (Sys, Arc<FakeRunner>, tempfile::TempDir) {
+    fn sys() -> (Sys, Arc<FakeRunner>, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
         let mut paths = Paths::under(&dir.path().join("home"), &dir.path().join("repo"));
-        paths.session.hyprland = hyprland;
         paths.session.runtime_dir = dir.path().join("run");
         paths.session.tmux_tmpdir = dir.path().join("tmp");
         paths.session.tmpdir = dir.path().join("tmp");
@@ -313,49 +273,15 @@ mod tests {
 
     #[test]
     fn nothing_to_talk_to_is_already_done() {
-        let (sys, _, _d) = sys(false);
-        for hook in [
-            Hook::HyprctlReload,
-            Hook::Hyprpaper { wallpaper: "/w.jpg".into(), screens: BTreeMap::new() },
-            Hook::Tmux { conf: "/t.conf".into() },
-            Hook::Nvim,
-        ] {
+        let (sys, _, _d) = sys();
+        for hook in [Hook::Tmux { conf: "/t.conf".into() }, Hook::Nvim] {
             assert_eq!(Reload::new(hook).precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::AlreadyDone);
         }
     }
 
     #[test]
-    fn hyprpaper_sets_every_monitor() {
-        let (sys, fake, _d) = sys(true);
-        fake.on(
-            "hyprctl monitors all -j",
-            FakeRunner::stdout(
-                0,
-                r#"[{"name": "A", "width": 1, "height": 1, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0},
-                    {"name": "B", "width": 1, "height": 1, "refreshRate": 60, "x": 1, "y": 0, "scale": 1, "transform": 0},
-                    {"name": "C", "width": 1, "height": 1, "refreshRate": 60, "x": 0, "y": 0, "scale": 1, "transform": 0,
-                     "disabled": true}]"#,
-            ),
-        );
-        let screens = BTreeMap::from([("B".to_owned(), "/b.png".to_owned()), ("gone".to_owned(), "/g.png".to_owned())]);
-        let r = Reload::new(Hook::Hyprpaper { wallpaper: "/w.jpg".into(), screens });
-        assert_eq!(r.precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::Ready);
-        r.apply(&sys, &Undo::Nothing).unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(
-            fake.commands(),
-            [
-                "pgrep -x plasmashell",
-                "hyprctl monitors all -j",
-                "hyprctl hyprpaper wallpaper ,/w.jpg,cover",
-                "hyprctl hyprpaper wallpaper A,/w.jpg,cover",
-                "hyprctl hyprpaper wallpaper B,/b.png,cover",
-            ]
-        );
-    }
-
-    #[test]
     fn a_failed_reload_says_what_it_means() {
-        let (sys, fake, _d) = sys(true);
+        let (sys, fake, _d) = sys();
         fake.on("makoctl", FakeRunner::fail(1, "no"));
         let e = Reload::new(Hook::Makoctl).apply(&sys, &Undo::Nothing).unwrap_err();
         assert_eq!(e.to_string(), "makoctl reload failed; the new colours apply at next start");
@@ -363,7 +289,7 @@ mod tests {
 
     #[test]
     fn plasma_hooks_without_plasma_are_already_done() {
-        let (sys, fake, _d) = sys(false);
+        let (sys, fake, _d) = sys();
         fake.on("pgrep", FakeRunner::fail(1, ""));
         for hook in [Hook::KwinReconfigure, Hook::PlasmaColorscheme, Hook::PlasmaWallpaper { path: "/w".into() }] {
             assert_eq!(Reload::new(hook).precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::AlreadyDone);
@@ -383,7 +309,7 @@ mod tests {
 
     #[test]
     fn signal_checks_the_process_first() {
-        let (sys, fake, _d) = sys(false);
+        let (sys, fake, _d) = sys();
         fake.on("pgrep -x waybar", FakeRunner::fail(1, ""));
         let r = Reload::new(Hook::Signal { process: "waybar".into(), signal: "USR2".into() });
         assert_eq!(r.precheck(&sys).unwrap_or_else(|e| panic!("{e}")), Precheck::AlreadyDone);

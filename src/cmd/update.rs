@@ -50,7 +50,7 @@ use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::git::Clone;
 use crate::txn::ops::pkg::{SystemUpgrade, Tool};
 use crate::txn::ops::recipe::{NpmUpdate, PullIn};
-use crate::{compat, module, paths, pkg, shell};
+use crate::{compat, module, paths, pkg};
 
 const STEPS: usize = 10;
 
@@ -85,12 +85,13 @@ pub fn update(ctx: &Ctx) -> Result<ExitCode> {
     steps.must("run othala self update, or othala repo pull", crate::compat::require(&ctx.sys))?;
     steps.must("run othala update again", migrate_modules(ctx))?;
     steps.must("run othala update again", migrate_renamed(ctx))?;
+    warn_dropped_tables(ctx)?;
 
     steps.next("system upgrade");
     steps.must("run othala update again", upgrade(ctx))?;
 
     steps.next("declared packages");
-    steps.must("run othala sync pkg, then othala update", super::sync::packages(ctx, Vec::new(), &[]))?;
+    steps.must("run othala sync pkg, then othala update", super::sync::packages(ctx, Vec::new()))?;
 
     steps.next("recipe updates");
     steps.must("run othala update again", update_recipes(ctx))?;
@@ -126,8 +127,8 @@ fn theme_enabled(ctx: &Ctx) -> Result<bool> {
 }
 
 /// The data used to live in one checkout, `<data>/repo`; it is now the config
-/// and shell checkouts. Clone those, then move every link that pointed into
-/// the old one to the new ones in one transaction. Runs while `<data>/repo`
+/// checkout. Clone that, then move every link that pointed into the old one
+/// to the new one in one transaction. Runs while `<data>/repo`
 /// exists, so an update that failed halfway is finished by the next one; the
 /// links it finds already in place make the second run a no-op.
 ///
@@ -138,12 +139,11 @@ fn migrate(ctx: &Ctx) -> Result<()> {
     let sys = &ctx.sys;
     let old = Loc::new(Root::Data, "repo")?;
     let old_abs = sys.fs.abs(&old);
-    if !sys.fs.exists(&old)? || old_abs == sys.paths.root || old_abs == sys.paths.shell_root {
+    if !sys.fs.exists(&old)? || old_abs == sys.paths.root {
         return Ok(());
     }
-    tracing::info!("moving from {} to the config and shell checkouts", sys.show(&old));
-    let missing: Vec<Checkout> =
-        Checkout::all(&sys.paths).into_iter().filter(|c| !repo::is_checkout(sys, *c)).collect();
+    tracing::info!("moving from {} to the config checkout", sys.show(&old));
+    let missing: Vec<Checkout> = Checkout::all().into_iter().filter(|c| !repo::is_checkout(sys, *c)).collect();
     if !missing.is_empty() {
         let mut txn = ctx.txn("repo");
         for c in &missing {
@@ -166,25 +166,10 @@ fn migrate(ctx: &Ctx) -> Result<()> {
         Ok(())
     };
     unlink(StowDir::at(old.join("stow")?))?;
-    let active = shell::active(sys)?;
-    if let Some(name) = &active {
-        unlink(StowDir::at(old.join(&format!("shells/{name}/stow"))?))?;
-    }
 
     let stamp = super::link::stamp();
     let main = StowDir::modules(sys, &module::enabled(sys, &module::all(sys)?)?)?;
     ops.extend(link::plan::link(sys, &main, &main.packages(sys)?, &stamp)?.ops());
-    if let Some(name) = &active {
-        if let Some(profile) = shell::try_read(sys, name)? {
-            for (dir, pkgs) in shell::links(sys, name, &profile)? {
-                dir.require(sys, &pkgs)?;
-                ops.extend(link::plan::link(sys, &dir, &pkgs, &stamp)?.ops());
-            }
-            ops.push(shell::fragment(name, &profile, &shell::Vars::from_sys(sys)?)?.into());
-        } else {
-            tracing::warn!("the active shell backend {name} is not in the shell checkout; its links are not moved");
-        }
-    }
     let mut txn = ctx.txn("link");
     txn.extend(ops);
     txn.run()?;
@@ -199,11 +184,6 @@ pub(super) fn write_enabled(sys: &crate::sys::Sys, names: &[ModuleName]) -> Resu
     Ok(WriteFile::new(local_toml::loc()?, text, 0o644).into())
 }
 
-/// The stow package a module was before modules: `hyprland` was `hypr`.
-fn old_package(name: &ModuleName) -> &str {
-    if name.as_str() == "hyprland" { "hypr" } else { name.as_str() }
-}
-
 /// Whether a link under `$HOME` for a file of the module's `home/` points
 /// into it, or into the module's old stow package `old/<pkg>` (dangling once
 /// the pull removed that directory).
@@ -214,7 +194,7 @@ fn linked(sys: &crate::sys::Sys, m: &Module, old: &std::path::Path) -> Result<bo
         return Ok(false);
     }
     let home = normalize(&sys.fs.abs(&m.home()?));
-    let stow = old.join(old_package(&m.name));
+    let stow = old.join(m.name.as_str());
     for rel in dir.tree(sys, &pkg)?.files {
         let link = Loc::new(Root::Home, &rel)?;
         if let Some(contents) = sys.fs.read_link(&link)? {
@@ -318,6 +298,20 @@ fn migrate_renamed(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
+/// `[input]` and `[idle]` of `local.toml` are not read any more: System Settings owns keyboard,
+/// pointer and idle. The file is left as it is.
+fn warn_dropped_tables(ctx: &Ctx) -> Result<()> {
+    let dropped = LocalToml::read(&ctx.sys)?.dropped_tables();
+    if !dropped.is_empty() {
+        let tables: Vec<String> = dropped.iter().map(|t| format!("[{t}]")).collect();
+        tracing::warn!(
+            "local.toml sets {}, which othala no longer reads; set them in System Settings",
+            tables.join(" and ")
+        );
+    }
+    Ok(())
+}
+
 /// A step that reports failure through its exit status as well as errors.
 fn check(steps: &Steps, resume: &str, r: Result<ExitCode>) -> Result<()> {
     let code = steps.must(resume, r)?;
@@ -405,33 +399,22 @@ mod tests {
 
     fn cloned(s: &Sandbox) {
         s.put(&s.repo().join(".git/HEAD"), "ref: refs/heads/master\n");
-        s.put(&s.shell().join(".git/HEAD"), "ref: refs/heads/master\n");
     }
 
     #[test]
-    fn links_move_from_the_old_checkout_to_the_new_ones() {
+    fn links_move_from_the_old_checkout_to_the_new_one() {
         let s = Sandbox::new();
         cloned(&s);
         let old = s.sys.paths.data.join("repo");
         s.put(&old.join("stow/zsh/.zshenv"), "old\n");
-        s.put(&old.join("shells/astral/stow/astral/.config/qs/shell.qml"), "old\n");
         s.put(&s.repo().join("modules/tools/zsh/home/.zshenv"), "new\n");
         s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"zsh","description":"d"}"#);
         s.put(&s.sys.paths.config.join("local.toml"), "[modules]\nenabled = [\"zsh\"]\n");
-        s.put(&s.shell().join("shells/astral/stow/astral/.config/qs/shell.qml"), "new\n");
-        s.put(&s.shell().join("shells/astral/profile.json"), r#"{"name": "astral", "stow": ["astral"]}"#);
-        s.put(&s.sys.paths.state.join("shell"), "astral\n");
         let home = s.home();
-        s.put(&home.join(".config/qs/.keep"), "");
         s.symlink(".local/share/othala/repo/stow/zsh/.zshenv", &home.join(".zshenv"));
-        s.symlink(
-            "../../.local/share/othala/repo/shells/astral/stow/astral/.config/qs/shell.qml",
-            &home.join(".config/qs/shell.qml"),
-        );
 
         migrate(&s.ctx("othala update")).unwrap();
         assert_eq!(s.read(&home.join(".zshenv")).unwrap(), "new\n");
-        assert_eq!(s.read(&home.join(".config/qs/shell.qml")).unwrap(), "new\n");
         assert!(old.join("stow/zsh/.zshenv").exists(), "the old checkout is left alone");
         let backup = Loc::new(Root::State, "backup").unwrap();
         let kept =
@@ -449,15 +432,13 @@ mod tests {
     }
 
     #[test]
-    fn missing_checkouts_are_cloned_from_their_own_urls() {
+    fn a_missing_checkout_is_cloned_from_its_url() {
         let s = Sandbox::new();
         s.put(&s.sys.paths.data.join("repo/stow/zsh/.zshenv"), "old\n");
         s.remove(s.repo());
-        s.remove(s.shell());
         let _ = migrate(&s.ctx("othala update"));
         let cmds = s.commands().join("\n");
         assert!(cmds.contains("clone --quiet -- https://gitlab.com/futharkd/othala/config.git"), "{cmds}");
-        assert!(cmds.contains("clone --quiet -- https://gitlab.com/futharkd/othala/shell.git"), "{cmds}");
     }
 
     fn old_layout(s: &Sandbox) {
@@ -471,13 +452,35 @@ mod tests {
         m("tools", "zsh", "", ".zshenv");
         m("tools", "nvim", "", ".config/nvim/init.lua");
         m("tools", "theme", "", ".config/theme/x");
-        m("desktop", "hyprland", r#""theme""#, ".config/hypr/hyprland.conf");
+        m("tools", "foot", r#""theme""#, ".config/foot/foot.ini");
         let home = s.home();
-        s.put(&home.join(".config/hypr/.keep"), "");
+        s.put(&home.join(".config/foot/.keep"), "");
         // The pull removed stow/, so these dangle.
         s.symlink("../repo/stow/zsh/.zshenv", &home.join(".zshenv"));
-        s.symlink("../../../repo/stow/hypr/.config/hypr/hyprland.conf", &home.join(".config/hypr/hyprland.conf"));
-        s.symlink("../../../repo/stow/hypr/.config/hypr/gone.conf", &home.join(".config/hypr/gone.conf"));
+        s.symlink("../../../repo/stow/foot/.config/foot/foot.ini", &home.join(".config/foot/foot.ini"));
+        s.symlink("../../../repo/stow/foot/.config/foot/gone.ini", &home.join(".config/foot/gone.ini"));
+    }
+
+    #[test]
+    fn an_old_local_toml_reads_as_plasma_and_keeps_the_rest() {
+        let s = Sandbox::new();
+        s.put(&s.repo().join("modules/desktop/plasma/module.json"), r#"{"label":"p","description":"d"}"#);
+        s.put(&s.repo().join("modules/tools/zsh/module.json"), r#"{"label":"z","description":"d"}"#);
+        let local = s.sys.paths.config.join("local.toml");
+        s.put(
+            &local,
+            "[modules]\nenabled = [\"hyprland\", \"shell\", \"zsh\"]\n\n[input]\nkb_layout = \"fr\"\n\n[idle]\nlock = 5\n\n[overrides]\nscheme = \"ember\"\n",
+        );
+        let ctx = s.ctx("othala update");
+        assert_eq!(LocalToml::read(&s.sys).unwrap().dropped_tables(), ["input", "idle"]);
+        migrate_renamed(&ctx).unwrap();
+        let text = s.read(&local).unwrap();
+        assert!(text.contains(r#"enabled = ["plasma", "zsh"]"#), "{text}");
+        assert!(
+            text.contains("[input]\nkb_layout = \"fr\"") && text.contains("[overrides]\nscheme = \"ember\""),
+            "{text}"
+        );
+        warn_dropped_tables(&ctx).unwrap();
     }
 
     #[test]
@@ -503,12 +506,12 @@ mod tests {
         migrate_modules(&s.ctx("othala update")).unwrap();
         let text = s.read(&local).unwrap();
         assert!(text.starts_with("# mine\n"), "{text}");
-        assert!(text.contains(r#"enabled = ["hyprland", "theme", "zsh"]"#), "{text}");
+        assert!(text.contains(r#"enabled = ["foot", "theme", "zsh"]"#), "{text}");
         assert_eq!(s.read(&home.join(".zshenv")).unwrap(), "zsh\n");
-        assert_eq!(s.read(&home.join(".config/hypr/hyprland.conf")).unwrap(), "hyprland\n");
+        assert_eq!(s.read(&home.join(".config/foot/foot.ini")).unwrap(), "foot\n");
         assert_eq!(s.read(&home.join(".config/theme/x")).unwrap(), "theme\n");
         assert!(home.join(".config/nvim").symlink_metadata().is_err(), "nvim was never linked");
-        assert!(home.join(".config/hypr/gone.conf").symlink_metadata().is_err(), "the stray is removed");
+        assert!(home.join(".config/foot/gone.ini").symlink_metadata().is_err(), "the stray is removed");
         let target = s.sys.fs.read_link(&Loc::new(Root::Home, ".zshenv").unwrap()).unwrap().unwrap();
         assert!(target.to_string_lossy().contains("modules/tools/zsh/home"), "{target:?}");
 
@@ -526,7 +529,7 @@ mod tests {
         s.put(&s.etc().join("os-release"), "ID=arch\n");
         migrate_modules(&s.ctx("othala update")).unwrap();
         let text = s.read(&s.sys.paths.config.join("local.toml")).unwrap();
-        assert!(text.contains(r#"enabled = ["base", "hyprland", "theme", "yazi", "zsh"]"#), "{text}");
+        assert!(text.contains(r#"enabled = ["base", "foot", "theme", "yazi", "zsh"]"#), "{text}");
     }
 
     #[test]

@@ -218,14 +218,11 @@ enum Open {
     Existing,
     /// Created on first use, with this mode.
     Create(u32),
-    /// May be missing: looking finds nothing there, and nothing creates it.
-    Optional,
 }
 
 fn policy(root: Root) -> Open {
     match root {
         Root::Home | Root::Repo | Root::Etc => Open::Existing,
-        Root::Shell => Open::Optional,
         Root::State => Open::Create(0o700),
         Root::Cache | Root::Config | Root::Data => Open::Create(0o755),
     }
@@ -256,7 +253,6 @@ impl Fs {
         Self::new(BTreeMap::from([
             (Root::Home, p.home.clone()),
             (Root::Repo, p.root.clone()),
-            (Root::Shell, p.shell_root.clone()),
             (Root::State, p.state.clone()),
             (Root::Cache, p.cache.clone()),
             (Root::Config, p.config.clone()),
@@ -305,11 +301,10 @@ impl Fs {
     }
 
     /// The root's handle for reading: `None` when a root created on first
-    /// write, or an optional one, does not exist yet, so looking never
-    /// creates anything.
+    /// write does not exist yet, so looking never creates anything.
     fn reader(&self, root: Root) -> Result<Option<Arc<Dir>>> {
         let cached = self.dirs.lock().unwrap_or_else(PoisonError::into_inner).contains_key(&root);
-        if !cached && matches!(policy(root), Open::Create(_) | Open::Optional) && !self.root_path(root).exists() {
+        if !cached && matches!(policy(root), Open::Create(_)) && !self.root_path(root).exists() {
             return Ok(None);
         }
         self.dir(root).map(Some)

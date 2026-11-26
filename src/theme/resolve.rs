@@ -8,22 +8,16 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Map, Value};
 
 use super::model::{Colors, Fonts, PresetSpec, ROLES, SCHEMA, Shape, State, Wallpaper, is_hex};
-use super::stretch::Stretch;
-use super::{matugen, read_manifest, read_scheme, read_shipped, scheme, scheme_loc, wallpaper_dir, wallpaper_file};
+use super::{read_manifest, read_scheme, read_shipped, scheme, scheme_loc, wallpaper_dir, wallpaper_file};
 use crate::error::hinted;
 use crate::names::PresetName;
 use crate::sys::fs::ambient_file;
 use crate::sys::{Kind, Sys};
-use crate::txn::ops::fs::WriteFile;
 
-/// A resolved preset, the cache writes resolving it planned, and what it had
-/// to say along the way. Warnings are returned rather than logged: the
+/// A resolved preset and what it had to say along the way. Warnings are returned rather than logged: the
 /// catalogue resolves every preset and keeps quiet about all but failures.
 pub struct Resolved {
     pub state: State,
-    /// `[overrides.stretch]`, checked, for the apply that cuts the pieces.
-    pub stretch: Stretch,
-    pub cache: Vec<WriteFile>,
     pub warnings: Vec<String>,
 }
 
@@ -55,7 +49,6 @@ pub fn now_utc() -> String {
 /// `[overrides]`.
 pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &Value) -> Result<Resolved> {
     let mut warnings = Vec::new();
-    let mut cache = Vec::new();
 
     let mut merged =
         read_shipped(sys, name)?.ok_or_else(|| hinted(format!("no preset named {name}"), "try: othala preset list"))?;
@@ -67,7 +60,7 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
         m.shift_remove("colors");
         if m.shift_remove("layout").is_some() {
             warnings.push(
-                "[overrides.layout] is ignored: the layout moved to the shell; run othala theme unset layout".into(),
+                "[overrides.layout] is ignored: the layout moved to Plasma; run othala theme unset layout".into(),
             );
         }
     }
@@ -91,8 +84,6 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
 
     // The wallpaper.
     let mode = spec.wallpaper_mode.unwrap_or_default();
-    let stretch =
-        Stretch::parse(spec.stretch.as_ref()).with_context(|| format!("preset {name}: bad stretch override"))?;
     let mut wp = Wallpaper {
         id: spec.wallpaper.clone().filter(|w| !w.is_empty()),
         path: None,
@@ -123,20 +114,7 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
         }
     }
 
-    let match_wallpaper = spec.match_wallpaper.unwrap_or(false);
-    if match_wallpaper {
-        let Some(path) = &wp.path else {
-            bail!(
-                "preset {name} matches colours to its wallpaper, but {} is not on this machine",
-                wp.id.as_deref().unwrap_or("")
-            );
-        };
-        let (derived, write) = matugen::colors(sys, Path::new(path), &variant)?;
-        colors.extend(derived);
-        cache.extend(write);
-    }
-
-    // Colour overrides come last, over matugen too.
+    // Colour overrides come last.
     if let Some(Value::Object(c)) = overrides.get("colors") {
         merge_colors(&mut colors, c).with_context(|| format!("preset {name} resolved to invalid colours"))?;
     }
@@ -154,14 +132,13 @@ pub fn resolve(sys: &Sys, name: &PresetName, forced: Option<&Path>, overrides: &
         name: spec.name.unwrap_or_else(|| name.to_string()),
         scheme: scheme_name,
         variant,
-        match_wallpaper,
         wallpaper: wp,
         colors,
         shape,
         fonts,
         applied_at: now_utc(),
     };
-    Ok(Resolved { state, stretch, cache, warnings })
+    Ok(Resolved { state, warnings })
 }
 
 fn merge_colors(colors: &mut Colors, over: &Map<String, Value>) -> Result<()> {

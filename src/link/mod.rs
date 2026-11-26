@@ -270,7 +270,7 @@ pub fn relative(from: &Path, to: &Path) -> PathBuf {
 pub fn is_repo_link(sys: &Sys, loc: &Loc) -> Result<bool> {
     let Some(contents) = sys.fs.read_link(loc)? else { return Ok(false) };
     let to = resolve(&normalize(&sys.fs.abs(loc)), &contents);
-    Ok([&sys.paths.root, &sys.paths.shell_root].into_iter().any(|r| to.starts_with(normalize(r))))
+    Ok(to.starts_with(normalize(&sys.paths.root)))
 }
 
 /// Where a link at `link` (absolute) with `contents` points, lexically.

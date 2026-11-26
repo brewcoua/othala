@@ -4,7 +4,7 @@
 //! overrides in force.
 //!
 //! It exists because the shell may not run the theme engine. Resolving a preset
-//! means reading the repository and possibly running matugen, which is the
+//! means reading the repository, which is the
 //! CLI's job, so the CLI resolves all of them once into a file the shell
 //! watches the way it watches theme.json. Hovering a card is then a binding,
 //! not a subprocess.
@@ -24,7 +24,7 @@ use super::{palette, preset, thumbs, wallpaper_dir, wallpaper_file};
 use crate::sys::{Loc, Root, Sys};
 use crate::txn::ops::fs::WriteFile;
 
-/// The catalogue, and the cache writes (thumbnails, matugen) it relies on.
+/// The catalogue, and the cache writes (thumbnails) it relies on.
 pub struct Index {
     pub file: WriteFile,
     pub cache: Vec<WriteFile>,
@@ -64,14 +64,12 @@ impl Thumbs {
 /// Appearance page the others.
 pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut thumbs = Thumbs::default();
-    let mut cache: Vec<WriteFile> = Vec::new();
     let mut presets = Vec::new();
     let mut broken = Vec::new();
 
     for name in shipped_names(sys)? {
         match resolve(sys, &name, None, overrides) {
             Ok(r) => {
-                cache.extend(r.cache);
                 let mut v = entry(sys, &mut thumbs, &r.state)?;
                 if let Value::Object(m) = &mut v {
                     m.insert("shipped".into(), json!(true));
@@ -94,7 +92,6 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
         });
         match resolved {
             Ok(r) => {
-                cache.extend(r.cache);
                 let mut v = entry(sys, &mut thumbs, &r.state)?;
                 if let Value::Object(m) = &mut v {
                     m.insert("preset".into(), json!(name));
@@ -158,7 +155,7 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut text = serde_json::to_string_pretty(&doc)?;
     text.push('\n');
 
-    cache.extend(thumbs.1);
+    let mut cache = thumbs.1;
     let mut seen = std::collections::BTreeSet::new();
     cache.retain(|w| seen.insert(w.loc.clone()));
     Ok(Index { file: WriteFile::new(index_loc()?, text, 0o644), cache })

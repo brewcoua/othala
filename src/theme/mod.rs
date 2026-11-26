@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! presets/defaults.json, under presets/<name>/preset.json
-//!   → schemes/<scheme>.json (~/.config/othala/schemes/ first), optionally overlaid with matugen
+//!   → schemes/<scheme>.json (~/.config/othala/schemes/ first)
 //!     → [overrides] in ~/.config/othala/local.toml
 //!       → ~/.local/state/othala/theme.json
 //! ```
@@ -15,7 +15,6 @@ pub mod apply;
 pub mod check;
 pub mod index;
 pub mod local_toml;
-pub mod matugen;
 pub mod model;
 pub mod overrides;
 pub mod palette;
@@ -23,7 +22,6 @@ pub mod preset;
 pub mod resolve;
 pub mod scheme;
 pub mod screens;
-pub mod stretch;
 pub mod thumbs;
 
 use std::path::PathBuf;

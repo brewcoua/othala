@@ -27,7 +27,7 @@ pub fn pull(ctx: &Ctx) -> Result<bool> {
     let _span = tracing::info_span!("repo").entered();
     let _lock = ctx.mutating()?;
     let mut moved = false;
-    for c in Checkout::all(&ctx.sys.paths) {
+    for c in Checkout::all() {
         moved |= pull_one(ctx, c)?;
     }
     Ok(moved)
@@ -96,7 +96,7 @@ fn status(ctx: &Ctx) -> Result<ExitCode> {
     let sys = &ctx.sys;
     let mut out = std::io::stdout().lock();
     let mut code = ExitCode::SUCCESS;
-    for c in Checkout::all(&sys.paths) {
+    for c in Checkout::all() {
         if status_one(sys, c, &mut out)? == ExitCode::FAILURE {
             code = ExitCode::FAILURE;
         }
@@ -165,6 +165,5 @@ mod tests {
             s.commands()[0].replacen(&g, "git", 1),
             "git diff -z --name-only --no-renames --diff-filter=D aaa bbb -- modules"
         );
-        assert!(deleted_links(&s.sys, Checkout::Shell, "aaa", "bbb").unwrap().is_empty());
     }
 }

@@ -159,7 +159,6 @@ pub fn run(sys: &Sys) -> Report {
         ("installer", checks::installer),
         ("theme", checks::theme),
         ("assets", checks::assets),
-        ("shell", checks::shell),
         ("plasma", checks::plasma),
         ("system", checks::system),
         ("boot", checks::boot),
