@@ -22,6 +22,15 @@ impl Entry {
     pub fn value(&self) -> &str {
         &self.value
     }
+
+    /// The `[Group][Sub]` header the entry sits under.
+    pub fn group(&self) -> String {
+        group_name(&self.group)
+    }
+
+    pub fn key(&self) -> &str {
+        &self.key
+    }
 }
 
 fn group_name(group: &[impl AsRef<str>]) -> String {
@@ -103,6 +112,24 @@ pub fn parse(shown: &str, text: &str) -> Result<Vec<Entry>> {
         out.push(Entry { group: group.clone(), key: key.to_owned(), value: value.trim_start().to_owned() });
     }
     Ok(out)
+}
+
+/// The entries of a live rc file, which may hold what a fragment may not: `$` flags and localised
+/// keys. Flags are dropped, a localised key and a key outside a group are skipped.
+pub fn scan(text: &str) -> Vec<Entry> {
+    let mut out = Vec::new();
+    let mut group: Option<Vec<String>> = None;
+    for line in text.lines() {
+        if line.trim_start().starts_with('[') {
+            group = header(line.trim()).map(|(path, _)| path.into_iter().map(str::to_owned).collect());
+        } else if let (Some(group), Some(k)) = (&group, key_line(line))
+            && k.suffix.is_none_or(is_flags)
+        {
+            let value = line[k.eq + 1..].trim_start().to_owned();
+            out.push(Entry { group: group.clone(), key: k.base.to_owned(), value });
+        }
+    }
+    out
 }
 
 /// Where an entry stands in the target's lines.
@@ -271,6 +298,15 @@ mod tests {
         assert_eq!(current(RC, &e[1]).as_deref(), Some("Breeze"));
         assert_eq!(current(RC, &e[2]), None);
         assert_eq!(e[0].id(), "[Colors:View][Sub] BackgroundNormal");
+    }
+
+    #[test]
+    fn scan_reads_a_live_file_with_flags_and_skips_localised_keys() {
+        let got: Vec<_> = scan("Top=1\n[A][B]\nk=1\nk[$e]=2\nn[fr]=3\n[C][$i]\nz = 4\n[bad\ny=5\n")
+            .iter()
+            .map(|e| format!("{} {}={}", e.group(), e.key(), e.value()))
+            .collect();
+        assert_eq!(got, ["[A][B] k=1", "[A][B] k=2", "[C] z=4"]);
     }
 
     #[test]

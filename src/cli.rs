@@ -141,6 +141,11 @@ pub enum Command {
         #[command(subcommand)]
         cmd: DisplayCmd,
     },
+    /// Plasma settings: what System Settings changed in the files othala merges.
+    Kde {
+        #[command(subcommand)]
+        cmd: KdeCmd,
+    },
     /// Run a command between a snapper pre/post pair; exits with its status.
     /// Global options go before `snapshot`: everything after is the command's.
     Snapshot {
@@ -332,6 +337,13 @@ pub enum DisplayCmd {
     /// Make one output the primary: under `split`, the wallpaper colours
     /// come from it.
     Primary { output: String },
+}
+
+#[derive(Clone, Debug, Subcommand)]
+pub enum KdeCmd {
+    /// Print, as a fragment to paste, the keys of the merged rc files that differ from the
+    /// modules' fragments or that no fragment names. Writes nothing.
+    Capture,
 }
 
 #[derive(Debug, Subcommand)]

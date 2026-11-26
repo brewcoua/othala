@@ -109,6 +109,23 @@ pub fn targets(sys: &Sys, m: &Module) -> Result<Vec<String>> {
     Ok(files(sys, m)?.into_iter().map(|f| f.0).collect())
 }
 
+/// The `KConfig` fragments of `names`, by target path under `$HOME`; two modules naming one target
+/// are joined in order.
+pub fn kconfig_fragments(sys: &Sys, names: &[ModuleName]) -> Result<BTreeMap<String, Vec<kconfig::Entry>>> {
+    let all = module::all(sys)?;
+    let mut out: BTreeMap<String, Vec<kconfig::Entry>> = BTreeMap::new();
+    for name in names {
+        for (rel, loc) in files(sys, module::find(&all, name)?)? {
+            if std::path::Path::new(&rel).extension().is_some_and(|e| e == "json") {
+                continue;
+            }
+            let text = sys.fs.read_string(&loc)?.unwrap_or_default();
+            out.entry(rel).or_default().extend(kconfig::parse(&sys.show(&loc), &text)?);
+        }
+    }
+    Ok(out)
+}
+
 /// What othala last wrote for each merged key, by target path under `$HOME`.
 type Record = BTreeMap<String, BTreeMap<String, String>>;
 
@@ -368,9 +385,9 @@ pub(crate) mod tests {
         assert_eq!(s.read(&target(&s)).as_deref(), Some("[1]"));
     }
 
-    const RC: &str = ".config/kdeglobalsrc";
+    pub const RC: &str = ".config/kdeglobalsrc";
 
-    fn kde(s: &Sandbox, fragment: &str) {
+    pub fn kde(s: &Sandbox, fragment: &str) {
         let dir = s.repo().join("modules/tools/kde");
         s.put(&dir.join("module.json"), r#"{"label":"x","description":"d"}"#);
         s.put(&dir.join("merge").join(RC), fragment);

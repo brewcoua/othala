@@ -68,6 +68,7 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
 | `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
+| `othala kde capture` | Print the keys of the merged KConfig files that differ from the enabled modules' fragments, or that no fragment names, as a fragment to paste. Changes nothing. See Capturing System Settings changes. |
 | `othala theme show [--json]` | Print the resolved state: the current look. |
 | `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
 | `othala theme wallpaper --own` | Drop the wallpaper set by hand for the base preset's own; the overrides stay. |
@@ -273,6 +274,19 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 ```
 
 "take ours" writes the module's value. Without a terminal, or with `--yes`, the hand edit is kept with a warning, since keeping loses nothing. A key with no record yet takes the module's value without a question, so the first run after the record was introduced only fills it. `diff` lists each hand-edited key with both values, `doctor` warns about it under links. Emitter outputs with `merge = "kconfig"` (the theme's fonts, icons and cursor) are not asked about, as applying a preset means taking its look, but a key in `[merge.keep]` is left alone there too.
+
+**Capturing System Settings changes.** `othala kde capture` reads each KConfig file the enabled modules merge (JSON targets are skipped) and prints, per file, the keys that a module's fragment should learn about, in the file's order under their `[Group]` headers. A key the fragment sets to another value is printed with the file's value, preceded by a `# fragment: <value>` line. A key in the file that no fragment names is printed as it stands. A key a fragment sets and the file lacks is not listed. A file with nothing to report prints nothing.
+
+```text
+# ~/.config/kwinrc
+
+[Windows]
+# fragment: true
+FocusPolicy=false
+BorderSnapZone=10
+```
+
+Copy the lines you want into the module's `merge/` file and drop the `# fragment:` comments. Plasma also stores runtime state in these files (`[$Version]`, window geometry, dialog sizes), and the command does not filter it, so choose what to paste. `$` flags are dropped from the printed keys, and localised keys (`key[fr]`) and keys outside a group are skipped, since a fragment cannot hold them. `[merge.keep]` is ignored.
 
 ### Conflicts and backups
 

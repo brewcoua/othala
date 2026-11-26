@@ -8,6 +8,7 @@ pub mod diff;
 pub mod display;
 pub mod doctor;
 pub mod hardware;
+pub mod kde;
 pub mod link;
 pub mod meta;
 pub mod module;
@@ -52,6 +53,7 @@ pub fn run(cli: Cli, ctx: &Ctx) -> Result<ExitCode> {
         Command::System => system::system(ctx),
         Command::Hardware => hardware::hardware(ctx),
         Command::Display { cmd } => display::run(ctx, cmd),
+        Command::Kde { cmd } => kde::run(ctx, &cmd),
         Command::Snapshot { cmd } => system::snapshot(ctx, &cmd),
         Command::Theme { cmd } => theme::run(ctx, cmd),
         Command::Preset { cmd } => preset::run(ctx, cmd),
