@@ -316,7 +316,7 @@ bright7=eef1fa
   --othala-radius: 14px;
   --othala-gap: 8px;
   --othala-border-width: 2px;
-  --othala-font-ui: "Rubik";
+  --othala-font-ui: "Inter";
   --othala-font-size: 13px;
 }
 
