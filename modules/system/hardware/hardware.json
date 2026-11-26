@@ -12,7 +12,7 @@
   },
   "gpu": {
     "amd": {
-      "description": "mesa carries the OpenGL, Vulkan-on-gallium and VA-API drivers in one package since it absorbed libva-mesa-driver; vulkan-radeon is RADV, which Hyprland renders through; rocm-smi-lib is the library btop loads at runtime to read an AMD GPU, without which it shows none.",
+      "description": "mesa carries the OpenGL, Vulkan-on-gallium and VA-API drivers in one package since it absorbed libva-mesa-driver; vulkan-radeon is RADV, the Vulkan driver for AMD GPUs; rocm-smi-lib is the library btop loads at runtime to read an AMD GPU, without which it shows none.",
       "pacman": ["mesa", "vulkan-radeon", "rocm-smi-lib"]
     },
     "intel": {
