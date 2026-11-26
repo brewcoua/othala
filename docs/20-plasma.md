@@ -14,7 +14,7 @@ and blank line.
 
 | File | Sets |
 |---|---|
-| `kwinrc` | Ten virtual desktops in one row, night light (5700 K by day, 3200 K at night), animation speed factor `0.5`, and the stock effect set pinned: blur, overview, slide, tile editor and window view on; fall apart, glide, magic lamp and wobbly windows off |
+| `kwinrc` | Five virtual desktops in one row, night light (5700 K by day, 3200 K at night), animation speed factor `0.5`, and the stock effect set pinned: blur, overview, slide, tile editor and window view on; fall apart, glide, magic lamp and wobbly windows off |
 | `kglobalshortcutsrc` | The binds below |
 | `kwinrulesrc` | Four window rules, all named `othala-*`: centre `pavucontrol`, centre authentication prompts, centre portal file pickers, and keep the screen-sharing indicator from taking focus |
 | `ksmserverrc` | Start with an empty session instead of restoring the last one |
@@ -69,8 +69,12 @@ KWin's stock features:
 ## Re-apply the layout
 
 The panels come from the look-and-feel package `dev.othala.desktop`, in the plasma module's
-`look-and-feel/`. After a panel has been moved, resized or removed, or the package has changed,
-rebuild them:
+`look-and-feel/`. It makes one floating panel, 32 px high, at the top of the primary screen. From
+left to right: the application launcher, the system tray (icons scaled to fit, in reverse order),
+the task manager, the clock centred between two spacers (holidays in its calendar), the pager
+(desktop numbers, this screen only), and lock, switch user and shut down.
+
+After a panel has been moved, resized or removed, or the package has changed, rebuild them:
 
 ```sh
 othala setup --only layout
