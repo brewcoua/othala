@@ -54,10 +54,18 @@ impl LocalToml {
         self.doc.get("update").and_then(|u| u.get("require_signed")).and_then(Item::as_bool).unwrap_or(false)
     }
 
-    /// `[overrides]` and `[overrides.*]`, as JSON.
+    /// `[overrides]` and `[overrides.*]`, as JSON. `match_wallpaper`, which
+    /// went with matugen, is left out, and the next `othala theme set` writes
+    /// the file without it.
     pub fn overrides(&self) -> Value {
         match self.doc.get("overrides") {
-            Some(item) => item_to_json(item),
+            Some(item) => {
+                let mut v = item_to_json(item);
+                if let Some(m) = v.as_object_mut() {
+                    m.remove("match_wallpaper");
+                }
+                v
+            }
             None => Value::Object(Map::new()),
         }
     }
@@ -402,6 +410,13 @@ mod tests {
         .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(t.preset().as_deref(), Some("ember"));
         assert_eq!(t.overrides(), json!({ "scheme": "x", "shape": { "radius": 4, "opacity": 0.85 } }));
+    }
+
+    #[test]
+    fn match_wallpaper_from_before_plasma_is_not_an_override() {
+        let t =
+            LocalToml::parse("[overrides]\nscheme = \"x\"\nmatch_wallpaper = true\n").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(t.overrides(), json!({ "scheme": "x" }));
     }
 
     #[test]
