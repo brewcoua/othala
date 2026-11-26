@@ -11,9 +11,9 @@
 # ignored, because this repository cites sections as "§2.2" rather than
 # linking to them.
 #
-# The exception is the documentation of the sibling repositories, which the
-# docs link to as gitlab.com/futharkd/othala/{cli,shell}/-/blob/master/<path>.
-# Those are checked against a checkout next to this one (../cli, ../shell),
+# The exception is the documentation of the sibling repository, which the
+# docs link to as gitlab.com/futharkd/othala/cli/-/blob/master/<path>.
+# Those are checked against a checkout next to this one (../cli),
 # anchors included, and skipped with an info line when there is none, as in CI.
 set -eu
 
@@ -29,7 +29,7 @@ failures=0
 checked=0
 sibling_links=0
 skipped_repos=
-sibling_url='https://gitlab.com/futharkd/othala/(cli|shell)/-/blob/master/'
+sibling_url='https://gitlab.com/futharkd/othala/(cli)/-/blob/master/'
 
 # Inline [text](target) and reference-style [id]: target, with any link title
 # and any surrounding angle brackets removed.

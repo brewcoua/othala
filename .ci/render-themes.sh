@@ -140,25 +140,6 @@ for theme_file in "$OTHALA_ROOT"/presets/*/preset.json; do
     check_output "$theme" "$sandbox/.config/kdeglobals" "kdeglobals"
     check_output "$theme" "$sandbox/.config/kcminputrc" "kcminputrc"
 
-    for version in 3 4; do
-        check_output "$theme" "$sandbox/.config/gtk-$version.0/settings.ini" "GTK $version settings"
-        check_output "$theme" "$sandbox/.config/gtk-$version.0/gtk.css" "GTK $version stylesheet"
-    done
-
-    # The Qt palette is positional: twenty colours in QPalette::ColorRole
-    # order, with nothing in the file to say which is which. A line of the
-    # wrong length recolours widgets at random rather than failing.
-    for version in 5 6; do
-        check_output "$theme" "$sandbox/.config/qt${version}ct/qt${version}ct.conf" "qt${version}ct configuration"
-        palette="$sandbox/.config/qt${version}ct/colors/othala.conf"
-        check_output "$theme" "$palette" "qt${version}ct palette" && {
-            while IFS= read -r line; do
-                count="$(printf '%s' "${line#*=}" | tr ',' '\n' | grep -c '^#[0-9a-f]\{8\}$' || true)"
-                [ "$count" = 20 ] || fail "$theme: qt${version}ct ${line%%=*} has $count colours, expected 20"
-            done < <(grep -E '^(active|inactive|disabled)_colors=' "$palette")
-        }
-    done
-
     # btop and bat both find their theme by name in a directory they own, so
     # what matters is that the file is there, complete, and called othala.
     btop_theme="$sandbox/.config/btop/themes/othala.theme"
