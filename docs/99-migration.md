@@ -180,8 +180,8 @@ That last row is the migration in miniature. The old lock screen's colours were 
 values inside a keybind; now they come from the active theme, and switching a theme restyles the lock
 screen along with everything else.
 
-The bar deserves a note: waybar was Sway's bar and is not used here. `astral`, othala's
-Quickshell backend, is ([12-shell-backends.md](12-shell-backends.md)).
+The bar deserves a note: waybar was Sway's bar and is not used here. Plasma's panels replace it
+(see the 2026-11-26 entry below).
 
 ## Fedora → Arch
 
@@ -199,7 +199,7 @@ stopped needing them.
 | a GRUB entry per installed kernel, three kept (`dnf`'s `installonly_limit`) | pacman keeps one kernel per package, so this is `linux` + `linux-lts` plus a snapshot submenu ([90-maintenance.md](90-maintenance.md)) |
 
 **Prefer the official repositories.** othala's package lists flag each AUR package with `"aur": true`, and
-the AUR entries are meant to stay few — one at the time of writing. Verify before adding an
+the AUR entries are meant to stay few — none at the time of writing. Verify before adding an
 AUR entry: `https://archlinux.org/packages/search/json/?name=<pkg>`. An official package updates
 with the system and cannot break a bootstrap because an AUR build stopped compiling.
 
@@ -237,3 +237,34 @@ othala preset list
 Then read [90-maintenance.md](90-maintenance.md) for the upkeep loop, and keep the old chezmoi
 checkout around for a month. Migrations are never quite finished the first time, and the thing you
 will miss is always a two-line function you forgot was there.
+
+## 2026-11-26: Hyprland and the shell to Plasma
+
+Hyprland, the `astral` shell and its Settings app are gone. KDE Plasma is the only desktop. This
+needs othala 0.21.0 or later (schema 8).
+
+| Before | After |
+|---|---|
+| `modules/desktop/hyprland`, `~/.config/hypr` | the `plasma` module, with KDE's own config files merged by `othala link` ([20-plasma.md](20-plasma.md)) |
+| `modules/desktop/shell`, `othala shell use`, `OTHALA_SHELL_ROOT` | none: the panels come from the `dev.othala.desktop` look-and-feel package, applied by `othala setup --only layout` |
+| the Settings app | `othala preset use`, `othala theme set` and `othala scheme set` ([11-settings.md](11-settings.md)), and System Settings |
+| `hypr`, `hyprpaper`, `hyprlock`, `mako`, `fuzzel`, `gtk` and `qt` emitters | the `kde` emitter, and kde-gtk-config for GTK |
+| `~/.config/hypr/local.lua` for monitors | System Settings |
+| `[input]` and `[idle]` in `local.toml` | System Settings; othala warns about the keys and ignores them |
+| Rubik (AUR `ttf-rubik-vf`) as `fonts.ui` | Inter (`inter-font`, from `extra`) |
+| `match_wallpaper` and matugen | removed: `aurora` keeps the `nocturne-dark` scheme |
+| `wallpaper_mode = "stretch"` | removed: `duplicate` and `split` remain |
+| the `uwsm start -- hyprland.desktop` greeter command | `startplasma-wayland` |
+
+To clean a machine that ran the old setup, remove what nothing manages any more. `othala sync pkg`
+never removes packages, so review the list before you run any `pacman -Rns`.
+
+```sh
+rm -rf ~/.config/hypr ~/.config/quickshell
+rm -f ~/.config/othala/astral.json
+rm -rf ~/.local/share/othala/shell
+```
+
+Run `othala doctor` afterwards. The state files the
+shell wrote under `~/.local/state/othala/` (`astral.json`, `clipboard.json`, `capture.json`) are
+unused and safe to delete.

@@ -2,8 +2,7 @@
 
 How to install a machine, how the theme engine works, and what to do when something breaks. The
 data contract these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
-using it. The CLI is documented in `othala/cli` (`docs/cli.md`, `docs/contract.md`) and the shell in
-`othala/shell` (`docs/astral.md`).
+using it. The CLI is documented in `othala/cli` (`docs/cli.md`).
 
 Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 [91-troubleshooting.md](91-troubleshooting.md) when something is already wrong.
@@ -20,19 +19,17 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 [01-bootstrap.md](01-bootstrap.md), and its failure modes in
 [91-troubleshooting.md](91-troubleshooting.md).
 
-## Themes and the shell
+## Themes
 
 | Document | Covers |
 |---|---|
-| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a preset, scheme or emitter, colours from the wallpaper, several monitors |
-| [11-settings.md](11-settings.md) | Using the Settings app for the look, and how one click reaches every application |
-| [12-shell-backends.md](12-shell-backends.md) | Shell profile anatomy, switching, writing a new one |
+| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a preset, scheme or emitter, several monitors |
+| [11-settings.md](11-settings.md) | Changing the look from the terminal, and where an apply lands in each application |
 
 ## Per-component
 
 | Document | Covers |
 |---|---|
-| [20-hyprland.md](20-hyprland.md) | Keybind map, monitor configuration, window rules |
 | [20-plasma.md](20-plasma.md) | What the plasma module sets, the binds, floating and tiling, re-applying the layout, a merged key that reverts |
 | [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
 | [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
@@ -47,4 +44,4 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 |---|---|
 | [90-maintenance.md](90-maintenance.md) | Updating a machine, `doctor`, assets, plugins, the static checks |
 | [91-troubleshooting.md](91-troubleshooting.md) | Failure modes with symptoms and recovery |
-| [99-migration.md](99-migration.md) | chezmoi to othala, fish to zsh, Sway to Hyprland mapping tables |
+| [99-migration.md](99-migration.md) | chezmoi to othala, fish to zsh, Sway mapping tables, and the move to Plasma |
