@@ -503,7 +503,7 @@ resolved state as their context. Required emitters:
 | `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
 | `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
 | `nvim` | `generated/theme.lua` | `nvim --server … --remote-expr` to each listening instance |
-| `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors` (one template, two names), and the fonts, icon theme and cursor merged into `~/.config/kdeglobals` and `kcminputrc` (`merge = "kconfig"`) | `plasma-colorscheme`, then `kwin-reconfigure`: running Qt applications repaint; GTK ones follow through kde-gtk-config |
+| `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors` (one template, two names), and the fonts, icon theme, cursor and foot as the terminal merged into `~/.config/kdeglobals` and `kcminputrc` (`merge = "kconfig"`) | `plasma-colorscheme`, then `kwin-reconfigure`: running Qt applications repaint; GTK ones follow through kde-gtk-config |
 | `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup, so a running instance keeps the colours it started with |
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build`, which compiles the theme into the cache bat actually reads |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
