@@ -28,7 +28,7 @@ them.
 
 ## Binds
 
-`Meta` is the Super key. The binds carry over from Hyprland where Plasma has an action for them.
+`Meta` is the Super key. Plasma binds the keys below.
 `Meta+Q` in the stock set opens the activity switcher; it is moved off so it can close windows.
 
 | Bind | Action |

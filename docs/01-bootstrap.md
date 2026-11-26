@@ -58,7 +58,7 @@ before starting; `--yes` answers for it.
 |---|---|---|
 | `base` | `pacman -S --needed base-devel git` | What building from the AUR needs |
 | `helper` | `makepkg -si` on `paru` | Skipped when a working AUR helper is installed. From source, not `paru-bin`: a binary package is linked against the libalpm that existed when it was built, so a pacman soname bump leaves it unable to run. `makepkg -s` pulls the `cargo` makedepend itself. A helper that is installed and will not run counts as absent, so this step is also the rebuild. A failed build warns and continues: `othala sync pkg` then skips the AUR packages and says so |
-| `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` and `OTHALA_SHELL_REPO` over https into `OTHALA_ROOT` and `OTHALA_SHELL_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
+| `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` over https into `OTHALA_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
 | `hardware` | `othala hardware` | What this machine's CPU and GPU need: the matching groups of `modules/system/hardware/hardware.json`, the two generated `/etc` drop-ins, and the session's environment fragment. Asks for a password, like the system files step |
 | `system` | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the units they configure |
 
@@ -80,36 +80,26 @@ step whatever is enabled.
 | `modules` | always | the picker, then `othala module add <choice>` | On a terminal, a list of the modules that run on this machine with the enabled ones ticked. Then a summary per module — what it installs, how many files it links, what else it requires — and one confirmation. A module that was enabled and is left out is `module rm`'d: unlinked, its packages stay. `--modules a,b` names the choice, and without a terminal the enabled ones are kept. Installing is each module's `install` recipes ([SPECS.md](../SPECS.md) §2): packages, then `npm`, `git` and `release` recipes. A password is asked for here |
 | `assets` | `theme` | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone and the installs |
 | `index` | `theme` | `othala theme index` | Resolves every preset; builds thumbnails |
+| `layout` | `plasma` | `kpackagetool6`, then `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout` | Installs the look-and-feel as a copy, because Plasma refuses package files that resolve outside the package, and applies it, which replaces the panels. Needs a Plasma session and both tools: outside one it warns and you run `othala setup --only layout` from inside the session ([20-plasma.md](20-plasma.md)) |
 | `theme` | `theme` | applies the preset | Renders fragments, fires reload hooks. Keeps the overrides already in `local.toml` |
 | `plugins` | `nvim` | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
-| `shell` | `shell` | `othala shell use astral` | Installs the packages in the backend's `profile.json`, links its configs, writes `generated/hypr-shell.lua`, starts it |
-| `services` | `hyprland` | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
-| `defaults` | `hyprland` | writes `~/.config/mimeapps.list` | Pictures open in astral's viewer, else `swayimg`; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept. Each value is a list, and xdg-open takes the first whose desktop file exists, so the same file works under either backend |
+| `services` | `plasma` | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
+| `defaults` | `plasma` | writes `~/.config/mimeapps.list` | Pictures open in Gwenview; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept |
 | `login-shell` | `zsh` | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
 The step names in the first column are what `--from` and `--only` take.
 
-The order matters in four places. The checkout comes first because the modules are listed in it,
+The order matters in three places. The checkout comes first because the modules are listed in it,
 and the modules come before everything gated on them. Assets come before the theme, because a
 preset that matches its colours to a wallpaper cannot resolve without the image. The theme comes
 after the modules, because the fragments it writes are only read through configs that are already
-linked, and lazy.nvim is only reachable through a symlinked `~/.config/nvim`. `defaults` follows
-`shell`, because it names the backend's viewers first. `chsh` comes last, for the reason in the
-table.
+linked, and lazy.nvim is only reachable through a symlinked `~/.config/nvim`. `chsh` comes last,
+for the reason in the table.
 
-Two of the steps decide something for themselves, and say so in the log:
-
-- **the preset.** `--preset` or `OTHALA_PRESET` wins, then `local.toml`'s `preset` key, then a choice
-  on a terminal. A machine with no `local.toml` and no terminal — an unattended first boot — has
-  none of those, so setup warns and applies `nocturne` rather than stopping.
-- **the shell backend's packages.** `othala sync pkg` deliberately skips the backends' inline
-  packages, because installing every backend's dependencies would defeat the point of having
-  backends. `othala shell use` installs the one it is switching to, which is why `quickshell`
-  arrives at the `shell` step and not with the other packages. Fedora has none: the `shell` module
-  does not run there.
-
-The backend's packages are also why the `shell` step can prompt for a password long after the
-`modules` step finished. That is expected, not a setup that lost its place.
+One of the steps decides something for itself, and says so in the log: **the preset.** `--preset`
+or `OTHALA_PRESET` wins, then `local.toml`'s `preset` key, then a choice on a terminal. A machine
+with no `local.toml` and no terminal, such as an unattended first boot, has none of those, so setup
+warns and applies `nocturne` rather than stopping.
 
 ### Installs that are not packages
 
@@ -233,14 +223,12 @@ Until you do, t3code is reachable over NetBird only.
 | Variable | Effect |
 |---|---|
 | `OTHALA_ROOT` | The config checkout. Defaults to `~/.local/share/othala/config` |
-| `OTHALA_SHELL_ROOT` | The shell checkout. Defaults to `~/.local/share/othala/shell` |
 | `XDG_CONFIG_HOME` `XDG_STATE_HOME` `XDG_DATA_HOME` `XDG_CACHE_HOME` | Respected everywhere; othala never hard-codes `~/.config` |
 | `OTHALA_VERSION` | The release `install.sh` installs, as `vX.Y.Z`. Defaults to the latest |
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides the `ID` read from `/etc/os-release` (`arch` or `fedora`). For testing: `fedora` shows which modules run there, and any other value shows the refusal |
-| `OTHALA_REPO` `OTHALA_SHELL_REPO` | What bootstrap and setup clone for the config and shell checkouts. Default to the https URLs, so no key is needed |
+| `OTHALA_REPO` | What bootstrap and setup clone for the config checkout. Defaults to the https URL, so no key is needed |
 | `OTHALA_PRESET` | The preset setup applies, over anything `local.toml` says. Same as `--preset` |
-| `OTHALA_SHELL_BACKEND` | The backend setup installs. Defaults to the active one, then `astral`. Same as `--shell` |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
 | `OTHALA_LOG` | A log filter for `-v`-level detail, e.g. `debug` |
@@ -295,7 +283,7 @@ followed by a `hint:` line naming the command to run next.
 | Modules not installed | The `modules` step | `othala setup --only modules` |
 | Links present, everything unstyled | Before `othala preset use` | `othala preset use nocturne` |
 | A theme fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
-| Hyprland starts with no bar | Shell step skipped | `othala shell use astral` |
+| Plasma shows its stock panels, not othala's layout | Layout step skipped, or run outside a Plasma session | `othala setup --only layout`, from a Plasma session |
 | Boot lands on a TTY, no login prompt | System files step skipped | `othala system`, then reboot |
 | A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
 | `pacman` aborts before doing anything | snapper's `root` config is missing or broken | `snapper -c root list`; see [`91-troubleshooting.md`](91-troubleshooting.md) |
@@ -324,9 +312,8 @@ othala sync pkg                    # whatever the enabled modules declare and is
 othala assets fetch                # wallpapers, verified against assets/wallpapers.json
 othala link                        # symlink the enabled modules' home/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
-othala theme index                  # the catalogue the Settings app reads, and its thumbnails
+othala theme index                  # the catalogue of presets and its thumbnails
 othala preset use nocturne           # render every fragment, fire every reload hook
-othala shell use astral            # install and start the desktop shell
 othala doctor                      # confirm the result
 
 chsh -s /bin/zsh

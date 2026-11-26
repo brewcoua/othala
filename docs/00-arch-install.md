@@ -598,9 +598,9 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 ```
 
 That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
-offers to run `othala bootstrap`, which builds the AUR helper, clones the config and shell repositories to `~/.local/share/othala/{config,shell}`,
+offers to run `othala bootstrap`, which builds the AUR helper, clones the config repository to `~/.local/share/othala/config`,
 installs this machine's hardware support and the root-owned files, and ends by naming `othala setup`. `othala setup` then asks which
-modules the machine uses and installs them, with the wallpapers, the theme and the shell. Both are
+modules the machine uses and installs them, with the wallpapers, the theme and the Plasma layout. Both are
 documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
 Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper
@@ -615,7 +615,7 @@ sudo grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
 From then on the pacman hook does it. Bootstrap also enables `greetd`, so **the next reboot lands
-on the greeter** rather than this TTY, and logging in there starts Hyprland. That reboot is the
+on the greeter** rather than this TTY, and logging in there starts Plasma. That reboot is the
 point at which the machine stops being an Arch install and starts being one of these machines.
 
 ```sh

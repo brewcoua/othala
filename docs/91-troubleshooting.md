@@ -10,7 +10,7 @@ Start with:
 othala doctor
 ```
 
-It checks the binary and the checkout, links, fragments, assets, the shell backend, the root-owned files and the
+It checks the binary and the checkout, links, fragments, assets, the root-owned files and the
 boot and snapshot stack, exits non-zero on a real problem, and its warnings are things that are not
 yet wrong. If it is clean and something is still broken, the symptom is below.
 
@@ -266,7 +266,7 @@ othala preset use nocturne
 ```
 
 `othala link` is always expected to be followed by applying a theme. The same applies to tmux,
-starship, Hyprland and Neovim — they degrade more gracefully, but they are equally unconfigured.
+starship and Neovim — they degrade more gracefully, but they are equally unconfigured.
 
 ### `othala link` says a path is occupied
 
@@ -289,7 +289,7 @@ permanent — the exact opposite of what a conflict should do. othala has no suc
 
 ### A whole directory became a symlink into the repository
 
-`~/.config/hypr` is a link to `~/.local/share/othala/config/modules/desktop/hyprland/home/.config/hypr`, and files
+`~/.config/foot` is a link to `~/.local/share/othala/config/modules/tools/foot/home/.config/foot`, and files
 written by applications are landing inside the checkout — `git status` shows files you never
 created.
 
@@ -299,9 +299,9 @@ files — so this is left over from GNU stow run by hand, or from another dotfil
 link` reports the directory link as a path it does not own rather than linking through it.
 
 ```sh
-rm ~/.config/hypr          # the link, not the directory it points at — check with ls -l first
+rm ~/.config/foot          # the link, not the directory it points at — check with ls -l first
 git -C ~/.local/share/othala/config status # rescue anything that was written into the repo
-othala link hyprland
+othala link foot
 ```
 
 Verify with `ls -l ~/.config/` that the entry is a real directory afterwards.
@@ -346,8 +346,8 @@ individually runnable, and running one by hand with `-v` shows the error the swi
 warning:
 
 ```sh
-othala emit hypr --stdout   # what it would write, and where; writes nothing
-othala -v emit hypr         # write it from the current state and run its reload hooks
+othala emit kde --stdout   # what it would write, and where; writes nothing
+othala -v emit kde         # write it from the current state and run its reload hooks
 ```
 
 If the state is *also* wrong, an override is winning. `othala theme set` writes into `local.toml`
@@ -373,17 +373,6 @@ where each one lands; the ones that are not immediate:
 | Qt applications | next start |
 
 If it is *not* in that table and it did not change, the emitter failed. Run it by hand as above.
-
-### `matugen` is not installed
-
-Themes with `match_wallpaper` cannot resolve their colours. `othala doctor` warns when any theme
-needs it and it is absent. It is in `extra`, and in the `theme` module's `install` recipe:
-
-```sh
-sudo pacman -S matugen
-```
-
-Themes that name a curated scheme are unaffected.
 
 ### A theme switch fails on LibreWolf
 
@@ -421,7 +410,7 @@ to install:
 
 ```sh
 othala assets verify   # every family in assets/fonts.json, via fc-list
-fc-list | grep -i rubik
+fc-list | grep -i inter
 ```
 
 Bootstrap installs the union of every theme's fonts precisely so no theme can render with fallback
@@ -455,124 +444,29 @@ A single window in default colours while others are fine means a plugin set high
 won the race. `lua/theme.lua` re-applies on the `ColorScheme` event for exactly this, so report it as
 a bug in the config rather than working around it.
 
-## Hyprland
+## Plasma
 
-### Keybinds do nothing after installing a shell backend
+### The panels are not othala's layout
 
-`hyprland.lua` defines the `othala` command table, then loads `hypr-shell.lua`, then `conf.d/`. The
-order is load-bearing: **`hl.bind` captures the command at registration time**, so a backend's
-fragment must be in place before `conf.d/40-binds.lua` runs. A bind registered against an empty
-string stays bound to nothing.
+The layout step was skipped, or ran outside a Plasma session. Rebuild the panels from inside the
+session ([20-plasma.md](20-plasma.md)):
 
 ```sh
-othala shell use astral   # rewrites the fragment
-hyprctl reload
+othala setup --only layout
 ```
 
-Some keys have no default and are bound only when a backend fills them in — there is no standalone
-session menu or notification centre — so `Super+Escape` doing nothing without a shell is correct.
+This replaces the current panels, including any widget added by hand.
 
-### Hyprland starts with no bar, launcher or notifications
+### A setting I changed in System Settings went back
 
-`hypr-shell.lua` is missing. `othala doctor` reports it as a problem.
+A key that a fragment under `modules/desktop/plasma/merge/.config/` also sets returns to the
+fragment's value at the next `othala link`. [20-plasma.md](20-plasma.md) explains how to keep
+your value.
 
-```sh
-othala shell use astral
-```
+### A bind does nothing
 
-`hyprland.lua` wraps the require in `pcall`, so an absent fragment is a no-op rather than a failed
-session — Hyprland comes up bare instead of not at all. That is deliberate: a broken shell must
-never cost you the ability to open a terminal and fix it.
-
-### The theme does not reach Hyprland
-
-`hypr-theme.lua` is loaded **last**, after `conf.d/` and after `local.lua`, so it wins. If colours
-are stock, the file is missing:
-
-```sh
-othala theme reapply
-hyprctl reload
-```
-
-### Monitors are wrong after a reset
-
-Monitor layout lives in `~/.config/hypr/local.lua`, which is **untracked** — a monitor arrangement
-is true of a desk, not of a repository, so othala never writes it. Recreate it with `hl.monitor()`
-calls; [20-hyprland.md](20-hyprland.md) has examples.
-
-### A Lua error in one config file
-
-Each `require()` runs in its own scope, so a mistake in one `conf.d` file does not take the session
-down with it. Check the log:
-
-```sh
-hyprctl monitors                                          # is Hyprland even responding
-grep -i error "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log"
-```
-
-## Shell backend
-
-### Notifications go nowhere
-
-Two notification daemons are running. They cannot both own the D-Bus name, the loser never receives
-anything, and neither reports the problem. `othala doctor` treats this as an error:
-
-```sh
-pkill mako
-systemctl --user disable --now mako.service
-```
-
-A backend declares what it replaces in `profile.json`; `doctor` checks each of those names against
-the process list.
-
-### The bar is gone but Hyprland is fine
-
-```sh
-othala shell restart
-othala shell show     # what the backend declares
-```
-
-For `astral`, the quickest way to see a QML error is to stop the daemon and start it in the
-foreground, where they land on the terminal:
-
-```sh
-qs kill -c astral
-qs -c astral
-```
-
-`profile.json` starts it with `-d -n` (daemonised, no new instance), so errors normally go to
-Quickshell's own log rather than anywhere you are looking. Because of `-n`, the stop and reload
-hooks wait up to five seconds for the old instance to exit after `qs kill`, which returns
-before it has: a start while it is still listed would see it and not start at all.
-
-QML is read at start, so an edit to a component needs a restart — a repaint driven by `theme.json`
-will not pick it up.
-
-### The Appearance page is empty
-
-The catalogue has not been built, or every entry in it is marked broken:
-
-```sh
-othala theme index
-```
-
-It writes the catalogue the Settings app reads and regenerates thumbnails into
-`~/.cache/othala/thumbs/`, keyed by wallpaper path, mtime and size. Entries whose wallpaper has no
-local file are marked `broken` rather than omitted, so the Settings app can say *why* a preset is not
-selectable instead of silently hiding it.
-
-### Switching backends left something behind
-
-It should not: `othala shell use` unlinks exactly the links that point into the old backend's
-packages before it links the new one's, so nothing is left dangling.
-
-```sh
-othala doctor          # reports links belonging to a backend that is not active
-othala shell use <name>
-```
-
-If a *process* survived, the old backend's `stop` command in `profile.json` is wrong. Kill it by
-hand and fix the profile.
+Edits to `kglobalshortcutsrc` apply at the next login. Log out and back in after a `link` that
+changed it.
 
 ## Shell environment
 
@@ -630,7 +524,7 @@ systemctl --user cat gpg-agent.socket    # no [Install] section: static, and fin
 ### `another othala is still running`
 
 Mutating commands take `~/.local/state/othala/othala.lock`, and a second one waits a few seconds
-before giving up. Usually the other one is a switch from the shell backend, and trying again is
+before giving up. Usually another othala command is still running, and trying again is
 enough. If nothing is running, the lock is released already — it is a `flock`, so a crashed process
 cannot leave it held.
 
@@ -712,15 +606,6 @@ uv tool install pre-commit
 pre-commit install
 ```
 
-### `qmllint` is skipped
-
-It needs Qt 6's `qmllint`, from `qt6-declarative`. Without it the hook skips rather than failing, so
-a QML error can reach a commit locally and fail in CI, where the container installs it.
-
-```sh
-sudo pacman -S qt6-declarative
-```
-
 ### `.ci/render-themes.sh` fails
 
 It renders every emitter against every theme, and fails on a missing role, a fragment that does not
@@ -737,9 +622,7 @@ rather than writing an empty string. `OTHALA_BIN` points the script at a release
 the debug build it compiles by default.
 
 A missing role means a scheme is incomplete: every scheme must supply the full role vocabulary from
-[10-themes.md](10-themes.md). This check exists so a broken emitter cannot reach a commit. CI skips
-themes that derive their colours from a wallpaper, because the wallpaper collection is not tracked
-and the container therefore has no image to derive them from.
+[10-themes.md](10-themes.md). This check exists so a broken emitter cannot reach a commit.
 
 ## Last resort
 
@@ -749,7 +632,6 @@ Nothing in othala is stateful in a way that resists being rebuilt. In escalating
 othala theme reapply                       # regenerate every fragment
 rm -rf ~/.local/state/othala/generated    # then reapply: proves every emitter runs
 othala link                               # relink everything
-othala shell use astral                   # reinstall the backend
 ```
 
 If the checkout itself is suspect, `git status` then `git checkout -- .`, remembering that a dirty

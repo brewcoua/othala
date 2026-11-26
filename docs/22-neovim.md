@@ -82,7 +82,7 @@ meaningful even if every plugin is disabled.
 
 | Keys | Mode | Action |
 |---|---|---|
-| `<C-h>` `<C-j>` `<C-k>` `<C-l>` | normal | move focus between windows — deliberately the same directions as the Hyprland binds in [20-hyprland.md](20-hyprland.md) |
+| `<C-h>` `<C-j>` `<C-k>` `<C-l>` | normal | move focus between windows — deliberately the same directions as the window binds in [20-plasma.md](20-plasma.md) |
 | `<Esc>` | normal | `:nohlsearch` — clears the search highlight without a dedicated chord |
 | `n` / `N` | normal | `nzzzv` / `Nzzzv` — recentre and reopen folds on every search hit |
 | `J` / `K` | visual | move the selection down / up, re-indenting as it goes |
