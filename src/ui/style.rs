@@ -94,7 +94,7 @@ pub enum Mark {
 }
 
 impl Mark {
-    /// The prefix in plain output: what scripts and the shell's `lib/Othala.qml` match on.
+    /// The prefix in plain output: what scripts match on.
     pub fn plain(self) -> &'static str {
         match self {
             Self::Info | Self::Step | Self::Reverted => "info",

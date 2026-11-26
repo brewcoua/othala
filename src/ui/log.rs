@@ -10,8 +10,7 @@
 //! a glyph for the level or the status of an operation, the scope (the name
 //! of the innermost span: `link`, `theme`, `system`…), then the message with
 //! its paths and commands picked out. Anywhere else it is `level: message`,
-//! byte for byte what the bash printed: the shell's `lib/Othala.qml` shows the last `error: `
-//! line, and the docs quote the prefixes.
+//! byte for byte what the bash printed: scripts match on the prefixes, and the docs quote them.
 //!
 //! An event carries its [`Mark`] in a `status` field when it is more than a
 //! plain level: `tracing::info!(status = "ok", "…")`. `bootstrap` and

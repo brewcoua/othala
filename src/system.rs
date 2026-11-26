@@ -25,8 +25,8 @@ pub const UNITS: &[(&str, &str)] = &[
     ("snapper-timeline.timer", "skipping it"),
     // The only thing that ever deletes a snap-pac pair.
     ("snapper-cleanup.timer", "snapshots would accumulate unbounded"),
-    // Networks, Bluetooth and power profiles, which the shell's control
-    // centre drives.
+    // Networks, Bluetooth and power profiles, which Plasma's system tray
+    // drives.
     ("NetworkManager.service", "nothing will bring a network up"),
     ("bluetooth.service", "skipping it"),
     ("power-profiles-daemon.service", "skipping it"),

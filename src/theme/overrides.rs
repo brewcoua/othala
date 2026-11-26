@@ -1,7 +1,7 @@
-//! The `[overrides]` sections of local.toml: the Appearance page's tweaks
+//! The `[overrides]` sections of local.toml: tweaks on top of the preset
 //! (config repo SPECS.md §9), edited by `othala theme set` and `othala theme unset`.
 //!
-//! Keys are paths under `[overrides]`: `scheme`, `match_wallpaper`,
+//! Keys are paths under `[overrides]`: `scheme`, `shape.blur`,
 //! `shape.radius`, `colors.primary`. A value that parses as
 //! JSON is stored as that type, so `false` is a boolean and `4` a number;
 //! anything else is a string, which is what makes `#ff0066` and a scheme
@@ -117,21 +117,12 @@ mod tests {
         let mut o = Map::new();
         set(
             &mut o,
-            &strings(&[
-                "shape.radius",
-                "4",
-                "match_wallpaper",
-                "false",
-                "colors.primary",
-                "#FF0066",
-                "scheme",
-                "ember",
-            ]),
+            &strings(&["shape.radius", "4", "shape.blur", "false", "colors.primary", "#FF0066", "scheme", "ember"]),
         )
         .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
             Value::Object(o),
-            json!({ "shape": { "radius": 4 }, "match_wallpaper": false, "colors": { "primary": "#FF0066" }, "scheme": "ember" })
+            json!({ "shape": { "radius": 4, "blur": false }, "colors": { "primary": "#FF0066" }, "scheme": "ember" })
         );
     }
 

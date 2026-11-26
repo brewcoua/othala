@@ -1,9 +1,9 @@
-//! Wallpaper thumbnails for the Appearance page (docs/cli.md#thumbnails).
+//! Wallpaper thumbnails (docs/cli.md#thumbnails), which the catalogue's
+//! colours are worked out from.
 //!
-//! They live in the cache, keyed by wallpaper id: the Appearance page opens
-//! over the whole collection at once, and decoding the originals would make the
-//! gallery wait on 100 MB of JPEG. A thumbnail that cannot be made is not an
-//! error; the page falls back to the full-size image.
+//! They live in the cache, keyed by wallpaper id, so a catalogue build decodes
+//! an original only when it is newer than its thumbnail. A thumbnail that
+//! cannot be made is not an error.
 
 use std::io::Cursor;
 

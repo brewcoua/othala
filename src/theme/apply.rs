@@ -24,7 +24,7 @@ use crate::txn::op::{Action, Op, Precheck};
 use crate::txn::ops::fs::WriteFile;
 use crate::txn::ops::reload::{Hook, Reload};
 
-/// State and generated files are readable by the shell and the apps.
+/// State and generated files are readable by the apps.
 const MODE: u32 = 0o644;
 
 /// Which wallpaper the preset gets.
@@ -154,8 +154,8 @@ pub fn plan(sys: &Sys, req: &Request) -> Result<Plan> {
         }
     }
 
-    // The Appearance page shows what it would get, so the catalogue follows an
-    // override or a new preset rather than waiting to be rebuilt by hand.
+    // The catalogue follows an override or a new preset rather than waiting
+    // to be rebuilt by hand.
     if local_changed || index::stale(sys)? {
         let idx = index::build(sys, &overrides).context("could not build the catalogue")?;
         ops.extend(idx.cache.into_iter().map(Op::from));

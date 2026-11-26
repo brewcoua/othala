@@ -3,11 +3,8 @@
 //! applied, every scheme's colours, every wallpaper on this machine, and the
 //! overrides in force.
 //!
-//! It exists because the shell may not run the theme engine. Resolving a preset
-//! means reading the repository, which is the
-//! CLI's job, so the CLI resolves all of them once into a file the shell
-//! watches the way it watches theme.json. Hovering a card is then a binding,
-//! not a subprocess.
+//! `othala wallpaper list` matches on the wallpapers' colours from it, which
+//! are worked out from each image once, as the catalogue is built.
 
 use std::collections::BTreeMap;
 
@@ -61,7 +58,7 @@ impl Thumbs {
 
 /// Resolve everything. A preset that does not resolve is listed as broken
 /// rather than failing the build: one unusable preset must not cost the
-/// Appearance page the others.
+/// others.
 pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
     let mut thumbs = Thumbs::default();
     let mut presets = Vec::new();
@@ -120,8 +117,8 @@ pub fn build(sys: &Sys, overrides: &Value) -> Result<Index> {
         }
     }
 
-    // Only wallpapers on this machine: the shell offers nothing it
-    // cannot apply at once (docs/cli.md#the-catalogue).
+    // Only wallpapers on this machine: nothing listed that cannot be
+    // applied at once (docs/cli.md#the-catalogue).
     let manifest = read_manifest(sys)?;
     let mut ids: Vec<&String> = manifest.keys().collect();
     ids.sort();
@@ -181,8 +178,7 @@ fn entry(sys: &Sys, thumbs: &mut Thumbs, state: &State) -> Result<Value> {
 }
 
 /// The catalogue is derived data, rebuilt when anything it derives from is
-/// newer. A stale one offers presets that no longer exist, which the shell
-/// can only find out by failing to apply one.
+/// newer. A stale one lists presets and wallpapers that no longer exist.
 pub fn stale(sys: &Sys) -> Result<bool> {
     let Some(index) = sys.fs.stat(&index_loc()?)? else { return Ok(true) };
     let at = (index.mtime.secs, index.mtime.nanos);

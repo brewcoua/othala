@@ -168,8 +168,8 @@ pub struct Wallpaper {
     pub screens: BTreeMap<String, String>,
 }
 
-/// The format of `theme.json` and `themes.json`, for the shell to compare
-/// against. Raise it with a change to either that the shell would misread.
+/// The format of `theme.json` and `themes.json`, for a reader to compare
+/// against. Raise it with a change to either that a reader would misread.
 pub const SCHEMA: u32 = 2;
 
 /// `$XDG_STATE_HOME/othala/theme.json`: a preset resolved. Read by

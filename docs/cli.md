@@ -78,7 +78,7 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | `othala theme check` | Shipped presets, schemes and the wallpaper manifest agree. |
 | `othala preset list [--json]` | Every preset: the shipped ones (`presets/` in the config repository, read-only) and the user's (`~/.config/othala/presets/`). `*` marks the base preset in force and a user preset whose look is the current one. |
 | `othala preset save <name>` | Save the base preset, the `[overrides]` and the wallpapers as they are now as a user preset, replacing one of that name. Refuses the name of a shipped preset. |
-| `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. This is what the Settings app's Appearance page calls. |
+| `othala preset use <name>` | Apply a preset in one transaction. A shipped one sets `preset = "<name>"` in `local.toml`, clears `[overrides]` and takes its own wallpaper. A user one sets its base and brings back its overrides and wallpapers; a picture no longer on this machine is dropped with a warning, and the base's own wallpaper stands in. |
 | `othala preset rm <name>` | Delete a user preset. Refuses the name of a shipped preset. |
 | `othala scheme list [--json]` | Every scheme: the shipped ones (`schemes/` in the config repository, read-only) and the user's (`~/.config/othala/schemes/<name>.json`, the same shape). `*` marks the one in use; `--json` is an array of `{scheme, name, variant, description, active, user}`. A user file is read before a shipped one of the same name. |
 | `othala scheme copy <src> <new>` | Copy a shipped or user scheme to a user scheme, with `name` set to `<new>`. Refuses a name that is already a scheme, shipped or the user's. |
@@ -109,7 +109,7 @@ Global options: `-n`/`--dry-run` (every mutating command: print the plan, change
 
 ## Output, prompts and exit codes
 
-Results go to stdout; everything else goes to stderr. Stderr is coloured and carries glyphs when it is a terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is one `info:`, `warn:` or `error:` line per message. The shell shows the last `error: ` line of a failed command, so an error's first line is always the human reason; a `hint: run othala …` line may follow it. The scripts under `.ci/` in the config repository print the same prefixes. `bootstrap`, `setup` and `update` also keep a plain log of each run under `~/.local/state/othala/logs/`, the last ten of each, and name it when they fail.
+Results go to stdout; everything else goes to stderr. Stderr is coloured and carries glyphs when it is a terminal, `NO_COLOR` is unset and `TERM` is not `dumb`; `OTHALA_COLOR=always|never` (or `--color`) overrides that, as do `CLICOLOR_FORCE` and `FORCE_COLOR`. Everywhere else it is one `info:`, `warn:` or `error:` line per message. An error's first line is always the human reason, so it stands alone in a log or a notification; a `hint: run othala …` line may follow it. The scripts under `.ci/` in the config repository print the same prefixes. `bootstrap`, `setup` and `update` also keep a plain log of each run under `~/.local/state/othala/logs/`, the last ten of each, and name it when they fail.
 
 Exit codes: 0 success, 1 failure, 2 a usage error. `snapshot` exits with its command's status.
 
@@ -129,7 +129,7 @@ Some changes cannot be undone and are ordered last within their step: a package 
 
 **Guarded installers.** Installers append to shell rc files, and here those files are links into the config checkout, so a write would land in the repository. Every install recipe other than `pkg` (see Recipes) runs between two `GuardFiles` ops. `begin` follows each of `~/.zshrc`, `~/.zshenv`, `~/.bashrc`, `~/.profile`, `~/.bash_profile` and the files under `~/.config/fish/` to its real file and stashes the bytes and mode. `end` puts back whatever changed, removes a file the installer created, relinks a link it replaced, and logs each line the installer added as a warning, so a line that is needed can go into the module's own zsh fragment. Reverting `begin` (a failure, Ctrl+C, `othala heal`) restores the same files whether or not `end` ran. A directory an installer created under `~/.config/fish/` is left.
 
-Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so a click in the Settings app and a command in a terminal run one after the other.
+Mutating commands take an exclusive lock on `~/.local/state/othala/othala.lock`, so two commands run one after the other.
 
 ## Modules
 
@@ -322,17 +322,17 @@ Showing what every preset would look like before any is applied must not mean re
                      entry's own name (a user preset's, not its base) and "shipped" says which kind */ ],
   "broken":     [ { "preset": "aurora", "error": "…is not on this machine" },
                   { "preset": "evening", "error": "…" } ],
-  "overrides":  { /* the [overrides] sections of local.toml, for the Appearance page's tweaks */ }
+  "overrides":  { /* the [overrides] sections of local.toml */ }
 }
 ```
 
-A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the Appearance page the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand.
+A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand.
 
 `colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `othala wallpaper list orange dark` matches, along with the id and the tags.
 
 ### Thumbnails
 
-`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the wallpaper gallery must not decode originals at open time. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error: the Appearance page falls back to the full-size image.
+`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the catalogue's colours are worked out from thumbnails rather than the originals. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error.
 
 ## Assets
 
@@ -360,7 +360,7 @@ The manifest format and the fonts file are specified in the config repository's 
 
 A download lands in `contents/images/download.<ext>` and is named and kept only once its checksum matches, so an interrupted fetch leaves nothing that looks installed. A local file that is present but does not match is never silently replaced: `fetch` stops and says so. `prune` deletes data that may exist nowhere else, so it lists every file first and asks; with no terminal to ask it refuses rather than assuming, and `--yes` is how a script means it.
 
-`assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the network, apart from the self update, the checkouts and package installs. Resolving a theme, applying one and opening the Settings app work offline, by construction.
+`assets fetch`, `wallpaper add` and `wallpaper tag` are the only commands allowed to reach the network, apart from the self update, the checkouts and package installs. Resolving a theme and applying one work offline, by construction.
 
 ## Snapshots
 

@@ -3,8 +3,7 @@
 //! Domain code returns `anyhow::Result` and, where the fix is a command to
 //! run, attaches a [`Hint`] with [`WithHint::hint`]. `main` prints the error
 //! as `error: <message>` and the hint as `hint: <text>` on the next line. The
-//! last `error: ` line is what the shell's Settings app (`lib/Othala.qml`) shows, so
-//! the message itself has to stand alone.
+//! message has to stand alone: a log or a notification may show only that line.
 
 use std::fmt;
 

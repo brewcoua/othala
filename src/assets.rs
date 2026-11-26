@@ -3,9 +3,9 @@
 //! A wallpaper is a KDE wallpaper package, so System Settings lists it
 //! (docs/cli.md#assets): `<id>/metadata.json` and `<id>/contents/images/<W>x<H>.<ext>`.
 //!
-//! Every theme a machine can switch to has to be installed before the
-//! Appearance page opens, because switching provisions nothing: no download, no
-//! spinner, no install step (docs/cli.md#assets). That makes this the one
+//! Every theme a machine can switch to has to be installed beforehand,
+//! because switching provisions nothing: no download, no spinner, no install
+//! step (docs/cli.md#assets). That makes this the one
 //! place allowed to reach the network, and it does so only from
 //! `assets fetch` and `wallpaper add` and `tag`.
 
