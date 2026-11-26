@@ -58,7 +58,7 @@ othala preset rm evening
 Presets are files on this machine, `~/.config/othala/presets/<name>.toml`, outside the
 repository; the format is in SPECS.md §9. `othala theme unset --all` and switching presets leave
 them alone, so `othala preset use` undoes both. A picture that is no longer on the machine is
-dropped with a warning, and the preset's own wallpaper stands in. 
+dropped with a warning, and the preset's own wallpaper stands in.
 
 ## The schema
 
@@ -128,7 +128,7 @@ produces an unreadable widget somewhere nobody looks.
 ```
 presets/defaults.json, under presets/<name>/preset.json
   → [overrides] from ~/.config/othala/local.toml, merged over the preset
-    → schemes/<scheme>.json, 
+    → schemes/<scheme>.json
       → [overrides.colors] from local.toml
         → ~/.local/state/othala/theme.json      (canonical resolved state)
 ```
@@ -317,7 +317,7 @@ The colour names (`orange`, `dark`, …) are not stored: they are worked out fro
 whenever the catalogue is built, for every wallpaper, wallhaven's or not.
 
 A wallpaper the manifest describes but the machine does not have is a warning: the theme still
-resolves and its colours still apply. 
+resolves and its colours still apply.
 
 `assets/fonts.json` lists the union of every preset's font stack, keyed by family name as a preset
 writes it, with `used_for` recording the slot — swapping `ui` and `mono` is a typo that yields
