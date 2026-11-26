@@ -126,6 +126,11 @@ pub fn kconfig_fragments(sys: &Sys, names: &[ModuleName]) -> Result<BTreeMap<Str
     Ok(out)
 }
 
+/// Where the copy of the merged `KConfig` target `rel` (a path under `$HOME`) is kept.
+pub fn snapshot_loc(rel: &str) -> Result<Loc> {
+    Ok(Loc::new(Root::State, &format!("merged/{rel}"))?)
+}
+
 /// What othala last wrote for each merged key, by target path under `$HOME`.
 type Record = BTreeMap<String, BTreeMap<String, String>>;
 
@@ -163,6 +168,20 @@ pub enum Choice {
     Take,
 }
 
+/// The copies to write: each `KConfig` target as merged, where it differs from the copy kept.
+fn snapshots(sys: &Sys, targets: &[Target]) -> Result<Vec<(Loc, String)>> {
+    let mut out = Vec::new();
+    for t in targets {
+        if let Content::Kconfig(text) = &t.merged {
+            let at = snapshot_loc(t.loc.rel_str())?;
+            if sys.fs.read_string(&at)?.as_deref() != Some(text) {
+                out.push((at, text.clone()));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// The writes `link` makes for merged files: the targets, the record, and local.toml when a key is
 /// kept for good.
 pub struct Plan {
@@ -170,6 +189,9 @@ pub struct Plan {
     /// The keys asked about, whatever the answer.
     pub edits: Vec<Edit>,
     record: Option<String>,
+    /// Copies of the merged `KConfig` targets as they stand after this run, where they differ from
+    /// the copy kept: what `othala kde capture` compares the live file with.
+    snapshots: Vec<(Loc, String)>,
     /// local.toml with the keys kept for good added. A caller that also writes local.toml takes
     /// this and builds on it.
     pub local: Option<String>,
@@ -180,6 +202,9 @@ impl Plan {
         let mut ops: Vec<Op> = self.files.iter().map(Pending::op).collect();
         if let Some(text) = &self.record {
             ops.push(WriteFile::new(record_loc()?, text.clone(), 0o644).into());
+        }
+        for (loc, text) in &self.snapshots {
+            ops.push(WriteFile::new(loc.clone(), text.clone(), 0o644).into());
         }
         if let Some(text) = &self.local {
             ops.push(WriteFile::new(local_toml::loc()?, text.clone(), 0o644).into());
@@ -297,6 +322,7 @@ pub fn plan(sys: &Sys, names: &[ModuleName], ask: &mut dyn FnMut(&Edit) -> Resul
         }
     }
     record.retain(|_, keys| !keys.is_empty());
+    let snapshots = snapshots(sys, &targets)?;
     let files = targets
         .into_iter()
         .filter(|t| t.now != t.merged)
@@ -310,7 +336,7 @@ pub fn plan(sys: &Sys, names: &[ModuleName], ask: &mut dyn FnMut(&Edit) -> Resul
         .collect::<Result<_>>()?;
     let record = (record != old).then(|| serde_json::to_string_pretty(&record).map(|t| t + "\n")).transpose()?;
     let local = keep_added.then(|| local.render());
-    Ok(Plan { files, edits, record, local })
+    Ok(Plan { files, edits, record, snapshots, local })
 }
 
 #[cfg(test)]

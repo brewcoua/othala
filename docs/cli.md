@@ -68,7 +68,7 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
 | `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
 | `othala diff [--json]` | What `link` and `theme reapply` would change: links and generated files. Changes nothing. |
-| `othala kde capture` | Print the keys of the merged KConfig files that differ from the enabled modules' fragments, or that no fragment names, as a fragment to paste. Changes nothing. See Capturing System Settings changes. |
+| `othala kde capture` | The keys of the merged KConfig files a module's fragment should learn about: keys that differ from the fragment, and keys no fragment names that changed since the last `link` (shortcuts: that left their default). Changes nothing. See Capturing System Settings changes. |
 | `othala theme show [--json]` | Print the resolved state: the current look. |
 | `othala theme wallpaper <path> [--screen <monitor>]` | Set the wallpaper without changing preset; re-derives colours when the preset matches them to its wallpaper. Survives `reapply`. `--screen` sets one monitor under `split`. |
 | `othala theme wallpaper --own` | Drop the wallpaper set by hand for the base preset's own; the overrides stay. |
@@ -275,7 +275,10 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 
 "take ours" writes the module's value. Without a terminal, or with `--yes`, the hand edit is kept with a warning, since keeping loses nothing. A key with no record yet takes the module's value without a question, so the first run after the record was introduced only fills it. `diff` lists each hand-edited key with both values, `doctor` warns about it under links. Emitter outputs with `merge = "kconfig"` (the theme's fonts, icons and cursor) are not asked about, as applying a preset means taking its look, but a key in `[merge.keep]` is left alone there too.
 
-**Capturing System Settings changes.** `othala kde capture` reads each KConfig file the enabled modules merge (JSON targets are skipped) and prints, per file, the keys that a module's fragment should learn about, in the file's order under their `[Group]` headers. A key the fragment sets to another value is printed with the file's value, preceded by a `# fragment: <value>` line. A key in the file that no fragment names is printed as it stands. A key a fragment sets and the file lacks is not listed. A file with nothing to report prints nothing.
+**Capturing System Settings changes.** `othala kde capture` reads each KConfig file the enabled modules merge (JSON targets are skipped) and prints, per file, the keys a module's fragment should learn about, in the file's order under their `[Group]` headers. A key the fragment names and the file holds with another value is always printed with the file's value, preceded by a `# fragment: <value>` line. A key no fragment names is printed when it is news:
+
+- `~/.config/kglobalshortcutsrc`: the key's value is `current,default,label`, split on the first two commas that are not escaped, and the key is printed when `current` is not `default`. A value of another shape, such as `_k_friendly_name`, is never printed.
+- Every other file: the key is new, or its value changed, since the copy `link` kept of the file (see State files). A key removed since then is not printed. A file with no copy yet prints one line, `# <path>: no copy from a link yet; run othala link first`, and no keys.
 
 ```text
 # ~/.config/kwinrc
@@ -286,7 +289,7 @@ FocusPolicy=false
 BorderSnapZone=10
 ```
 
-Copy the lines you want into the module's `merge/` file and drop the `# fragment:` comments. Plasma also stores runtime state in these files (`[$Version]`, window geometry, dialog sizes), and the command does not filter it, so choose what to paste. `$` flags are dropped from the printed keys, and localised keys (`key[fr]`) and keys outside a group are skipped, since a fragment cannot hold them. `[merge.keep]` is ignored.
+A file with nothing to report prints nothing. Copy the lines you want into the module's `merge/` file and drop the `# fragment:` comments. `$` flags are dropped from the printed keys, and localised keys (`key[fr]`) and keys outside a group are skipped, since a fragment cannot hold them. A key a fragment sets and the file lacks is not listed, and `[merge.keep]` is ignored. The command writes nothing.
 
 ### Conflicts and backups
 
@@ -314,6 +317,8 @@ The binary writes these under `<state>` (`~/.local/state/othala`); emitters and 
 | `schema` | int, currently 2 (`theme::model::SCHEMA`); separate from the checkout schema. 0 or absent in a file written before it existed |
 
 `themes.json` is the catalogue, described next. Its top level is `schema` (the same constant), `generated_at`, `presets[]`, `schemes[]`, `wallpapers[]`, `broken[]` and `overrides{}`; a user preset's `preset` is its own name, and shipped presets come first, sorted, then the user's. A user scheme (in `~/.config/othala/schemes/`) has `user` true.
+
+`merged/<path>` is a copy of each merged KConfig target (`merged/.config/kwinrc` for `~/.config/kwinrc`) as it stood right after the last `link`, `module add`, `setup` or `update` merged into it, with the module keys and everything else in the file. It is written through the same transaction as `merged.json`, so a dry run leaves it alone, and `othala kde capture` compares the live file with it.
 
 ## The catalogue
 
