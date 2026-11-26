@@ -224,7 +224,7 @@ pub fn link(sys: &Sys, dir: &StowDir, pkgs: &[PackageName], stamp: &str) -> Resu
 
     for pkg in pkgs {
         let tree = dir.tree(sys, pkg)?;
-        dirs.extend(tree.dirs.iter().map(|d| dir.home_rel(d)));
+        dirs.extend(tree.dirs.iter().cloned());
         for (rel, src) in dir.sources(pkg, &tree)? {
             if let Some(other) = owner.insert(rel.clone(), pkg) {
                 bail!("~/{rel} is in two stow packages: {other} and {pkg}");
@@ -309,7 +309,7 @@ pub fn unlink(sys: &Sys, dir: &StowDir, pkgs: &[PackageName]) -> Result<Plan> {
         }
         let pkg_abs = f.abs(&dir.package(pkg)?);
         for d in tree.dirs {
-            let here = Loc::new(Root::Home, &dir.home_rel(&d))?;
+            let here = Loc::new(Root::Home, &d)?;
             if !sys.fs.lstat(&here)?.is_some_and(|m| m.kind == Kind::Dir) {
                 continue;
             }

@@ -1,12 +1,9 @@
-//! Running a program for its side effect: a shell backend's start and stop
-//! steps, restoring editor plugins.
+//! Running a program for its side effect: restoring editor plugins.
 //!
 //! Like a reload, there is nothing to undo and nothing to check: a failure
-//! is a warning, never the transaction's. A step marked `may_fail` (a
-//! `pkill` with nothing to kill) does not even warn.
+//! is a warning, never the transaction's.
 
 use std::path::PathBuf;
-use std::time::Duration;
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -85,16 +82,9 @@ impl Argv {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Exec {
-    /// What it is for, shown before the command: "astral: start".
+    /// What it is for, shown before the command: "nvim: plugins".
     pub what: String,
     pub argv: Argv,
-    /// A failure is expected and not worth a warning.
-    #[serde(default)]
-    pub may_fail: bool,
-    /// Seconds before it is killed; none for work that takes as long as it
-    /// takes (a plugin install).
-    #[serde(default)]
-    pub timeout: Option<u64>,
     /// Show its output: long work the user wants to follow.
     #[serde(default)]
     pub visible: bool,
@@ -104,16 +94,9 @@ pub struct Exec {
 }
 
 impl Exec {
-    /// A quiet step with a timeout: a backend's start, stop or reload.
-    /// Output is thrown away rather than captured, since a daemon that
-    /// forks (`setsid -f`) would hold a capture pipe open forever.
-    pub fn hook(what: impl Into<String>, argv: Argv, may_fail: bool) -> Self {
-        Self { what: what.into(), argv, may_fail, timeout: Some(30), visible: false, tty: false }
-    }
-
     /// Long work with its output shown: plugin installs.
     pub fn visible(what: impl Into<String>, argv: Argv) -> Self {
-        Self { what: what.into(), argv, may_fail: false, timeout: None, visible: true, tty: false }
+        Self { what: what.into(), argv, visible: true, tty: false }
     }
 
     /// Long work on the terminal, which may ask questions: `makepkg -si`.
@@ -122,12 +105,11 @@ impl Exec {
     }
 
     fn cmd(&self) -> Cmd {
-        let mut c = self.argv.cmd().stdin(if self.tty { Stdin::Inherit } else { Stdin::Null });
-        c = c.output(if self.visible { Output::Inherit } else { Output::Null });
-        if let Some(t) = self.timeout {
-            c = c.timeout(Duration::from_secs(t));
-        }
-        c
+        self.argv.cmd().stdin(if self.tty { Stdin::Inherit } else { Stdin::Null }).output(if self.visible {
+            Output::Inherit
+        } else {
+            Output::Null
+        })
     }
 }
 
@@ -140,9 +122,8 @@ impl Action for Exec {
         Reversibility::None
     }
 
-    fn precheck(&self, sys: &Sys) -> Result<Precheck> {
-        // Nothing to stop when the program is not even installed.
-        Ok(if self.may_fail && !sys.run.has(&self.argv.program) { Precheck::AlreadyDone } else { Precheck::Ready })
+    fn precheck(&self, _: &Sys) -> Result<Precheck> {
+        Ok(Precheck::Ready)
     }
 
     fn prepare(&self, _: &Sys, _: &Stash) -> Result<Undo> {
@@ -156,10 +137,6 @@ impl Action for Exec {
             Ok(o) => format!("status {}", o.status()),
             Err(e) => format!("{e:#}"),
         };
-        if self.may_fail {
-            tracing::debug!("{} failed ({failed}); that is expected", c.display());
-            return Ok(None);
-        }
         bail!("failed ({failed})")
     }
 
@@ -179,28 +156,17 @@ mod tests {
     use crate::testing::Sandbox;
 
     #[test]
-    fn a_failing_step_fails_unless_it_may() {
+    fn a_failing_step_fails() {
         let s = Sandbox::new();
-        s.fake.on("pkill", FakeRunner::fail(1, ""));
-        let argv = Argv::new("pkill", ["-x", "waybar"]);
-        assert!(Exec::hook("minimal: stop", argv.clone(), false).apply(&s.sys, &Undo::Nothing).is_err());
-        assert!(Exec::hook("minimal: stop", argv, true).apply(&s.sys, &Undo::Nothing).is_ok());
-    }
-
-    #[test]
-    fn a_step_that_may_fail_is_skipped_without_its_program() {
-        let s = Sandbox::new();
-        s.missing(&["pkill"]);
-        let e = Exec::hook("minimal: stop", Argv::new("pkill", ["-x", "mako"]), true);
-        assert_eq!(e.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
-        let e = Exec::hook("minimal: start", Argv::new("pkill", ["-x", "mako"]), false);
-        assert_eq!(e.precheck(&s.sys).unwrap(), Precheck::Ready);
+        s.fake.on("nvim", FakeRunner::fail(1, ""));
+        let e = Exec::visible("nvim: plugins", Argv::new("nvim", ["--headless", "+qa"]));
+        assert!(e.apply(&s.sys, &Undo::Nothing).is_err());
     }
 
     #[test]
     fn describes_itself_with_the_command() {
         let s = Sandbox::new();
-        let e = Exec::hook("astral: start", Argv::new("qs", ["-c", "astral", "-d", "-n"]), false);
-        assert_eq!(e.describe(&s.sys), "astral: start: qs -c astral -d -n");
+        let e = Exec::visible("nvim: plugins", Argv::new("nvim", ["--headless", "+qa"]));
+        assert_eq!(e.describe(&s.sys), "nvim: plugins: nvim --headless +qa");
     }
 }

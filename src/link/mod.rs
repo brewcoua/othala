@@ -39,9 +39,6 @@ pub use plan::{Change, Plan};
 #[derive(Clone, Debug)]
 pub struct StowDir {
     pub loc: Loc,
-    /// Where under `$HOME` a package's files go: empty for a real stow
-    /// directory, whose packages mirror `$HOME` themselves.
-    pub home: String,
     /// Where each package is, when they are not directories of `loc`: the
     /// modules' `home/`.
     homes: Option<BTreeMap<PackageName, Loc>>,
@@ -96,22 +93,7 @@ impl StowDir {
     }
 
     pub fn at(loc: Loc) -> Self {
-        Self { loc, home: String::new(), homes: None, cloned: BTreeMap::new(), clones: Vec::new() }
-    }
-
-    /// A directory whose packages are linked below `home` instead of at the
-    /// top of `$HOME`: a shell's `lib/`, as the package `lib`.
-    pub fn below(loc: Loc, home: &str) -> Self {
-        Self { loc, home: home.to_owned(), homes: None, cloned: BTreeMap::new(), clones: Vec::new() }
-    }
-
-    /// The path under `$HOME` for `rel`, a path inside a package.
-    fn home_rel(&self, rel: &str) -> String {
-        match (self.home.as_str(), rel) {
-            ("", _) => rel.to_owned(),
-            (h, "") => h.to_owned(),
-            (h, _) => format!("{h}/{rel}"),
-        }
+        Self { loc, homes: None, cloned: BTreeMap::new(), clones: Vec::new() }
     }
 
     fn package(&self, pkg: &PackageName) -> Result<Loc> {
@@ -194,7 +176,7 @@ impl StowDir {
         if !tree.files.is_empty() {
             let top = self.package(pkg)?;
             for src in &tree.files {
-                out.push((self.home_rel(src), top.join(src)?));
+                out.push((src.clone(), top.join(src)?));
             }
         }
         out.extend(self.cloned.get(pkg).into_iter().flatten().cloned());
