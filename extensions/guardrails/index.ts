@@ -92,6 +92,9 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
   })
 
   pi.on("tool_result", (event) => {
+    // A codemode script reads the whole result, and only its own output reaches the context.
+    // Replacing content would also drop the structuredContent the script reads.
+    if (event.parentToolCallId) return undefined
     let changed = false
     const content = event.content.map((part) => {
       if (part.type !== "text") return part

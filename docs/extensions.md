@@ -35,7 +35,9 @@ reason. The list lives in memory only.
 
 Denied tools are removed from the active set at `session_start` and `before_agent_start`, and
 `tool_call` blocks them anyway, because codemode can call a tool that is not active. A tool result
-over `maxOutputChars` keeps its first and last half with a note of how much was cut.
+over `maxOutputChars` keeps its first and last half with a note of how much was cut. Results of calls
+a codemode script makes are not cut: only the script's output reaches the context, and replacing a
+result's text would drop the structured result the script reads.
 
 The commit rule is section 11 of `AGENTS.md`, enforced: a `git commit` whose `-m`, `--message`
 or `-F` text holds `Co-Authored-By`, "Generated with", `Claude` (any case) or the words `Pi` or
