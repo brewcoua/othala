@@ -23,17 +23,29 @@ command (`ls *` allows `ls`).
 | `external` | a read outside the project asks, except under `/tmp` and `/var/tmp` |
 
 `ask` opens Pi's confirm dialog. With no UI (print and JSON mode, agents) a bash command gets a risk
-score instead (below); any other `ask` means deny, and the reason says so. The strictest verdict across a command list wins. `rules.ts` tokenizes the shell subset (words,
+score instead (below); any other `ask` means deny, and the reason says so.
+
+Approval sets how much asks, per session: `alt+a` cycles it, `/approval default | auto | always-ask`
+sets it, and the footer shows it when it is not `default`. A resumed session keeps it.
+
+| Approval | Asks |
+|---|---|
+| `default` | what the rules ask about |
+| `auto` | a bash command the risk score puts at 0.20 to 0.50; below that it runs |
+| `always-ask` | every bash command, `edit` and `write` the rules allow, too; reads stay free |
+
+In `auto`, a warning asks you; `"guardrails": { "autoWarn": "deny" }` in Pi's `settings.json` makes it
+deny instead. With no UI the approval does not apply: a warning always denies. The strictest verdict across a command list wins. `rules.ts` tokenizes the shell subset (words,
 quotes, `&&`, `||`, `;`, `|`, `&`, redirections); a command it cannot parse is denied, and
 `$(...)`, backticks, subshells, heredocs and process substitution ask. Parsing stops at such a
 construct, so what precedes it is still checked for deny. A redirection to a file outside `/tmp`
 and `/dev/null` asks.
 
-With no UI, `risk.ts` scores each bash command the rules did not deny. It is a port of CARE
+In `auto`, and with no UI, `risk.ts` scores each bash command the rules did not deny. It is a port of CARE
 ([Guardrails in auto mode](workflow.md#guardrails-in-auto-mode)), with CARE's 139-rule bank in
 `care-rules.json` under its MIT license, `CARE-LICENSE`. A score of 0.50 or more denies, even a command
-the rules allow. A command the rules ask about is allowed below 0.20 and denied otherwise, with the score
-and what raised it as the reason. A command matching a `git` rule that asks (push, rebase, merge,
+the rules allow. A command the rules ask about is allowed below 0.20; otherwise it is denied, or asked
+about in `auto`, with the score and what raised it as the reason. A command matching a `git` rule that asks (push, rebase, merge,
 cherry-pick, restore, branch and tag deletes, `worktree remove`) is still refused: the score counts all
 of git as a local write.
 

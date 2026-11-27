@@ -228,13 +228,24 @@ test("task child: verify command, git add of its files, git commit", () => {
 })
 
 test("no UI outside a task: the risk score settles an ask; git asks stay", () => {
-  const b = (command: string, e: Env = { ...env, unattended: true }) => decide(rules, e, "bash", { command }, "/work")
+  const b = (command: string, e: Env = { ...env, score: "deny" }) => decide(rules, e, "bash", { command }, "/work")
   assert.equal(b("npm install").verdict, "allow")
   assert.deepEqual(b("crontab -e"), { verdict: "deny", reason: "its risk score is 0.435 (pattern SE-P-042 crontab edit; command: crontab)" })
   assert.equal(b("grep -r root /etc/sudoers").verdict, "deny", "allowed by the rules, denied by the score")
   assert.equal(b("git push origin feat").verdict, "ask")
   assert.equal(b("git status").verdict, "allow")
-  assert.equal(b("npm install", { ...task, unattended: true }).verdict, "deny", "a task keeps its own limits")
+  assert.equal(b("npm install", { ...task, score: "deny" }).verdict, "deny", "a task keeps its own limits")
+  assert.equal(b("crontab -e", { ...env, score: "ask" }).verdict, "ask", "auto approval with a UI asks on a warning")
+  assert.equal(b("cat /etc/shadow", { ...env, score: "ask" }).verdict, "deny")
+})
+
+test("always-ask: every change the rules allow asks; reads and denies are unchanged", () => {
+  const e = { ...env, alwaysAsk: true }
+  assert.equal(call(e, "bash", { command: "ls" }), "ask")
+  assert.equal(call(e, "edit", { path: "src/a.ts" }), "ask")
+  assert.equal(call(e, "write", { path: ".pi/plans/a.md" }), "ask")
+  assert.equal(call(e, "read", { path: "src/a.ts" }), "allow")
+  assert.equal(call(e, "bash", { command: "rm -rf /" }), "deny")
 })
 
 test("task child: the commit rule and the deny rules still apply", () => {

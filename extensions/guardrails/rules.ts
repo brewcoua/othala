@@ -334,7 +334,8 @@ export type Env = {
   taskVerify?: string // and its verify command
   bash?: string[] // an agent type's commands: every command run must start with one
   realpath?: (path: string) => string // for edits; absent in tests, where paths are lexical
-  unattended?: boolean // nobody to ask: outside a task, the risk score settles a bash command the rules ask about
+  score?: "ask" | "deny" // outside a task, the risk score settles a bash command the rules ask about; a warning gets this verdict
+  alwaysAsk?: boolean // every bash command, edit and write the rules allow asks
 }
 
 // A git rule that asks guards history or a remote, which the risk score counts as a local write.
@@ -355,9 +356,11 @@ export function decide(rules: Rules, env: Env, toolName: string, input: Record<s
     d = strictest(d, checkCommand(rules, command, cwd))
     if (d.verdict === "ask" && env.taskFiles && taskGit(command, env.taskFiles, cwd)) d = { verdict: "allow", reason: "" }
     d = strictest(d, checkCommit(command, (p) => env.readFile(resolve(cwd, p))) ?? d)
-    if (env.unattended && !env.taskFiles && d.verdict !== "deny") {
+    if (env.score && !env.taskFiles && d.verdict !== "deny") {
       const r = risk(command, env.home)
-      if (r.decision === "deny" || (d.verdict === "ask" && r.decision === "warn")) d = { verdict: "deny", reason: `its risk score is ${r.score} (${r.why.join("; ")})` }
+      const reason = `its risk score is ${r.score} (${r.why.join("; ")})`
+      if (r.decision === "deny") d = { verdict: "deny", reason }
+      else if (d.verdict === "ask" && r.decision === "warn") d = { verdict: env.score, reason }
       else if (d.verdict === "ask" && !gitAsk(rules, command)) d = { verdict: "allow", reason: "" }
     }
   } else if (PATH_TOOLS.has(toolName)) {
@@ -381,6 +384,7 @@ export function decide(rules: Rules, env: Env, toolName: string, input: Record<s
       }
     }
   }
+  if (env.alwaysAsk && d.verdict === "allow" && ["bash", "edit", "write"].includes(toolName)) d = { verdict: "ask", reason: "approval is always-ask" }
   if (env.taskFiles && d.verdict === "ask") d = { verdict: "deny", reason: `${d.reason}, and a task cannot ask` }
   return d
 }

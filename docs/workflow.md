@@ -138,6 +138,7 @@ adds its own here as it lands.
 | 2b | A bash command the risk score allows is not logged, so `/guardrails` cannot show what auto approval let through |
 | 2b | Nothing trims `guardrails.jsonl` |
 | 2b | Taint after `web_fetch` and a bubblewrap sandbox: CARE sees one command at a time |
+| 3 | The approval switcher (`alt+a`, `/approval`, the saved choice) was checked with a fake Pi in a scratch script, not a committed test |
 | - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
 Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),

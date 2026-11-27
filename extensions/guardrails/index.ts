@@ -46,8 +46,13 @@ function note(e: Logged) {
 const lastLogged = (): Logged[] =>
   (readFile(logFile()) ?? "").split("\n").filter(Boolean).slice(-LOG_MAX).map((l) => JSON.parse(l))
 
+// default: the rules alone. auto: the risk score settles bash asks. always-ask: every change asks.
+type Approval = "default" | "auto" | "always-ask"
+const APPROVALS: Approval[] = ["default", "auto", "always-ask"]
+const APPROVAL_ENTRY = "guardrails-approval"
+
 async function enforce(env: Env, toolName: string, input: Record<string, unknown>, ctx: ExtensionContext) {
-  const d = decide(R, ctx.hasUI ? env : { ...env, unattended: true }, toolName, input, ctx.cwd)
+  const d = decide(R, env, toolName, input, ctx.cwd)
   if (d.verdict === "allow") return undefined
   const what = toolName === "bash" ? String(input.command) : `${toolName} ${String(input.path ?? input.file_path ?? "")}`
   const time = new Date().toISOString()
@@ -70,6 +75,37 @@ async function enforce(env: Env, toolName: string, input: Record<string, unknown
 // files and `git commit`.
 export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">) => (pi: ExtensionAPI) => {
   const env: Env = { home: homedir(), readFile, realpath, ...task }
+  let approval: Approval = "default"
+  // With nobody to ask, a warning denies whatever the approval.
+  const approvalEnv = (ctx: ExtensionContext): Partial<Env> => {
+    if (!ctx.hasUI) return { score: "deny" }
+    const warn = (pi.getSettings() as { guardrails?: { autoWarn?: string } }).guardrails?.autoWarn === "deny" ? "deny" : "ask"
+    return approval === "auto" ? { score: warn } : approval === "always-ask" ? { alwaysAsk: true } : {}
+  }
+  const showApproval = (ctx: ExtensionContext) => ctx.ui.setStatus("approval", approval === "default" ? undefined : `approval: ${approval}`)
+  const setApproval = (a: Approval, ctx: ExtensionContext) => {
+    approval = a
+    pi.appendEntry(APPROVAL_ENTRY, a)
+    showApproval(ctx)
+    ctx.ui.notify(`Approval: ${a}`, "info")
+  }
+  pi.on("session_start", (_e, ctx) => {
+    const last = ctx.sessionManager.getEntries().filter((e: any) => e.type === "custom" && e.customType === APPROVAL_ENTRY).pop() as any
+    approval = APPROVALS.includes(last?.data) ? last.data : "default"
+    showApproval(ctx)
+  })
+  pi.registerShortcut("alt+a", {
+    description: "Next approval: default, auto, always-ask",
+    handler: async (ctx) => setApproval(APPROVALS[(APPROVALS.indexOf(approval) + 1) % APPROVALS.length], ctx),
+  })
+  pi.registerCommand("approval", {
+    description: "How tool calls are approved: /approval default | auto | always-ask",
+    handler: async (args, ctx) => {
+      const a = args.trim()
+      if (APPROVALS.includes(a as Approval)) return setApproval(a as Approval, ctx)
+      ctx.ui.notify(`Approval is ${approval}. usage: /approval ${APPROVALS.join(" | ")}`, a ? "error" : "info")
+    },
+  })
 
   // Denied tools are not declared to the model. Codemode can still call tools
   // outside the active set, so tool_call below is the enforcement.
@@ -81,7 +117,7 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
   pi.on("session_start", hide)
   pi.on("before_agent_start", hide)
 
-  pi.on("tool_call", (event, ctx) => enforce(env, event.toolName, event.input, ctx))
+  pi.on("tool_call", (event, ctx) => enforce({ ...env, ...approvalEnv(ctx) }, event.toolName, event.input, ctx))
 
   pi.registerCommand("guardrails", {
     description: "What guardrails asked about or refused, newest first",
