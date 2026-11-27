@@ -30,6 +30,7 @@ first, surgical changes) and the code rules of the `terse-output` skill.
 | Restating comments | A comment that says what the code says; if it explains confusing code, simplify the code |
 | Error handling for the impossible | A guard for a case no caller can produce |
 | Untraced lines | A changed line that does not follow from the request: reformatting, renames, drive-by refactors |
+| Redundant test | An added test that catches the same break as another, or names no break a plausible change would cause -> merge it into the other, or cut it |
 
 ## Never propose cutting
 
@@ -37,6 +38,7 @@ first, surgical changes) and the code rules of the `terse-output` skill.
   security checks, accessibility basics.
 - Anything the request asked for.
 - A comment that records intent, a constraint, a tradeoff, or a workaround.
+- An existing test the change did not add.
 
 ## Output
 

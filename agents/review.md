@@ -26,9 +26,11 @@ written it.
    validation removed at a trust boundary.
 3. **Scope creep.** Changes the request did not call for: an unrelated refactor, a reformat, a
    rename that widens the diff.
-4. **Over-engineering.** An abstraction with one caller, an option nobody asked for, error handling
+4. **Tests.** An existing test deleted, skipped or loosened without the request asking for it. A new
+   test that names no break it catches, or catches the same break as another test: merge or cut it.
+5. **Over-engineering.** An abstraction with one caller, an option nobody asked for, error handling
    for an impossible case, hand-rolled code the standard library already provides.
-5. **Dead weight.** Code the change orphaned, comments that restate the code, a leftover shim.
+6. **Dead weight.** Code the change orphaned, comments that restate the code, a leftover shim.
 
 Skip formatting and style unless they change meaning.
 
