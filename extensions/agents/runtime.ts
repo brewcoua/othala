@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-coding-agent"
 import { Type } from "typebox"
 import { USAGE_EVENT } from "../budget/limits.ts"
-import { loadActive, loadProfiles, showModel, splitModel } from "../lib/profiles.ts"
+import { agentModel, loadActive, loadProfiles, showModel, splitModel } from "../lib/profiles.ts"
 import { guardrails } from "../guardrails/index.ts"
 import type { Env } from "../guardrails/rules.ts"
 import { runtimeFor } from "../lib/session.ts"
@@ -213,7 +213,8 @@ export class Spawner {
     const ctx = this.ctx as ExtensionContext
     const timer = o?.timeoutMs ? setTimeout(() => (live(a) && (a.error = "time limit"), this.stop(a.id)), o.timeoutMs) : undefined
     try {
-      const ref = p.model ? splitModel(p.model) : loadActive(getAgentDir()).roles[def.role]
+      const profiles = loadProfiles()
+      const ref = p.model ? splitModel(p.model) : agentModel(profiles, loadActive(getAgentDir(), profiles), def.name, def.role)
       const model = ctx.modelRegistry.find(ref.provider, ref.id)
       if (!model) throw new Error(`model ${showModel(ref)} is unknown`)
       if (!p.resume) await this.place(a, p.isolation ?? def.isolation, ctx)

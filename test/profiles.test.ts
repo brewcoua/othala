@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import {
-  isQuotaError, loadActive, loadProfiles, nextProfile, parseActive, parseProfiles, showModel, splitModel, switchTo, writeActive,
+  agentModel, isQuotaError, loadActive, loadProfiles, nextProfile, parseActive, parseProfiles, showModel, splitModel, switchTo, writeActive,
 } from "../extensions/lib/profiles.ts"
 
 const shipped = readFileSync(new URL("../profiles.json", import.meta.url), "utf8")
@@ -13,8 +13,9 @@ const file = { order: ["a", "b"], maxConcurrent: 2, profiles: { a: roles("a"), b
 
 test("profiles: the shipped file parses, every profile in order", () => {
   const p = parseProfiles(shipped)
-  assert.deepEqual(p.order, ["claude", "codex", "copilot", "ollama"])
-  assert.deepEqual(showModel(p.profiles.codex.top), "openai-codex/gpt-6.1-sol")
+  assert.deepEqual(p.order, ["codex", "kimi", "claude", "ollama"])
+  assert.deepEqual(showModel(p.profiles.codex.top), "openai-codex/gpt-6.2-sol")
+  assert.equal(p.review, "claude")
 })
 
 test("profiles: invalid files say what is wrong", () => {
@@ -23,7 +24,17 @@ test("profiles: invalid files say what is wrong", () => {
   assert.throws(() => parseProfiles(JSON.stringify({ ...file, maxConcurrent: 0 })), /maxConcurrent/)
   assert.throws(() => parseProfiles(JSON.stringify({ ...file, order: ["a", "c"] })), /"c"/)
   assert.throws(() => parseProfiles(JSON.stringify({ ...file, profiles: { a: roles("a"), b: { top: "b/t" } } })), /b.*"large"/)
+  assert.throws(() => parseProfiles(JSON.stringify({ ...file, review: "c" })), /"review"/)
   assert.equal(parseProfiles(JSON.stringify(file)).maxConcurrent, 2)
+})
+
+test("agentModel: review agents take the review profile's role, others the active one's", () => {
+  const p = parseProfiles(JSON.stringify({ ...file, review: "b" }))
+  const active = parseActive(undefined, p)
+  assert.equal(showModel(agentModel(p, active, "review", "large")), "b/l")
+  assert.equal(showModel(agentModel(p, active, "locate", "small")), "a/s")
+  const none = parseProfiles(JSON.stringify(file))
+  assert.equal(showModel(agentModel(none, parseActive(undefined, none), "review", "large")), "a/l")
 })
 
 test("active: the state file, else the first profile in order", () => {
@@ -60,9 +71,9 @@ test("isQuotaError: rate limits and exhausted quotas, not other errors", () => {
 test("state file: what writeActive stores, loadActive reads back", () => {
   const dir = mkdtempSync(join(tmpdir(), "profiles-"))
   const p = loadProfiles()
-  assert.equal(loadActive(dir, p).profile, "claude")
-  const { active } = switchTo(p, "codex", loadActive(dir, p), () => true)
+  assert.equal(loadActive(dir, p).profile, "codex")
+  const { active } = switchTo(p, "kimi", loadActive(dir, p), () => true)
   writeActive(dir, active)
   assert.deepEqual(loadActive(dir, p), active)
-  assert.equal(JSON.parse(readFileSync(join(dir, "othala-profile.json"), "utf8")).roles.small, "openai-codex/gpt-6-luna")
+  assert.equal(JSON.parse(readFileSync(join(dir, "othala-profile.json"), "utf8")).roles.small, "kimi-coding/k3.1-pro-highspeed")
 })

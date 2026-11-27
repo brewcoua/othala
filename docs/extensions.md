@@ -191,10 +191,15 @@ Guardrails allows all three, as it allows `curl`.
 
 | Profile | `top` | `large` | `small` |
 |---|---|---|---|
+| `codex` | `openai-codex/gpt-6.2-sol` | `openai-codex/gpt-6.1-terra` | `openai-codex/gpt-6-luna` |
+| `kimi` | `kimi-coding/k3.1-pro` | `kimi-coding/k3.1-pro` | `kimi-coding/k3.1-pro-highspeed` |
 | `claude` | `claude-bridge/claude-opus-5-5` | `claude-bridge/claude-sonnet-5-5` | `claude-bridge/claude-haiku-5-5` |
-| `codex` | `openai-codex/gpt-6.1-sol` | `openai-codex/gpt-6.1-terra` | `openai-codex/gpt-6-luna` |
-| `copilot` | `github-copilot/gpt-6-luna` | `github-copilot/gpt-5.6-luna` | `github-copilot/mai-code-1.1-flash` |
 | `ollama` | `ollama/kimi-k3.1-pro:cloud` | `ollama/glm-5.3:cloud` | `ollama/glm-5.3-flash:cloud` |
+| `copilot` | `github-copilot/gpt-6-luna` | `github-copilot/gpt-5.6-luna` | `github-copilot/mai-code-1.1-flash` |
+
+`review` names the profile `review` agents take their role's model from, whichever profile is
+active, so another model family checks the work: `claude`. That covers the agents the model starts
+and the reviews `/tasks` runs. Without `review`, they use the active profile like every other type.
 
 `/provider <name>` switches the session to the profile's `top` model and stores the profile and the
 model of each role in `~/.pi/agent/othala-profile.json`, which tasks and scouts read. A role whose
@@ -204,7 +209,7 @@ shows the active profile, each role's model, and whether Pi has credentials for 
 file, the first profile of `order` is active.
 
 When a run ends on an error that reads as an exhausted quota or a rate limit, the extension offers
-the next profile of `order` (`claude`, `codex`, `copilot`, `ollama`) and switches only on a yes. The
+the next profile of `order` (`codex`, `kimi`, `claude`, `ollama`) and switches only on a yes. The
 match (`429`, "rate limit", "usage limit", "quota", "too many requests") is not checked against each
 provider's real errors yet.
 
@@ -436,7 +441,7 @@ You locate code. ...
 | Field | Default | Meaning |
 |---|---|---|
 | `name`, `description` | required | |
-| `role` | `large` | `top`, `large` or `small`: the model is that role of the active profile ([Profiles](#profiles)) |
+| `role` | `large` | `top`, `large` or `small`: the model is that role of the active profile, or of the `review` profile for the `review` type ([Profiles](#profiles)) |
 | `tools` | every tool | an allowlist; `web_search`, `web_fetch` and `web_render` load the `web` extension |
 | `bash` | any command | command prefixes such as `git log`: every command the agent runs must start with one ([Guardrails](#guardrails)) |
 | `max_turns` | 50 | after it, the agent is told to wrap up; 3 turns later it is stopped |

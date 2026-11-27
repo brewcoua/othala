@@ -7,7 +7,8 @@ export type Model = { provider: string; id: string }
 export const ROLES = ["top", "large", "small"] as const
 export type Role = (typeof ROLES)[number]
 export type Roles = Record<Role, Model>
-export type Profiles = { order: string[]; maxConcurrent: number; profiles: Record<string, Roles> }
+// review: the profile review agents use, so another model family checks the work.
+export type Profiles = { order: string[]; maxConcurrent: number; review?: string; profiles: Record<string, Roles> }
 // The profile switched to last, and the model each role resolved to then.
 export type Active = { profile: string; roles: Roles }
 
@@ -40,8 +41,15 @@ export function parseProfiles(text: string): Profiles {
   for (const name of order) if (!profiles[name]) throw new Error(`profiles.json: "order" names "${name}", which is not a profile`)
   const n = raw.maxConcurrent
   if (typeof n !== "number" || !Number.isInteger(n) || n < 1) throw new Error('profiles.json: "maxConcurrent" must be a positive integer')
-  return { order, maxConcurrent: n, profiles }
+  const review = raw.review
+  if (review !== undefined && (typeof review !== "string" || !profiles[review]))
+    throw new Error('profiles.json: "review" must name a profile')
+  return { order, maxConcurrent: n, review, profiles }
 }
+
+// The model an agent type runs on when the call names none.
+export const agentModel = (p: Profiles, active: Active, type: string, role: Role): Model =>
+  type === "review" && p.review ? p.profiles[p.review][role] : active.roles[role]
 
 // The state file as written by writeActive; anything unreadable means the first profile in order.
 export function parseActive(text: string | undefined, p: Profiles): Active {
