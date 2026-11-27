@@ -33,7 +33,7 @@
       "url": "https://github.com/brewcoua/agents.git",
       "dest": "~/.local/share/othala/agents",
       "links": {
-        "~/.pi/agent/AGENTS.md": "AGENTS.md"
+        "~/.pi/agent/AGENTS.md": "pi/AGENTS.md"
       }
     }
   ],
