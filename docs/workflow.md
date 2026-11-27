@@ -110,7 +110,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 | 2 | A test-protection check in tasks; tasks direct by default, `mode: tdd` opt-in; the "names the break" rule in review and simplify | done |
 | 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI; the `/guardrails` log persisted | done |
 | 3 | The mode cycle, the approval switcher, the keybindings | done |
-| 4 | Elide old tool results in the `context` event | |
+| 4 | Elide old tool results in the `context` event | done |
 | 5 | Shrink AGENTS.md | |
 | 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls | |
 | 7 | Research, after phase 6: choose each role's model per provider at run time instead of listing it in `profiles.json` | todo |
@@ -144,6 +144,9 @@ adds its own here as it lands.
 | 3 | The mode note last in the context, after a tool result, has not run against a real provider |
 | 3 | The mode cycle and the plan arming were checked with a fake Pi in a scratch script, not a committed test |
 | 3 | The approval switcher (`alt+a`, `/approval`, the saved choice) was checked with a fake Pi in a scratch script, not a committed test |
+| 4 | Eliding has not run against a real provider: whether a model reruns a tool it needs, or loops on it, is unmeasured |
+| 4 | The saving was measured on Claude Code transcripts in characters, with a cache that never expires; Pi sessions, tokens and cache expiry are not in it |
+| 4 | The cost of rerunning elided tools is not counted, for example a `read` again before an `edit` |
 | - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
 Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),

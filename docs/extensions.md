@@ -100,6 +100,12 @@ Markdown memory that survives sessions, kept the way Claude Code keeps its own: 
 - Each request carries the two `MEMORY.md` indexes as a leading user message, never stored in the session. The model reads a memory file with `read` when its line matters.
 - Pi offers no hook to add a turn to a compaction. So when a run ends with the context at 80% or more, the extension asks the model once, in a hidden message, to save what is worth keeping. It makes no model call of its own, and does nothing on exit. A manual `/compact` gets no such reminder.
 
+### elide
+
+Replaces the content of old tool results in each request with `[Old <tool> output elided (<n> characters). Run it again if you need it.]`. The session keeps the full results; only what is sent changes. The cut moves in steps of 10 results: below 20 nothing is elided, at 20 to 29 the first 10 are, at 30 to 39 the first 20, so 10 to 19 recent results always stay whole. A rolling window would change an older message on every turn and lose the provider's cache from there; the step changes it once every 10 results. Within the cut, a result under 200 characters is kept, since the placeholder is about as long, and one with an image is elided whatever its size.
+
+Replayed over 174 local Claude Code sessions (17,155 requests), it cut the characters sent by 33.7%. Counting a cache that reads the unchanged prefix at 0.1 and writes the rest at 1.25, the cost fell to 70.5% of no eliding, against 79.4% for a rolling window of 10. None of the local Pi sessions reached 20 tool results.
+
 ### btw
 
 `/btw <question>`, or `ctrl+alt+b`, asks a quick question in a separate, read-only session while the main agent keeps running. The side session runs in-process (the SDK's `createAgentSession`, an in-memory session) on the main session's current model, with only `read`, `grep`, `find` and `ls`. It loads only the guardrails extension, so the same path rules apply; what guardrails would ask about is refused, since the side session has no UI. It sees the last 20000 characters of the main conversation's text. The answer streams into an overlay; Esc closes it. The exchange is never added to the main session's history or saved to a file. It needs the interactive TUI.
