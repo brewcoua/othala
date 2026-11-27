@@ -50,10 +50,10 @@ cherry-pick, restore, branch and tag deletes, `worktree remove`) is still refuse
 of git as a local write.
 
 `/guardrails` lists what was refused or asked about, newest first (the last 200), with the outcome:
-denied by a rule or the risk score, refused for lack of a UI, or allowed or declined by you. Enter shows
-the full command and the reason. Every session writes to the same file, agents included, so the list
-spans sessions: `guardrails.jsonl` in Pi's agent directory (`~/.pi/agent/`), one JSON object per line.
-Nothing trims it.
+denied by a rule or the risk score, allowed by the risk score where the rules ask, refused for lack of
+a UI, or allowed or declined by you. Enter shows the full command and the reason. Every session writes
+to the same file, agents included, so the list spans sessions: `guardrails.jsonl` in Pi's agent
+directory (`~/.pi/agent/`), one JSON object per line with the session's id. Nothing trims it.
 
 Denied tools are removed from the active set at `session_start` and `before_agent_start`, and
 `tool_call` blocks them anyway, because codemode can call a tool that is not active. A tool result
@@ -181,6 +181,16 @@ each provider's last report, dimmed after a day, with the reset times on `Enter`
 and cost of the last 24 hours, 7 days and 30 days, by model, read from the session files under
 `~/.pi/agent/sessions`, and by source for the agents and `/btw` the budget recorded. A message's cost is the one recorded when it ran, 0 for the
 bridge. The list refreshes every 5 seconds and sits over the editor; a run carries on underneath.
+
+`/stats` gives [workflow](workflow.md) phase 6's figures for the sessions started in the last 14 days:
+
+| Line | From |
+|---|---|
+| sessions | solved, not, unmarked: the last `/solved yes` or `/solved no` in each session, stored as a `solved` entry |
+| tasks of /tasks | done and failed, from the `tasks-outcome` entry `/tasks` stores when a run ends |
+| tokens per session | median of `totalTokens`, cache reads and writes included, plus the agents' `budget-usage` (input and output only); and the median of the solved sessions |
+| prompts per session | the asks you answered in `guardrails.jsonl`, matched by session id, and the bash asks the risk score allowed |
+| codemode calls | `codemode` tool calls against all tool calls |
 
 ### ui
 

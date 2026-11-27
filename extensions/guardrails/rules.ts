@@ -3,7 +3,7 @@
 import { risk } from "./risk.ts"
 
 export type Verdict = "allow" | "ask" | "deny"
-export type Decision = { verdict: Verdict; reason: string }
+export type Decision = { verdict: Verdict; reason: string; byScore?: boolean } // byScore: an ask the risk score allowed
 
 export type Rules = {
   tools: Record<string, Verdict>
@@ -364,7 +364,7 @@ export function decide(rules: Rules, env: Env, toolName: string, input: Record<s
       const reason = `its risk score is ${r.score} (${r.why.join("; ")})`
       if (r.decision === "deny") d = { verdict: "deny", reason }
       else if (d.verdict === "ask" && r.decision === "warn") d = { verdict: env.score, reason }
-      else if (d.verdict === "ask" && !gitAsk(rules, command)) d = { verdict: "allow", reason: "" }
+      else if (d.verdict === "ask" && !gitAsk(rules, command)) d = { verdict: "allow", reason, byScore: true }
     }
   } else if (PATH_TOOLS.has(toolName)) {
     const path = String(input.path ?? input.file_path ?? ".")

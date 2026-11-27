@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { count, usd } from "../budget/limits.ts"
 import { type Row, showList } from "../lib/view.ts"
-import { type Quota, type Usage, ago, fromEvent, fromHeaders, merge, parseState, spend, statusLine, windowsLine } from "./usage.ts"
+import { type Logged, type Quota, type Usage, ago, fromEvent, fromHeaders, median, merge, parseState, spend, stats, statusLine, windowsLine } from "./usage.ts"
 
 // Shared by every pi on the machine, task children included: the last quota each provider reported.
 const stateFile = () => join(getAgentDir(), "othala-usage.json")
@@ -33,6 +33,15 @@ function sessionFiles(dir: string, now: number): string[] {
     else if (st && name.endsWith(".jsonl") && now - st.mtimeMs < 30 * DAY) out.push(readFileSync(path, "utf8"))
   }
   return out
+}
+
+// The guardrails log (extensions/guardrails), for the asks of each session.
+function guardrailsLog(): Logged[] {
+  try {
+    return readFileSync(join(getAgentDir(), "guardrails.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  } catch {
+    return []
+  }
 }
 
 const seen = (ms: number) => (ago(ms) === "now" ? "just now" : `${ago(ms)} ago`)
@@ -97,6 +106,39 @@ export default function (pi: ExtensionAPI) {
           }
           return rows
         },
+      })
+    },
+  })
+
+  pi.registerCommand("solved", {
+    description: "Mark this session's task as solved or not, for /stats: /solved yes | no",
+    handler: async (args, ctx) => {
+      const a = args.trim()
+      if (a !== "yes" && a !== "no") return ctx.ui.notify("usage: /solved yes | no", "error")
+      pi.appendEntry("solved", a === "yes")
+      ctx.ui.notify(`Marked ${a === "yes" ? "solved" : "not solved"}.`, "info")
+    },
+  })
+
+  pi.registerCommand("stats", {
+    description: "Sessions of the last 14 days: solved, tokens, prompts, codemode calls",
+    handler: async (_args, ctx) => {
+      const now = Date.now()
+      const s = stats(sessionFiles(join(getAgentDir(), "sessions"), now), guardrailsLog(), now)
+      const per = (n: number) => (s.sessions ? (n / s.sessions).toFixed(1) : "0")
+      await showList(ctx, {
+        title: "stats, last 14 days",
+        empty: "No session in the last 14 days.",
+        rows: () =>
+          !s.sessions
+            ? []
+            : [
+                `sessions             ${s.sessions}: solved ${s.solved}, not ${s.unsolved}, unmarked ${s.sessions - s.solved - s.unsolved}`,
+                `tasks of /tasks      done ${s.tasksDone}, failed ${s.tasksFailed}`,
+                `tokens per session   median ${count(median(s.tokens))}, solved ones ${count(median(s.solvedTokens))}`,
+                `prompts per session  ${per(s.prompts)}; ${s.byScore} bash asks the risk score allowed`,
+                `codemode calls       ${s.codemode} of ${s.toolCalls} tool calls, ${per(s.codemode)} per session`,
+              ].map((label) => ({ label })),
       })
     },
   })

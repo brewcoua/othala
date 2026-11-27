@@ -115,3 +115,74 @@ export function spend(files: string[], now: number): Spend {
   }
   return s
 }
+
+export type Stats = {
+  sessions: number
+  solved: number
+  unsolved: number
+  tasksDone: number
+  tasksFailed: number
+  tokens: number[] // per session, its children's included
+  solvedTokens: number[]
+  prompts: number // guardrails asks the user answered
+  byScore: number // bash asks the risk score allowed instead
+  toolCalls: number
+  codemode: number
+}
+export type Logged = { session?: string; outcome: string }
+
+// Workflow phase 6's figures for sessions started in the last `days`: each session file's tokens,
+// its /solved mark, the task outcomes /tasks recorded in it and its tool calls; asks come from the
+// guardrails log, matched by session id.
+export function stats(files: string[], log: Logged[], now: number, days = 14): Stats {
+  const s: Stats = { sessions: 0, solved: 0, unsolved: 0, tasksDone: 0, tasksFailed: 0, tokens: [], solvedTokens: [], prompts: 0, byScore: 0, toolCalls: 0, codemode: 0 }
+  const ids = new Set<string>()
+  for (const text of files) {
+    const entries = text.split("\n").flatMap((l) => {
+      try {
+        return [JSON.parse(l)]
+      } catch {
+        return []
+      }
+    })
+    const head = entries[0]
+    const age = now - Date.parse(head?.timestamp)
+    if (head?.type !== "session" || !(age >= 0 && age < days * DAY)) continue
+    let tokens = 0
+    let solved: boolean | undefined
+    for (const e of entries) {
+      if (e.type === "message" && e.message?.role === "assistant") {
+        const u = e.message.usage
+        tokens += u?.totalTokens ?? (u?.input ?? 0) + (u?.output ?? 0) // cache reads and writes included
+        const calls = (e.message.content ?? []).filter((c: any) => c.type === "toolCall")
+        s.toolCalls += calls.length
+        s.codemode += calls.filter((c: any) => c.name === "codemode").length
+      } else if (e.type === "custom" && e.customType === "budget-usage") tokens += e.data?.tokens ?? 0
+      else if (e.type === "custom" && e.customType === "solved") solved = e.data === true
+      else if (e.type === "custom" && e.customType === "tasks-outcome") {
+        s.tasksDone += e.data?.done ?? 0
+        s.tasksFailed += e.data?.failed ?? 0
+      }
+    }
+    if (!tokens) continue
+    ids.add(head.id)
+    s.sessions++
+    s.tokens.push(tokens)
+    if (solved === true) {
+      s.solved++
+      s.solvedTokens.push(tokens)
+    }
+    if (solved === false) s.unsolved++
+  }
+  for (const e of log) {
+    if (!e.session || !ids.has(e.session)) continue
+    if (e.outcome === "allowed by you" || e.outcome === "declined by you") s.prompts++
+    if (e.outcome === "allowed by score") s.byScore++
+  }
+  return s
+}
+
+export const median = (xs: number[]) => {
+  const a = [...xs].sort((x, y) => x - y)
+  return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : 0
+}

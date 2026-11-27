@@ -112,7 +112,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 | 3 | The mode cycle, the approval switcher, the keybindings | done |
 | 4 | Elide old tool results in the `context` event | done |
 | 5 | Shrink AGENTS.md: Pi reads `pi/AGENTS.md`, without the read-before-edit and commit rules guardrails enforce | done |
-| 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls | |
+| 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls. `/stats` reads them; mark each session with `/solved yes` or `/solved no` | measuring |
 | 7 | Research, after phase 6: choose each role's model per provider at run time instead of listing it in `profiles.json` | todo |
 
 Phase 7 asks whether a role (`top`, `large`, `small`) can be filled from what a provider reports:
@@ -137,7 +137,6 @@ adds its own here as it lands.
 | 1 | A print-mode run with codemode on was not confirmed to call tools through codemode |
 | 1 | The output cap's skip of nested codemode results has no test: it lives in `guardrails/index.ts`, which the unit tests do not load |
 | 2b | CARE's judge is not built ([Guardrails in auto mode](#guardrails-in-auto-mode)): it needs a labelled set of dangerous commands to show it beats the static score |
-| 2b | A bash command the risk score allows is not logged, so `/guardrails` cannot show what auto approval let through |
 | 2b | Nothing trims `guardrails.jsonl` |
 | 2b | Taint after `web_fetch` and a bubblewrap sandbox: CARE sees one command at a time |
 | 3 | No key was pressed in a real terminal: whether shift+tab, alt+a and alt+t reach Pi everywhere is unverified |
@@ -150,6 +149,9 @@ adds its own here as it lands.
 | 5 | `pi/AGENTS.md` is 1,071 words against 1,125: the rest is judgment no mechanism enforces. Rule 7's banned words and length are a lint on the final text that is not built |
 | 5 | `pi/AGENTS.md` is a copy: a change to a shared rule is made in both files, and `test/rules-file.test.ts` fails when sections 1 to 9 drift |
 | 5 | The read-before-edit guard was checked with a fake Pi in a scratch script, not a committed test; a resumed session forgets what it read |
+| 6 | `guardrails.jsonl` lines written before `/stats` existed carry no session id, so their asks count in no session |
+| 6 | An agent's tokens count input and output only, from `budget-usage`; the session's own count cache reads and writes |
+| 6 | `/solved` and `/stats` were checked by unit tests and the pure function on the local sessions, not in a running Pi |
 | - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
 Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),

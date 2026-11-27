@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { ago, fromEvent, fromHeaders, merge, parseState, spend, statusLine, windowsLine } from "../extensions/usage/usage.ts"
+import { ago, fromEvent, fromHeaders, median, merge, parseState, spend, stats, statusLine, windowsLine } from "../extensions/usage/usage.ts"
 
 const NOW = Date.parse("2026-11-13T12:00:00Z")
 
@@ -86,4 +86,47 @@ test("ago and window names: minutes, hours, days", () => {
   assert.equal(fromEvent({ type: "codex.rate_limits", rate_limits: {} }), undefined)
   assert.deepEqual(parseState("[1]"), {})
   assert.deepEqual(parseState("null"), {})
+})
+
+test("stats: sessions of the window, their marks, task outcomes, tool calls and asks", () => {
+  const at = (h: number) => new Date(NOW - h * 3600_000).toISOString()
+  const session = (id: string, h: number, ...rest: object[]) =>
+    [{ type: "session", id, timestamp: at(h) }, ...rest].map((e) => JSON.stringify(e)).join("\n")
+  const asst = (tokens: number, ...tools: string[]) => ({
+    type: "message",
+    message: { role: "assistant", usage: { input: tokens, output: 0 }, content: tools.map((name) => ({ type: "toolCall", name })) },
+  })
+  const custom = (customType: string, data: unknown) => ({ type: "custom", customType, data })
+  const files = [
+    session("a", 1, asst(100, "codemode", "read"), custom("budget-usage", { tokens: 50 }), custom("solved", false), custom("solved", true)),
+    session("b", 2, asst(300, "bash"), custom("tasks-outcome", { done: 2, failed: 1 }), custom("solved", false)),
+    session("c", 3, { type: "message", message: { role: "assistant", usage: { input: 1, output: 1, totalTokens: 10 } } }),
+    session("old", 24 * 15, asst(999, "codemode")),
+    session("empty", 1),
+    "not json",
+  ]
+  const log = [
+    { session: "a", outcome: "allowed by you" },
+    { session: "b", outcome: "declined by you" },
+    { session: "b", outcome: "allowed by score" },
+    { session: "b", outcome: "denied" },
+    { session: "old", outcome: "allowed by you" },
+    { outcome: "allowed by you" },
+  ]
+  assert.deepEqual(stats(files, log, NOW), {
+    sessions: 3,
+    solved: 1,
+    unsolved: 1,
+    tasksDone: 2,
+    tasksFailed: 1,
+    tokens: [150, 300, 10],
+    solvedTokens: [150],
+    prompts: 2,
+    byScore: 1,
+    toolCalls: 3,
+    codemode: 1,
+  })
+  assert.equal(median([3, 1, 2]), 2)
+  assert.equal(median([4, 1, 2, 3]), 2.5)
+  assert.equal(median([]), 0)
 })

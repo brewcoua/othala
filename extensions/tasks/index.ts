@@ -277,6 +277,8 @@ export default function (pi: ExtensionAPI) {
       let again = false
       try {
         const r = await runPlan(run, tiers.maxConcurrent, io, c.signal)
+        // for /stats (extensions/usage)
+        pi.appendEntry("tasks-outcome", { plan: name, done: run.tasks.filter((t) => t.status === "done").length, failed: run.tasks.filter((t) => t.status === "failed").length })
         ctx.ui.notify(r.message, r.ok ? "info" : "error")
         // The review's blocker and major findings: each becomes a task of the plan, or is skipped.
         for (const f of ctx.hasUI ? (r.findings ?? []) : []) {

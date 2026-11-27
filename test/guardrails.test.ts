@@ -229,7 +229,8 @@ test("task child: verify command, git add of its files, git commit", () => {
 
 test("no UI outside a task: the risk score settles an ask; git asks stay", () => {
   const b = (command: string, e: Env = { ...env, score: "deny" }) => decide(rules, e, "bash", { command }, "/work")
-  assert.equal(b("npm install").verdict, "allow")
+  assert.equal(b("npm install").byScore, true, "an ask the score allowed is marked, for the log")
+  assert.equal(b("git status").byScore, undefined, "the rules allow it")
   assert.deepEqual(b("crontab -e"), { verdict: "deny", reason: "its risk score is 0.435 (pattern SE-P-042 crontab edit; command: crontab)" })
   assert.equal(b("grep -r root /etc/sudoers").verdict, "deny", "allowed by the rules, denied by the score")
   assert.equal(b("git push origin feat").verdict, "ask")

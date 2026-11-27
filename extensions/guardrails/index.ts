@@ -33,7 +33,7 @@ function realpath(path: string): string {
 }
 
 // What every session, agents included, asked about or refused, one JSON line each, newest last.
-type Logged = { time: string; what: string; reason: string; outcome: "denied" | "allowed by you" | "declined by you" | "refused, no UI" }
+type Logged = { time: string; session: string; what: string; reason: string; outcome: "denied" | "allowed by score" | "allowed by you" | "declined by you" | "refused, no UI" }
 const LOG_MAX = 200
 const logFile = () => join(getAgentDir(), "guardrails.jsonl")
 
@@ -53,19 +53,21 @@ const APPROVAL_ENTRY = "guardrails-approval"
 
 async function enforce(env: Env, toolName: string, input: Record<string, unknown>, ctx: ExtensionContext) {
   const d = decide(R, env, toolName, input, ctx.cwd)
-  if (d.verdict === "allow") return undefined
+  if (d.verdict === "allow" && !d.byScore) return undefined
   const what = toolName === "bash" ? String(input.command) : `${toolName} ${String(input.path ?? input.file_path ?? "")}`
   const time = new Date().toISOString()
+  const session = ctx.sessionManager.getSessionId()
+  if (d.verdict === "allow") return note({ time, session, what, reason: d.reason, outcome: "allowed by score" })
   if (d.verdict === "deny") {
-    note({ time, what, reason: d.reason, outcome: "denied" })
+    note({ time, session, what, reason: d.reason, outcome: "denied" })
     return { block: true, reason: `Blocked by guardrails: ${d.reason}.` }
   }
   if (!ctx.hasUI) {
-    note({ time, what, reason: d.reason, outcome: "refused, no UI" })
+    note({ time, session, what, reason: d.reason, outcome: "refused, no UI" })
     return { block: true, reason: `Blocked by guardrails: ${d.reason}, and there is no UI to ask the user. Run it yourself or change the approach.` }
   }
   const ok = await ctx.ui.confirm("Allow?", `${what}\n\n${d.reason}`)
-  note({ time, what, reason: d.reason, outcome: ok ? "allowed by you" : "declined by you" })
+  note({ time, session, what, reason: d.reason, outcome: ok ? "allowed by you" : "declined by you" })
   return ok ? undefined : { block: true, reason: "Blocked by guardrails: the user declined." }
 }
 
@@ -129,8 +131,8 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
         empty: "Nothing was asked about or refused yet.",
         rows: () =>
           lastLogged().reverse().map((e) => ({
-            label: `${when(e.time)} ${e.outcome.padEnd(15)} ${e.what.replace(/\s+/g, " ")}`,
-            dim: e.outcome === "allowed by you",
+            label: `${when(e.time)} ${e.outcome.padEnd(16)} ${e.what.replace(/\s+/g, " ")}`,
+            dim: e.outcome === "allowed by you" || e.outcome === "allowed by score",
             detail: () => `${e.outcome} at ${when(e.time)}\n\nreason: ${e.reason}\n\n${e.what}`,
           })),
       })
