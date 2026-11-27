@@ -1,0 +1,112 @@
+# Workflow
+
+How we work in Pi across providers, what each choice rests on, and the order the changes land in.
+[extensions.md](extensions.md) documents what exists; this page is the plan. Each phase says whether
+it is done. The kvasir notes it replaces are in `harness-design.md`.
+
+## What the evidence says
+
+| Question | Finding | Source | So we |
+|---|---|---|---|
+| Does telling an agent to work test-first help? | Asking agents to write tests, or not to, changed solved tasks by 0 to 13 of 500, not significant, over about 5,000 runs | arXiv 2602.07900 | keep TDD opt-in, for bug reproductions |
+| Do agents game tests? | Agents edit or special-case tests to pass when the task is impossible | ImpossibleBench; METR reward-hacking reports | check that a change did not weaken or delete existing tests |
+| Do agents bloat test suites? | No measurement found; superpowers' answer is a review rule: every test names the break it catches | superpowers `writing-good-tests.md` | put that rule in review and simplify |
+| Does planning help? | A scaffold for accuracy on weaker models, a cost saver on strong ones | arXiv 2609.20804 | plan mode on request, not forced |
+| Does a different model review better? | 56.7% against 42.7% of issues found, confounded with model strength | arXiv 2610.01471 | run review on another profile, and measure |
+| Do AGENTS.md files help? | No general gain, over 20% more cost | arXiv 2602.11988 | shrink AGENTS.md to rules a mechanism cannot enforce |
+| What keeps context small? | Masking old tool output cut cost about in half, as well as LLM summaries did | "The Complexity Trap" | elide old tool results by rule |
+| Does lint on edit help? | 18.0% against 15.0% solved | SWE-agent | keep the LSP diagnostics on edit |
+| Do approval prompts protect? | About 93% are approved; sandboxing cut prompts by 84% | Anthropic's sandboxing report | ask less, score risk, sandbox later |
+| Does code instead of tool calls help? | Up to 20% higher success; one workflow went from 150k to 2k tokens | CodeAct; Anthropic's MCP code-execution post | turn codemode on |
+| How to judge a shell command's risk? | Static scoring reaches F1 84.99 at 1.82% false positives, 0.34 ms; with an LLM judge on warnings only, F1 85.64 at 0.91% | CARE, arXiv 2607.21642 | port CARE for auto approval |
+
+## Providers
+
+Frontier models are close enough that the provider is a quota choice. The profile order is the
+fallback order when a quota runs out ([Profiles](extensions.md#profiles)):
+
+1. `codex`: ChatGPT subscription through Pi's `openai-codex` login. `top` is `gpt-6.2-sol` rather
+   than `gpt-6.2-astra`, which Plus allows only a few messages of per 5 hours.
+2. `kimi`: Kimi Code through Pi's `kimi-coding` login. Third-party tools count against its 5-hour and
+   monthly windows like Kimi's own.
+3. `claude`: through pi-claude-bridge, while the subscription lasts. Codemode does not work through
+   the bridge; Claude Code's own tool search takes its place.
+4. `ollama`: Ollama Cloud models.
+
+`copilot` stays defined but out of the order.
+
+`review` names the profile that `review` agents use, so a different model family checks the work.
+It is `claude` for now.
+
+Not done: parsing Kimi's quota. `/usage` keeps any rate-limit header it sees, so the format will show
+there after the first Kimi session.
+
+## Modes and approval
+
+Two switches, independent of each other:
+
+| Switch | Values | Key |
+|---|---|---|
+| Mode | `ask` (read-only, answers), `plan` (read-only, writes `.pi/plans/`), `build` (default) | shift+tab |
+| Approval | `always-ask`, `default` (the allow-list in `guardrails/rules.json`), `auto` (CARE scoring) | alt+a, `/approval` |
+
+Pi reserves shift+tab for `app.thinking.cycle`, so thinking moves to alt+t in othala config's
+`keybindings.json`. Whether alt+a and alt+t reach Pi in every terminal is unverified.
+
+Each mode is a Markdown file with its prompt and tool limits. The prompt goes near the end of the
+context, so a switch does not invalidate the cached prefix. The current plan mode prepends its note,
+which does. A mode does not change the model unless its file names a `role`.
+
+## Guardrails in auto mode
+
+The allow-list answers "can this run without asking a person". In `auto` mode and in agent sessions
+nobody is there to ask, so `risk.ts` scores the command instead, ported from CARE (MIT):
+
+```text
+unwrap sh -c, IFS, base64 -> parse (bashlex AST) -> structural indicators
+  -> lexicon class per command head -> path tier per argument -> rule bank (139 rules)
+  -> score = 0.3 semantic + 0.3 path + 0.3 pattern + 0.1 structure
+  -> below 0.20 allow, 0.20 to 0.50 warn, above 0.50 deny
+```
+
+A warning becomes a deny when a catalogue rule scores 0.80 or more, a secret or protected path is
+touched, or a destructive class scores 0.70 or more. Any other warning goes to an LLM judge on the
+`small` role, which answers SAFE or DANGEROUS; an answer that does not parse denies. The judge comes
+last, and only if it measures better than the static score on CARE's evaluation split.
+
+CARE scores one command at a time. It does not see file edits, and it cannot follow a multi-step attack or data that
+came from `web_fetch`. Those need taint tracking and a bubblewrap sandbox, later.
+
+## Codemode
+
+Pi's built-in `codemode` tool runs model-written JavaScript in a QuickJS sandbox where every session
+tool is a function, so a script can call `grep`, filter the result and read five files while only
+its output reaches the context. It is on in mode `on`: the model can still call tools directly.
+Nested calls pass through the guardrails `tool_call` hook. The output cap skips them, because
+rewriting a result's `content` drops the `structuredContent` the script reads.
+
+## Phases
+
+| Phase | Change | Status |
+|---|---|---|
+| 1 | Profiles: `codex` on GPT-6.2, `kimi`, the new order, the `review` profile; codemode on | done |
+| 2 | A test-protection check in tasks; tasks direct by default, `mode: tdd` opt-in; the "names the break" rule in review and simplify | |
+| 2b | `risk.ts` and its tests on CARE's split; wired into `auto` and agent sessions; the `/guardrails` log persisted | |
+| 3 | `extensions/modes/`, the approval switcher, the keybindings | |
+| 4 | Elide old tool results in the `context` event | |
+| 5 | Shrink AGENTS.md | |
+| 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls | |
+| 7 | Research, after phase 6: choose each role's model per provider at run time instead of listing it in `profiles.json` | todo |
+
+Phase 7 asks whether a role (`top`, `large`, `small`) can be filled from what a provider reports:
+the models it offers to this login, and Pi's catalog entry for each (context window, output limit,
+reasoning, price). The open questions:
+
+- Is there research on routing a task to a model by difficulty that holds for coding agents?
+  RouteLLM and FrugalGPT are leads, not yet read.
+- Which signal ranks models within one provider: catalog price, a public benchmark, or our own
+  phase 6 numbers?
+- Does a quota window change the choice, so a cheaper model takes over as a window fills?
+
+Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),
+spec-driven pipelines, mutation testing as a gate, best-of-n sampling.

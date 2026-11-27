@@ -11,7 +11,7 @@ extensions/    # the Pi extensions; extensions/lib/ is shared code
 test/          # unit tests (*.test.ts) and the load test (load.ts)
 agents/        # Pi's agent types: locate, scout, research, review, implement, precedent, verify-claims
 claude/agents/ # Claude Code's subagents: locate, scout, review, research, implement, refactor
-docs/          # extensions.md, skills.md
+docs/          # extensions.md, skills.md, workflow.md, harness-design.md
 ```
 
 [othala config](https://gitlab.com/futharkd/othala/config)'s `pi` module clones this repository to
