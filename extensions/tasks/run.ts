@@ -183,6 +183,39 @@ export function redFailure(t: RunTask, red: Red | undefined): string | undefined
     `it must fail in them, not on a build error elsewhere.\n${tail(red.output, 2000)}`
 }
 
+// Where tests live by the usual conventions, besides a task's own `tests`.
+const TEST_PATH = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.\w+$|(^|\/)test_\w*\.py$/
+// A test switched off: Rust #[ignore], pytest skip and xfail, JS .skip and .todo, xit and xdescribe.
+const SKIP = /#\[ignore\]|@pytest\.mark\.(skip|xfail)\b|\b(?:it|test|describe)\.(?:skip|todo)\s*\(|\bx(?:it|describe)\s*\(/
+
+// What a diff does to existing tests: names it removes without adding back, and skips it adds. Agents
+// pass a check they cannot pass honestly that way (ImpossibleBench). A test the spec names may go.
+export function weakenedTests(t: Task, diff: string): string[] {
+  const removed: string[] = []
+  const added: string[] = []
+  const skips: { file: string; line: string }[] = []
+  let file = ""
+  let tests = false
+  for (const line of diff.split("\n")) {
+    const head = /^diff --git a\/(.*?) b\//.exec(line)
+    if (head) {
+      file = head[1]
+      tests = TEST_PATH.test(file) || t.tests.some((g) => glob(g, file))
+    } else if (!tests || line.startsWith("+++") || line.startsWith("---")) continue
+    else if (line.startsWith("-")) removed.push(line.slice(1).trim())
+    else if (line.startsWith("+")) {
+      added.push(line.slice(1).trim())
+      if (SKIP.test(line)) skips.push({ file, line: line.slice(1).trim() })
+    }
+  }
+  const back = new Set(testNames(added.join("\n")))
+  const moved = new Set(removed) // a skip that only moved was there before
+  return [
+    ...testNames(removed.join("\n")).filter((n) => !back.has(n) && !t.spec.includes(n)).map((n) => `removes the test ${n}`),
+    ...skips.filter((s) => !moved.has(s.line)).map((s) => `switches off a test in ${s.file}: ${s.line}`),
+  ]
+}
+
 export function childPrompt(run: RunPlan, t: RunTask): string {
   return [
     `You are one task of a larger plan, working alone in your own git worktree. Do this task and nothing else.`,
@@ -192,6 +225,7 @@ export function childPrompt(run: RunPlan, t: RunTask): string {
     "If the task cannot be done without changing a file outside these, call request_files with the paths and the reason, " +
       "then end your turn; you are started again with the answer, and your changes so far stay in the worktree.",
     t.mode === "tdd" ? tddSteps(t) : "Steps: make the change; run the verify command until it passes; then commit.",
+    TESTS,
     COMMIT,
     ...(t.notes ? [`Your previous attempt failed:\n${t.notes}\nFix that.`] : []),
     ...(t.answer ? [`You asked for more files. The answer: ${t.answer}. Your changes so far are still in the worktree; go on from there.`] : []),
@@ -200,6 +234,10 @@ export function childPrompt(run: RunPlan, t: RunTask): string {
 
 const verifyLine = (t: RunTask) =>
   `Verify command: ${t.verify}\nRun it exactly as written, with no pipe, redirect or other command added: guardrails refuse any other form.`
+
+const TESTS =
+  "Never delete or skip an existing test, or loosen what it asserts, to make verify pass: the runner refuses commits that " +
+  "remove or skip one. A test you add names the break it catches; one that catches the same break as another is merged into it."
 
 const COMMIT =
   "To commit, `git add` the files (new files included, by path) and `git commit` with a short imperative message, as a command line " +

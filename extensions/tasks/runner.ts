@@ -3,7 +3,7 @@
 
 import {
   MAX_ATTEMPTS, MAX_REQUESTS, type Failure, type Red, type Request, type RunPlan, type RunTask, answer, childPrompt, filesOutside, finishCommands,
-  fixPrompt, job, minorPrompt, nextBatch, redFailure, safeId, roleFor, showFailures, simplifyPrompt, summary, tail,
+  fixPrompt, job, minorPrompt, nextBatch, redFailure, safeId, roleFor, showFailures, simplifyPrompt, summary, tail, weakenedTests,
 } from "./run.ts"
 import { type Finding, checkFindings, judgePrompt, parseFindings, reviewPrompt, showFinding, silentFiles } from "./findings.ts"
 import { MAX_DIFF_CHARS, capDiff } from "../simplify/diff.ts"
@@ -47,12 +47,15 @@ async function judge(run: RunPlan, t: RunTask, io: IO): Promise<string | undefin
 }
 
 // CHECK: what the parent can establish without a model. The notes go back to the child.
-async function check(t: RunTask, io: IO, child: Output): Promise<string | undefined> {
+// mayCutTests: simplify's job, whose cuts include a test that duplicates another.
+async function check(t: RunTask, io: IO, child: Output, mayCutTests = false): Promise<string | undefined> {
   const { files, uncommitted } = await io.changed(t)
   if (uncommitted.length) return `Uncommitted changes were left: ${uncommitted.join(", ")}. Commit them, or remove them.`
   if (!files.length) return `No commit was made${child.code ? ` (the agent: ${tail(child.output, 800)})` : ""}.`
   const outside = filesOutside(files, t.files)
   if (outside.length) return `The commits touch files outside the task's files: ${outside.join(", ")}. Touch only ${t.files.join(", ")}.`
+  const weakened = mayCutTests ? [] : weakenedTests(t, await io.diff(t))
+  if (weakened.length) return `The commits weaken existing tests: ${weakened.join("; ")}. Keep every existing test running; if the spec is wrong about one, make no commit and say why.`
   const red = t.mode === "tdd" && redFailure(t, await io.red(t))
   if (red) return red
   const v = await io.verify(t)
@@ -108,7 +111,7 @@ async function finishFailures(run: RunPlan, io: IO): Promise<Failure[]> {
 }
 
 // One agent, one attempt, checked and landed as a task is. Returns why it did not land; an agent
-// that may find nothing to do (optional) lands nothing without failing.
+// that may find nothing to do (optional: simplify's) lands nothing without failing.
 async function runJob(t: RunTask, prompt: string, io: IO, signal?: AbortSignal, optional = false): Promise<string | undefined> {
   io.log(t.title)
   await io.prepare(t)
@@ -117,7 +120,7 @@ async function runJob(t: RunTask, prompt: string, io: IO, signal?: AbortSignal, 
   const kept = `\n  worktree .pi/worktrees/${safeId(t.id)} kept`
   const { files, uncommitted } = await io.changed(t)
   if (optional && !files.length && !uncommitted.length) return void (await io.remove(t))
-  const failure = await check(t, io, child)
+  const failure = await check(t, io, child, optional)
   if (failure) return failure + kept
   const error = await io.land(t)
   if (error) return `Landing failed: ${error}${kept}`

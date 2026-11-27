@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { parsePlan } from "../extensions/tasks/plan.ts"
 import {
   type Red, type RunPlan, type RunTask, answer, childPrompt, compile, filesOutside, finishCommand, nextBatch,
-  findingTask, overlap, redFailure, roleFor, safeId, start, testNames, validate,
+  findingTask, overlap, redFailure, roleFor, safeId, start, testNames, validate, weakenedTests,
 } from "../extensions/tasks/run.ts"
 import { type IO, runPlan } from "../extensions/tasks/runner.ts"
 
@@ -136,6 +136,18 @@ test("redFailure: only tests, verify fails, and fails in what the commit added",
   assert.match(redFailure(t, { ...red, output: "error: src/lib.rs:3 mismatched types" }) ?? "", /names none of the new tests \(json_flag\) nor tests\/a\.rs/)
 })
 
+test("weakenedTests: removed and switched-off tests in test files, unless the spec names them or they only moved", () => {
+  const diff = (file: string, ...lines: string[]) => `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${lines.join("\n")}\n`
+  const t = task("1", { tests: ["checks/*.rs"], spec: "drop test_legacy" })
+  assert.deepEqual(weakenedTests(t, diff("tests/a.py", "-def test_empty():", "-def test_legacy():", "+def test_renamed():")), ["removes the test test_empty"])
+  assert.deepEqual(weakenedTests(t, diff("src/a.rs", "-fn helper() {")), [], "not a test file")
+  assert.deepEqual(weakenedTests(t, diff("checks/b.rs", "-fn old_case() {")), ["removes the test old_case"], "the task's own tests")
+  assert.deepEqual(weakenedTests(t, diff("src/a.test.ts", "-test(\"x\", () => {", "+test(\"x\", () => {")), [], "edited in place")
+  assert.deepEqual(weakenedTests(t, diff("src/a.test.ts", "+it.skip(\"x\", () => {")), ["switches off a test in src/a.test.ts: it.skip(\"x\", () => {"])
+  assert.deepEqual(weakenedTests(t, diff("tests/a.rs", "+#[ignore]", "+@pytest.mark.skip", "+xit('y')")).length, 3)
+  assert.deepEqual(weakenedTests(t, diff("tests/a.rs", "-    #[ignore]", "+#[ignore]")), [], "a skip that only moved")
+})
+
 test("answer: granted unless a task that may run alongside touches the files", () => {
   const r = plan(task("1"), task("2", { files: ["b/*.rs"] }), task("3", { deps: ["1"], files: ["c.rs"] }), task("4", { status: "done", files: ["d.rs"] }))
   const t = r.tasks[0]
@@ -148,7 +160,7 @@ test("answer: granted unless a task that may run alongside touches the files", (
 })
 
 // A fake IO: `script` says what each attempt of each task did; `requests` what each child asked for.
-type Attempt = { files?: string[]; uncommitted?: string[]; verify?: number; red?: Red }
+type Attempt = { files?: string[]; uncommitted?: string[]; verify?: number; red?: Red; diff?: string }
 // `reviews` what each review says, by task id ("build" for the build's), one per call; none: no findings.
 // A job ("!" id) with no script commits nothing.
 function fake(script: Record<string, Attempt[]>, landError: Record<string, string> = {}, requests: Record<string, string[][]> = {}, reviews: Record<string, string[]> = {}) {
@@ -182,7 +194,7 @@ function fake(script: Record<string, Attempt[]>, landError: Record<string, strin
       ;(prompts[`review ${key}`] ??= []).push(`${role}\n${p}`)
       return { code: 0, output: reviews[key]?.shift() ?? "No findings." }
     },
-    diff: async (t, base) => `diff --git a/${t?.id ?? `all-from-${base}`}.txt b/${t?.id ?? `all-from-${base}`}.txt\n+x\n`,
+    diff: async (t, base) => (t && current(t).diff) ?? `diff --git a/${t?.id ?? `all-from-${base}`}.txt b/${t?.id ?? `all-from-${base}`}.txt\n+x\n`,
     read: (_t, path) => (path === "gone.ts" ? undefined : "one\n  bad()\nthree"),
     skill: (name) => `RULES of ${name}`,
   }
@@ -237,6 +249,16 @@ test("run: a tdd task is checked at its red commit; a direct one is not", async 
   assert.equal(res.ok, true)
   assert.deepEqual(calls.filter((c) => c.startsWith("red")), ["red 1", "red 1"])
   assert.equal(r.tasks[0].attempts, 1)
+})
+
+test("run: a task that deletes a test is refused; simplify may cut one", async () => {
+  const cut = "diff --git a/tests/a.py b/tests/a.py\n-def test_dup():\n"
+  const r = plan(task("1"))
+  const { io, calls, prompts } = fake({ 1: [{ diff: cut }, {}], "!simplify": [{ files: ["1.txt"], diff: cut }] })
+  const res = await runPlan(r, 1, io)
+  assert.equal(res.ok, true)
+  assert.match(prompts["1"][1], /The commits weaken existing tests: removes the test test_dup\./)
+  assert.ok(calls.includes("land !simplify"))
 })
 
 test("run: uncommitted work and a missing commit are failures with notes", async () => {

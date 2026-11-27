@@ -13,7 +13,7 @@ export type Task = {
   files: string[]
   tests: string[] // the subset of files the red commit may touch
   role: "large" | "small"
-  mode: string // "tdd", or "direct: <reason>"
+  mode: string // "tdd" or "direct", the default; "direct: <reason>" from older plans is direct too
   spec: string
   verify: string
   covers: string[] // acceptance ids
@@ -82,11 +82,11 @@ export function parsePlan(text: string): Plan {
       const m = /^- (parent|deps|files|tests|role|mode|spec|verify|covers):\s*(.*)$/.exec(line)
       if (m) f[m[1]] = m[2].trim()
     }
-    const missing = ["files", "role", "mode", "spec", "verify"].filter((k) => !f[k])
+    const missing = ["files", "role", "spec", "verify"].filter((k) => !f[k])
     if (!id || words.length === 0) errors.push(`task heading "${head.trim()}" is not "### <id> <title>"`)
     if (missing.length) errors.push(`task ${id}: missing ${missing.join(", ")}`)
     if (f.role && f.role !== "large" && f.role !== "small") errors.push(`task ${id}: role must be large or small`)
-    if (f.mode && f.mode !== "tdd" && !/^direct:\s*\S/.test(f.mode)) errors.push(`task ${id}: mode must be tdd, or direct: <reason>`)
+    if (f.mode && f.mode !== "tdd" && !/^direct\b/.test(f.mode)) errors.push(`task ${id}: mode must be tdd or direct`)
     const files = list(f.files ?? "")
     const tests = list(f.tests ?? "")
     if (f.mode === "tdd" && !tests.length) errors.push(`task ${id}: a tdd task needs tests`)
@@ -101,7 +101,7 @@ export function parsePlan(text: string): Plan {
       files,
       tests,
       role: f.role as Task["role"],
-      mode: f.mode ?? "",
+      mode: f.mode || "direct",
       spec: f.spec ?? "",
       verify: f.verify ?? "",
       covers: list(f.covers ?? ""),
@@ -206,17 +206,17 @@ status: draft
 ### 1 <title>
 - deps: <ids, comma separated; omit if none>
 - files: <paths or globs this task may touch, comma separated>
-- tests: <the subset of files that holds this task's tests>
+- tests: <the subset of files that holds this task's tests; required for tdd>
 - role: <small or large>
-- mode: <tdd, or direct: <why no test can describe it>>
-- spec: <the behaviours the tests must show, in words>
+- mode: <tdd for a bug fix; omit otherwise>
+- spec: <the behaviours the change must show, in words>
 - verify: <one command that fails until the task is done>
 - covers: <the acceptance ids this task makes pass, comma separated; omit if none>
 
 Ids are strings ("1", "2", "2.1"); "2.1" is a subtask of "2" unless a \`- parent:\` line says otherwise.
 Tasks whose files overlap must depend on each other. Role small is for mechanical, well-specified work, large for the rest.
-Every acceptance item is covered by a task or deferred. A tdd task writes its tests first and needs tests; direct is for
-work no test can describe (documentation, configuration). No implementation code in the plan.
+Every acceptance item is covered by a task or deferred. Mode tdd is for a bug fix: its test reproduces the bug before
+the fix. Every other task is direct, and adds or updates tests with the change. No implementation code in the plan.
 A small change is one task (or no Tasks section).
 
 ## Finish
@@ -265,7 +265,7 @@ const LATER = (path: string) => [
     "each a read-only command that measures the outcome itself, or manual when no command can. Call acceptance_check: every command " +
     "must fail on the current tree. Rewrite or drop one that passes, and check again.",
   "5. Plan. Write the tasks of the chosen approach. Every acceptance item is covered by a task or deferred with a reason; nothing " +
-    "outside the request is planned. Prefer mode tdd. No implementation code in the plan: the tests drive the design.",
+    "outside the request is planned. Mode tdd only for a bug fix. No implementation code in the plan.",
   "Then say the plan is ready for /plan review, and stop.",
 ]
 

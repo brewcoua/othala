@@ -282,7 +282,6 @@ status: draft
 - files: src/pkg.rs, tests/dnf.rs
 - tests: tests/dnf.rs
 - role: small
-- mode: tdd
 - spec: dnf installs the listed packages; an empty list runs nothing
 - verify: cargo test pkg::
 - covers: a1, a2
@@ -297,13 +296,13 @@ or `deferred: <reason>`. A task is `### <id> <title>` plus:
 | `files` | paths or globs the task may change, comma separated |
 | `tests` | the subset of `files` holding the task's tests; required for `tdd` |
 | `role` | `small` or `large` |
-| `mode` | `tdd`, or `direct: <reason>` for work no test can describe |
-| `spec` | the behaviours the tests must show, in words |
+| `mode` | `direct`, the default, or `tdd` for a bug fix, whose test reproduces the bug first. `direct: <reason>` from older plans is `direct` |
+| `spec` | the behaviours the change must show, in words |
 | `verify` | one command that fails until the task is done |
 | `covers` | the acceptance ids the task makes pass |
 | `parent` | an id like `3.1` has parent `3` unless set |
 
-`files`, `role`, `mode`, `spec` and `verify` are required; ids are unique and `deps` must exist. When the
+`files`, `role`, `spec` and `verify` are required; ids are unique and `deps` must exist. When the
 plan has tasks, every acceptance item that is not deferred is covered by one, and `covers` names only
 acceptance items. A plan with one task, or no `## Tasks`, is a small change.
 
@@ -356,8 +355,16 @@ project's full tests. The run goes through these steps:
    again in the same worktree, without a reset, with the answer in its prompt. Otherwise the answer is a refusal
    naming the other task. Nobody is asked. Three requests per task are answered; a fourth ends the attempt.
 3. Check. First what needs no model: the parent checks that nothing is uncommitted, that there is a commit,
-   that every file in `git diff --name-only <base> HEAD` matches the task's `files`, and re-runs the verify
-   command in the worktree. A `tdd` task's prompt names the cycle (red: the tests alone, failing; green: the
+   that every file in `git diff --name-only <base> HEAD` matches the task's `files`, that the diff weakens
+   no test, and re-runs the verify command in the worktree. A test file is one of the task's `tests`, or
+   one under `test/`, `tests/`, `__tests__/` or `spec/`, named `*.test.*`, `*_test.*`, `*.spec.*` or
+   `test_*.py`. In it, a test name the diff removes and does not add back fails the check, unless the spec
+   names it; so does an added `#[ignore]`, `@pytest.mark.skip` or `xfail`, `it.skip`, `test.skip`,
+   `describe.skip`, `.todo`, `xit` or `xdescribe` that was not there before. Names are found as for the red
+   commit below. Agents pass checks they cannot pass honestly by deleting or skipping the test
+   ([ImpossibleBench](workflow.md#what-the-evidence-says)). Loosened assertions are left to the judge.
+   The simplify job is not held to this, since merging a test that duplicates another is one of its cuts.
+   A `tdd` task's prompt names the cycle (red: the tests alone, failing; green: the
    smallest change that passes; refactor), and the check reads it from the commits: there are two at least,
    the first touches only `tests`, and verify run at that commit fails with output naming a test the commit
    added or one of its files. Test names come from its added lines: `fn <name>`, `def test_<name>`,
