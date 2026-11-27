@@ -48,7 +48,7 @@ Two switches, independent of each other:
 | Approval | `always-ask`, `default` (the allow-list in `guardrails/rules.json`), `auto` (CARE scoring) | alt+a, `/approval` |
 
 Pi reserves shift+tab for `app.thinking.cycle`, so thinking moves to alt+t in othala config's
-`keybindings.json`. Whether alt+a and alt+t reach Pi in every terminal is unverified.
+`keybindings.json`.
 
 The modes live in the tasks extension, next to the plan mode they reuse: plan through `shift+tab` is
 `/plan` on your next message ([Planning](extensions.md#planning)). The mode's note goes last in the
@@ -109,7 +109,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 | 1 | Profiles: `codex` on GPT-6.2, `kimi`, the new order, the `review` profile; codemode on | done |
 | 2 | A test-protection check in tasks; tasks direct by default, `mode: tdd` opt-in; the "names the break" rule in review and simplify | done |
 | 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI; the `/guardrails` log persisted | done |
-| 3 | `extensions/modes/`, the approval switcher, the keybindings | |
+| 3 | The mode cycle, the approval switcher, the keybindings | done |
 | 4 | Elide old tool results in the `context` event | |
 | 5 | Shrink AGENTS.md | |
 | 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls | |
@@ -140,6 +140,7 @@ adds its own here as it lands.
 | 2b | A bash command the risk score allows is not logged, so `/guardrails` cannot show what auto approval let through |
 | 2b | Nothing trims `guardrails.jsonl` |
 | 2b | Taint after `web_fetch` and a bubblewrap sandbox: CARE sees one command at a time |
+| 3 | No key was pressed in a real terminal: whether shift+tab, alt+a and alt+t reach Pi everywhere is unverified |
 | 3 | The mode note last in the context, after a tool result, has not run against a real provider |
 | 3 | The mode cycle and the plan arming were checked with a fake Pi in a scratch script, not a committed test |
 | 3 | The approval switcher (`alt+a`, `/approval`, the saved choice) was checked with a fake Pi in a scratch script, not a committed test |
