@@ -37,9 +37,11 @@ and what raised it as the reason. A command matching a `git` rule that asks (pus
 cherry-pick, restore, branch and tag deletes, `worktree remove`) is still refused: the score counts all
 of git as a local write.
 
-`/guardrails` lists what was refused or asked about in this Pi, newest first (up to 200), with the outcome:
-denied by a rule, refused for lack of a UI, or allowed or declined by you. Enter shows the full command and the
-reason. The list lives in memory only.
+`/guardrails` lists what was refused or asked about, newest first (the last 200), with the outcome:
+denied by a rule or the risk score, refused for lack of a UI, or allowed or declined by you. Enter shows
+the full command and the reason. Every session writes to the same file, agents included, so the list
+spans sessions: `guardrails.jsonl` in Pi's agent directory (`~/.pi/agent/`), one JSON object per line.
+Nothing trims it.
 
 Denied tools are removed from the active set at `session_start` and `before_agent_start`, and
 `tool_call` blocks them anyway, because codemode can call a tool that is not active. A tool result

@@ -109,7 +109,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 |---|---|---|
 | 1 | Profiles: `codex` on GPT-6.2, `kimi`, the new order, the `review` profile; codemode on | done |
 | 2 | A test-protection check in tasks; tasks direct by default, `mode: tdd` opt-in; the "names the break" rule in review and simplify | done |
-| 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI (done); the `/guardrails` log persisted | |
+| 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI; the `/guardrails` log persisted | done |
 | 3 | `extensions/modes/`, the approval switcher, the keybindings | |
 | 4 | Elide old tool results in the `context` event | |
 | 5 | Shrink AGENTS.md | |

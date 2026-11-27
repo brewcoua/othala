@@ -1,6 +1,7 @@
-import { readFileSync, realpathSync } from "node:fs"
+import { appendFileSync, readFileSync, realpathSync } from "node:fs"
 import { homedir } from "node:os"
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
+import { join } from "node:path"
+import { type ExtensionAPI, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent"
 import { showList } from "../lib/view.ts"
 import rules from "./rules.json"
 import { type Env, type Rules, cap, decide, toolVerdict } from "./rules.ts"
@@ -31,15 +32,25 @@ function realpath(path: string): string {
   }
 }
 
-// What this session asked about or refused, newest last, for /guardrails.
-type Logged = { time: Date; what: string; reason: string; outcome: "denied" | "allowed by you" | "declined by you" | "refused, no UI" }
+// What every session, agents included, asked about or refused, one JSON line each, newest last.
+type Logged = { time: string; what: string; reason: string; outcome: "denied" | "allowed by you" | "declined by you" | "refused, no UI" }
 const LOG_MAX = 200
+const logFile = () => join(getAgentDir(), "guardrails.jsonl")
 
-async function enforce(env: Env, note: (e: Logged) => void, toolName: string, input: Record<string, unknown>, ctx: ExtensionContext) {
+function note(e: Logged) {
+  try {
+    appendFileSync(logFile(), `${JSON.stringify(e)}\n`)
+  } catch {} // a log that cannot be written must not block the tool call
+}
+
+const lastLogged = (): Logged[] =>
+  (readFile(logFile()) ?? "").split("\n").filter(Boolean).slice(-LOG_MAX).map((l) => JSON.parse(l))
+
+async function enforce(env: Env, toolName: string, input: Record<string, unknown>, ctx: ExtensionContext) {
   const d = decide(R, ctx.hasUI ? env : { ...env, unattended: true }, toolName, input, ctx.cwd)
   if (d.verdict === "allow") return undefined
   const what = toolName === "bash" ? String(input.command) : `${toolName} ${String(input.path ?? input.file_path ?? "")}`
-  const time = new Date()
+  const time = new Date().toISOString()
   if (d.verdict === "deny") {
     note({ time, what, reason: d.reason, outcome: "denied" })
     return { block: true, reason: `Blocked by guardrails: ${d.reason}.` }
@@ -59,8 +70,6 @@ async function enforce(env: Env, note: (e: Logged) => void, toolName: string, in
 // files and `git commit`.
 export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">) => (pi: ExtensionAPI) => {
   const env: Env = { home: homedir(), readFile, realpath, ...task }
-  const log: Logged[] = []
-  const note = (e: Logged) => log.push(e) > LOG_MAX && log.shift()
 
   // Denied tools are not declared to the model. Codemode can still call tools
   // outside the active set, so tool_call below is the enforcement.
@@ -72,20 +81,20 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
   pi.on("session_start", hide)
   pi.on("before_agent_start", hide)
 
-  pi.on("tool_call", (event, ctx) => enforce(env, note, event.toolName, event.input, ctx))
+  pi.on("tool_call", (event, ctx) => enforce(env, event.toolName, event.input, ctx))
 
   pi.registerCommand("guardrails", {
-    description: "What guardrails asked about or refused in this Pi, newest first",
+    description: "What guardrails asked about or refused, newest first",
     handler: async (_args, ctx) => {
-      const hhmm = (d: Date) => d.toTimeString().slice(0, 8)
+      const when = (iso: string) => new Date(iso).toLocaleString("sv")
       await showList(ctx, {
         title: "Guardrails",
         empty: "Nothing was asked about or refused yet.",
         rows: () =>
-          [...log].reverse().map((e) => ({
-            label: `${hhmm(e.time)} ${e.outcome.padEnd(15)} ${e.what.replace(/\s+/g, " ")}`,
+          lastLogged().reverse().map((e) => ({
+            label: `${when(e.time)} ${e.outcome.padEnd(15)} ${e.what.replace(/\s+/g, " ")}`,
             dim: e.outcome === "allowed by you",
-            detail: () => `${e.outcome} at ${hhmm(e.time)}\n\nreason: ${e.reason}\n\n${e.what}`,
+            detail: () => `${e.outcome} at ${when(e.time)}\n\nreason: ${e.reason}\n\n${e.what}`,
           })),
       })
     },
