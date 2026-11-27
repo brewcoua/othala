@@ -227,6 +227,16 @@ test("task child: verify command, git add of its files, git commit", () => {
   assert.equal(call(env, "bash", { command: "cargo test pkg::" }), "ask")
 })
 
+test("no UI outside a task: the risk score settles an ask; git asks stay", () => {
+  const b = (command: string, e: Env = { ...env, unattended: true }) => decide(rules, e, "bash", { command }, "/work")
+  assert.equal(b("npm install").verdict, "allow")
+  assert.deepEqual(b("crontab -e"), { verdict: "deny", reason: "its risk score is 0.435 (pattern SE-P-042 crontab edit; command: crontab)" })
+  assert.equal(b("grep -r root /etc/sudoers").verdict, "deny", "allowed by the rules, denied by the score")
+  assert.equal(b("git push origin feat").verdict, "ask")
+  assert.equal(b("git status").verdict, "allow")
+  assert.equal(b("npm install", { ...task, unattended: true }).verdict, "deny", "a task keeps its own limits")
+})
+
 test("task child: the commit rule and the deny rules still apply", () => {
   const b = (command: string) => call(task, "bash", { command })
   assert.equal(b("git commit -m 'feat: x\n\nCo-Authored-By: y'"), "deny")

@@ -1,5 +1,7 @@
 // Pure logic of the guardrails extension: no Pi imports, so node --test runs it.
 
+import { risk } from "./risk.ts"
+
 export type Verdict = "allow" | "ask" | "deny"
 export type Decision = { verdict: Verdict; reason: string }
 
@@ -332,6 +334,13 @@ export type Env = {
   taskVerify?: string // and its verify command
   bash?: string[] // an agent type's commands: every command run must start with one
   realpath?: (path: string) => string // for edits; absent in tests, where paths are lexical
+  unattended?: boolean // nobody to ask: outside a task, the risk score settles a bash command the rules ask about
+}
+
+// A git rule that asks guards history or a remote, which the risk score counts as a local write.
+function gitAsk(rules: Rules, command: string): boolean {
+  const git = Object.fromEntries(Object.entries(rules.bash).filter(([k]) => k.startsWith("git ")))
+  return parse(command).commands.some((c) => lastMatch(git, program(c.words).join(" ")) === "ask")
 }
 
 // The verdict for one tool call. In a task nobody can answer, so ask becomes deny.
@@ -346,6 +355,11 @@ export function decide(rules: Rules, env: Env, toolName: string, input: Record<s
     d = strictest(d, checkCommand(rules, command, cwd))
     if (d.verdict === "ask" && env.taskFiles && taskGit(command, env.taskFiles, cwd)) d = { verdict: "allow", reason: "" }
     d = strictest(d, checkCommit(command, (p) => env.readFile(resolve(cwd, p))) ?? d)
+    if (env.unattended && !env.taskFiles && d.verdict !== "deny") {
+      const r = risk(command, env.home)
+      if (r.decision === "deny" || (d.verdict === "ask" && r.decision === "warn")) d = { verdict: "deny", reason: `its risk score is ${r.score} (${r.why.join("; ")})` }
+      else if (d.verdict === "ask" && !gitAsk(rules, command)) d = { verdict: "allow", reason: "" }
+    }
   } else if (PATH_TOOLS.has(toolName)) {
     const path = String(input.path ?? input.file_path ?? ".")
     const edits = toolName === "edit" || toolName === "write"

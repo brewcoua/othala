@@ -60,19 +60,37 @@ which does. A mode does not change the model unless its file names a `role`.
 ## Guardrails in auto mode
 
 The allow-list answers "can this run without asking a person". In `auto` mode and in agent sessions
-nobody is there to ask, so `risk.ts` scores the command instead, ported from CARE (MIT):
+nobody is there to ask, so `risk.ts` scores the command instead, ported from CARE (MIT). How the
+score combines with the rules is in [Guardrails](extensions.md#guardrails).
 
 ```text
-unwrap sh -c, IFS, base64 -> parse (bashlex AST) -> structural indicators
+unwrap sh -c, IFS, variables, base64, printf escapes -> cut into simple commands -> structural indicators
   -> lexicon class per command head -> path tier per argument -> rule bank (139 rules)
   -> score = 0.3 semantic + 0.3 path + 0.3 pattern + 0.1 structure
-  -> below 0.20 allow, 0.20 to 0.50 warn, above 0.50 deny
+  -> below 0.20 allow, 0.20 to 0.50 warn, 0.50 and above deny
 ```
 
-A warning becomes a deny when a catalogue rule scores 0.80 or more, a secret or protected path is
-touched, or a destructive class scores 0.70 or more. Any other warning goes to an LLM judge on the
-`small` role, which answers SAFE or DANGEROUS; an answer that does not parse denies. The judge comes
-last, and only if it measures better than the static score on CARE's evaluation split.
+CARE parses with bashlex; the port cuts the command itself. CARE ships no dataset, so the port was
+measured against the Python reference on 23,973 distinct bash commands from local Pi and Claude Code
+sessions, kept out of the repository:
+
+| Measure | Result |
+|---|---|
+| Same decision as the reference | 99.09% |
+| Score within 0.005 of the reference | 82.44% |
+| Time per command | 0.11 ms |
+| With no UI: asks allowed, denied by score, kept by a git rule; allows turned into denies | 20,315, 1,092, 92; 0 |
+
+Most differences score higher on purpose. CARE's bashlex walk misses `$(...)`, a pipe into
+`/bin/bash`, the body of a loop, and the command a decoded payload holds; the port sees them. It also
+drops a heredoc body unless a shell reads it, where bashlex fails and CARE scores the whole text as one
+command.
+
+Not done: CARE's judge. A warning skips it when a catalogue rule scores 0.80 or more, a secret or
+protected path is touched, or a destructive class scores 0.70 or more; any other warning goes to an LLM,
+here the `small` role, which answers SAFE or DANGEROUS, and an answer that does not parse denies.
+Without it a warning denies. It comes only if it measures better than the static score, which needs a
+labelled set of dangerous commands we do not have yet.
 
 CARE scores one command at a time. It does not see file edits, and it cannot follow a multi-step attack or data that
 came from `web_fetch`. Those need taint tracking and a bubblewrap sandbox, later.
@@ -91,7 +109,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 |---|---|---|
 | 1 | Profiles: `codex` on GPT-6.2, `kimi`, the new order, the `review` profile; codemode on | done |
 | 2 | A test-protection check in tasks; tasks direct by default, `mode: tdd` opt-in; the "names the break" rule in review and simplify | done |
-| 2b | `risk.ts` and its tests on CARE's split; wired into `auto` and agent sessions; the `/guardrails` log persisted | |
+| 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI (done); the `/guardrails` log persisted | |
 | 3 | `extensions/modes/`, the approval switcher, the keybindings | |
 | 4 | Elide old tool results in the `context` event | |
 | 5 | Shrink AGENTS.md | |

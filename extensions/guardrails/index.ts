@@ -36,7 +36,7 @@ type Logged = { time: Date; what: string; reason: string; outcome: "denied" | "a
 const LOG_MAX = 200
 
 async function enforce(env: Env, note: (e: Logged) => void, toolName: string, input: Record<string, unknown>, ctx: ExtensionContext) {
-  const d = decide(R, env, toolName, input, ctx.cwd)
+  const d = decide(R, ctx.hasUI ? env : { ...env, unattended: true }, toolName, input, ctx.cwd)
   if (d.verdict === "allow") return undefined
   const what = toolName === "bash" ? String(input.command) : `${toolName} ${String(input.path ?? input.file_path ?? "")}`
   const time = new Date()

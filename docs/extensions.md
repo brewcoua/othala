@@ -22,12 +22,20 @@ command (`ls *` allows `ls`).
 | `paths` | secrets (`.env`, `*.pem`, `*.key`, SSH keys) are denied, as a tool path and as a word or redirection target of a bash command; `.env.example` is allowed |
 | `external` | a read outside the project asks, except under `/tmp` and `/var/tmp` |
 
-`ask` opens Pi's confirm dialog. With no UI (print and JSON mode) it means deny, and the reason says
-so. The strictest verdict across a command list wins. `rules.ts` tokenizes the shell subset (words,
+`ask` opens Pi's confirm dialog. With no UI (print and JSON mode, agents) a bash command gets a risk
+score instead (below); any other `ask` means deny, and the reason says so. The strictest verdict across a command list wins. `rules.ts` tokenizes the shell subset (words,
 quotes, `&&`, `||`, `;`, `|`, `&`, redirections); a command it cannot parse is denied, and
 `$(...)`, backticks, subshells, heredocs and process substitution ask. Parsing stops at such a
 construct, so what precedes it is still checked for deny. A redirection to a file outside `/tmp`
 and `/dev/null` asks.
+
+With no UI, `risk.ts` scores each bash command the rules did not deny. It is a port of CARE
+([Guardrails in auto mode](workflow.md#guardrails-in-auto-mode)), with CARE's 139-rule bank in
+`care-rules.json` under its MIT license, `CARE-LICENSE`. A score of 0.50 or more denies, even a command
+the rules allow. A command the rules ask about is allowed below 0.20 and denied otherwise, with the score
+and what raised it as the reason. A command matching a `git` rule that asks (push, rebase, merge,
+cherry-pick, restore, branch and tag deletes, `worktree remove`) is still refused: the score counts all
+of git as a local write.
 
 `/guardrails` lists what was refused or asked about in this Pi, newest first (up to 200), with the outcome:
 denied by a rule, refused for lack of a UI, or allowed or declined by you. Enter shows the full command and the
@@ -50,7 +58,8 @@ whatever `external` says.
 
 Each agent session ([Agents](#agents)) loads its own guardrails, with the settings below; they
 are not environment variables, since agents share Pi's process. An agent has no UI, so `ask` means
-deny there.
+deny there, but for the bash commands the risk score allows. A task agent gets no score: its limits
+are the ones below.
 
 - A type's `bash` list: every command of a bash line must start with one of its entries, such as
   `git log`, or the line is denied; the normal rules still apply to what passes.
