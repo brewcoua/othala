@@ -6,6 +6,7 @@
     "~/.local/share/pi/lib/node_modules/pi-claude-bridge"
   ],
   "skills": [],
+  "defaultTools": ["+codemode"],
   "theme": "othala",
   "compaction": {
     "enabled": true
