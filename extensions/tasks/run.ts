@@ -165,8 +165,8 @@ export type Red = { files: string[]; added: string; code: number | null; output:
 
 // Test names in added lines: Rust `fn`, pytest `def test_`, JS `test("...")` and `it("...")`.
 export function testNames(added: string): string[] {
-  const all = added.matchAll(/\bfn\s+(\w+)|\bdef\s+(test_\w*)|\b(?:test|it)\s*\(\s*(["'`])(.+?)\3/g)
-  return [...new Set([...all].map((m) => m[1] ?? m[2] ?? m[4]))]
+  const all = added.matchAll(/\bfn\s+(\w+)|\bdef\s+(test_\w*)|\b(?:test|it)\s*\(\s*(["'`])(.+?)\3|@test\s+(["'])(.+?)\5/g)
+  return [...new Set([...all].map((m) => m[1] ?? m[2] ?? m[4] ?? m[6]))]
 }
 
 // TDD's red step. The failure must be in what the red commit added: output naming a new test, or one of
@@ -177,16 +177,16 @@ export function redFailure(t: RunTask, red: Red | undefined): string | undefined
   if (outside.length) return `The first commit (red) must touch only the tests, ${t.tests.join(", ")}; it touches ${outside.join(", ")}.`
   if (red.code === 0) return `At the first commit (red), \`${t.verify}\` passes: the new tests must fail before the change.`
   const names = testNames(red.added)
-  if (!names.length) return "The first commit (red) adds no test by a name the runner can find: `fn`, `def test_`, `test(\"...\"`, `it(\"...\"`."
+  if (!names.length) return "The first commit (red) adds no test by a name the runner can find: `fn`, `def test_`, `test(\"...\"`, `it(\"...\"`, `@test \"...\"`."
   if ([...names, ...red.files].some((n) => red.output.includes(n))) return undefined
   return `At the first commit (red), \`${t.verify}\` fails, but its output names none of the new tests (${names.join(", ")}) nor ${red.files.join(", ")}: ` +
     `it must fail in them, not on a build error elsewhere.\n${tail(red.output, 2000)}`
 }
 
 // Where tests live by the usual conventions, besides a task's own `tests`.
-const TEST_PATH = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.\w+$|(^|\/)test_\w*\.py$/
-// A test switched off: Rust #[ignore], pytest skip and xfail, JS .skip and .todo, xit and xdescribe.
-const SKIP = /#\[ignore\]|@pytest\.mark\.(skip|xfail)\b|\b(?:it|test|describe)\.(?:skip|todo)\s*\(|\bx(?:it|describe)\s*\(/
+const TEST_PATH = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.\w+$|(^|\/)test_\w*\.py$|\.bats$/
+// A test switched off: Rust #[ignore], pytest skip and xfail, JS .skip and .todo, xit and xdescribe, bats skip.
+const SKIP = /#\[ignore\]|@pytest\.mark\.(skip|xfail)\b|\b(?:it|test|describe)\.(?:skip|todo)\s*\(|\bx(?:it|describe)\s*\(|^\+\s*skip(\s+["']|\s*$)/
 
 // What a diff does to existing tests: names it removes without adding back, and skips it adds. Agents
 // pass a check they cannot pass honestly that way (ImpossibleBench). A test the spec names may go.

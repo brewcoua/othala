@@ -357,10 +357,10 @@ project's full tests. The run goes through these steps:
 3. Check. First what needs no model: the parent checks that nothing is uncommitted, that there is a commit,
    that every file in `git diff --name-only <base> HEAD` matches the task's `files`, that the diff weakens
    no test, and re-runs the verify command in the worktree. A test file is one of the task's `tests`, or
-   one under `test/`, `tests/`, `__tests__/` or `spec/`, named `*.test.*`, `*_test.*`, `*.spec.*` or
-   `test_*.py`. In it, a test name the diff removes and does not add back fails the check, unless the spec
+   one under `test/`, `tests/`, `__tests__/` or `spec/`, named `*.test.*`, `*_test.*`, `*.spec.*`,
+   `test_*.py` or `*.bats`. In it, a test name the diff removes and does not add back fails the check, unless the spec
    names it; so does an added `#[ignore]`, `@pytest.mark.skip` or `xfail`, `it.skip`, `test.skip`,
-   `describe.skip`, `.todo`, `xit` or `xdescribe` that was not there before. Names are found as for the red
+   `describe.skip`, `.todo`, `xit`, `xdescribe` or bats `skip` that was not there before. Names are found as for the red
    commit below. Agents pass checks they cannot pass honestly by deleting or skipping the test
    ([ImpossibleBench](workflow.md#what-the-evidence-says)). Loosened assertions are left to the judge.
    The simplify job is not held to this, since merging a test that duplicates another is one of its cuts.
@@ -368,7 +368,7 @@ project's full tests. The run goes through these steps:
    smallest change that passes; refactor), and the check reads it from the commits: there are two at least,
    the first touches only `tests`, and verify run at that commit fails with output naming a test the commit
    added or one of its files. Test names come from its added lines: `fn <name>`, `def test_<name>`,
-   `test("<name>"` and `it("<name>"`. A file name counts so a compiler's error in a test calling a function
+   `test("<name>"`, `it("<name>"` and `@test "<name>"`. A file name counts so a compiler's error in a test calling a function
    not written yet is a red; a build error elsewhere is not. This holds for cargo, `node --test` and pytest;
    a runner that prints neither is unchecked. Then the judge: a fresh `review` agent on `small`, in the
    worktree, sees the task's diff, the goal, the spec and the acceptance items it covers, never the task

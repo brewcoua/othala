@@ -116,12 +116,12 @@ test("child prompt", () => {
   assert.ok(childPrompt(plan(t), { ...t, answer: "granted: x" }).includes("The answer: granted: x"))
 })
 
-test("testNames: Rust and Python functions, JS test and it strings", () => {
+test("testNames: Rust and Python functions, JS test and it strings, bats tests", () => {
   const added = [
     "#[test]", "fn json_flag() {", "    fn helper() {}", "def test_empty(tmp):", "def other():",
-    `test("prints one object", () => {`, "it('handles []', async () => {", "test (`x`)", "fn json_flag() {",
+    `test("prints one object", () => {`, "it('handles []', async () => {", "test (`x`)", "fn json_flag() {", '@test "install is idempotent" {',
   ].join("\n")
-  assert.deepEqual(testNames(added), ["json_flag", "helper", "test_empty", "prints one object", "handles []", "x"])
+  assert.deepEqual(testNames(added), ["json_flag", "helper", "test_empty", "prints one object", "handles []", "x", "install is idempotent"])
 })
 
 test("redFailure: only tests, verify fails, and fails in what the commit added", () => {
@@ -145,6 +145,7 @@ test("weakenedTests: removed and switched-off tests in test files, unless the sp
   assert.deepEqual(weakenedTests(t, diff("src/a.test.ts", "-test(\"x\", () => {", "+test(\"x\", () => {")), [], "edited in place")
   assert.deepEqual(weakenedTests(t, diff("src/a.test.ts", "+it.skip(\"x\", () => {")), ["switches off a test in src/a.test.ts: it.skip(\"x\", () => {"])
   assert.deepEqual(weakenedTests(t, diff("tests/a.rs", "+#[ignore]", "+@pytest.mark.skip", "+xit('y')")).length, 3)
+  assert.deepEqual(weakenedTests(t, diff("install.bats", '-@test "x" {', "+  skip", '+  skip "flaky"', "+  skipped=1")).length, 3, "bats")
   assert.deepEqual(weakenedTests(t, diff("tests/a.rs", "-    #[ignore]", "+#[ignore]")), [], "a skip that only moved")
 })
 
