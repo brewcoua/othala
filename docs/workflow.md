@@ -38,9 +38,6 @@ fallback order when a quota runs out ([Profiles](extensions.md#profiles)):
 `review` names the profile that `review` agents use, so a different model family checks the work.
 It is `claude` for now.
 
-Not done: parsing Kimi's quota. `/usage` keeps any rate-limit header it sees, so the format will show
-there after the first Kimi session.
-
 ## Modes and approval
 
 Two switches, independent of each other:
@@ -125,6 +122,23 @@ reasoning, price). The open questions:
 - Which signal ranks models within one provider: catalog price, a public benchmark, or our own
   phase 6 numbers?
 - Does a quota window change the choice, so a cheaper model takes over as a window fills?
+
+## Gaps
+
+What a phase left undone or unverified, filled in after phase 6, or dropped with a reason. A phase
+adds its own here as it lands.
+
+| From | Gap |
+|---|---|
+| 1 | Kimi's quota is not parsed. `/usage` keeps any rate-limit header it sees, so the format will show there after the first Kimi session |
+| 1 | No Kimi model has run yet |
+| 1 | A print-mode run with codemode on was not confirmed to call tools through codemode |
+| 1 | The output cap's skip of nested codemode results has no test: it lives in `guardrails/index.ts`, which the unit tests do not load |
+| 2b | CARE's judge is not built ([Guardrails in auto mode](#guardrails-in-auto-mode)): it needs a labelled set of dangerous commands to show it beats the static score |
+| 2b | A bash command the risk score allows is not logged, so `/guardrails` cannot show what auto approval let through |
+| 2b | Nothing trims `guardrails.jsonl` |
+| 2b | Taint after `web_fetch` and a bubblewrap sandbox: CARE sees one command at a time |
+| - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
 Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),
 spec-driven pipelines, mutation testing as a gate, best-of-n sampling.
