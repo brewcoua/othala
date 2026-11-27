@@ -262,6 +262,13 @@ at 8000 characters; a failed scout reports its error. Scouts need the agents ext
 `/plan cancel` leaves plan mode without approving. Leaving restores the model you were using. Plan mode
 survives a resume.
 
+`shift+tab` cycles the mode: build (the default), ask, plan. Ask mode answers and changes nothing: it
+has plan mode's limits, and `edit` and `write` are refused everywhere, `.pi/plans/` included. It keeps
+the model and survives a resume. From ask, `shift+tab` arms plan mode, and your next message becomes the
+`/plan` request. From plan, or from `/build` and `/research`, it leaves as `/plan cancel` does. The mode's
+instructions go last in each request, after the conversation, so switching keeps the provider's cached
+prefix. `shift+tab` is free only because othala config moves Pi's thinking-level cycle to `alt+t`.
+
 ### Build and research
 
 `/build <request>` is `/plan` with stages the model takes in order, stopping only for your decisions:

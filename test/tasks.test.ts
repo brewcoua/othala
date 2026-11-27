@@ -177,6 +177,14 @@ test("plan mode: only read-only agent types, never resumed or in a worktree", ()
   for (const t of ["agent_result", "acceptance_check"]) assert.equal(planVerdict(rules, t, {}, "/work").verdict, "allow", t)
 })
 
+test("ask mode: plan mode's limits, and no file changes, the plans included", () => {
+  const v = (tool: string, input: Record<string, unknown>) => planVerdict(rules, tool, input, "/work", "ask")
+  assert.match(v("write", { path: ".pi/plans/a.md" }).reason, /ask mode: write is not available/)
+  assert.match(v("bash", { command: "touch a" }).reason, /ask mode: only read-only commands/)
+  assert.equal(v("bash", { command: "git log" }).verdict, "allow")
+  assert.equal(v("read", { path: "a.ts" }).verdict, "allow")
+})
+
 test("buildArgs: flags, --from, and the request", () => {
   assert.deepEqual(buildArgs("add a --json flag"), { request: "add a --json flag" })
   assert.deepEqual(buildArgs("--research  add x"), { request: "add x", research: true })

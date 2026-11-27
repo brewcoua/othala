@@ -163,9 +163,11 @@ const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls", "scout", "ask_use
 // Agent types a planning session may start: none of them writes.
 const READ_ONLY_AGENTS = ["scout", "research", "locate", "precedent"]
 
-// ask counts as deny: there is nobody to answer while the model plans.
-export function planVerdict(rules: Rules, tool: string, input: Record<string, unknown>, cwd: string): Decision {
+// ask counts as deny: there is nobody to answer while the model plans. Ask mode is the same
+// without the plan file: nothing may change.
+export function planVerdict(rules: Rules, tool: string, input: Record<string, unknown>, cwd: string, mode: "plan" | "ask" = "plan"): Decision {
   if (tool === "edit" || tool === "write") {
+    if (mode === "ask") return { verdict: "deny", reason: `ask mode: ${tool} is not available; propose the change instead` }
     const path = String(input.path ?? input.file_path ?? "")
     if (resolve(cwd, path).startsWith(`${cwd}/${PLANS_DIR}/`)) return { verdict: "allow", reason: "" }
     return { verdict: "deny", reason: `plan mode: ${tool} is only allowed under ${PLANS_DIR}/` }
@@ -173,15 +175,19 @@ export function planVerdict(rules: Rules, tool: string, input: Record<string, un
   if (tool === "bash") {
     const d = checkCommand(rules, String(input.command ?? ""), cwd)
     if (d.verdict === "allow") return d
-    return { verdict: "deny", reason: `plan mode: only read-only commands run (${d.reason})` }
+    return { verdict: "deny", reason: `${mode} mode: only read-only commands run (${d.reason})` }
   }
   if (tool === "agent") {
     if (READ_ONLY_AGENTS.includes(String(input.type)) && !input.resume && input.isolation !== "worktree") return { verdict: "allow", reason: "" }
-    return { verdict: "deny", reason: `plan mode: only ${READ_ONLY_AGENTS.join(", ")} agents, new and without a worktree` }
+    return { verdict: "deny", reason: `${mode} mode: only ${READ_ONLY_AGENTS.join(", ")} agents, new and without a worktree` }
   }
   if (READ_ONLY_TOOLS.has(tool)) return { verdict: "allow", reason: "" }
-  return { verdict: "deny", reason: `plan mode: the ${tool} tool is not available` }
+  return { verdict: "deny", reason: `${mode} mode: the ${tool} tool is not available` }
 }
+
+export const ASK_PROMPT =
+  "[ASK MODE] Answer the user; change nothing. edit and write are refused, and bash runs read-only commands only. " +
+  "When the answer calls for a change, propose it and stop: the user switches to build mode with shift+tab."
 
 export const PLAN_FORMAT = `---
 status: draft

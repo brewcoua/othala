@@ -12,7 +12,7 @@ import { showFinding } from "./findings.ts"
 import { WORKTREES_DIR, git, gitIO, killRun, sh, treeOf } from "./git.ts"
 import {
   type Mode, PLANS_DIR, acceptanceReport, buildArgs, commentsMessage, implementMessage, isSmall, modePrompt, parseComments, parsePlan,
-  planPrompt, planStatus, planVerdict, researchPath, slug, uniqueSlug, withStatus,
+  ASK_PROMPT, planPrompt, planStatus, planVerdict, researchPath, slug, uniqueSlug, withStatus,
 } from "./plan.ts"
 import { type RunPlan, type RunTask, compile, findingTask, start, summary } from "./run.ts"
 import { runPlan } from "./runner.ts"
@@ -26,6 +26,7 @@ const R = rules as Rules
 type State = Mode & { before?: Model }
 const PLAN_TOOLS = ["scout", "acceptance_check"]
 const ENTRY = "tasks-plan"
+const ASK_ENTRY = "tasks-ask"
 
 // The active profile's roles (/provider), and how many tasks run at once.
 function loadTiers() {
@@ -63,16 +64,26 @@ export default function (pi: ExtensionAPI) {
   }
   const token = `${process.pid} ${Math.random().toString(36).slice(2)}`
   let state: State | undefined
+  // shift+tab cycles build, ask and plan. In plan, until /plan starts, the next message is its request.
+  let asking = false
+  let armed = false
 
   const save = (s: State | undefined) => {
     state = s
     pi.appendEntry(ENTRY, s ?? null)
   }
+  const setAsking = (a: boolean, ctx: ExtensionContext) => {
+    asking = a
+    pi.appendEntry(ASK_ENTRY, a)
+    ctx.ui.setStatus("plan", a ? "ask mode" : undefined)
+  }
 
   pi.on("session_start", (_e, ctx) => {
     const last = ctx.sessionManager.getEntries().filter((e: any) => e.type === "custom" && e.customType === ENTRY).pop() as any
     state = last?.data ?? undefined
-    ctx.ui.setStatus("plan", state ? "plan mode" : undefined)
+    asking = !state && (ctx.sessionManager.getEntries().filter((e: any) => e.type === "custom" && e.customType === ASK_ENTRY).pop() as any)?.data === true
+    armed = false
+    ctx.ui.setStatus("plan", state ? "plan mode" : asking ? "ask mode" : undefined)
     if (state) pi.setActiveTools([...new Set([...pi.getActiveTools(), ...PLAN_TOOLS])])
     // A Pi killed during a run leaves the processes its children started; nobody else will stop them.
     if (existsSync(join(ctx.cwd, WORKTREES_DIR)) && !holder(ctx.cwd, token)) {
@@ -87,19 +98,41 @@ export default function (pi: ExtensionAPI) {
     killRun(ctx.cwd)
   })
 
-  // Prepended to each request instead of stored, as the memory extension does: the
-  // bridge drops a systemPrompt from before_agent_start.
+  // Added to each request instead of stored: the bridge drops a systemPrompt from before_agent_start.
+  // Last, so entering or leaving a mode keeps the cached prefix.
   pi.on("context", (event) => {
-    if (!state) return undefined
-    const text = state.mode === "research" ? modePrompt(state) : [planPrompt(state.path), modePrompt(state)].filter(Boolean).join("\n\n")
+    if (!state && !asking) return undefined
+    const text = !state ? ASK_PROMPT : state.mode === "research" ? modePrompt(state) : [planPrompt(state.path), modePrompt(state)].filter(Boolean).join("\n\n")
     const note = { role: "user" as const, content: [{ type: "text" as const, text }], timestamp: 0 }
-    return { messages: [note, ...event.messages] }
+    return { messages: [...event.messages, note] }
   })
 
   pi.on("tool_call", (event, ctx) => {
-    if (!state) return undefined
-    const d = planVerdict(R, event.toolName, event.input, ctx.cwd)
+    if (!state && !asking) return undefined
+    const d = planVerdict(R, event.toolName, event.input, ctx.cwd, state ? "plan" : "ask")
     return d.verdict === "allow" ? undefined : { block: true, reason: d.reason }
+  })
+
+  pi.on("input", async (event, ctx) => {
+    if (!armed || event.source !== "interactive") return { action: "continue" as const }
+    armed = false
+    await enter(event.text, ctx)
+    return { action: "handled" as const }
+  })
+
+  pi.registerShortcut("shift+tab", {
+    description: "Next mode: build, ask, plan",
+    handler: async (ctx) => {
+      if (asking) {
+        setAsking(false, ctx)
+        armed = true
+        ctx.ui.setStatus("plan", "plan mode: your next message is the request")
+      } else if (state || armed) {
+        armed = false
+        if (state) await leave(ctx)
+        ctx.ui.setStatus("plan", undefined)
+      } else setAsking(true, ctx)
+    },
   })
 
   // /research ends when its file is written.
@@ -111,7 +144,8 @@ export default function (pi: ExtensionAPI) {
   })
 
   // `name`: a plan's slug, for /build --from; otherwise one is made from the request.
-  async function enter(request: string, ctx: ExtensionCommandContext, mode: Omit<Mode, "path"> = {}, name?: string) {
+  async function enter(request: string, ctx: ExtensionContext, mode: Omit<Mode, "path"> = {}, name?: string) {
+    armed = false
     if (state) return pi.sendUserMessage(request)
     let tiers
     try {
@@ -128,6 +162,7 @@ export default function (pi: ExtensionAPI) {
     const dir = join(ctx.cwd, PLANS_DIR)
     mkdirSync(dir, { recursive: true })
     const taken = (s: string) => existsSync(join(dir, `${s}.md`)) || existsSync(join(dir, `${s}.research.md`))
+    if (asking) setAsking(false, ctx)
     save({ path: `${PLANS_DIR}/${name ?? uniqueSlug(slug(request), taken)}.md`, ...mode, before })
     ctx.ui.setStatus("plan", mode.mode ? `${mode.mode} mode` : "plan mode")
     pi.setActiveTools([...new Set([...pi.getActiveTools(), ...PLAN_TOOLS])])

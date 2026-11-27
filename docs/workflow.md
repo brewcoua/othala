@@ -50,9 +50,11 @@ Two switches, independent of each other:
 Pi reserves shift+tab for `app.thinking.cycle`, so thinking moves to alt+t in othala config's
 `keybindings.json`. Whether alt+a and alt+t reach Pi in every terminal is unverified.
 
-Each mode is a Markdown file with its prompt and tool limits. The prompt goes near the end of the
-context, so a switch does not invalidate the cached prefix. The current plan mode prepends its note,
-which does. A mode does not change the model unless its file names a `role`.
+The modes live in the tasks extension, next to the plan mode they reuse: plan through `shift+tab` is
+`/plan` on your next message ([Planning](extensions.md#planning)). The mode's note goes last in the
+context, so a switch does not invalidate the cached prefix. Only plan changes the model, to `top`.
+Approval lives in guardrails ([Guardrails](extensions.md#guardrails)); in `auto`, whether a warning
+asks or denies is the `guardrails.autoWarn` setting.
 
 ## Guardrails in auto mode
 
@@ -138,6 +140,8 @@ adds its own here as it lands.
 | 2b | A bash command the risk score allows is not logged, so `/guardrails` cannot show what auto approval let through |
 | 2b | Nothing trims `guardrails.jsonl` |
 | 2b | Taint after `web_fetch` and a bubblewrap sandbox: CARE sees one command at a time |
+| 3 | The mode note last in the context, after a tool result, has not run against a real provider |
+| 3 | The mode cycle and the plan arming were checked with a fake Pi in a scratch script, not a committed test |
 | 3 | The approval switcher (`alt+a`, `/approval`, the saved choice) was checked with a fake Pi in a scratch script, not a committed test |
 | - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
