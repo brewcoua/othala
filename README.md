@@ -5,6 +5,7 @@ TypeScript as it is; there is no build step.
 
 ```text
 AGENTS.md      # the working rules
+pi/AGENTS.md   # Pi's copy, without the rules guardrails enforce
 profiles.json  # the provider profiles: a model per role
 skills/        # grill, handoff, docs-writing, terse-output, simplify, documents
 extensions/    # the Pi extensions; extensions/lib/ is shared code
@@ -16,7 +17,7 @@ docs/          # extensions.md, skills.md, workflow.md, harness-design.md
 
 [othala config](https://gitlab.com/futharkd/othala/config)'s `pi` module clones this repository to
 `~/.local/share/othala/agents`, names the clone in Pi's `packages` setting, and links `AGENTS.md`
-where Pi and Claude Code read their rules. `package.json`'s `pi` field lists what Pi loads from it;
+where Claude Code reads its rules and `pi/AGENTS.md` where Pi reads them. `package.json`'s `pi` field lists what Pi loads from it;
 config's `claude` module links the skills and `claude/agents/` for Claude Code.
 
 ## Checks

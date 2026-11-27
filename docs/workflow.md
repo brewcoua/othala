@@ -111,7 +111,7 @@ rewriting a result's `content` drops the `structuredContent` the script reads.
 | 2b | `risk.ts`, measured against CARE's reference, wired into sessions with no UI; the `/guardrails` log persisted | done |
 | 3 | The mode cycle, the approval switcher, the keybindings | done |
 | 4 | Elide old tool results in the `context` event | done |
-| 5 | Shrink AGENTS.md | |
+| 5 | Shrink AGENTS.md: Pi reads `pi/AGENTS.md`, without the read-before-edit and commit rules guardrails enforce | done |
 | 6 | Two weeks of use: solved tasks, tokens per task, prompts per session, codemode calls | |
 | 7 | Research, after phase 6: choose each role's model per provider at run time instead of listing it in `profiles.json` | todo |
 
@@ -147,6 +147,9 @@ adds its own here as it lands.
 | 4 | Eliding has not run against a real provider: whether a model reruns a tool it needs, or loops on it, is unmeasured |
 | 4 | The saving was measured on Claude Code transcripts in characters, with a cache that never expires; Pi sessions, tokens and cache expiry are not in it |
 | 4 | The cost of rerunning elided tools is not counted, for example a `read` again before an `edit` |
+| 5 | `pi/AGENTS.md` is 1,071 words against 1,125: the rest is judgment no mechanism enforces. Rule 7's banned words and length are a lint on the final text that is not built |
+| 5 | `pi/AGENTS.md` is a copy: a change to a shared rule is made in both files, and `test/rules-file.test.ts` fails when sections 1 to 9 drift |
+| 5 | The read-before-edit guard was checked with a fake Pi in a scratch script, not a committed test; a resumed session forgets what it read |
 | - | `extensions/tasks/plan.ts:2` points to `docs/25-pi.md`; the plan file format is in `extensions.md` |
 
 Rejected: oh-my-pi (we stay on upstream Pi), pi-anthropic-auth (it spoofs billing headers),

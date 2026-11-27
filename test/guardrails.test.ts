@@ -248,6 +248,17 @@ test("always-ask: every change the rules allow asks; reads and denies are unchan
   assert.equal(call(e, "bash", { command: "rm -rf /" }), "deny")
 })
 
+test("an edit or write of an existing file not read in this session is denied", () => {
+  const e = { ...env, readFile: (p: string) => (p === "/work/src/a.ts" ? "x" : undefined), read: new Set<string>() }
+  const d = decide(rules, e, "edit", { path: "src/a.ts" }, "/work")
+  assert.deepEqual(d, { verdict: "deny", reason: "src/a.ts has not been read in this session; read it first" })
+  assert.equal(call(e, "write", { path: "/work/src/a.ts" }), "deny")
+  assert.equal(call(e, "write", { path: "src/new.ts" }), "allow", "a new file")
+  e.read.add("/work/src/a.ts")
+  assert.equal(call(e, "edit", { path: "src/a.ts" }), "allow")
+  assert.equal(call(e, "edit", { path: "src/.env" }), "deny", "the path rules still come first")
+})
+
 test("task child: the commit rule and the deny rules still apply", () => {
   const b = (command: string) => call(task, "bash", { command })
   assert.equal(b("git commit -m 'feat: x\n\nCo-Authored-By: y'"), "deny")

@@ -225,6 +225,8 @@ export function resolve(cwd: string, path: string): string {
   return `/${parts.join("/")}`
 }
 
+export const absolute = (home: string, cwd: string, path: string) => resolve(cwd, path.startsWith("~/") ? home + path.slice(1) : path)
+
 export function toolVerdict(rules: Rules, tool: string): Verdict {
   return rules.tools[tool] ?? rules.tools["*"] ?? "allow"
 }
@@ -336,6 +338,7 @@ export type Env = {
   realpath?: (path: string) => string // for edits; absent in tests, where paths are lexical
   score?: "ask" | "deny" // outside a task, the risk score settles a bash command the rules ask about; a warning gets this verdict
   alwaysAsk?: boolean // every bash command, edit and write the rules allow asks
+  read?: Set<string> // real paths read, edited or written in this session; an edit or write of another existing file is denied
 }
 
 // A git rule that asks guards history or a remote, which the risk score counts as a local write.
@@ -369,12 +372,14 @@ export function decide(rules: Rules, env: Env, toolName: string, input: Record<s
     // An edit follows symlinks: a link in the project to /etc is no way out of it.
     const real = edits && env.realpath ? env.realpath : (p: string) => p
     const root = real(cwd)
-    const abs = real(resolve(cwd, path.startsWith("~/") ? env.home + path.slice(1) : path))
+    const abs = real(absolute(env.home, cwd, path))
     const inside = abs.startsWith(`${root}/`)
     const inTask = inside && env.taskFiles?.some((g) => glob(g, abs.slice(root.length + 1)))
     d = strictest(d, checkPath(rules, root, env.home, abs, edits))
     // hooks and config there run code on the next git command
     if (edits && abs.startsWith(`${root}/.git/`)) d = strictest(d, { verdict: "ask", reason: `${path} is inside .git` })
+    if (edits && env.read && !env.read.has(abs) && d.verdict !== "deny" && env.readFile(abs) !== undefined)
+      d = { verdict: "deny", reason: `${path} has not been read in this session; read it first` }
     if (env.taskFiles && edits && !inTask && d.verdict !== "deny") {
       d = {
         verdict: "deny",

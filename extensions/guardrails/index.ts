@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { type ExtensionAPI, type ExtensionContext, getAgentDir } from "@earendil-works/pi-coding-agent"
 import { showList } from "../lib/view.ts"
 import rules from "./rules.json"
-import { type Env, type Rules, cap, decide, toolVerdict } from "./rules.ts"
+import { type Env, type Rules, absolute, cap, decide, toolVerdict } from "./rules.ts"
 
 const R = rules as Rules
 
@@ -74,7 +74,7 @@ async function enforce(env: Env, toolName: string, input: Record<string, unknown
 // nothing asks. Its verify command is the one bash command it may run besides `git add` of its
 // files and `git commit`.
 export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">) => (pi: ExtensionAPI) => {
-  const env: Env = { home: homedir(), readFile, realpath, ...task }
+  const env: Env = { home: homedir(), readFile, realpath, read: new Set(), ...task }
   let approval: Approval = "default"
   // With nobody to ask, a warning denies whatever the approval.
   const approvalEnv = (ctx: ExtensionContext): Partial<Env> => {
@@ -90,6 +90,7 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
     ctx.ui.notify(`Approval: ${a}`, "info")
   }
   pi.on("session_start", (_e, ctx) => {
+    env.read!.clear()
     const last = ctx.sessionManager.getEntries().filter((e: any) => e.type === "custom" && e.customType === APPROVAL_ENTRY).pop() as any
     approval = APPROVALS.includes(last?.data) ? last.data : "default"
     showApproval(ctx)
@@ -136,7 +137,9 @@ export const guardrails = (task: Pick<Env, "taskFiles" | "taskVerify" | "bash">)
     },
   })
 
-  pi.on("tool_result", (event) => {
+  pi.on("tool_result", (event, ctx) => {
+    if (["read", "edit", "write"].includes(event.toolName) && !event.isError)
+      env.read!.add(realpath(absolute(env.home, ctx.cwd, String(event.input.path ?? event.input.file_path))))
     // A codemode script reads the whole result, and only its own output reaches the context.
     // Replacing content would also drop the structuredContent the script reads.
     if (event.parentToolCallId) return undefined

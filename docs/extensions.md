@@ -61,6 +61,11 @@ over `maxOutputChars` keeps its first and last half with a note of how much was 
 a codemode script makes are not cut: only the script's output reaches the context, and replacing a
 result's text would drop the structured result the script reads.
 
+An `edit` or `write` of an existing file this session has not read is denied, and the reason says to
+read it first. A successful `read`, `edit` or `write` marks the file by its real path, so a read
+through a symlink counts for the file it leads to. A new file needs no read. The record starts empty
+at each `session_start`, so a resumed session reads a file again before editing it.
+
 The commit rule is section 11 of `AGENTS.md`, enforced: a `git commit` whose `-m`, `--message`
 or `-F` text holds `Co-Authored-By`, "Generated with", `Claude` (any case) or the words `Pi` or
 `AI` is refused. An editor commit, or `-F -`, has no message to read and is allowed. When the
