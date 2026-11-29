@@ -120,6 +120,7 @@
   { "action": "read", "resource": "*.env.template", "effect": "allow" },
   { "action": "read", "resource": "*.env.dist", "effect": "allow" },
 
+  { "action": "edit", "resource": "/*", "effect": "ask" },
   { "action": "edit", "resource": "*.env", "effect": "ask" },
   { "action": "edit", "resource": "*.env.*", "effect": "ask" },
   { "action": "edit", "resource": "*.pem", "effect": "ask" },

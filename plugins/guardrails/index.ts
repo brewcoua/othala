@@ -63,15 +63,9 @@ export default {
   id: "guardrails",
   setup: async (ctx: any) => {
     const directory: string = ctx.location.directory
-    // Edits outside the project ask; inside, the rules file decides.
-    const ours: Rule[] = [
-      { action: "edit", resource: "*", effect: "ask" },
-      { action: "edit", resource: path.join(directory, "*"), effect: "allow" },
-      ...rules,
-    ]
     await ctx.agent.transform((editor: any) => {
       for (const agent of editor.list())
-        editor.update(agent.id, (item: any) => item.permissions.push(...forAgent(item.permissions, ours)))
+        editor.update(agent.id, (item: any) => item.permissions.push(...forAgent(item.permissions, rules)))
     })
 
     // Real paths each session read, edited or wrote.
