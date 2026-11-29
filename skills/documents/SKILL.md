@@ -35,6 +35,19 @@ Read the reference for the format at hand, and only that one:
    `soffice -env:UserInstallation=file:///tmp/lo-$$ --headless ...`, then `rm -r /tmp/lo-$$`.
 5. Keep generated scripts out of the user's project. Put them in a temporary directory.
 
+## Searching many files
+
+`rga` is ripgrep that also reads PDFs, `.docx`, `.odt`, `.epub`, archives and SQLite databases;
+it takes `rg`'s flags. Use it to find which file holds something before opening any of them:
+
+```sh
+rga -l 'invoice 2024' docs/          # which files match
+rga -C 2 'termination' contract.pdf  # matches with context; PDF lines carry the page number
+```
+
+It does not read `.xlsx`, `.pptx` or `.ods`: zipped XML, so `rga` searches raw markup there.
+`rga --rga-list-adapters` lists what it reads.
+
 ## Converting
 
 `soffice --headless --convert-to <ext> --outdir <dir> <file>` converts within one kind of document,
