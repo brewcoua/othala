@@ -1,0 +1,11 @@
+Source: https://github.com/mattpocock/skills
+Commit: 255351f0a1d3a3a1b6fcf87200c1110f5e8c5777
+License: MIT (LICENSE)
+
+Vendored files: SKILL.md, tests.md, mocking.md <- skills/engineering/tdd/
+
+Local edits (SKILL.md only):
+- description rewritten, trigger words first; license key added; heading renamed to tdd
+- "codebase-design" skill (not vendored) replaced by settling the interface with the user via grill
+- added "Fixing a bug": reproduce the bug as a failing test first; points at the debug skill
+- "code-review" skill (not vendored) replaced by the simplify skill or the review agent

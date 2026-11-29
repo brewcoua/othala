@@ -1,9 +1,10 @@
 ---
 name: tdd
-description: Test-driven development. Use when the user wants to build features or fix bugs test-first, mentions "red-green-refactor", or wants integration tests.
+description: Test-driven development, red-green, test-first, regression test. Use to build a feature or fix a bug test-first, or when writing integration tests.
+license: MIT
 ---
 
-# Test-Driven Development
+# tdd
 
 TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
 
@@ -23,7 +24,11 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
 
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), call the Skill tool with "codebase-design" for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
+When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), settle it with the user first, through the `grill` skill if it branches.
+
+## Fixing a bug
+
+Reproduce the bug as a failing test first, at a seam that exercises the real bug pattern. Run it and watch it fail with the user's symptom, not a nearby error. Only then write the fix. If no seam reaches the bug, say so before fixing: that is a finding about the code. To find the cause before there is a test, use the `debug` skill.
 
 ## Anti-patterns
 
@@ -35,4 +40,4 @@ When the shape of that interface is itself in question (how deep the module is, 
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
+- **Refactoring is not part of the loop.** It belongs to the review stage (the `simplify` skill or the `review` agent), not the red → green implementation cycle.
