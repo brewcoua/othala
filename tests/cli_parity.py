@@ -17,6 +17,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -228,6 +229,120 @@ class CliParity(unittest.TestCase):
         self.assertIn(
             "would run: sudo snapper --config root create --type post", plan.stderr
         )
+        self.assertEqual(self.sandbox_contents(), before)
+
+    def snapshot_stubs(self):
+        bin_dir = self.sandbox / "bin"
+        stub = f"""#!{sys.executable}
+import json
+import os
+import sys
+
+name = os.path.basename(sys.argv[0])
+args = sys.argv[1:]
+with open("snapshot-processes", "a") as log:
+    print(json.dumps([name, args, os.environ.get("PRIVATE_VALUE")]), file=log)
+if name == "sudo":
+    os.execv(args[1], args[1:])
+if name == "snapper":
+    kind = args[4]
+    if kind == "pre":
+        print(os.environ.get("OTHALA_TEST_PRE", " 41 "))
+    else:
+        print("43")
+        sys.exit(int(os.environ.get("OTHALA_TEST_POST_STATUS", "0")))
+else:
+    print("child stdout")
+    print("child stderr", file=sys.stderr)
+    sys.exit(17)
+"""
+        for path in (bin_dir / "sudo", bin_dir / "snapper", self.sandbox / "child"):
+            path.write_text(stub, encoding="utf-8")
+            path.chmod(0o755)
+        self.env["PRIVATE_VALUE"] = "keep in user command only"
+        self.env["OTHALA_SNAPPER_CONFIG"] = "home"
+        return bin_dir
+
+    def snapshot_processes(self):
+        return [
+            json.loads(line)
+            for line in (self.sandbox / "snapshot-processes").read_text().splitlines()
+        ]
+
+    def test_snapshot_passes_argv_environment_and_status_through(self):
+        bin_dir = self.snapshot_stubs()
+        result = self.cli("snapshot", "./child", "--", "-n", "", "two words", code=17)
+        desc = "./child -- -n  two words"
+        pre = [
+            "--config",
+            "home",
+            "create",
+            "--type",
+            "pre",
+            "--cleanup-algorithm",
+            "number",
+            "--print-number",
+            "--description",
+            desc,
+        ]
+        post = [
+            *pre[:4],
+            "post",
+            *pre[5:7],
+            "--pre-number",
+            "41",
+            *pre[7:],
+        ]
+        self.assertEqual(
+            self.snapshot_processes(),
+            [
+                ["sudo", ["--", str(bin_dir / "snapper"), *pre], None],
+                ["snapper", pre, None],
+                ["child", ["--", "-n", "", "two words"], self.env["PRIVATE_VALUE"]],
+                ["sudo", ["--", str(bin_dir / "snapper"), *post], None],
+                ["snapper", post, None],
+            ],
+        )
+        self.assertEqual(result.stdout, "child stdout\n")
+        self.assertIn("child stderr\n", result.stderr)
+        self.assertIn("snapper -c home status 41..43", result.stderr)
+
+    def test_snapshot_empty_pre_number_stops_before_the_child(self):
+        self.snapshot_stubs()
+        self.env["OTHALA_TEST_PRE"] = ""
+        result = self.cli("snapshot", "./child", code=1)
+        self.assertIn(
+            "snapper created the pre snapshot but printed no number", result.stderr
+        )
+        self.assertEqual(
+            [row[0] for row in self.snapshot_processes()], ["sudo", "snapper"]
+        )
+
+    def test_snapshot_still_takes_post_after_a_spawn_error(self):
+        self.snapshot_stubs()
+        self.env["OTHALA_TEST_POST_STATUS"] = "1"
+        result = self.cli("snapshot", "--", "./missing", code=127)
+        self.assertIn("starting ./missing", result.stderr)
+        self.assertIn("the post snapshot failed", result.stderr)
+        self.assertEqual(
+            [row[1][4] for row in self.snapshot_processes() if row[0] == "snapper"],
+            ["pre", "post"],
+        )
+
+    def test_snapshot_preserves_a_signaled_child_status(self):
+        self.snapshot_stubs()
+        self.cli("snapshot", "/bin/sh", "-c", "kill -TERM $$", code=143)
+        self.assertEqual(
+            [row[1][4] for row in self.snapshot_processes() if row[0] == "snapper"],
+            ["pre", "post"],
+        )
+
+    def test_snapshot_accepts_options_before_the_wrapped_argv(self):
+        before = self.sandbox_contents()
+        result = self.cli(
+            "snapshot", "--dry-run", "--color=never", "--", "-n", "--help"
+        )
+        self.assertIn("info: would run: -n --help\n", result.stderr)
         self.assertEqual(self.sandbox_contents(), before)
 
 

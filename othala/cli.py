@@ -5,15 +5,43 @@ import os
 import re
 import sys
 from collections.abc import Sequence
+from functools import partial
 from typing import NoReturn
 
-from . import __version__
+from . import __version__, snapshot
 from .paths import PathError, Paths, display_path
 
 _COLORS = ("auto", "always", "never")
 
 
 class _Parser(argparse.ArgumentParser):
+    trailing_command = False
+
+    def parse_known_args(self, args=None, namespace=None):
+        if not self.trailing_command or args is None:
+            return super().parse_known_args(args, namespace)
+
+        # Once the wrapped command starts argparse must not interpret any of it.
+        i = 0
+        while i < len(args):
+            token = args[i]
+            option, equals, _ = token.partition("=")
+            action = self._option_string_actions.get(option)
+            if action is not None:
+                i += 2 if action.nargs is None and not equals else 1
+            elif (
+                token.startswith("-")
+                and len(token) > 1
+                and all(f"-{flag}" in self._option_string_actions for flag in token[1:])
+            ):
+                i += 1
+            else:
+                break
+        parsed, extras = super().parse_known_args(args[:i], namespace)
+        start = i + 1 if args[i : i + 1] == ["--"] else i
+        parsed.wrapped = args[start:]
+        return parsed, extras
+
     def format_usage(self) -> str:
         return super().format_usage().replace("usage: ", "Usage: ", 1)
 
@@ -97,6 +125,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     cd.set_defaults(command="cd")
 
+    snap = commands.add_parser(
+        "snapshot",
+        help="Run a command between a snapper pre/post pair; exits with its status.",
+        description=(
+            "Run a command between a snapper pre/post pair; exits with its status. "
+            "After the wrapped command starts, all arguments are passed through."
+        ),
+    )
+    snap.trailing_command = True
+    snap.add_argument("wrapped", nargs=argparse.REMAINDER, metavar="COMMAND")
+    snap.set_defaults(command="snapshot")
+
     own = commands.add_parser("self", help="The othala binary itself.")
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
     version = own_commands.add_parser("version", help="Print the version.")
@@ -108,20 +148,27 @@ def _parser() -> argparse.ArgumentParser:
     own_help = own_commands.add_parser("help", help=help_text, allow_abbrev=False)
     own_help.add_argument("topic", nargs="*")
     own_help.set_defaults(topic_prefix=["self"])
-    for command in (root, cd, own, version):
+    for command in (root, cd, snap, own, version):
         _global_options(command)
     return parser
 
 
-def _fail(message: str, hint: str | None, color: str, *, quiet: bool = False) -> int:
+def _log(
+    mark: str,
+    message: str,
+    *,
+    color: str,
+    quiet: bool = False,
+    verbose: int = 0,
+    scope: str = "",
+) -> None:
     env = os.environ
-    level = env.get("OTHALA_LOG", "").lower()
-    if level == "off":
-        return 1
-    if level in ("warn", "error") or (
-        quiet and level not in ("info", "debug", "trace")
+    levels = {"off": 0, "error": 1, "warn": 2, "info": 3, "debug": 4, "trace": 5}
+    default_level = 2 if quiet else 3 + min(verbose, 2)
+    if levels["info" if mark == "hint" else mark] > levels.get(
+        env.get("OTHALA_LOG", "").lower(), default_level
     ):
-        hint = None
+        return
 
     env_color = env.get("OTHALA_COLOR")
     if color == "auto" and env_color in ("always", "never"):
@@ -132,19 +179,32 @@ def _fail(message: str, hint: str | None, color: str, *, quiet: bool = False) ->
         color == "always" or (color == "auto" and (forced or terminal))
     )
     if not use_color:
-        print(f"error: {message}", file=sys.stderr)
-        if hint:
-            print(f"hint: {hint}", file=sys.stderr)
-        return 1
+        print(f"{mark}: {message}", file=sys.stderr)
+        return
 
     locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
     utf8 = "utf8" in locale.lower().replace("-", "")
-    mark, arrow = ("✗", "→") if utf8 else ("x", ">")
-    message = re.sub(r"(^|[ (=])((?:~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m", message)
-    print(f"\x1b[1m\x1b[31m{mark}\x1b[0m {message}", file=sys.stderr)
+    glyph, style = {
+        "error": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
+        "warn": ("!", "\x1b[1m\x1b[33m"),
+        "info": (("•" if utf8 else "*"), "\x1b[34m"),
+        "debug": (("·" if utf8 else "."), "\x1b[2m"),
+        "hint": (("→" if utf8 else ">"), "\x1b[2m"),
+    }[mark]
+    if mark == "hint":
+        message = re.sub(r"(\()(othala [^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m", message)
+    else:
+        message = re.sub(
+            r"(^|[ (=])((?:~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m", message
+        )
+    scope_label = f"\x1b[2m{scope:<10}\x1b[0m" if scope else ""
+    print(f"{style}{glyph}\x1b[0m {scope_label}{message}", file=sys.stderr)
+
+
+def _fail(message: str, hint: str | None, color: str, *, quiet: bool = False) -> int:
+    _log("error", message, color=color, quiet=quiet)
     if hint:
-        hint = re.sub(r"(\()(othala [^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m", hint)
-        print(f"\x1b[2m{arrow}\x1b[0m {hint}", file=sys.stderr)
+        _log("hint", hint, color=color, quiet=quiet)
     return 1
 
 
@@ -185,4 +245,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             color,
             quiet=getattr(args, "quiet", False),
         )
+    elif args.command == "snapshot":
+        quiet = getattr(args, "quiet", False)
+        log = partial(
+            _log,
+            color=color,
+            quiet=quiet,
+            verbose=getattr(args, "verbose", 0),
+            scope="snapshot",
+        )
+        try:
+            return snapshot.run(
+                args.wrapped, dry_run=getattr(args, "dry_run", False), log=log
+            )
+        except snapshot.SnapshotError as error:
+            return _fail(str(error), error.hint, color, quiet=quiet)
+        except KeyboardInterrupt:
+            return 130
     return 0
