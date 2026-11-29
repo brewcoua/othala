@@ -5,8 +5,8 @@ used through OpenChamber.
 
 ```text
 AGENTS.md   # the working rules
-skills/     # grill, handoff, docs-writing, terse-output, simplify, documents
-agents/     # OpenCode agent files: locate, scout, research, review, implement, precedent, verify-claims
+skills/     # one directory per skill; docs/skills.md lists them
+agents/     # OpenCode agent files: explore, review, implement, precedent, verify-claims
 commands/   # OpenCode commands, one markdown file each
 plugins/    # OpenCode plugins
 docs/       # skills.md
@@ -23,4 +23,4 @@ docs/       # skills.md
 | `commands/*.md` | `~/.config/opencode/commands` |
 | `plugins/` | `~/.config/opencode/plugins` |
 
-`commands/` and `plugins/` do not exist yet; the installer links them once they do.
+`commands/` does not exist yet; the installer links it once it does.

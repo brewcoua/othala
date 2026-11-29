@@ -1,14 +1,70 @@
 # Rules and skills
 
-`AGENTS.md` is the working rules file, and `skills/` holds six skills: `grill`, `handoff`,
-`docs-writing`, `terse-output`, `simplify` and `documents`. Each exists once, here, and is linked
-into `~/.agents/skills`.
+`AGENTS.md` is the working rules file. `skills/` holds the skills; each exists once, here, and is
+linked into `~/.agents/skills/<id>`.
 
 ## Rules
 
 The rules carry the commit rule: no `Co-Authored-By`, no "Generated with", no mention of Claude, Pi
-or AI in a commit message. The text names the subagents `locate`, `scout`, `review` and `research`,
-defined in `agents/`.
+or AI in a commit message. Section 10 names the subagents (`explore`, `review`, `implement`, and
+the hidden `precedent` and `verify-claims`, defined in `agents/`) and the
+`research` and `dispatch` skills.
+
+## How OpenCode reads a skill
+
+OpenCode V2 parses `skills/<id>/SKILL.md` in `packages/core/src/config/plugin/skill-file.ts`:
+
+- The skill ID is the directory name; `name` defaults to it.
+- Only `name`, `description`, `metadata` and `disable-model-invocation` are read. `license` is kept
+  for provenance and ignored.
+- `metadata.opencode/autoinvoke: false` keeps a skill out of the prompt; only the user starts it by
+  name. `disable-model-invocation: true` does the same when `opencode/autoinvoke` is unset.
+- Every other skill's description is in every prompt, so each stays under 200 characters with its
+  trigger words first. `writing-skills` holds the full authoring rules.
+
+## Skills
+
+| Skill | Source | Why |
+|---|---|---|
+| `grill` | local; glossary and ADR formats from mattpocock domain-modeling | Settle a plan round by round before costly work, checking terms and claims against `GLOSSARY.md`, ADRs and the code |
+| `handoff` | local | Let a fresh session continue the work |
+| `docs-writing` | local | One standard for prose docs |
+| `terse-output` | local | Long form of AGENTS.md section 7 |
+| `simplify` | local | Review a diff against AGENTS.md sections 3 and 4 |
+| `documents` | local | Tools for PDF, Office and OpenDocument files, and `rga` to search them; see below |
+| `zotero-cli` | local, moved from `~/.claude/skills` | The user's Zotero library from the shell |
+| `research` | local, formerly the research agent | A broad question split into independent perspectives |
+| `dispatch` | obra/superpowers dispatching-parallel-agents, rewritten | When and how to delegate: inline, subagent, session, Code Mode |
+| `verify` | obra/superpowers verification-before-completion | Evidence before any claim of done; AGENTS.md section 6 with a claim/proof table |
+| `debug` | mattpocock diagnosing-bugs | Feedback loop first, then the root cause; starts as INVESTIGATE and stops at the proposed fix |
+| `tdd` | mattpocock tdd | Red-green at agreed seams; a bug fix starts with a failing test |
+| `review-feedback` | obra/superpowers receiving-code-review | Check review feedback against the code before acting on it |
+| `writing-skills` | mattpocock writing-for-agents and anthropics skill-creator (authoring parts) | Writing a skill for OpenCode; user-invoked |
+| `gh-fix-ci` | openai/skills gh-fix-ci | Failing GitHub Actions checks: logs, fix plan, approval |
+| `improve` | shadcn/improve | Read-only audit that writes self-contained plans for another agent |
+| `forge` | local | `gh` with `--json`/`--jq`, read-only unless asked |
+| `diagnostics` | local | Lint and type-check the changed files after an edit, in compact output |
+| `structural-search` | local | `ast-grep` search and dry-run rewrites |
+| `library-docs` | local | Current library docs through Context7, without project details |
+| `review-diff` | local | `difftastic` for reading a diff without formatting noise |
+| `repo-orient` | local | First look at an unfamiliar repo: `tokei`, `tree`, `ctags`, `rg --files` |
+| `run-tests` | local | Quiet runner flags; long suites in the background |
+| `structured-data` | local | `jq`, and kislyuk `yq`, `tomlq`, `xq`, which take jq syntax |
+| `browser-check` | local | OpenChamber's browser panel, headless Playwright otherwise |
+
+A vendored skill keeps the upstream license file and a `VENDOR` file with the URL, the commit and
+the local edits. The pinned commits:
+
+| Upstream | Commit | License |
+|---|---|---|
+| https://github.com/obra/superpowers | `22f0b463e7a5e579904dd6211a520321035526f7` | MIT |
+| https://github.com/mattpocock/skills | `255351f0a1d3a3a1b6fcf87200c1110f5e8c5777` | MIT |
+| https://github.com/anthropics/skills | `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` | Apache-2.0 |
+| https://github.com/openai/skills | `49f948faa9258a0c61caceaf225e179651397431` | Apache-2.0 |
+| https://github.com/shadcn/improve | `cac56e1ebd3c279aa9153616cfeac7b174ab90f9` | MIT |
+
+`forge` is written here rather than vendored from trailofbits' gh-cli skill, which is CC-BY-SA and
+would bind its edits to share-alike.
 
 ## Documents
 
