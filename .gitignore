@@ -5,3 +5,5 @@
 # insta scratch files.
 *.pending-snap
 *.snap.new
+# Bytecode from the source-run Python CLI.
+__pycache__/
