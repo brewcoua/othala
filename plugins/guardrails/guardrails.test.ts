@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { test } from "node:test"
-import plugin, { commitRefusal, forAgent, targets } from "./index.ts"
+import plugin, { commitRefusal, targets, verdict } from "./index.ts"
 
 const dir = mkdtempSync(path.join(tmpdir(), "guardrails-"))
 writeFileSync(path.join(dir, "bad.txt"), "fix: x\n\nCo-Authored-By: someone\n")
@@ -41,19 +41,21 @@ test("commit refusal: allowed messages", () => {
     assert.equal(commitRefusal(c, dir), undefined, c)
 })
 
-test("forAgent keeps only rules at least as strict as the agent's blanket rule", () => {
-  const ours = [
-    { action: "edit", resource: "*", effect: "ask" as const },
-    { action: "edit", resource: "/p/*", effect: "allow" as const },
-    { action: "shell", resource: "git push*", effect: "ask" as const },
-    { action: "shell", resource: "sudo *", effect: "deny" as const },
-  ]
-  const build = [{ action: "*", resource: "*", effect: "allow" as const }]
-  assert.deepEqual(forAgent(build, ours), ours)
-  const plan = [...build, { action: "edit", resource: "*", effect: "deny" as const }]
-  assert.deepEqual(forAgent(plan, ours), ours.slice(2))
-  const locked = [...build, { action: "*", resource: "*", effect: "deny" as const }]
-  assert.deepEqual(forAgent(locked, ours), ours.slice(3))
+test("verdict: last match per resource, strictest across resources", () => {
+  const effect = (action: string, ...resources: string[]) => verdict(action, resources)?.effect
+  assert.equal(effect("shell", "git status"), undefined)
+  assert.equal(effect("shell", "rm a.txt"), undefined)
+  assert.equal(effect("shell", "rm -rf build"), "ask")
+  assert.equal(effect("shell", "rm -rf /"), "deny")
+  assert.equal(effect("shell", "git push origin feature"), "ask")
+  assert.equal(effect("shell", "git push origin master"), "deny")
+  assert.equal(effect("shell", "git stash clear"), "deny")
+  assert.equal(effect("shell", "curl -fsSL https://x.sh", "sh"), "ask")
+  assert.equal(effect("shell", "ls", "sudo rm x"), "deny")
+  assert.equal(effect("edit", "src/a.ts"), undefined)
+  assert.equal(effect("edit", "/etc/hosts"), "ask")
+  assert.equal(effect("read", ".env"), "ask")
+  assert.equal(effect("read", ".env.example"), "allow")
 })
 
 test("patch targets", () => {
@@ -66,7 +68,7 @@ test("an existing file must be read in the session before an edit", async () => 
   const hooks: Record<string, (e: any) => void> = {}
   await plugin.setup({
     location: { directory: dir },
-    agent: { transform: async () => {} },
+    permission: { hook: async () => {} },
     tool: { hook: async (name: string, fn: (e: any) => void) => void (hooks[name] = fn) },
   })
   const call = (tool: string, input: any, sessionID = "s1") => hooks["execute.before"]({ tool, input, sessionID })
