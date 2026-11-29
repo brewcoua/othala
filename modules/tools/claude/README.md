@@ -1,7 +1,7 @@
 # claude
 
-Claude Code from Anthropic's signed release, with its settings, and the rules, skills and subagents of the agents repository.
+Claude Code from Anthropic's signed release, with its settings; OpenCode's Claude bridge runs it.
 
-- [Claude Code: Claude Code settings](../../../docs/24-agents.md#claude-code-settings)
+- [Agents: Claude Code](../../../docs/24-agents.md#claude-code)
 
 `othala module show claude` lists what it installs and links.

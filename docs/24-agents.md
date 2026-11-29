@@ -1,39 +1,9 @@
-# Claude Code
+# Agents
 
-The `claude` module installs Claude Code and links its rules, skills and subagents from the
-[agents repository](https://github.com/brewcoua/agents); the `agents` module links the same
-repository for OpenCode. Its `settings.json` stays in this repository.
-
-```
-modules/tools/claude/module.json   # the release recipe, and a git recipe: the clone and its links
-  ~/.claude/CLAUDE.md            -> AGENTS.md, the working rules
-  ~/.claude/skills/<name>        -> skills/<name>: grill, handoff, docs-writing, terse-output, simplify, documents
-  ~/.claude/agents/<name>.md     -> claude/agents/<name>.md: locate, scout, review, research, implement, refactor
-
-modules/tools/claude/home/.claude/
-└── settings.json
-```
-
-Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
-build, on Arch and Fedora alike, and checks its sha256 against a manifest that Anthropic signs; the
-module pins the signing key's fingerprint, and gpg verifies in a temporary keyring, so yours is
-never touched. The binary lands in `~/.local/share/claude/versions/<version>` and `~/.local/bin/claude`
-points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
-previous one. `othala module show claude` prints the method and the fingerprint.
-
-## Rules, skills and subagents
-
-The links point into the clone at `~/.local/share/othala/agents`, which `othala update`
-fast-forwards. To add a skill or a subagent, add it to the agents repository and its link to the
-`claude` module's `module.json`.
-
-**Rules.** `AGENTS.md` carries the commit rule: no `Co-Authored-By`, no "Generated with", no
-mention of Claude, Pi or AI in a commit message.
-
-**Documents.** The `documents` skill tells an agent which tool to use for a file that is not text
-([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
-the opt-in `documents` module, which installs packages and links nothing; without it the skill says
-which module is missing.
+The `agents` module runs OpenCode and its web UI, OpenChamber, and links the rules, skills,
+subagents, commands and plugins of the [agents repository](https://github.com/brewcoua/agents)
+for OpenCode. The `claude` module installs the Claude Code binary, which OpenCode's Claude bridge
+runs, and its `settings.json`.
 
 ## OpenCode and OpenChamber
 
@@ -78,7 +48,35 @@ othala module status agents          # systemctl --user status openchamber.servi
 journalctl --user -u openchamber     # its log
 ```
 
-## Claude Code settings
+## Rules, skills and subagents
+
+The links point into the clone at `~/.local/share/othala/agents`, which `othala update`
+fast-forwards.
+
+**Rules.** `AGENTS.md` carries the commit rule: no `Co-Authored-By`, no "Generated with", no
+mention of Claude, Pi or AI in a commit message.
+
+**Documents.** The `documents` skill tells an agent which tool to use for a file that is not text
+([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
+the opt-in `documents` module, which installs packages and links nothing; without it the skill says
+which module is missing.
+
+## Claude Code
+
+```
+modules/tools/claude/module.json   # the release recipe
+modules/tools/claude/home/.claude/
+└── settings.json
+```
+
+Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
+build, on Arch and Fedora alike, and checks its sha256 against a manifest that Anthropic signs; the
+module pins the signing key's fingerprint, and gpg verifies in a temporary keyring, so yours is
+never touched. The binary lands in `~/.local/share/claude/versions/<version>` and `~/.local/bin/claude`
+points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
+previous one. `othala module show claude` prints the method and the fingerprint.
+
+### Claude Code settings
 
 `settings.json` (in the `claude` module) holds the model, `env` and `permissions`. `env`
 sets `DISABLE_AUTOUPDATER` to `1`: `othala update` is what updates Claude Code, through the same
@@ -101,5 +99,9 @@ Commit them or revert them.
 `othala update` rewrites a `local.toml` that names them. Its pull removes the links into the `pi`
 module's `home/`; nothing removes Pi's install in `~/.local/share/pi`, its state in `~/.pi`, or
 `~/.pi/agent/AGENTS.md`, a link into the agents clone. `rm -rf ~/.local/share/pi ~/.pi` removes
-them, Pi's sessions and its `auth.json` with them. Claude Code is the `claude` module's
+them, Pi's sessions and its `auth.json` with them.
+
+The `claude` module no longer links the agents repository into `~/.claude`. Its old links,
+`~/.claude/CLAUDE.md`, `~/.claude/skills/<name>` and `~/.claude/agents/<name>.md`, stay until you
+remove them. Claude Code is the `claude` module's
 `release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.

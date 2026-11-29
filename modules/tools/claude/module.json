@@ -1,6 +1,6 @@
 {
   "label": "Claude Code",
-  "description": "Claude Code from Anthropic's signed release, with its settings, and the rules, skills and subagents of the agents repository.",
+  "description": "Claude Code from Anthropic's signed release, with its settings; OpenCode's Claude bridge runs it.",
   "requires": [],
   "install": [
     {
@@ -23,26 +23,6 @@
           "fingerprint": "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
           "checksum": "platforms.{platform}.checksum"
         }
-      }
-    },
-    {
-      "kind": "git",
-      "url": "https://github.com/brewcoua/agents.git",
-      "dest": "~/.local/share/othala/agents",
-      "links": {
-        "~/.claude/CLAUDE.md": "AGENTS.md",
-        "~/.claude/skills/docs-writing": "skills/docs-writing",
-        "~/.claude/skills/documents": "skills/documents",
-        "~/.claude/skills/grill": "skills/grill",
-        "~/.claude/skills/handoff": "skills/handoff",
-        "~/.claude/skills/simplify": "skills/simplify",
-        "~/.claude/skills/terse-output": "skills/terse-output",
-        "~/.claude/agents/implement.md": "claude/agents/implement.md",
-        "~/.claude/agents/locate.md": "claude/agents/locate.md",
-        "~/.claude/agents/refactor.md": "claude/agents/refactor.md",
-        "~/.claude/agents/research.md": "claude/agents/research.md",
-        "~/.claude/agents/review.md": "claude/agents/review.md",
-        "~/.claude/agents/scout.md": "claude/agents/scout.md"
       }
     }
   ],
