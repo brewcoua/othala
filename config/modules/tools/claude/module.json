@@ -1,0 +1,31 @@
+{
+  "label": "Claude Code",
+  "description": "Claude Code from Anthropic's signed release, the binary only; OpenCode's Claude bridge runs it.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "release",
+      "version": "https://downloads.claude.ai/claude-code-releases/stable",
+      "url": "https://downloads.claude.ai/claude-code-releases/{version}/{platform}/claude",
+      "platforms": {
+        "x86_64": "linux-x64",
+        "aarch64": "linux-arm64"
+      },
+      "dest": "~/.local/share/claude/versions/{version}",
+      "links": {
+        "~/.local/bin/claude": "{dir}"
+      },
+      "verify": {
+        "manifest": {
+          "url": "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json",
+          "signature": "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json.sig",
+          "key": "https://downloads.claude.ai/keys/claude-code.asc",
+          "fingerprint": "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
+          "checksum": "platforms.{platform}.checksum"
+        }
+      }
+    }
+  ],
+  "emit": [],
+  "service": null
+}

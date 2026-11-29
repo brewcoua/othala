@@ -1,0 +1,11 @@
+Source: https://github.com/obra/superpowers
+Commit: 22f0b463e7a5e579904dd6211a520321035526f7
+License: MIT (LICENSE)
+
+Vendored file: SKILL.md <- skills/verification-before-completion/SKILL.md
+
+Local edits:
+- renamed to verify; description shortened to under 200 characters
+- rewritten in the tone of AGENTS.md: no "Iron Law", capitals, red-flag or rationalization tables
+- kept the gate steps and the claim/proof table; cut the duplicate "Key Patterns" and "When To Apply"
+- added: say which check could not run instead of claiming its result

@@ -1,0 +1,8 @@
+# The theme's colours and shape as CSS variables in every LibreWolf profile's
+# userChrome.css, which imports the hand-written ~/.librewolf/chrome.css.
+# userChrome.css is read when a window opens; nothing reloads it.
+
+[[output]]
+each = "librewolf-profile"
+path = "{{ profile }}/chrome/userChrome.css"
+template = "userChrome.css.j2"

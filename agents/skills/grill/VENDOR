@@ -1,0 +1,9 @@
+Source: https://github.com/mattpocock/skills
+Commit: 255351f0a1d3a3a1b6fcf87200c1110f5e8c5777
+License: MIT (references/LICENSE)
+
+Vendored files:
+- references/GLOSSARY-FORMAT.md <- skills/engineering/domain-modeling/GLOSSARY-FORMAT.md
+- references/ADR-FORMAT.md <- skills/engineering/domain-modeling/ADR-FORMAT.md
+
+Local edits: none. SKILL.md is local; its "Domain docs" section follows domain-modeling/SKILL.md.

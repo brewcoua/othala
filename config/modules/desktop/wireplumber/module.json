@@ -1,0 +1,18 @@
+{
+  "label": "Audio",
+  "description": "PipeWire audio with WirePlumber session management.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "pipewire",
+        "pipewire-alsa",
+        "pipewire-pulse",
+        "wireplumber"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

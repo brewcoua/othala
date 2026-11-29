@@ -1,0 +1,19 @@
+{
+  "label": "Tasks",
+  "description": "Taskwarrior, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "task"
+      ],
+      "fedora": [
+        "task"
+      ]
+    }
+  ],
+  "emit": [
+    "task"
+  ],
+  "service": null
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The default zone: any interface or connection not bound elsewhere, such as
+  an unknown Wi-Fi or a new cable (docs/01-bootstrap.md).
+
+  `othala system` copies this to /etc/firewalld/zones/public.xml with sudo.
+  Copied, not symlinked: firewalld runs as root, and a root daemon reading its
+  rules out of a checkout the user can write is a bad trade for a link. The
+  file replaces the stock zone of the same name in /usr/lib/firewalld/zones,
+  which also allows ssh; here ssh is reachable over NetBird only. Elements are
+  firewalld.zone(5).
+
+  No `target` attribute: the default rejects everything not allowed below.
+  ICMP echo stays allowed because there is no icmp-block. DefaultZone is not
+  set anywhere, since the stock firewalld.conf already says public.
+-->
+<zone>
+  <short>Public</short>
+  <description>Untrusted networks. Only DHCPv6 and mDNS (printer discovery) are accepted.</description>
+  <service name="dhcpv6-client"/>
+  <service name="mdns"/>
+</zone>

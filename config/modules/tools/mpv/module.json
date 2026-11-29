@@ -1,0 +1,35 @@
+{
+  "label": "Video player",
+  "description": "mpv with the uosc interface, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "mpv"
+      ],
+      "fedora": [
+        "mpv"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "tomasklaen/uosc"
+      },
+      "asset": "uosc.zip",
+      "platforms": {
+        "x86_64": "any",
+        "aarch64": "any"
+      },
+      "dest": "~/.local/share/uosc/{version}",
+      "links": {
+        "~/.config/mpv/fonts": "{dir}/fonts",
+        "~/.config/mpv/scripts/uosc": "{dir}/scripts/uosc"
+      }
+    }
+  ],
+  "emit": [
+    "mpv"
+  ],
+  "service": null
+}

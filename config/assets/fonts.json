@@ -1,0 +1,12 @@
+{
+  "Inter": {
+    "source": "pacman",
+    "package": "inter-font",
+    "used_for": "ui"
+  },
+  "JetBrainsMono Nerd Font Mono": {
+    "source": "pacman",
+    "package": "ttf-jetbrains-mono-nerd",
+    "used_for": "mono"
+  }
+}

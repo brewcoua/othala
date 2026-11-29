@@ -1,0 +1,23 @@
+{
+  "label": "Browser",
+  "description": "LibreWolf with a themed userChrome.",
+  "install": [
+    {
+      "kind": "repo",
+      "fedora": "https://repo.librewolf.net/librewolf.repo"
+    },
+    {
+      "kind": "pkg",
+      "arch": [
+        "librewolf"
+      ],
+      "fedora": [
+        "librewolf"
+      ]
+    }
+  ],
+  "emit": [
+    "librewolf"
+  ],
+  "service": null
+}

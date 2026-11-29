@@ -1,0 +1,19 @@
+{
+  "label": "Pager",
+  "description": "bat, a cat with syntax highlighting, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "bat"
+      ],
+      "fedora": [
+        "bat"
+      ]
+    }
+  ],
+  "emit": [
+    "bat"
+  ],
+  "service": null
+}

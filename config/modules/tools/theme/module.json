@@ -1,0 +1,44 @@
+{
+  "label": "Theme",
+  "description": "The fonts the generated themes use.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "inter-font",
+        "noto-fonts-cjk",
+        "ttf-jetbrains-mono-nerd"
+      ],
+      "fedora": [
+        "google-noto-sans-cjk-fonts",
+        "google-noto-serif-cjk-fonts",
+        "jetbrains-mono-fonts",
+        "rsms-inter-fonts"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "ryanoasis/nerd-fonts"
+      },
+      "asset": "JetBrainsMono.tar.xz",
+      "platforms": {
+        "x86_64": "any",
+        "aarch64": "any"
+      },
+      "dest": "~/.local/share/jetbrains-mono-nerd-font/{version}",
+      "links": {
+        "~/.local/share/fonts/JetBrainsMonoNerdFont": "{dir}"
+      },
+      "verify": {
+        "checksums": "https://github.com/ryanoasis/nerd-fonts/releases/download/{tag}/SHA-256.txt"
+      },
+      "distros": [
+        "fedora"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

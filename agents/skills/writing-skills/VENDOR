@@ -1,0 +1,16 @@
+Sources:
+- https://github.com/mattpocock/skills at 255351f0a1d3a3a1b6fcf87200c1110f5e8c5777, MIT (LICENSE-mattpocock)
+  references/writing-for-agents.md <- skills/productivity/writing-for-agents/SKILL.md
+  SKILL.md "Model-invoked or user-invoked" <- skills/productivity/writing-for-agents/SKILL-MECHANICS.md
+- https://github.com/anthropics/skills at e4bb5d960d87126ff3b3a8af1a104b7db67560ba, Apache-2.0 (LICENSE-anthropics)
+  SKILL.md "Steps", "Layout", "Style", "Testing" <- skills/skill-creator/SKILL.md (authoring parts)
+
+Local edits:
+- references/writing-for-agents.md: frontmatter replaced by a heading; links to SKILL-MECHANICS.md
+  point at SKILL.md; CLAUDE.md mentions removed
+- SKILL-MECHANICS.md: invocation rules rewritten for OpenCode keys; router skills cut
+- skill-creator: kept intent capture, layout, progressive disclosure, style and the improvement
+  loop; cut the eval scripts, claude -p runs, eval viewer, benchmarks, description optimiser,
+  packaging and the Claude.ai / Cowork sections; replaced "pushy" descriptions with the
+  200-character rule; test runs go through general subagents
+- added the OpenCode frontmatter section, cited to packages/core/src/config/plugin/skill-file.ts

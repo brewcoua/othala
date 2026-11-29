@@ -1,0 +1,22 @@
+{
+  "label": "SearXNG",
+  "description": "Web access for agents: a local SearXNG for web_search, in a Podman container that starts on first use and stops when idle, and headless chromium for web_render.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "podman",
+        "curl",
+        "chromium"
+      ],
+      "fedora": [
+        "podman",
+        "curl",
+        "chromium"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": "searxng.socket"
+}

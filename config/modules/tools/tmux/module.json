@@ -1,0 +1,19 @@
+{
+  "label": "Terminal multiplexer",
+  "description": "tmux, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "tmux"
+      ],
+      "fedora": [
+        "tmux"
+      ]
+    }
+  ],
+  "emit": [
+    "tmux"
+  ],
+  "service": null
+}

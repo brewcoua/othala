@@ -1,0 +1,16 @@
+Source: https://github.com/openai/skills
+Commit: 49f948faa9258a0c61caceaf225e179651397431
+License: Apache-2.0 (LICENSE.txt)
+
+Vendored files:
+- SKILL.md <- skills/.curated/gh-fix-ci/SKILL.md
+- scripts/inspect_pr_checks.py <- skills/.curated/gh-fix-ci/scripts/inspect_pr_checks.py (unchanged)
+Not vendored: agents/openai.yaml, assets/ (Codex UI metadata and icons).
+
+Local edits (SKILL.md):
+- description rewritten, trigger words first; license key added
+- script path set to the installed location ~/.agents/skills/gh-fix-ci
+- create-plan skill reference replaced by an inline plan and a stop for approval
+- manual fallback uses gh run view --log-failed | tail and drops startedAt/completedAt
+- push and CI rerun only on request; points at the forge skill for gh commands
+- condensed overview, inputs and bundled-resources sections into the steps

@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenChamber, the web UI for OpenCode, on 127.0.0.1:3000
+After=network-online.target
+
+[Service]
+# The shape of the unit `openchamber startup enable` writes. OpenChamber starts
+# and stops its own OpenCode server, in this unit's cgroup.
+ExecStart=/usr/bin/node %h/.local/share/openchamber/node_modules/@openchamber/web/bin/cli.js serve --foreground --port 3000 --host 127.0.0.1
+WorkingDirectory=%h
+# Skills come from ~/.agents/skills only; OpenCode would also load
+# ~/.claude/skills and every .claude/skills above a project.
+Environment=OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
+Restart=always
+RestartSec=5
+# A graceful shutdown on SIGTERM exits 143; a stop is not a failure.
+SuccessExitStatus=143
+
+[Install]
+WantedBy=default.target

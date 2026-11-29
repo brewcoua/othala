@@ -1,0 +1,19 @@
+{
+  "label": "Terminal",
+  "description": "The foot terminal, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "foot"
+      ],
+      "fedora": [
+        "foot"
+      ]
+    }
+  ],
+  "emit": [
+    "foot"
+  ],
+  "service": null
+}

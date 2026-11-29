@@ -1,0 +1,10 @@
+{{ header("--") }}
+
+return {
+    variant = "{{ variant }}",
+    roles = {
+{% for k, v in colors|items %}
+        {{ k }} = "{{ v }}",
+{% endfor %}
+    },
+}

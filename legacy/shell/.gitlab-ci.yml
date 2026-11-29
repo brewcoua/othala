@@ -1,0 +1,34 @@
+# The gate is .pre-commit-config.yaml, and it runs before a commit on the
+# machine that made it. This pipeline is the same hooks on a runner: a second
+# opinion from a clean Arch container. `.ci/check.sh` is the entry point here
+# for the same reason it is by hand — the hooks git runs and the hooks CI runs
+# cannot be allowed to disagree.
+
+checks:
+  stage: test
+  image: archlinux:base-devel
+  rules:
+    # A tag names a commit its branch pipeline has already checked.
+    - if: $CI_COMMIT_TAG
+      when: never
+    - when: on_success
+  variables:
+    # Keep pre-commit's hook environments in the project directory so the
+    # cache below can carry them between pipelines.
+    PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+  cache:
+    key:
+      files:
+        - .pre-commit-config.yaml
+    paths:
+      - .cache/pre-commit
+  before_script:
+    # qt6-declarative supplies qmllint, which otherwise skips; uv provides
+    # pre-commit without a virtualenv dance.
+    - pacman -Syu --noconfirm --needed git qt6-declarative uv
+    - useradd --create-home ci
+    - chown -R ci "$CI_PROJECT_DIR"
+  script:
+    # The containers run as root; the checks run as an unprivileged user so
+    # the caches keep one owner.
+    - runuser -u ci -- .ci/check.sh --show-diff-on-failure

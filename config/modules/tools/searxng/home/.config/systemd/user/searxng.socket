@@ -1,0 +1,9 @@
+[Unit]
+Description=SearXNG on 127.0.0.1:8888, started on first use
+
+[Socket]
+ListenStream=127.0.0.1:8888
+Service=searxng-proxy.service
+
+[Install]
+WantedBy=sockets.target

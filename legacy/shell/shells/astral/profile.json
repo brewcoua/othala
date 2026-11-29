@@ -1,0 +1,97 @@
+{
+  "name": "astral",
+  "description": "othala's own Quickshell shell: bar, launcher, notification centre, OSD, Settings app, lock screen and session menu.",
+
+  "components": [
+    "bar",
+    "launcher",
+    "notifications",
+    "osd",
+    "lock",
+    "session",
+    "settings",
+    "dashboard",
+    "utilities",
+    "clipboard",
+    "capture"
+  ],
+
+  "packages": [
+    "adwaita-icon-theme",
+    "cava",
+    "gpu-screen-recorder",
+    "hyprsunset",
+    "kimageformats",
+    "libqalculate",
+    "nwg-displays",
+    "qt6-imageformats",
+    "quickshell",
+    "ttf-material-symbols-variable",
+    "xorg-xrandr"
+  ],
+
+  "stow": [
+    "astral"
+  ],
+
+  "lib": ".config/quickshell/astral/lib",
+
+  "image_apps": ["astral-images.desktop"],
+
+  "start": [
+    ["sh", "-c", "d=$HOME/.local/share/applications; [ ! -d \"$d\" ] || update-desktop-database \"$d\""],
+    ["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]
+  ],
+  "stop": [
+    ["qs", "kill", "-c", "astral"],
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral 2>/dev/null | grep -q ^Instance || exit 0; sleep 0.1; done; exit 1"]
+  ],
+  "reload": [
+    ["sh", "-c", "d=$HOME/.local/share/applications; [ ! -d \"$d\" ] || update-desktop-database \"$d\""],
+    { "run": ["qs", "kill", "-c", "astral"], "may_fail": true },
+    ["sh", "-c", "for _ in $(seq 50); do qs list -c astral 2>/dev/null | grep -q ^Instance || exit 0; sleep 0.1; done; exit 1"],
+    ["env", "OTHALA_BIN={bin}", "qs", "-c", "astral", "-d", "-n"]
+  ],
+
+  "programs": {
+    "menu": "qs ipc -c astral call launcher toggle",
+    "settings": "qs ipc -c astral call settings toggle",
+    "utilities": "qs ipc -c astral call utilities toggle",
+    "lock": "qs ipc -c astral call lock lock",
+    "session": "qs ipc -c astral call session toggle",
+    "notifications": "qs ipc -c astral call notifications toggle",
+    "clipboard": "qs ipc -c astral call clipboard toggle",
+    "capture": "qs ipc -c astral call capture toggle",
+    "volume_up": "qs ipc -c astral call audio raise",
+    "volume_down": "qs ipc -c astral call audio lower",
+    "mute": "qs ipc -c astral call audio mute",
+    "mic_mute": "qs ipc -c astral call audio micMute",
+    "brightness_up": "qs ipc -c astral call brightness raise",
+    "brightness_down": "qs ipc -c astral call brightness lower"
+  },
+
+  "layer_rules": [
+    {
+      "name": "astral",
+      "match": "^astral-",
+      "effects": {
+        "blur": true,
+        "ignore_alpha": 0.4
+      }
+    },
+    {
+      "name": "astral-above-lock",
+      "match": "^astral-osd$",
+      "effects": {
+        "above_lock": 1
+      }
+    }
+  ],
+
+  "replaces": [
+    "fuzzel",
+    "hyprlock",
+    "mako",
+    "waybar"
+  ]
+}

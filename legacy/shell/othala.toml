@@ -1,0 +1,10 @@
+# What this checkout needs from the othala binary. Every command checks it:
+# a binary too old for `cli` or `schema` says "run othala self update", and a
+# checkout whose schema is older than the binary reads says
+# "run othala repo pull".
+#
+# Raise `cli` when the checkout starts relying on something a release added;
+# raise `schema` (with SHELL_SCHEMA in the cli repository, src/compat.rs) when
+# a layout changes in a way an older binary would misread.
+cli = ">=0.10.2"
+schema = 2

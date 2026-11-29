@@ -1,0 +1,27 @@
+{
+  "description": "What one machine's CPU and GPU need, chosen by `othala hardware` from detection. Not a set: `othala sync pkg` never installs the whole file, only the groups that match this machine.",
+  "cpu": {
+    "amd": {
+      "description": "Microcode is loaded by the initramfs through mkinitcpio's microcode hook, and is not optional on any machine made this decade.",
+      "pacman": ["amd-ucode"]
+    },
+    "intel": {
+      "description": "As amd-ucode, for Intel.",
+      "pacman": ["intel-ucode"]
+    }
+  },
+  "gpu": {
+    "amd": {
+      "description": "mesa carries the OpenGL, Vulkan-on-gallium and VA-API drivers in one package since it absorbed libva-mesa-driver; vulkan-radeon is RADV, the Vulkan driver for AMD GPUs; rocm-smi-lib is the library btop loads at runtime to read an AMD GPU, without which it shows none.",
+      "pacman": ["mesa", "vulkan-radeon", "rocm-smi-lib"]
+    },
+    "intel": {
+      "description": "ANV for Vulkan, and intel-media-driver for VA-API on Broadwell and later.",
+      "pacman": ["mesa", "vulkan-intel", "intel-media-driver"]
+    },
+    "nvidia": {
+      "description": "The open kernel modules, as DKMS because this repository installs both linux and linux-lts and a module package tracks one kernel.",
+      "pacman": ["nvidia-open-dkms", "nvidia-utils", "libva-nvidia-driver"]
+    }
+  }
+}

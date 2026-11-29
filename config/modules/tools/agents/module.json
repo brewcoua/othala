@@ -1,0 +1,81 @@
+{
+  "label": "Agents",
+  "description": "OpenCode and the OpenChamber web UI, run as a user service on 127.0.0.1:3000, with the tools agents call and the rules, skills, subagents, commands and plugins of the agents repository.",
+  "requires": [
+    "claude",
+    "zsh"
+  ],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "ast-grep",
+        "biome",
+        "ctags",
+        "difftastic",
+        "hyperfine",
+        "nodejs",
+        "opencode",
+        "pnpm",
+        "ruff",
+        "shellcheck",
+        "shfmt",
+        "tokei",
+        "ty",
+        "yq"
+      ]
+    },
+    {
+      "kind": "npm",
+      "manager": "pnpm",
+      "packages": [
+        "@openchamber/web"
+      ],
+      "prefix": "~/.local/share/openchamber",
+      "distros": [
+        "arch"
+      ]
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.agents/skills/browser-check": "skills/browser-check",
+        "~/.agents/skills/debug": "skills/debug",
+        "~/.agents/skills/diagnostics": "skills/diagnostics",
+        "~/.agents/skills/dispatch": "skills/dispatch",
+        "~/.agents/skills/docs-writing": "skills/docs-writing",
+        "~/.agents/skills/documents": "skills/documents",
+        "~/.agents/skills/forge": "skills/forge",
+        "~/.agents/skills/gh-fix-ci": "skills/gh-fix-ci",
+        "~/.agents/skills/grill": "skills/grill",
+        "~/.agents/skills/handoff": "skills/handoff",
+        "~/.agents/skills/improve": "skills/improve",
+        "~/.agents/skills/library-docs": "skills/library-docs",
+        "~/.agents/skills/repo-orient": "skills/repo-orient",
+        "~/.agents/skills/research": "skills/research",
+        "~/.agents/skills/review-diff": "skills/review-diff",
+        "~/.agents/skills/review-feedback": "skills/review-feedback",
+        "~/.agents/skills/run-tests": "skills/run-tests",
+        "~/.agents/skills/simplify": "skills/simplify",
+        "~/.agents/skills/structural-search": "skills/structural-search",
+        "~/.agents/skills/structured-data": "skills/structured-data",
+        "~/.agents/skills/tdd": "skills/tdd",
+        "~/.agents/skills/terse-output": "skills/terse-output",
+        "~/.agents/skills/verify": "skills/verify",
+        "~/.agents/skills/writing-skills": "skills/writing-skills",
+        "~/.agents/skills/zotero-cli": "skills/zotero-cli",
+        "~/.config/opencode/AGENTS.md": "AGENTS.md",
+        "~/.config/opencode/agents": "agents",
+        "~/.config/opencode/commands": "commands",
+        "~/.config/opencode/plugins": "plugins"
+      },
+      "distros": [
+        "arch"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": "openchamber.service"
+}

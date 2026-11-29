@@ -1,0 +1,16 @@
+{
+  "label": "Login greeter",
+  "description": "greetd with the tuigreet login screen.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "greetd",
+        "greetd-tuigreet"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

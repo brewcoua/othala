@@ -1,0 +1,94 @@
+# Agents
+
+The `agents` module runs OpenCode and its web UI, OpenChamber, and links the rules, skills,
+subagents, commands and plugins of the [agents repository](https://github.com/brewcoua/agents)
+for OpenCode. The `claude` module installs the Claude Code binary, which OpenCode's Claude bridge
+runs, and nothing else.
+
+## OpenCode and OpenChamber
+
+The `agents` module installs OpenCode, the OpenChamber web UI on top of it, the command-line
+tools agents call, and the agents repository's configuration for OpenCode. It runs on Arch only,
+and requires `claude`, whose binary OpenCode's Claude bridge runs, and `zsh`, whose packages
+include `fd` and `ripgrep`.
+
+```
+modules/tools/agents/module.json   # packages, a pnpm recipe, and a git recipe: the clone and its links
+  ~/.config/opencode/AGENTS.md   -> AGENTS.md, the working rules
+  ~/.config/opencode/agents      -> agents/, the subagents
+  ~/.config/opencode/commands    -> commands/
+  ~/.config/opencode/plugins     -> plugins/
+  ~/.agents/skills/<name>        -> skills/<name>, one link per skill
+
+modules/tools/agents/home/
+├── .config/systemd/user/openchamber.service
+└── .local/bin/openchamber        # runs node_modules/.bin/openchamber from the install
+```
+
+OpenCode is the `opencode` package. OpenChamber is not packaged: an `npm` recipe with
+`"manager": "pnpm"` installs `@openchamber/web` into `~/.local/share/openchamber/node_modules`, and
+`othala update` updates it with `pnpm update --latest`. `~/.local/bin/openchamber` is a script that runs it, so the
+`openchamber` command is on `PATH`. pnpm does not run the build scripts of
+`node-pty` and `@parcel/watcher`, and neither needs them on Linux: both ship prebuilt binaries.
+
+The directories are linked whole, so a subagent, command or plugin added to the agents repository
+appears after the next `othala update`. Skills are linked one at a time: to add one, add it to the
+agents repository and its link to the module's `module.json`. A link whose skill the clone does not
+have yet is skipped, with a warning from `othala link`.
+
+OpenCode also loads skills from `~/.claude/skills` and from every `.claude/skills` above a
+project. `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` turns that off, so `~/.agents/skills` is the only
+skills directory. `openchamber.service` sets it, and so does `~/.zshenv` (in the `zsh` module) for
+`opencode` run from a shell and the shared server it starts. It covers skills only: `CLAUDE.md`
+still stands in for a missing `~/.config/opencode/AGENTS.md`, which this module links. A server
+started before the variable was set keeps loading the skills until it restarts.
+
+`openchamber.service` runs `openchamber serve --foreground --port 3000 --host 127.0.0.1`, the same
+command `openchamber startup enable` writes into its own unit, and `module add agents` enables and
+starts it. Open `http://127.0.0.1:3000`. OpenChamber starts and stops its own OpenCode server, as a
+child in the unit. That server is separate from the one the `opencode` command starts, which is
+`opencode serve --service`, launched in the background the first time `opencode` runs and shared by
+every later `opencode`. To use one server for both, turn on **Use shared OpenCode service** in
+OpenChamber's settings, under General, OpenCode Server. If no `opencode` has started that service
+yet, OpenChamber starts it as a child in the unit, and stopping the unit stops it.
+
+```sh
+othala module status agents          # systemctl --user status openchamber.service
+journalctl --user -u openchamber     # its log
+```
+
+## Rules, skills and subagents
+
+The links point into the clone at `~/.local/share/othala/agents`, which `othala update`
+fast-forwards.
+
+**Rules.** `AGENTS.md` carries the commit rule: no `Co-Authored-By`, no "Generated with", no
+mention of Claude, Pi or AI in a commit message.
+
+**Documents.** The `documents` skill tells an agent which tool to use for a file that is not text
+([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
+the opt-in `documents` module, which installs packages and links nothing; without it the skill says
+which module is missing.
+
+## Claude Code
+
+Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
+build, on Arch and Fedora alike, and checks its sha256 against a manifest that Anthropic signs; the
+module pins the signing key's fingerprint, and gpg verifies in a temporary keyring, so yours is
+never touched. The binary lands in `~/.local/share/claude/versions/<version>` and `~/.local/bin/claude`
+points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
+previous one. `othala module show claude` prints the method and the fingerprint.
+
+## Removed modules
+
+`agents-common` became part of `claude`, `opencode` was removed, and `pi` became `agents`.
+`othala update` rewrites a `local.toml` that names them. Its pull removes the links into the `pi`
+module's `home/`; nothing removes Pi's install in `~/.local/share/pi`, its state in `~/.pi`, or
+`~/.pi/agent/AGENTS.md`, a link into the agents clone. `rm -rf ~/.local/share/pi ~/.pi` removes
+them, Pi's sessions and its `auth.json` with them.
+
+The `claude` module no longer links the agents repository into `~/.claude`. Its old links,
+`~/.claude/CLAUDE.md`, `~/.claude/skills/<name>` and `~/.claude/agents/<name>.md`, stay until you
+remove them. Its `settings.json` left the repository too; the pull removes the
+`~/.claude/settings.json` link. Claude Code is the `claude` module's
+`release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.

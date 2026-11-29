@@ -1,0 +1,38 @@
+{
+  "label": "File manager",
+  "description": "The yazi terminal file manager and the tools its previews call.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "7zip",
+        "ffmpeg",
+        "imagemagick",
+        "poppler",
+        "yazi"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "sxyazi/yazi"
+      },
+      "asset": "yazi-{platform}.zip",
+      "platforms": {
+        "x86_64": "x86_64-unknown-linux-gnu",
+        "aarch64": "aarch64-unknown-linux-gnu"
+      },
+      "dest": "~/.local/share/yazi/{version}",
+      "links": {
+        "~/.local/bin/ya": "{dir}/yazi-{platform}/ya",
+        "~/.local/bin/yazi": "{dir}/yazi-{platform}/yazi"
+      },
+      "distros": [
+        "fedora"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

@@ -1,0 +1,114 @@
+{
+  "label": "Text editor",
+  "description": "Neovim with LSP and treesitter, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "bash-language-server",
+        "clang",
+        "fnm",
+        "go",
+        "gopls",
+        "lua",
+        "lua-language-server",
+        "neovim",
+        "npm",
+        "pyright",
+        "python",
+        "rust-analyzer",
+        "rustup",
+        "svelte-language-server",
+        "taplo-cli",
+        "typescript-language-server",
+        "uv",
+        "yaml-language-server"
+      ],
+      "fedora": [
+        "clang",
+        "clang-tools-extra",
+        "golang",
+        "gopls",
+        "lua",
+        "nodejs",
+        "nodejs-npm",
+        "nodejs-bash-language-server",
+        "python3",
+        "rust-analyzer",
+        "rustup",
+        "uv"
+      ]
+    },
+    {
+      "kind": "npm",
+      "packages": [
+        "pyright",
+        "svelte-language-server",
+        "typescript",
+        "typescript-language-server",
+        "yaml-language-server"
+      ],
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "LuaLS/lua-language-server"
+      },
+      "asset": "lua-language-server-{version}-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "linux-x64",
+        "aarch64": "linux-arm64"
+      },
+      "dest": "~/.local/share/lua-language-server/{version}",
+      "links": {
+        "~/.local/bin/lua-language-server": "{dir}/bin/lua-language-server"
+      },
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "Schniz/fnm"
+      },
+      "asset": "fnm-{platform}.zip",
+      "platforms": {
+        "x86_64": "linux",
+        "aarch64": "arm64"
+      },
+      "dest": "~/.local/share/fnm/{version}",
+      "links": {
+        "~/.local/bin/fnm": "{dir}/fnm"
+      },
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "tamasfe/taplo"
+      },
+      "asset": "taplo-linux-{platform}.gz",
+      "platforms": {
+        "x86_64": "x86_64",
+        "aarch64": "aarch64"
+      },
+      "dest": "~/.local/share/taplo/taplo-{version}",
+      "links": {
+        "~/.local/bin/taplo": "{dir}"
+      },
+      "distros": [
+        "fedora"
+      ]
+    }
+  ],
+  "emit": [
+    "nvim"
+  ],
+  "service": null
+}

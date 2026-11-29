@@ -1,0 +1,16 @@
+{
+  "name": "Daybreak",
+  "scheme": "daybreak-light",
+  "wallpaper": "wallhaven-1qkod1",
+  "shape": {
+    "radius": 10,
+    "gap": 10,
+    "border": 1,
+    "blur": false,
+    "opacity": 1.0
+  },
+  "fonts": {
+    "ui": "Inter",
+    "size": 13
+  }
+}

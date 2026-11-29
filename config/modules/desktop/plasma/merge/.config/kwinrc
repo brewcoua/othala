@@ -1,0 +1,24 @@
+[Desktops]
+Number=5
+Rows=1
+
+[NightColor]
+Active=true
+DayTemperature=5700
+NightTemperature=3200
+
+[KDE]
+# 1 is stock; lower is faster
+AnimationDurationFactor=0.5
+
+# The stock effect set, pinned: nothing from the store or compiled in
+[Plugins]
+blurEnabled=true
+overviewEnabled=true
+slideEnabled=true
+tileseditorEnabled=true
+windowviewEnabled=true
+fallapartEnabled=false
+glideEnabled=false
+magiclampEnabled=false
+wobblywindowsEnabled=false

@@ -1,0 +1,73 @@
+{
+  "label": "Zsh",
+  "description": "Zsh with its plugins and the command-line toolbelt.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "croc",
+        "eza",
+        "fd",
+        "fzf",
+        "inotify-tools",
+        "jq",
+        "less",
+        "man-db",
+        "ripgrep",
+        "unzip",
+        "zoxide",
+        "zsh",
+        "zsh-autosuggestions",
+        "zsh-completions",
+        "zsh-syntax-highlighting"
+      ],
+      "fedora": [
+        "eza",
+        "fd-find",
+        "fzf",
+        "inotify-tools",
+        "jq",
+        "less",
+        "man-db",
+        "ripgrep",
+        "unzip",
+        "zoxide",
+        "zsh",
+        "zsh-autosuggestions",
+        "zsh-syntax-highlighting"
+      ]
+    },
+    {
+      "kind": "release",
+      "version": {
+        "github": "schollz/croc"
+      },
+      "asset": "croc_{tag}_Linux-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "64bit",
+        "aarch64": "ARM64"
+      },
+      "dest": "~/.local/share/croc/{version}",
+      "links": {
+        "~/.local/bin/croc": "{dir}/croc"
+      },
+      "verify": {
+        "checksums": "https://github.com/schollz/croc/releases/download/{tag}/croc_{tag}_checksums.txt"
+      },
+      "distros": [
+        "fedora"
+      ]
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/zsh-users/zsh-completions.git",
+      "dest": "~/.local/share/zsh-completions",
+      "distros": [
+        "fedora"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}

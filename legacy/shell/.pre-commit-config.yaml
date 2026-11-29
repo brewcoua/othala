@@ -1,0 +1,62 @@
+# Static checks, run on this machine rather than waiting on a runner. GitLab
+# runs the same hooks, since `pre-commit run --all-files` is the whole pipeline.
+#
+# Setup, once per checkout:
+#
+#     uv tool install pre-commit     # puts pre-commit on PATH for git hooks
+#     pre-commit install             # installs the pre-commit and pre-push hooks
+#
+# Everything at once, without installing anything: .ci/check.sh
+
+default_install_hook_types: [pre-commit, pre-push]
+minimum_pre_commit_version: "4.0.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-merge-conflict
+      # A symlink under a stow package is linked into $HOME as it is.
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        # -x follows sourced files, which is how .ci/lib.sh is used.
+        args: [-x]
+
+  - repo: https://github.com/maxwinterstein/shfmt-py
+    rev: v4.2.0
+    hooks:
+      - id: shfmt
+        args: [-i, "4", -w]
+
+  - repo: local
+    hooks:
+      - id: qml-syntax
+        name: qml syntax
+        description: A shell that will not parse is a session with no bar and no lock.
+        entry: .ci/check-qml.sh
+        language: script
+        files: \.qml$
+
+      - id: no-colour-literals
+        name: no colour literals in the shells
+        description: Appearance comes from theme.json, never from the source.
+        entry: .ci/check-colours.sh
+        language: script
+        pass_filenames: false
+        files: ^(shells|lib)/

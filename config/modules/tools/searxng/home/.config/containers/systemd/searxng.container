@@ -1,0 +1,25 @@
+# Started by searxng-proxy.service, never on its own; stops when the proxy exits.
+[Unit]
+Description=SearXNG
+StopWhenUnneeded=yes
+
+[Container]
+# docker.io/searxng/searxng:2026.10.30-ffa88e3ba
+Image=docker.io/searxng/searxng@sha256:e2ee9d55b73ce5b531b3d7b9aca3578c7517b3762a2a6153bee28b2645dda51e
+PublishPort=127.0.0.1:8889:8080
+# The file, not its directory: the entrypoint chowns a mounted /etc/searxng.
+Volume=%h/.config/searxng/settings.yml:/etc/searxng/settings.yml:ro,z
+Volume=%h/.config/searxng/favicons.toml:/etc/searxng/favicons.toml:ro,z
+# Named, so cached favicons outlive the container, which goes with each idle stop.
+Volume=searxng-cache:/var/cache/searxng
+EnvironmentFile=%t/searxng.env
+
+[Quadlet]
+# Not After= the wait for network-online.target: it can time out, and the engines retry anyway.
+DefaultDependencies=false
+
+[Service]
+# A new secret each start: it only signs what one local user's browser holds.
+ExecStartPre=/bin/sh -c 'umask 077 && echo SEARXNG_SECRET=$$(systemd-id128 new) > %t/searxng.env'
+# The first start pulls the image.
+TimeoutStartSec=600

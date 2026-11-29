@@ -1,0 +1,119 @@
+# Static checks, run on this machine rather than waiting on a runner: the
+# feedback is immediate and nothing broken leaves the machine. GitLab can run
+# the same hooks, since `pre-commit run --all-files` is the whole pipeline.
+#
+# Setup, once per checkout:
+#
+#     uv tool install pre-commit     # puts pre-commit on PATH for git hooks
+#     pre-commit install             # installs the pre-commit and pre-push hooks
+#
+# Everything at once, without installing anything: .ci/check.sh
+#
+# The theme hooks run the othala binary: set OTHALA_BIN, or have othala on PATH.
+#
+# The hooks that come from other repositories are pinned by revision and are
+# pure Python, so pre-commit builds their environments without a toolchain.
+
+default_install_hook_types: [pre-commit, pre-push]
+minimum_pre_commit_version: "4.0.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      # Nothing large belongs here: wallpapers are fetched, never committed.
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-case-conflict
+      - id: check-json
+      - id: check-merge-conflict
+      # A symlink under a module home/ is linked into $HOME as it is; a broken one
+      # would put a dead path there on the next othala link.
+      - id: check-symlinks
+      - id: destroyed-symlinks
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        # -x follows sourced files, which is how .ci/lib.sh is used.
+        args: [-x]
+        # shellcheck has no zsh mode: see the zsh-syntax hook below.
+        exclude_types: [zsh]
+
+  - repo: https://github.com/maxwinterstein/shfmt-py
+    rev: v4.2.0
+    hooks:
+      - id: shfmt
+        # Four spaces, matching the scripts ported from the previous repo.
+        args: [-i, "4", -w]
+        # shfmt formats zsh as bash and mangles (( $+commands[x] )).
+        exclude_types: [zsh, csh, tcsh]
+
+  - repo: local
+    hooks:
+      - id: lua-syntax
+        name: lua syntax
+        description: Neovim only finds a syntax error on the next start.
+        entry: .ci/check-lua.sh
+        language: script
+        files: \.lua$
+
+      - id: zsh-syntax
+        name: zsh syntax
+        description: shellcheck and shfmt skip zsh, so zsh -n stands in for them.
+        entry: .ci/check-zsh.sh
+        language: script
+        types: [zsh]
+
+      - id: no-colour-literals
+        name: no colour literals in tracked configuration
+        description: Appearance is generated and included, never hand-written (SPECS.md §1).
+        entry: .ci/check-colours.sh
+        language: script
+        pass_filenames: false
+        always_run: true
+
+      - id: categories-consistent
+        name: every application is in exactly one SPECS.md 2.2 category
+        description: A generated app with a module home/ is an emitter writing through a symlink.
+        entry: .ci/check-categories.sh
+        language: script
+        pass_filenames: false
+        files: ^(SPECS\.md|modules/)
+
+      - id: module-readmes
+        name: every module has a README that opens with its description
+        description: The README repeats module.json's description; this keeps the copy in step.
+        entry: .ci/check-readmes.sh
+        language: script
+        pass_filenames: false
+        files: ^modules/
+
+      - id: markdown-links
+        name: relative links point at files that exist
+        entry: .ci/check-links.sh
+        language: script
+        pass_filenames: false
+        files: \.md$
+
+      - id: themes-consistent
+        name: schemes, presets and wallpaper manifest agree
+        entry: .ci/check-themes.sh
+        language: script
+        pass_filenames: false
+        files: ^(presets|schemes|assets)/
+
+      - id: render-themes
+        name: every emitter renders every preset
+        entry: .ci/render-themes.sh
+        language: script
+        pass_filenames: false
+        files: ^(presets|schemes|assets|modules)/

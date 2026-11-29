@@ -1,0 +1,4 @@
+# The default preset's (nocturne) colours, used until a theme is applied; a rendered theme overwrites this file.
+# Regenerate by hand: render nocturne in a throwaway HOME with only this module enabled (othala preset use nocturne) and copy taskrc here, replacing the generated header.
+
+include /usr/share/doc/task/rc/dark-16.theme

@@ -1,0 +1,10 @@
+[Unit]
+Description=Proxy to SearXNG; exits after 15 minutes idle, which stops it
+Requires=searxng.service
+After=searxng.service
+PartOf=searxng.socket
+
+[Service]
+# The container counts as started before SearXNG listens.
+ExecStartPre=/bin/sh -c 'until curl -sf -o /dev/null http://127.0.0.1:8889/healthz; do sleep 0.2; done'
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=15min 127.0.0.1:8889

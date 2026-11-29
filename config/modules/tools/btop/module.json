@@ -1,0 +1,19 @@
+{
+  "label": "System monitor",
+  "description": "btop, themed by othala.",
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "btop"
+      ],
+      "fedora": [
+        "btop"
+      ]
+    }
+  ],
+  "emit": [
+    "btop"
+  ],
+  "service": null
+}

@@ -1,0 +1,106 @@
+# Merged over SearXNG's defaults. The secret comes from SEARXNG_SECRET (searxng.container).
+#
+# Only the engines under keep_only exist here. The disabled ones run only when asked for by name:
+# web_search's `engines`, or a `!shortcut` in the query.
+use_default_settings:
+  engines:
+    keep_only:
+      # general
+      - bing
+      - brave
+      - duckduckgo
+      - wikipedia
+      - wikidata
+      - wiktionary
+      - currency
+      - google
+      - qwant
+      - yahoo
+      - yandex
+      - mwmbl
+      - wiby
+      # it: code hosts, Q&A, docs, packages
+      - github
+      - gitlab
+      - codeberg
+      - sourcehut
+      - stackoverflow
+      - superuser
+      - askubuntu
+      - discuss.python
+      - hackernews
+      - mdn
+      - mankier
+      - microsoft learn
+      - gentoo
+      - nixos wiki
+      - crates.io
+      - lib.rs
+      - npm
+      - pkg.go.dev
+      - docker hub
+      - packagist
+      - pub.dev
+      - hex
+      - hoogle
+      - huggingface
+      - alpine linux packages
+      - voidlinux
+      - fdroid
+      - free software directory
+      - national vulnerability database
+      # science
+      - arxiv
+      - semantic scholar
+      - openalex
+      - crossref
+      - europepmc
+      - google scholar
+      # news
+      - bing news
+      - duckduckgo news
+      - wikinews
+      - google news
+      - qwant news
+  # Left out because they return nothing, as of the image in searxng.container:
+  # - startpage and mojeek are inactive upstream (proof-of-work captcha);
+  # - arch linux wiki and lobste.rs sit behind Anubis, pypi behind a JavaScript challenge;
+  # - pubmed times out (NCBI stalls SearXNG's TLS), reuters, metacpan and wolframalpha answer
+  #   HTTP errors, searchmysite access denied;
+  # - rubygems, anaconda, ollama and bitbucket return no results for any query.
+
+# Where this differs from the upstream default; every other engine above keeps it.
+engines:
+  - name: bing
+    disabled: false
+  - name: crates.io
+    disabled: false
+  - name: npm
+    disabled: false
+  - name: pkg.go.dev
+    disabled: false
+  - name: hackernews
+    disabled: false
+  - name: openalex
+    disabled: false
+  - name: europepmc
+    disabled: false
+  - name: hoogle
+    disabled: true
+  # Google's engines answer "access denied" from many addresses.
+  - name: google news
+    disabled: true
+  - name: google scholar
+    disabled: true
+
+server:
+  limiter: false
+  public_instance: false
+  image_proxy: false
+
+search:
+  formats:
+    - html
+    - json
+  # The icon beside each result in the browser UI; favicons.toml lists the others to choose from.
+  favicon_resolver: duckduckgo

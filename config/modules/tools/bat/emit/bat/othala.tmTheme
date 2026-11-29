@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The default preset's (nocturne) colours, used until a theme is applied; a rendered theme overwrites this file.
+  Regenerate by hand: render nocturne in a throwaway HOME with only this module enabled (othala preset use nocturne) and copy othala.tmTheme here, replacing the generated header.
+-->
+<plist version="1.0">
+<dict>
+    <key>name</key><string>othala</string>
+    <key>settings</key>
+    <array>
+        <dict>
+            <key>settings</key>
+            <dict>
+                <key>background</key><string>#0e1119</string>
+                <key>foreground</key><string>#e2e6f2</string>
+                <key>caret</key><string>#7fb0f2</string>
+                <key>lineHighlight</key><string>#151926</string>
+                <key>selection</key><string>#28304a</string>
+                <key>invisibles</key><string>#94a0bd</string>
+                <key>gutter</key><string>#0e1119</string>
+                <key>gutterForeground</key><string>#94a0bd</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Comment</string>
+            <key>scope</key><string>comment, punctuation.definition.comment</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#94a0bd</string>
+                <key>fontStyle</key><string>italic</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>String</string>
+            <key>scope</key><string>string, constant.character</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#8fd67f</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Number</string>
+            <key>scope</key><string>constant.numeric, constant.language</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#6fd0c4</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Escape</string>
+            <key>scope</key><string>constant.character.escape</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#f0a45c</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Keyword</string>
+            <key>scope</key><string>keyword, storage, storage.modifier</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#7fb0f2</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Operator</string>
+            <key>scope</key><string>keyword.operator, punctuation.separator</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#e2e6f2</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Function</string>
+            <key>scope</key><string>entity.name.function, support.function, meta.function-call</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#a89cf0</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Type</string>
+            <key>scope</key><string>entity.name.type, entity.name.class, storage.type, support.type, support.class</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#f0a45c</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Variable</string>
+            <key>scope</key><string>variable, variable.parameter, variable.other</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#e2e6f2</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Tag</string>
+            <key>scope</key><string>entity.name.tag</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#7fb0f2</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Attribute</string>
+            <key>scope</key><string>entity.other.attribute-name</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#6fd0c4</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Invalid</string>
+            <key>scope</key><string>invalid, invalid.illegal</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#ef5f6b</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Inserted</string>
+            <key>scope</key><string>markup.inserted</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#8fd67f</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Deleted</string>
+            <key>scope</key><string>markup.deleted</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#ef5f6b</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Changed</string>
+            <key>scope</key><string>markup.changed</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#e8c05a</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Heading</string>
+            <key>scope</key><string>markup.heading, entity.name.section</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#7fb0f2</string>
+                <key>fontStyle</key><string>bold</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Link</string>
+            <key>scope</key><string>markup.underline.link, string.other.link</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#a89cf0</string>
+                <key>fontStyle</key><string>underline</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>name</key><string>Quote</string>
+            <key>scope</key><string>markup.quote</string>
+            <key>settings</key>
+            <dict>
+                <key>foreground</key><string>#94a0bd</string>
+                <key>fontStyle</key><string>italic</string>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>

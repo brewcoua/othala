@@ -1,0 +1,18 @@
+{
+  "label": "Git",
+  "description": "Git with the shared configuration.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "git"
+      ],
+      "fedora": [
+        "git"
+      ]
+    }
+  ],
+  "emit": [],
+  "service": null
+}
