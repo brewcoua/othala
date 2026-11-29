@@ -20,13 +20,15 @@ modules/tools/agents/module.json   # packages, a pnpm recipe, and a git recipe: 
   ~/.config/opencode/plugins     -> plugins/
   ~/.agents/skills/<name>        -> skills/<name>, one link per skill
 
-modules/tools/agents/home/.config/systemd/user/
-└── openchamber.service
+modules/tools/agents/home/
+├── .config/systemd/user/openchamber.service
+└── .local/bin/openchamber        # runs node_modules/.bin/openchamber from the install
 ```
 
 OpenCode is the `opencode` package. OpenChamber is not packaged: an `npm` recipe with
 `"manager": "pnpm"` installs `@openchamber/web` into `~/.local/share/openchamber/node_modules`, and
-`othala update` updates it with `pnpm update --latest`. pnpm does not run the build scripts of
+`othala update` updates it with `pnpm update --latest`. `~/.local/bin/openchamber` is a script that runs it, so the
+`openchamber` command is on `PATH`. pnpm does not run the build scripts of
 `node-pty` and `@parcel/watcher`, and neither needs them on Linux: both ship prebuilt binaries.
 
 The directories are linked whole, so a subagent, command or plugin added to the agents repository

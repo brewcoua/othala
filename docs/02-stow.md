@@ -20,7 +20,7 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
 Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
-`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `agents` (OpenChamber's user unit; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
+`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `agents` (OpenChamber's user unit and command; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
 `greeter`, `snapper`, `hardware`, `plasma`, `theme`, `yazi`, `btop`, `documents`, `claude`) have nothing to link.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`

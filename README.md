@@ -68,7 +68,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`agents` (OpenChamber's user unit) and `searxng`
+`agents` (OpenChamber's user unit and command) and `searxng`
 (web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
 `claude` (the Claude Code binary) and `documents` have nothing to link; `documents` installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
