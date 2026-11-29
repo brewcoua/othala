@@ -1,16 +1,14 @@
 # Rules and skills
 
 `AGENTS.md` is the working rules file, and `skills/` holds six skills: `grill`, `handoff`,
-`docs-writing`, `terse-output`, `simplify` and `documents`. Each exists once, here; Pi and Claude
-Code read the same files.
+`docs-writing`, `terse-output`, `simplify` and `documents`. Each exists once, here, and is linked
+into `~/.agents/skills`.
 
 ## Rules
 
 The rules carry the commit rule: no `Co-Authored-By`, no "Generated with", no mention of Claude, Pi
-or AI in a commit message. The guardrails extension enforces it in Pi
-([`extensions.md`](extensions.md#guardrails)). The text names the subagents `locate`, `scout`,
-`review` and `research`; Claude Code's are in `claude/agents/`, with `implement` and `refactor`.
-Pi's arrive with its subagent spawner.
+or AI in a commit message. The text names the subagents `locate`, `scout`, `review` and `research`,
+defined in `agents/`.
 
 ## Documents
 
