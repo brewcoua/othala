@@ -172,11 +172,10 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
-An example of each of the last three, an `npm` with a `prefix` and one with `pnpm`, then the rules:
+An example of each of the last three, and an `npm` with `pnpm` and a `prefix`, then the rules:
 
 ```json
 { "kind": "npm", "packages": ["pyright"], "distros": ["fedora"] }
-{ "kind": "npm", "packages": ["@earendil-works/pi-coding-agent"], "prefix": "~/.local/share/pi" }
 { "kind": "npm", "manager": "pnpm", "packages": ["@openchamber/web"], "prefix": "~/.local/share/openchamber" }
 { "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
 { "kind": "repo", "fedora": "https://repo.librewolf.net/librewolf.repo" }
@@ -248,7 +247,7 @@ Every command that acts on modules uses the enabled list plus what it requires, 
 
 **Files that leave a package.** `link` removes a link into the checkout whose file is gone, in every directory of the packages it links, as stow did. It also walks the subdirectories no package has any more, so a whole subtree that left a module goes too, with the directories it empties; a directory holding a file or a link that is not ours is left, and nothing below it is read. A directory where a link now belongs, holding only such links, is replaced by the link without a backup: a skill directory of file links becomes one link into a clone.
 
-**Links into a clone.** A module's `git` recipe can name `links`, a map from a path under `~/` to a file in its clone: `{"~/.pi/agent/AGENTS.md": "AGENTS.md"}`, and a file may be a directory: `{"~/.claude/skills/grill": "skills/grill"}`. `link`, `unlink`, `diff` and `doctor` treat each as a file of the module's `home/`, and the recipe's `dest` counts as a checkout, so a link into it is ours. The clone stays free of any othala layout; the module decides where its files go. A path that the module's `home/`, or another module, also places is refused. A file not yet in the clone, before `sync pkg` has run the recipe, is skipped with a warning. Only recipes that apply on this distribution count; on one othala does not know, only those without `distros`. Several modules may name the same clone, each with its own `links`: `sync pkg` clones it once and `update` pulls it once, and two recipes that give the same `dest` different URLs fail the sync.
+**Links into a clone.** A module's `git` recipe can name `links`, a map from a path under `~/` to a file in its clone: `{"~/.config/opencode/AGENTS.md": "AGENTS.md"}`, and a file may be a directory: `{"~/.agents/skills/grill": "skills/grill"}`. `link`, `unlink`, `diff` and `doctor` treat each as a file of the module's `home/`, and the recipe's `dest` counts as a checkout, so a link into it is ours. The clone stays free of any othala layout; the module decides where its files go. A path that the module's `home/`, or another module, also places is refused. A file not yet in the clone, before `sync pkg` has run the recipe, is skipped with a warning. Only recipes that apply on this distribution count; on one othala does not know, only those without `distros`. Several modules may name the same clone, each with its own `links`: `sync pkg` clones it once and `update` pulls it once, and two recipes that give the same `dest` different URLs fail the sync.
 
 **Never link a generated file.** Hybrid configs include generated fragments by absolute path under `~/.local/state/othala/generated/`, never a path beside the config. Even if `--no-folding` were dropped, a generated file could not land in a checkout.
 
