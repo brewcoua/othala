@@ -43,13 +43,27 @@ belongs to a later round, not this one.
 
 NEVER ask the user for something you could look up. File contents, existing
 conventions, installed versions, what a function currently does — find these
-yourself with `locate`, `scout`, or a read.
+yourself with an `explore` subagent or a read.
 
 Do not block on a lookup. A running search is an unsettled prerequisite, so only
 the questions downstream of it wait. Ask the rest of the frontier now.
 
 Put every genuine decision to the user and wait. Do not decide it for them because
 your recommendation seems obvious.
+
+## Domain docs
+
+When the repo has a `GLOSSARY.md` or a `docs/adr/` directory, read them first.
+
+- A term the user uses that conflicts with the glossary: say so and ask which is meant.
+- A claim about how the system works: check it against the code, and raise any contradiction
+  as a question.
+- Offer an ADR only for a decision that is hard to reverse, surprising without context, and the
+  result of a real trade-off. All three, or no ADR.
+
+Formats: [references/GLOSSARY-FORMAT.md](references/GLOSSARY-FORMAT.md) and
+[references/ADR-FORMAT.md](references/ADR-FORMAT.md). Write glossary or ADR changes only after
+the user confirms the final summary.
 
 ## Done
 
