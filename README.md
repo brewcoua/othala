@@ -23,4 +23,4 @@ docs/       # skills.md
 | `commands/*.md` | `~/.config/opencode/commands` |
 | `plugins/` | `~/.config/opencode/plugins` |
 
-`commands/` does not exist yet; the installer links it once it does.
+`commands/`: `/simplify [git diff args]`, `/writing-skills <task>`.
