@@ -29,12 +29,13 @@ Default text output is long and changes between versions. Ask for the fields you
 gh pr list --json number,title,author,headRefName --jq '.[] | "\(.number) \(.author.login) \(.title)"'
 gh pr view 123 --json title,body,state,mergeable,reviewDecision,files --jq '{title, state, reviewDecision, files: [.files[].path]}'
 gh pr diff 123 --name-only
-gh pr diff 123 | difft --display inline   # see the review-diff skill
 gh pr checks 123 --json name,state,bucket,link --jq '.[] | select(.bucket=="fail")'
 gh issue list --search 'is:open label:bug sort:updated-desc' --json number,title -L 20
 gh issue view 45 --json title,body,comments --jq '{title, body, comments: [.comments[] | {author: .author.login, body}]}'
 gh pr list --search '<sha>' --state merged --json number,title   # which PR merged a commit
 ```
+
+For a syntax-aware diff of a PR, see the `review-diff` skill.
 
 ## CI runs
 
