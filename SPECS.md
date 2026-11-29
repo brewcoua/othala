@@ -204,7 +204,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `searxng`, `wireplumber` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `agents`, `searxng`, `wireplumber` |
 | **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `btop` |
 

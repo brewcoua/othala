@@ -38,6 +38,49 @@ which module is missing.
 **Through Pi.** Pi's Claude bridge runs a Claude Code child that loads no `CLAUDE.md`, skills or
 subagents, and Pi runs the tools. These links serve Claude Code run on its own.
 
+## OpenCode and OpenChamber
+
+The `agents` module installs OpenCode, the OpenChamber web UI on top of it, the command-line
+tools agents call, and the agents repository's configuration for OpenCode. It runs on Arch only,
+and requires `claude`, whose binary OpenCode's Claude bridge runs, and `zsh`, whose packages
+include `fd` and `ripgrep`.
+
+```
+modules/tools/agents/module.json   # packages, a pnpm recipe, and a git recipe: the clone and its links
+  ~/.config/opencode/AGENTS.md   -> AGENTS.md, the working rules
+  ~/.config/opencode/agents      -> agents/, the subagents
+  ~/.config/opencode/commands    -> commands/
+  ~/.config/opencode/plugins     -> plugins/
+  ~/.agents/skills/<name>        -> skills/<name>, one link per skill
+
+modules/tools/agents/home/.config/systemd/user/
+└── openchamber.service
+```
+
+OpenCode is the `opencode` package. OpenChamber is not packaged: an `npm` recipe with
+`"manager": "pnpm"` installs `@openchamber/web` into `~/.local/share/openchamber/node_modules`, and
+`othala update` updates it with `pnpm update --latest`. pnpm does not run the build scripts of
+`node-pty` and `@parcel/watcher`, and neither needs them on Linux: both ship prebuilt binaries.
+
+The directories are linked whole, so a subagent, command or plugin added to the agents repository
+appears after the next `othala update`. Skills are linked one at a time: to add one, add it to the
+agents repository and its link to the module's `module.json`. A link whose skill the clone does not
+have yet is skipped, with a warning from `othala link`.
+
+`openchamber.service` runs `openchamber serve --foreground --port 3000 --host 127.0.0.1`, the same
+command `openchamber startup enable` writes into its own unit, and `module add agents` enables and
+starts it. Open `http://127.0.0.1:3000`. OpenChamber starts and stops its own OpenCode server, as a
+child in the unit. That server is separate from the one the `opencode` command starts, which is
+`opencode serve --service`, launched in the background the first time `opencode` runs and shared by
+every later `opencode`. To use one server for both, turn on **Use shared OpenCode service** in
+OpenChamber's settings, under General, OpenCode Server. If no `opencode` has started that service
+yet, OpenChamber starts it as a child in the unit, and stopping the unit stops it.
+
+```sh
+othala module status agents          # systemctl --user status openchamber.service
+journalctl --user -u openchamber     # its log
+```
+
 ## Claude Code settings
 
 `settings.json` (in the `claude` module) holds the model, `env` and `permissions`. `env`

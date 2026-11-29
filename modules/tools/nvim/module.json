@@ -13,7 +13,6 @@
         "lua",
         "lua-language-server",
         "neovim",
-        "nodejs",
         "npm",
         "pyright",
         "python",
