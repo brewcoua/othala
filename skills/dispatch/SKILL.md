@@ -1,167 +1,81 @@
 ---
-name: dispatching-parallel-agents
-description: Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies
+name: dispatch
+description: Use when delegating work to subagents or sessions, when two or more tasks are independent, or when deciding between doing it inline, a subagent, a child session, or a Code Mode script.
+license: MIT
 ---
 
-# Dispatching Parallel Agents
+# dispatch
 
-## Overview
+A subagent starts with nothing: no history, no files read, no rules from this session. Everything it
+needs goes in its prompt. In return, its reading stays out of your context, and independent tasks
+run at the same time.
 
-You delegate tasks to specialized agents with isolated context. By precisely crafting their instructions and context, you ensure they stay focused and succeed at their task. They should never inherit your session's context or history — you construct exactly what they need. This also preserves your own context for coordination work.
+**Core principle:** one subagent per independent problem, each with a prompt that stands alone.
 
-When you have multiple unrelated failures (different test files, different subsystems, different bugs), investigating them sequentially wastes time. Each investigation is independent and can happen in parallel.
+## Choose the mechanism
 
-**Core principle:** Dispatch one agent per independent problem domain. Let them work concurrently.
+| Mechanism | Use when | Cost |
+|---|---|---|
+| Inline | One file, a few reads, or the result decides your very next step | None beyond your own context |
+| Skill | You need instructions, not a worker: the procedure runs in your context | The skill's text |
+| Subagent (`subagent` tool) | Search-heavy or read-heavy work, or independent tasks to run side by side | A child session; its raw reading stays out of yours |
+| OpenChamber `ownWork` child session | Long work, work in another worktree or folder, or work that needs its own subagents | A full session nested under yours; nobody talks to it, its answer comes back to you |
+| Workflow (Code Mode script calling `agent()`) | Many similar agents, fan-out and merge, retries, results checked against a schema | One script; up to 16 agents at once |
+| Code Mode `llm()` | Classify, extract, summarize or judge text you already have | One model call, no tools |
 
-## When to Use
+Skip delegation when the tasks are related (fixing one may fix the others), when the work needs the
+whole system in view, or when two workers would edit the same files.
 
-```dot
-digraph when_to_use {
-    "Multiple failures?" [shape=diamond];
-    "Are they independent?" [shape=diamond];
-    "Single agent investigates all" [shape=box];
-    "One agent per problem domain" [shape=box];
-    "Can they work in parallel?" [shape=diamond];
-    "Sequential agents" [shape=box];
-    "Parallel dispatch" [shape=box];
+## How the subagent tool behaves
 
-    "Multiple failures?" -> "Are they independent?" [label="yes"];
-    "Are they independent?" -> "Single agent investigates all" [label="no - related"];
-    "Are they independent?" -> "Can they work in parallel?" [label="yes"];
-    "Can they work in parallel?" -> "Parallel dispatch" [label="yes"];
-    "Can they work in parallel?" -> "Sequential agents" [label="no - shared state"];
-}
-```
+- **Always background.** The call returns a `sessionID` at once; the result arrives later as a
+  message. Start every independent subagent, then do other work or end your turn. Never poll.
+- **Resume, do not respawn.** A follow-up with the same `sessionID` keeps what the child already
+  read, so it costs less than a new child. Use it for a second round on the same topic.
+- **One level deep.** A subagent cannot start subagents of its own (`experimental.subagent_depth`
+  defaults to 1). Work that needs further splitting stays with you, or goes to an `ownWork` session.
+- **Set the model on purpose.** `explore` runs on haiku, `implement` on sonnet, `review` on opus.
+  `general` inherits your model unless you pass `model`; pass a cheaper one for mechanical work.
+- **Under the Claude bridge**, your own tool calls run one after another, but the children you start
+  still run at the same time.
 
-**Use when:**
-- 3+ test files failing with different root causes
-- Multiple subsystems broken independently
-- Each problem can be understood without context from others
-- No shared state between investigations
+## The prompt contract
 
-**Don't use when:**
-- Failures are related (fix one might fix others)
-- Need to understand full system state
-- Agents would interfere with each other
+Every prompt carries six things:
 
-## The Pattern
-
-### 1. Identify Independent Domains
-
-Group failures by what's broken:
-- File A tests: Tool approval flow
-- File B tests: Batch completion behavior
-- File C tests: Abort functionality
-
-Each domain is independent - fixing tool approval doesn't affect abort tests.
-
-### 2. Create Focused Agent Tasks
-
-Each agent gets:
-- **Specific scope:** One test file or subsystem
-- **Clear goal:** Make these tests pass
-- **Constraints:** Don't change other code
-- **Expected output:** Summary of what you found and fixed
-
-### 3. Dispatch in Parallel
-
-Issue all three subagent dispatches in the same response — they run in parallel:
+1. **Objective.** One sentence: the question to answer or the change to make.
+2. **Boundaries.** What not to touch or answer. "Read only." "Do not change tests." "Answer this
+   sub-question only, not the overall question."
+3. **Sources.** The paths, commands, URLs or error text to start from. Paste the error; do not
+   describe it.
+4. **Output format.** The exact shape: a table, one row per finding, with a line cap ("under 40
+   lines").
+5. **Citations.** `path:line` on every row, or a URL for external facts. A row without one is not
+   evidence.
+6. **NOT FOUND is allowed.** Say so explicitly: "If it is not there, reply `NOT FOUND: <what you
+   searched>`." Without this, a subagent invents a plausible answer.
 
 ```text
-Subagent (general-purpose): "Fix agent-tool-abort.test.ts failures"
-Subagent (general-purpose): "Fix batch-completion-behavior.test.ts failures"
-Subagent (general-purpose): "Fix tool-approval-race-conditions.test.ts failures"
-# All three run concurrently.
+Objective: find every caller of verify_token and whether each passes a request object.
+Boundaries: read only; do not judge the code or propose fixes.
+Sources: start from src/auth/token.py; search src/ and tests/.
+Output: table `path:line | caller | passes request? (yes/no)`, under 40 lines; say how many rows you
+left out.
+Cite path:line on every row. If there are no callers, reply `NOT FOUND: <patterns searched>`.
 ```
 
-Multiple dispatch calls in one response = parallel execution. One per response = sequential.
+## Common mistakes
 
-### 4. Review and Integrate
+- **Too broad.** "Fix all the tests": the agent gets lost. Name one test file or one subsystem.
+- **No context.** "Fix the race condition": the agent does not know where. Give the test names and
+  the error output.
+- **No boundaries.** The agent refactors what it touches. Say what it must not change.
+- **Vague output.** "Look into it": you cannot tell what it found. Give the format and the cap.
+- **Trusting the summary.** Agents make systematic errors. Spot-check a cited line before acting on
+  it.
 
-When agents return:
-- Read each summary
-- Verify fixes don't conflict
-- Run full test suite
-- Integrate all changes
+## After the results arrive
 
-## Agent Prompt Structure
-
-Good agent prompts are:
-1. **Focused** - One clear problem domain
-2. **Self-contained** - All context needed to understand the problem
-3. **Specific about output** - What should the agent return?
-
-```markdown
-Fix the 3 failing tests in src/agents/agent-tool-abort.test.ts:
-
-1. "should abort tool with partial output capture" - expects 'interrupted at' in message
-2. "should handle mixed completed and aborted tools" - fast tool aborted instead of completed
-3. "should properly track pendingToolCount" - expects 3 results but gets 0
-
-These are timing/race condition issues. Your task:
-
-1. Read the test file and understand what each test verifies
-2. Identify root cause - timing issues or actual bugs?
-3. Fix by:
-   - Replacing arbitrary timeouts with event-based waiting
-   - Fixing bugs in abort implementation if found
-   - Adjusting test expectations if testing changed behavior
-
-Do NOT just increase timeouts - find the real issue.
-
-Return: Summary of what you found and what you fixed.
-```
-
-## Common Mistakes
-
-**❌ Too broad:** "Fix all the tests" - agent gets lost
-**✅ Specific:** "Fix agent-tool-abort.test.ts" - focused scope
-
-**❌ No context:** "Fix the race condition" - agent doesn't know where
-**✅ Context:** Paste the error messages and test names
-
-**❌ No constraints:** Agent might refactor everything
-**✅ Constraints:** "Do NOT change production code" or "Fix tests only"
-
-**❌ Vague output:** "Fix it" - you don't know what changed
-**✅ Specific:** "Return summary of root cause and changes"
-
-## When NOT to Use
-
-**Related failures:** Fixing one might fix others - investigate together first
-**Need full context:** Understanding requires seeing entire system
-**Exploratory debugging:** You don't know what's broken yet
-**Shared state:** Agents would interfere (editing same files, using same resources)
-
-## Real Example from Session
-
-**Scenario:** 6 test failures across 3 files after major refactoring
-
-**Failures:**
-- agent-tool-abort.test.ts: 3 failures (timing issues)
-- batch-completion-behavior.test.ts: 2 failures (tools not executing)
-- tool-approval-race-conditions.test.ts: 1 failure (execution count = 0)
-
-**Decision:** Independent domains - abort logic separate from batch completion separate from race conditions
-
-**Dispatch:**
-```
-Agent 1 → Fix agent-tool-abort.test.ts
-Agent 2 → Fix batch-completion-behavior.test.ts
-Agent 3 → Fix tool-approval-race-conditions.test.ts
-```
-
-**Results:**
-- Agent 1: Replaced timeouts with event-based waiting
-- Agent 2: Fixed event structure bug (threadId in wrong place)
-- Agent 3: Added wait for async tool execution to complete
-
-**Integration:** All fixes independent, no conflicts, full suite green
-
-## Verification
-
-After agents return:
-1. **Review each summary** - Understand what changed
-2. **Check for conflicts** - Did agents edit same code?
-3. **Run full suite** - Verify all fixes work together
-4. **Spot check** - Agents can make systematic errors
+1. Read each result. Check the cited lines you will act on.
+2. For workers that edited: check whether two of them touched the same code.
+3. Run the full test suite, not only each worker's narrow check.
