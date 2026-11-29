@@ -1,6 +1,6 @@
 ---
 name: zotero-cli
-description: Read and write a Zotero library from the shell with the `zotero-cli` command - search papers by keyword or meaning, read PDF full text and page ranges, get and set metadata, manage collections, tags, notes and annotations, add items by DOI/URL/ISBN, and export bibliographies. Use whenever the user asks about their Zotero library, references, citations, papers they have saved, or their reading notes.
+description: Zotero library, references, citations, saved papers, reading notes. Search, read PDF text, edit metadata, tags, collections and notes, add by DOI/ISBN, export with `zotero-cli`.
 ---
 
 # Zotero from the shell
