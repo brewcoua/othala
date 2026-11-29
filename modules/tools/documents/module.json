@@ -16,7 +16,8 @@
         "tesseract",
         "tesseract-data-eng",
         "zip",
-        "unzip"
+        "unzip",
+        "ripgrep-all"
       ],
       "fedora": [
         "poppler-utils",
