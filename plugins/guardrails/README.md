@@ -9,7 +9,7 @@ directory loads its `index.ts` (`packages/core/src/plugin/source-directory.ts` i
 |---|---|
 | `rules.json` | Ask and deny rules in OpenCode's ruleset format, applied in the `permission.evaluate` hook |
 | read before edit | Refuses an `edit`, `write` or `patch` of an existing file the session has not read, edited or written |
-| commit rule | Refuses a `git commit` whose command or `-F` file holds `Co-Authored-By`, `Generated with`, `Claude` or `AI` |
+| commit rule | Refuses a `git commit` whose `-m` message or `-F` file holds `Co-Authored-By`, `Generated with`, `Claude` or `AI` |
 
 ## Rules
 
@@ -47,9 +47,11 @@ Both throw from the `tool` `execute.before` hook, so the call fails with the mes
 Reads are kept per session in memory; a restarted server forgets them, and a subagent's reads do not
 count for its parent. OpenCode's own edit tool does not require a prior read.
 
-The commit rule has no shell parser: once a command runs `git ... commit`, it scans the whole command, so
-`git add notes-on-AI.md && git commit -m "docs: notes"` is refused too. A message from an editor or `-F -`
-is not checked.
+The commit rule checks only the message of each `git commit` in the command: every `-m`/`--message`
+value (`-m x`, `-mx`, `-am x`, `--message=x`) and the contents of a readable `-F`/`--file`. Paths and file
+names elsewhere in the command, such as `git add notes-on-AI.md && git commit -m ok`, are not checked. It
+splits words with quotes and backslashes resolved but expands nothing, so `-m "$(cat <<EOF ...)"` is checked
+as the heredoc text. A message from an editor or `-F -` is not checked.
 
 ## Test
 

@@ -24,6 +24,11 @@ test("commit refusal: forbidden messages", () => {
     `git commit -F bad.txt`,
     `git commit --file=bad.txt`,
     `git commit -m "$(cat <<'EOF'\nfix\n\nCo-Authored-By: x\nEOF\n)"`,
+    `git commit -m "Co-Authored-By: x"`,
+    `git commit -m "fix: x" -m "uses AI"`,
+    `git commit -m"uses AI"`,
+    `git commit --message "uses AI"`,
+    `git commit -Fbad.txt`,
   ])
     assert.ok(commitRefusal(c, dir), c)
 })
@@ -37,6 +42,10 @@ test("commit refusal: allowed messages", () => {
     `git commit`,
     `git log --grep AI`,
     `echo AI`,
+    `cd /tmp/claude-1000/repo && git commit -m ok`,
+    `git -C /tmp/claude-1000/repo commit -m ok`,
+    `git add notes-on-AI.md && git commit -m ok`,
+    `git commit -m ok -- notes-on-AI.md`,
   ])
     assert.equal(commitRefusal(c, dir), undefined, c)
 })
@@ -81,4 +90,5 @@ test("an existing file must be read in the session before an edit", async () => 
   assert.doesNotThrow(() => call("edit", { path: "a.txt" }))
   assert.throws(() => call("edit", { path: "a.txt" }, "s2"), /has not been read/)
   assert.throws(() => call("shell", { command: `git commit -m "AI"` }), /Commit refused/)
+  assert.doesNotThrow(() => call("shell", { command: `git commit -m ok`, workdir: "/tmp/claude-1000/repo" }))
 })

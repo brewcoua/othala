@@ -43,12 +43,69 @@ const readText = (file: string) => {
   }
 }
 
-// Without a shell parser the message cannot be cut out of the command, so a command that runs
-// `git commit` is scanned whole, plus the file `-F` or `--file` names.
+// Words of each simple command: quotes and backslashes resolved, split at ; & | ( ) and newlines.
+// No expansion: `-m "$(cat <<EOF ...)"` keeps the heredoc text in the word, which is what gets checked.
+function words(command: string): string[][] {
+  const commands: string[][] = []
+  let current: string[] = []
+  let word: string | undefined
+  const end = () => {
+    if (word !== undefined) current.push(word)
+    word = undefined
+  }
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]
+    if (c === "'") {
+      const close = command.indexOf("'", i + 1)
+      const stop = close === -1 ? command.length : close
+      word = (word ?? "") + command.slice(i + 1, stop)
+      i = stop
+    } else if (c === '"') {
+      word ??= ""
+      for (i++; i < command.length && command[i] !== '"'; i++) word += command[i] === "\\" ? (command[++i] ?? "") : command[i]
+    } else if (c === "\\") word = (word ?? "") + (command[++i] ?? "")
+    else if (/[;&|()\n]/.test(c)) {
+      end()
+      if (current.length) commands.push(current)
+      current = []
+    } else if (/\s/.test(c)) end()
+    else word = (word ?? "") + c
+  }
+  end()
+  if (current.length) commands.push(current)
+  return commands
+}
+
+// git's global options that take a separate argument, skipped to find the subcommand.
+const GIT_ARG_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"])
+
+// The -m/--message values and -F/--file names of every `git commit` in the command.
+function commitMessages(command: string) {
+  const messages: string[] = []
+  const files: string[] = []
+  for (const w of words(command)) {
+    let i = w.findIndex((x) => x === "git" || x.endsWith("/git"))
+    if (i === -1) continue
+    for (i++; i < w.length && w[i].startsWith("-"); i++) if (GIT_ARG_OPTIONS.has(w[i])) i++
+    if (w[i] !== "commit") continue
+    for (i++; i < w.length && w[i] !== "--"; i++) {
+      const long = w[i].match(/^--(message|file)(?:=(.*))?$/s)
+      // A short option cluster such as -am: the value of m or F is the rest of the word or the next word.
+      const at = long || !/^-[^-]/.test(w[i]) ? -1 : w[i].search(/[mF]/)
+      if (!long && at === -1) continue
+      const kind = long ? long[1][0] : w[i][at]
+      const value = long ? (long[2] ?? w[++i]) : w[i].length > at + 1 ? w[i].slice(at + 1) : w[++i]
+      if (value !== undefined) (kind === "m" ? messages : files).push(value)
+    }
+  }
+  return { messages, files }
+}
+
+// Checks only the commit message: -m/--message values and the contents of a readable -F/--file.
 export function commitRefusal(command: string, cwd: string): string | undefined {
-  if (!/\bgit\b[^\n|;&]*\scommit\b/.test(command)) return
-  const files = [...command.matchAll(/\s(?:-[a-zA-Z]*F\s*|--file[=\s])(\S+)/g)].map((m) => m[1].replace(/^['"]|['"]$/g, ""))
-  const text = [command, ...files.map((file) => readText(path.resolve(cwd, file)))].join("\n")
+  const { messages, files } = commitMessages(command)
+  const contents = files.filter((file) => file !== "-").map((file) => readText(path.resolve(cwd, file)))
+  const text = [...messages, ...contents].join("\n")
   const hit = FORBIDDEN.find(([re]) => re.test(text))
   if (hit)
     return `Commit refused: the message contains ${hit[1]}. Commit messages carry no Co-Authored-By or "Generated with" line and never mention Claude or AI.`
