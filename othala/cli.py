@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from functools import partial
 from typing import NoReturn
 
-from . import __version__, snapshot
+from . import __version__, completions, snapshot
 from .paths import PathError, Paths, display_path
 
 _COLORS = ("auto", "always", "never")
@@ -137,6 +137,10 @@ def _parser() -> argparse.ArgumentParser:
     snap.add_argument("wrapped", nargs=argparse.REMAINDER, metavar="COMMAND")
     snap.set_defaults(command="snapshot")
 
+    complete = commands.add_parser("completions", help="Print shell completions.")
+    complete.add_argument("shell", choices=completions.SHELLS)
+    complete.set_defaults(command="completions")
+
     own = commands.add_parser("self", help="The othala binary itself.")
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
     version = own_commands.add_parser("version", help="Print the version.")
@@ -148,7 +152,7 @@ def _parser() -> argparse.ArgumentParser:
     own_help = own_commands.add_parser("help", help=help_text, allow_abbrev=False)
     own_help.add_argument("topic", nargs="*")
     own_help.set_defaults(topic_prefix=["self"])
-    for command in (root, cd, snap, own, version):
+    for command in (root, cd, snap, complete, own, version):
         _global_options(command)
     return parser
 
@@ -238,6 +242,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(display_path(paths.root))
     elif args.command == "version":
         print(f"othala {__version__}")
+    elif args.command == "completions":
+        sys.stdout.write(completions.render(args.shell, parser))
     elif args.command == "cd":
         return _fail(
             "othala cd changes directory through a zsh function this shell does not have",

@@ -124,6 +124,22 @@ class CliParity(unittest.TestCase):
         self.assertEqual(help_result.stderr, "")
         self.assertIn("#compdef othala", self.cli("completions", "zsh").stdout)
 
+    def test_completions_render_for_each_supported_shell(self):
+        registrations = {
+            "bash": "complete ",
+            "elvish": "edit:completion:arg-completer[othala]",
+            "fish": "complete -c othala",
+            "powershell": "Register-ArgumentCompleter",
+            "zsh": "#compdef othala",
+        }
+        for shell, registration in registrations.items():
+            with self.subTest(shell=shell):
+                result = self.cli("completions", shell)
+                self.assertEqual(result.stderr, "")
+                for text in (registration, "snapshot", "version", "color"):
+                    self.assertIn(text, result.stdout)
+        self.cli("completions", "unsupported", code=2)
+
     def test_usage_and_runtime_errors_use_distinct_exit_codes(self):
         usage = self.cli("no-such-command", code=2)
         self.assertEqual(usage.stdout, "")
