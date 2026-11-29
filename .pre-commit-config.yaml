@@ -30,6 +30,8 @@ repos:
       - id: destroyed-symlinks
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
+        # This Rust test starts with a crate attribute rather than a shebang.
+        exclude: ^cli/src/release/tests\.rs$
       - id: end-of-file-fixer
       - id: mixed-line-ending
         args: [--fix=lf]
