@@ -1,0 +1,11 @@
+Source: https://github.com/obra/superpowers
+Commit: 22f0b463e7a5e579904dd6211a520321035526f7
+License: MIT (LICENSE)
+
+Vendored file: SKILL.md <- skills/receiving-code-review/SKILL.md
+
+Local edits:
+- renamed to review-feedback; description rewritten, trigger words first
+- condensed to steps, push-back cases and answer forms; cut the duplicated examples,
+  mistake table, capitals and "your human partner" framing
+- added the review agent as a feedback source and the -f body flag to the gh api reply
