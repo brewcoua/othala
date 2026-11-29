@@ -142,7 +142,7 @@ everywhere. How each runs, and what is verified, is in the
 | Kind | Fields |
 |---|---|
 | `pkg` | `arch` and `fedora`, each a list of a package name or `{"name": "…", "aur": true}`. Applies where its list for the machine's distribution is not empty. `aur` is Arch only; on a `fedora` entry the manifest is refused (§9) |
-| `npm` | `packages`: npm package names, no version. `prefix`: where to install, under `~/`, default `~/.local`. `distros` |
+| `npm` | `packages`: npm package names, no version. `prefix`: where to install, under `~/`, default `~/.local`. `manager`: `npm` (the default) installs them as npm's global packages under `prefix`; `pnpm` makes `prefix` a pnpm project and installs them into its `node_modules`, without running dependency build scripts, so only a package whose native parts ship prebuilt works. `distros` |
 | `git` | `url` (https) and `dest` (under `~/`): a shallow clone. `distros` |
 | `repo` | `fedora`: the https URL of a dnf `.repo` file. Fedora only |
 | `release` | A binary or archive from its publisher; fields below |
