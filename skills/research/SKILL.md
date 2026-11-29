@@ -1,6 +1,6 @@
 ---
 name: research
-description: Use when a broad question needs several independent perspectives: comparing technologies, weighing a design tradeoff, "what is the current state of X", or how part of the code came to be.
+description: Use when a broad question needs several independent perspectives, such as comparing technologies, weighing a design tradeoff, "what is the current state of X", or how part of the code came to be.
 license: MIT
 ---
 
