@@ -16,7 +16,7 @@ straight to `othala setup`. See [`docs/cli.md`](docs/cli.md).
 
 | Repository | Holds |
 |---|---|
-| `othala/cli` (this one) | the binary, `install.sh`, [`docs/cli.md`](docs/cli.md) |
+| `othala/cli` (this one) | the Rust crate in [`cli/`](cli/), [`install.sh`](install.sh), [`docs/cli.md`](docs/cli.md) |
 | [`othala/config`](https://gitlab.com/futharkd/othala/config) | modules (dotfiles, packages and emitters), presets, schemes, documentation (`OTHALA_ROOT`) |
 
 [`docs/cli.md`](docs/cli.md) covers the checkout layout, `othala.toml` compatibility and state files.
@@ -24,8 +24,8 @@ straight to `othala setup`. See [`docs/cli.md`](docs/cli.md).
 ## Development
 
 ```sh
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --locked
+(cd cli && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 ```
 
-The tests run against the minimal data in `tests/fixtures/` (`config/`), not the real
-repositories. `.ci/check.sh` runs the same checks through pre-commit.
+The tests use the minimal config in `cli/tests/fixtures/`. From the repository root,
+run `.ci/check.sh` for the pre-commit checks or `config/.ci/check.sh` for config alone.

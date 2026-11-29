@@ -5,24 +5,20 @@
 # the same reason it is by hand — the hooks git runs and the hooks CI runs
 # cannot be allowed to disagree.
 #
-# This repository holds data only. The theme checks run the othala binary,
-# which the job installs from the cli repository's latest release with the
-# same install.sh a new machine uses; a release at or above the `cli` this
-# checkout's othala.toml names has to exist for the job to pass.
+# The theme checks use the Rust CLI built from the same commit.
 #
 # What the container cannot do is called out where it happens: the wallpaper
 # collection is not tracked — a hundred megabytes of images do not belong in
 # git — so the one theme that derives its colours from its wallpaper has no
 # image to derive them from, and .ci/render-themes.sh skips it loudly.
 #
-# The containers run as root, and othala refuses root (cli repository,
-# docs/cli.md), so the
-# job runs as the unprivileged `ci` user, root only for pacman. install.sh
-# wants sudo, so ci gets it without a password: the container is thrown away.
+# The containers run as root, and othala refuses root, so the checks run as
+# the unprivileged `ci` user.
 
-checks:
-  stage: test
+config-check:
+  stage: check
   image: archlinux:base-devel
+  needs: [check]
   rules:
     # A tag names a commit its branch pipeline has already checked.
     - if: $CI_COMMIT_TAG
@@ -32,6 +28,8 @@ checks:
     # Keep pre-commit's hook environments in the project directory so the
     # cache below can carry them between pipelines.
     PRE_COMMIT_HOME: "$CI_PROJECT_DIR/.cache/pre-commit"
+    OTHALA_ROOT: "$CI_PROJECT_DIR/config"
+    OTHALA_BIN: "$CI_PROJECT_DIR/target/othala-ci"
   cache:
     key:
       files:
@@ -42,14 +40,11 @@ checks:
     # jq, zsh, lua and libxml2 are what the repository's own checks call;
     # starship is optional and lets render-themes verify the generated
     # configuration. uv provides pre-commit without a virtualenv dance.
-    - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 starship uv sudo curl
+    - pacman -Syu --noconfirm --needed git jq zsh lua libxml2 starship uv
     - useradd --create-home ci
-    - echo 'ci ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/ci
     - chown -R ci "$CI_PROJECT_DIR"
-    - runuser -u ci -- sh -c 'curl --proto =https --tlsv1.2 -fsSL https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh'
   script:
     # runuser without --login keeps the environment above; the checkout is
     # the ci user's own, so git needs no safe.directory.
-    - export PATH="/home/ci/.local/bin:$PATH"
-    - runuser -u ci -- othala self version
-    - runuser -u ci -- .ci/check.sh --show-diff-on-failure
+    - runuser -u ci -- "$OTHALA_BIN" self version
+    - runuser -u ci -- config/.ci/check.sh --show-diff-on-failure

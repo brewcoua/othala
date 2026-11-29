@@ -11,10 +11,9 @@
 # ignored, because this repository cites sections as "§2.2" rather than
 # linking to them.
 #
-# The exception is the documentation of the sibling repository, which the
-# docs link to as gitlab.com/futharkd/othala/cli/-/blob/master/<path>.
-# Those are checked against a checkout next to this one (../cli),
-# anchors included, and skipped with an info line when there is none, as in CI.
+# The exception is the CLI documentation, which the docs link to as
+# gitlab.com/futharkd/othala/cli/-/blob/master/<path>. Check these links and
+# their anchors at the Git root, or in ../cli for a standalone config checkout.
 set -eu
 
 # shellcheck source-path=SCRIPTDIR/..
@@ -30,6 +29,10 @@ checked=0
 sibling_links=0
 skipped_repos=
 sibling_url='https://gitlab.com/futharkd/othala/(cli)/-/blob/master/'
+cli_root="$(git rev-parse --show-toplevel)"
+if [ "$cli_root" = "$OTHALA_ROOT" ]; then
+    cli_root="$OTHALA_ROOT/../cli"
+fi
 
 # Inline [text](target) and reference-style [id]: target, with any link title
 # and any surrounding angle brackets removed.
@@ -57,15 +60,15 @@ while IFS= read -r file; do
         [ -n "$target" ] || continue
         if [[ "$target" =~ ^${sibling_url}([^#]+)(#(.*))?$ ]]; then
             repo="${BASH_REMATCH[1]}" path="${BASH_REMATCH[2]}" anchor="${BASH_REMATCH[4]}"
-            if [ ! -d "$OTHALA_ROOT/../$repo" ]; then
+            if [ ! -d "$cli_root" ]; then
                 case " $skipped_repos " in *" $repo "*) ;; *) skipped_repos="$skipped_repos $repo" ;; esac
                 continue
             fi
             sibling_links=$((sibling_links + 1))
-            if [ ! -f "$OTHALA_ROOT/../$repo/$path" ]; then
+            if [ ! -f "$cli_root/$path" ]; then
                 log_error "$file links to $repo/$path, which does not exist"
                 failures=$((failures + 1))
-            elif [ -n "$anchor" ] && ! heading_slugs "$OTHALA_ROOT/../$repo/$path" | grep -qxF -- "$anchor"; then
+            elif [ -n "$anchor" ] && ! heading_slugs "$cli_root/$path" | grep -qxF -- "$anchor"; then
                 log_error "$file links to $repo/$path#$anchor, which has no such heading"
                 failures=$((failures + 1))
             fi

@@ -406,7 +406,7 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 The one-line install, and what the user sees, is in the config repository's SPECS.md section 10 and `docs/01-bootstrap.md`. The mechanics:
 
-`install.sh` installs one file and is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It:
+The repository-root [`install.sh`](../install.sh) installs one file and is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It:
 
 1. refuses to run as root or without sudo, and stops naming `curl` or `sha256sum` when either is missing;
 2. installs `git` when it is missing: `pacman -S --needed git` on Arch, `dnf install git` on Fedora, and on any other distribution stops and asks for it;
@@ -477,6 +477,6 @@ The config repository's checks drive the binary rather than copying its rules: `
 
 ## Conventions
 
-Rust: edition 2024 on the pinned toolchain, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` with `pedantic`, no `unsafe`, and no `unwrap` in library code. `clippy.toml` bans `std::fs`, `std::process::Command` and their kin outside `src/sys/`, the only module that touches the OS; everything else plans changes and hands them to `txn`. `cargo deny` checks advisories, licences and sources, and `Cargo.lock` is committed. The gate is `cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && cargo deny --locked check`.
+Rust: edition 2024 on the pinned toolchain, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` with `pedantic`, no `unsafe`, and no `unwrap` in library code. `clippy.toml` bans `std::fs`, `std::process::Command` and their kin outside `src/sys/`, the only module that touches the OS; everything else plans changes and hands them to `txn`. `cargo deny` checks advisories, licences and sources, and `Cargo.lock` is committed. Run the gate from `cli/`: `cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && cargo deny --locked check`.
 
 Naming: kebab-case files, `OTHALA_*` environment prefix. Commits: conventional-commit prefixes.

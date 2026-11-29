@@ -2,7 +2,7 @@
 
 Status: planned, nothing implemented. This page records the decisions taken (2026-11-25), the
 research behind them, and what is still open or unverified. It spans the cli and the config, and
-retires the shell repository. When a part lands, its contract moves to [cli.md](cli.md) or the
+retires the shell repository. When a part lands, its contract moves to [cli.md](../../docs/cli.md) or the
 config repository's SPECS.md and the part is removed from here.
 [plan-plasma-tasks.md](plan-plasma-tasks.md) cuts it into tasks.
 
@@ -92,7 +92,7 @@ Dropped: lyrics, bongocat, cava, the frame drawers, the workspaces dashboard tab
 ## 5. Configuration: KConfig merge
 
 Plasma rewrites its rc files as it runs, so they cannot be links into the checkout; the same
-problem the `merge/` directory solves for JSON ([cli.md](cli.md#the-linker), Merged files). Decided: `merge/` also takes
+problem the `merge/` directory solves for JSON ([cli.md](../../docs/cli.md#the-linker), Merged files). Decided: `merge/` also takes
 KConfig files. A file under `merge/` whose name does not end in `.json` is a KConfig fragment:
 every key it sets is written into `~/<path>`, in its group, and every other group and key is left
 alone. This is plasma-manager's default mode, without Nix and without shelling out to
@@ -166,7 +166,7 @@ shell profile's `image_apps` (the image default becomes `org.kde.gwenview.deskto
 `tests/fixtures/shell/`, and the `desktop` command with `src/desktop.rs` and `local.toml`'s
 `[input]`/`[idle]`: decided 2026-11-25, System Settings owns keyboard, pointer and idle, set once
 per machine; an old `local.toml` still carrying them warns and is otherwise ignored. [contract.md](contract.md) is the CLI-shell contract; with no shell, what
-stays true of it (checkouts, compat, state files) moves to [cli.md](cli.md) and the page goes.
+stays true of it (checkouts, compat, state files) moves to [cli.md](../../docs/cli.md) and the page goes.
 
 The `RENAMED` map gets `hyprland` to `plasma` and `shell` to nothing, so `othala update` rewrites
 an old `local.toml`.
@@ -315,4 +315,3 @@ size. Not yet checked: that the page lists it with its name and author (visual, 
   downloading again.
 - `wallpaper_mode` `stretch`, its cache and `src/theme/stretch.rs` go: no stock Plasma equivalent,
   and `split` is what System Settings does per screen.
-

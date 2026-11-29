@@ -5,6 +5,9 @@
 # cache written by ci must only ever be used by ci. RUSTUP_HOME lives in the
 # project so the cache carries the toolchain between pipelines.
 
+include:
+  - local: /config/.gitlab-ci.yml
+
 # Make the unprivileged user, and give it the checkout and the caches.
 .as-user: &as-user
   - useradd --create-home ci
@@ -36,8 +39,8 @@ check:
   cache: &rust-cache
     key:
       files:
-        - Cargo.lock
-        - rust-toolchain.toml
+        - cli/Cargo.lock
+        - cli/rust-toolchain.toml
     paths:
       - .cache/cargo
       - .cache/rustup
@@ -45,12 +48,18 @@ check:
   before_script:
     - pacman -Syu --noconfirm --needed rustup git cargo-deny
     - *as-user
+    - cd "$CI_PROJECT_DIR/cli"
     - runuser -u ci -- rustup toolchain install
   script:
     - runuser -u ci -- cargo fmt --check
     - runuser -u ci -- cargo clippy --all-targets --locked -- -D warnings
     - runuser -u ci -- cargo test --locked
     - runuser -u ci -- cargo deny --locked check
+    - runuser -u ci -- cargo build --locked --bin othala
+    - runuser -u ci -- strip -o "$CARGO_TARGET_DIR/othala-ci" "$CARGO_TARGET_DIR/debug/othala"
+  artifacts:
+    paths:
+      - target/othala-ci
 
 # A static binary for install.sh and self update. Only protected tags reach
 # here.
@@ -71,10 +80,12 @@ release:
   before_script:
     - pacman -Syu --noconfirm --needed rustup git musl cargo-auditable
     - *as-user
+    - cd "$CI_PROJECT_DIR/cli"
     - runuser -u ci -- rustup toolchain install
   script:
     - runuser -u ci -- rustup target add x86_64-unknown-linux-musl
     - runuser -u ci -- cargo auditable build --release --locked --target x86_64-unknown-linux-musl
+    - cd "$CI_PROJECT_DIR"
     - mkdir -p dist
     - cp target/x86_64-unknown-linux-musl/release/othala dist/othala-x86_64-linux-musl
     - cd dist && sha256sum othala-x86_64-linux-musl > SHA256SUMS
