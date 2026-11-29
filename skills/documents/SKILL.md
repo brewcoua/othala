@@ -1,6 +1,6 @@
 ---
 name: documents
-description: Read, create, edit or convert PDF, Word (.docx, .odt), Excel (.xlsx, .ods, .csv) and PowerPoint (.pptx, .odp) files. Use whenever a task involves one of these files as input or output, including extracting text or tables, filling a PDF form, merging or splitting PDFs, reading a scanned document, or checking how a generated document looks.
+description: PDF, Word (.docx, .odt), Excel (.xlsx, .ods, .csv), PowerPoint (.pptx, .odp): read, extract, create, edit, convert, fill forms, render to check the look.
 license: MIT
 ---
 

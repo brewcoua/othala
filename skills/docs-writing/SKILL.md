@@ -1,6 +1,6 @@
 ---
 name: docs-writing
-description: How to write and revise documentation — READMEs, guides, runbooks, API references, and any prose that explains a system to someone who has to act on it. Use before writing or editing any documentation file, and after a code change that could make existing documentation wrong.
+description: Write or revise documentation: README, guide, runbook, API reference. Also after a code change that could make existing docs wrong.
 license: MIT
 ---
 

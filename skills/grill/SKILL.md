@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Interrogate a plan, design, or decision until every branch is settled and nothing is silently assumed. Use when the user wants their thinking stress-tested, when a request is large enough that guessing wrong would be expensive, or when they ask to be grilled or challenged before implementation starts.
+description: Grill or stress-test a plan, design or decision: interview the user round by round until every branch is settled. Use before large or costly work.
 license: MIT
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write a handoff document so the next session, starting with no context, can continue this work. Use when context is running low, when work is pausing for the day, or when the user asks for a handoff or to save session progress.
+description: Handoff: write HANDOFF.md so a fresh session can continue the work. Use when context runs low, work pauses, or the user asks to save progress.
 license: MIT
 ---
 
