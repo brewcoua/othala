@@ -1,7 +1,6 @@
 # Tasks: KDE Plasma replaces Hyprland and the shell
 
-The work of [plan-plasma.md](plan-plasma.md), cut into tasks, in the form of
-[plan-agents-tasks.md](plan-agents-tasks.md). Every phase is cut; a later phase's tasks are
+The work of [plan-plasma.md](plan-plasma.md), cut into tasks. Every phase is cut; a later phase's tasks are
 re-read and adjusted against the phase 0 results before they start.
 
 The CLI gate: `cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test
