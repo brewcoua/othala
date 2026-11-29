@@ -68,9 +68,9 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`claude` (Claude Code), `agents` (OpenChamber's user unit) and `searxng`
+`agents` (OpenChamber's user unit) and `searxng`
 (web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
-`documents` has nothing to link: it installs the tools the shared `documents` skill uses for PDF, Word,
+`claude` (the Claude Code binary) and `documents` have nothing to link; `documents` installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
 On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
 applies there run.

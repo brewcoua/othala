@@ -3,7 +3,7 @@
 The `agents` module runs OpenCode and its web UI, OpenChamber, and links the rules, skills,
 subagents, commands and plugins of the [agents repository](https://github.com/brewcoua/agents)
 for OpenCode. The `claude` module installs the Claude Code binary, which OpenCode's Claude bridge
-runs, and its `settings.json`.
+runs, and nothing else.
 
 ## OpenCode and OpenChamber
 
@@ -63,35 +63,12 @@ which module is missing.
 
 ## Claude Code
 
-```
-modules/tools/claude/module.json   # the release recipe
-modules/tools/claude/home/.claude/
-└── settings.json
-```
-
 Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
 build, on Arch and Fedora alike, and checks its sha256 against a manifest that Anthropic signs; the
 module pins the signing key's fingerprint, and gpg verifies in a temporary keyring, so yours is
 never touched. The binary lands in `~/.local/share/claude/versions/<version>` and `~/.local/bin/claude`
 points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
 previous one. `othala module show claude` prints the method and the fingerprint.
-
-### Claude Code settings
-
-`settings.json` (in the `claude` module) holds the model, `env` and `permissions`. `env`
-sets `DISABLE_AUTOUPDATER` to `1`: `othala update` is what updates Claude Code, through the same
-signed-release recipe, and Claude Code's own updater would replace the binary without that check. In the permissions,
-read-only commands and git queries are allowed, history rewrites and pushes ask, and `rm -rf`,
-`sudo`, `git reset --hard` and the like are denied. Secrets (`.env`, keys, certificates, SSH
-identities) are denied to `Read`. Two rules have no equivalent in them:
-
-- Piping into an interpreter (`curl … | sh`). Claude Code permission rules match command
-  prefixes, so nothing here catches a pipe in the middle of a command.
-- The `Read` deny does not stop `cat .env` through `Bash`. That needs a hook.
-
-Claude Code installs no plugin or marketplace, and `attribution` is empty for commits and pull
-requests. It writes `settings.json` itself, for example from `/config`. Those writes go through the link into the repository and show up in `git diff`.
-Commit them or revert them.
 
 ## Removed modules
 
@@ -103,5 +80,6 @@ them, Pi's sessions and its `auth.json` with them.
 
 The `claude` module no longer links the agents repository into `~/.claude`. Its old links,
 `~/.claude/CLAUDE.md`, `~/.claude/skills/<name>` and `~/.claude/agents/<name>.md`, stay until you
-remove them. Claude Code is the `claude` module's
+remove them. Its `settings.json` left the repository too; the pull removes the
+`~/.claude/settings.json` link. Claude Code is the `claude` module's
 `release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.
