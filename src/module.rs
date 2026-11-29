@@ -371,6 +371,7 @@ pub const RENAMED: &[(&str, &[&str])] = &[
     ("opencode", &[]),
     ("hyprland", &["plasma"]),
     ("shell", &[]),
+    ("pi", &["agents"]),
 ];
 
 /// `names` with each one the checkout no longer has but [`RENAMED`] knows
@@ -625,6 +626,16 @@ mod tests {
         // Successors the checkout lacks are dropped.
         let only: Vec<Module> = all.into_iter().filter(|m| m.name.as_str() != "claude").collect();
         assert!(renamed(&only, &[mn("agents")]).is_empty());
+    }
+
+    #[test]
+    fn pi_reads_as_agents() {
+        let s = Sandbox::new();
+        simple(&s, "tools", "agents", &[]);
+        let all = all(&s.sys).unwrap();
+        assert_eq!(names(&renamed(&all, &[mn("pi")])), ["agents"]);
+        // With an agents module, an old local.toml's agents stays itself.
+        assert_eq!(names(&renamed(&all, &[mn("agents")])), ["agents"]);
     }
 
     #[test]
