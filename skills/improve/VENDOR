@@ -1,0 +1,21 @@
+Source: https://github.com/shadcn/improve
+Commit: cac56e1ebd3c279aa9153616cfeac7b174ab90f9
+License: MIT (LICENSE.md)
+
+Vendored files:
+- SKILL.md <- skills/improve/SKILL.md
+- references/audit-playbook.md <- skills/improve/references/audit-playbook.md
+- references/plan-template.md <- skills/improve/references/plan-template.md
+Not vendored: references/closing-the-loop.md, examples/, .claude-plugin/.
+
+Local edits:
+- SKILL.md: description shortened under 200 characters, author/version metadata dropped
+- cut the execute and reconcile variants and the --issues modifier, with every rule
+  exception and pointer that served them
+- Rule 5 offers the implement agent instead of execute
+- Explore agents -> explore subagents; the playbook path is the installed location
+- recon reads GLOSSARY.md beside CONTEXT.md, AGENTS.md without CLAUDE.md, and points at repo-orient
+- plan variant sends remaining questions through the grill skill
+- bold emphasis and rhetoric trimmed; wording condensed throughout
+- plan-template.md: Issue field dropped; GLOSSARY.md beside CONTEXT.md
+- audit-playbook.md: CLAUDE.md mention dropped
