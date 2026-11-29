@@ -1,6 +1,6 @@
 ---
 name: terse-output
-description: The full output-discipline rules — cut filler, hedging, narration, and AI writing tells from prose, and cut speculative code before writing it. Use when a response is running long, when reviewing your own draft before sending, when writing prose that will be read by a person, or whenever output volume drives cost.
+description: Long-form output rules for cutting filler, hedging, narration and AI tells. Use when a draft runs long or when polishing prose a person will read.
 license: MIT
 ---
 
