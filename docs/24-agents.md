@@ -36,6 +36,13 @@ appears after the next `othala update`. Skills are linked one at a time: to add 
 agents repository and its link to the module's `module.json`. A link whose skill the clone does not
 have yet is skipped, with a warning from `othala link`.
 
+OpenCode also loads skills from `~/.claude/skills` and from every `.claude/skills` above a
+project. `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` turns that off, so `~/.agents/skills` is the only
+skills directory. `openchamber.service` sets it, and so does `~/.zshenv` (in the `zsh` module) for
+`opencode` run from a shell and the shared server it starts. It covers skills only: `CLAUDE.md`
+still stands in for a missing `~/.config/opencode/AGENTS.md`, which this module links. A server
+started before the variable was set keeps loading the skills until it restarts.
+
 `openchamber.service` runs `openchamber serve --foreground --port 3000 --host 127.0.0.1`, the same
 command `openchamber startup enable` writes into its own unit, and `module add agents` enables and
 starts it. Open `http://127.0.0.1:3000`. OpenChamber starts and stops its own OpenCode server, as a

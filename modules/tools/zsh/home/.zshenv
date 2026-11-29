@@ -22,6 +22,10 @@ export PROTON_PASS_LINUX_KEYRING=dbus
 # every request then retries with backoff until it times out.
 export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=false
 
+# Skills come from ~/.agents/skills only. The opencode server, and the shared
+# one it starts in the background, read this; so does openchamber.service.
+export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
+
 # PATH, in precedence order: the last directory prepended wins.
 typeset -U path PATH
 
