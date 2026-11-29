@@ -1,4 +1,4 @@
-//! What the non-`pkg` recipes do: global npm packages, a shallow clone, a
+//! What the non-`pkg` recipes do: npm or pnpm packages, a shallow clone, a
 //! dnf repository.
 
 use anyhow::{Result, bail};
@@ -22,26 +22,70 @@ fn prefix_text(prefix: Option<&Loc>) -> String {
     format!("~/{}", prefix.map_or(".local", Loc::rel_str))
 }
 
-/// Where npm's global packages go: `<prefix>/lib/node_modules/<name>`.
-fn module_dir(prefix: Option<&Loc>, name: &str) -> Result<Loc> {
-    Ok(prefix_loc(prefix)?.join(&format!("lib/node_modules/{name}"))?)
+/// What installs an `npm` recipe's packages; npm when absent, as in journals
+/// older than the field.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Manager {
+    #[default]
+    Npm,
+    /// Into `<prefix>/node_modules`, a project of its own: pnpm's global
+    /// directory moves between versions and needs `PNPM_HOME` on `PATH`.
+    Pnpm,
 }
 
-/// `npm install --global --prefix <prefix>`, skipped when every package is
-/// already there. Not undone: npm may have shared dependencies with others.
-/// `prefix` is `~/.local` when absent, as in journals older than the field.
+impl Manager {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Npm => "npm",
+            Self::Pnpm => "pnpm",
+        }
+    }
+
+    /// Where the packages go below the prefix.
+    fn modules(self) -> &'static str {
+        match self {
+            Self::Npm => "lib/node_modules",
+            Self::Pnpm => "node_modules",
+        }
+    }
+
+    /// `npm <verb> --global --prefix <prefix>`, or `pnpm <verb> --dir <prefix>`.
+    /// pnpm leaves dependency build scripts unrun, and by default fails the
+    /// install for having skipped them; the packages installed are the ones
+    /// that ship prebuilt binaries.
+    fn command(self, verb: &str, prefix: std::path::PathBuf) -> Cmd {
+        match self {
+            Self::Npm => Cmd::new("npm").args([verb, "--global", "--prefix"]).arg(prefix),
+            Self::Pnpm => Cmd::new("pnpm").args([verb, "--config.strict-dep-builds=false", "--dir"]).arg(prefix),
+        }
+    }
+}
+
+/// Where a package goes: `<prefix>/lib/node_modules/<name>` with npm,
+/// `<prefix>/node_modules/<name>` with pnpm.
+fn module_dir(manager: Manager, prefix: Option<&Loc>, name: &str) -> Result<Loc> {
+    Ok(prefix_loc(prefix)?.join(&format!("{}/{name}", manager.modules()))?)
+}
+
+/// `npm install --global --prefix <prefix>` or `pnpm add --dir <prefix>`,
+/// skipped when every package is already there. Not undone: the packages
+/// may share dependencies with others. `prefix` is `~/.local` when absent,
+/// as in journals older than the field.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NpmInstall {
     pub packages: Vec<String>,
     #[serde(default)]
     pub prefix: Option<Loc>,
+    #[serde(default)]
+    pub manager: Manager,
 }
 
 impl NpmInstall {
     fn missing(&self, sys: &Sys) -> Result<Vec<&String>> {
         let mut out = Vec::new();
         for p in &self.packages {
-            if sys.fs.lstat(&module_dir(self.prefix.as_ref(), p)?)?.is_none() {
+            if sys.fs.lstat(&module_dir(self.manager, self.prefix.as_ref(), p)?)?.is_none() {
                 out.push(p);
             }
         }
@@ -51,7 +95,8 @@ impl NpmInstall {
 
 impl Action for NpmInstall {
     fn describe(&self, _: &Sys) -> String {
-        format!("install with npm into {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
+        let m = self.manager.as_str();
+        format!("install with {m} into {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
     }
 
     fn reversibility(&self) -> Reversibility {
@@ -62,10 +107,15 @@ impl Action for NpmInstall {
         if self.missing(sys)?.is_empty() {
             return Ok(Precheck::AlreadyDone);
         }
-        if !sys.run.has("npm") {
+        let m = self.manager.as_str();
+        if !sys.run.has(m) {
+            let packages = match self.manager {
+                Manager::Npm => "nodejs-npm on Fedora, npm on Arch",
+                Manager::Pnpm => "pnpm on Arch",
+            };
             return Ok(Precheck::Blocked {
-                reason: "npm is missing".to_owned(),
-                hint: Some("install it (nodejs-npm on Fedora, npm on Arch) and run again".to_owned()),
+                reason: format!("{m} is missing"),
+                hint: Some(format!("install it ({packages}) and run again")),
             });
         }
         Ok(Precheck::Ready)
@@ -76,11 +126,19 @@ impl Action for NpmInstall {
     }
 
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
-        let prefix = sys.fs.abs(&prefix_loc(self.prefix.as_ref())?);
+        let prefix = prefix_loc(self.prefix.as_ref())?;
+        let verb = match self.manager {
+            Manager::Npm => "install",
+            Manager::Pnpm => {
+                // pnpm refuses a --dir that does not exist.
+                sys.fs.create_dir_all(&prefix, 0o755)?;
+                "add"
+            }
+        };
         sys.run.check(
-            &Cmd::new("npm")
-                .args(["install", "--global", "--prefix"])
-                .arg(prefix)
+            &self
+                .manager
+                .command(verb, sys.fs.abs(&prefix))
                 .args(&self.packages)
                 .stdin(Stdin::Null)
                 .output(Output::Inherit),
@@ -90,7 +148,8 @@ impl Action for NpmInstall {
 
     fn verify(&self, sys: &Sys) -> Result<()> {
         if let Some(p) = self.missing(sys)?.first() {
-            bail!("{p} is not under {}/lib/node_modules after npm install", prefix_text(self.prefix.as_ref()));
+            let (m, dir) = (self.manager.as_str(), self.manager.modules());
+            bail!("{p} is not under {}/{dir} after {m} install", prefix_text(self.prefix.as_ref()));
         }
         Ok(())
     }
@@ -190,20 +249,23 @@ impl Action for CloneInto {
     }
 }
 
-/// `npm update --global --prefix <prefix>` for the packages that are
-/// installed; skipped when none is. Not undone, like the install.
+/// `npm update --global --prefix <prefix>`, or `pnpm update --latest --dir
+/// <prefix>`, for the packages that are installed; skipped when none is.
+/// Not undone, like the install.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NpmUpdate {
     pub packages: Vec<String>,
     #[serde(default)]
     pub prefix: Option<Loc>,
+    #[serde(default)]
+    pub manager: Manager,
 }
 
 impl NpmUpdate {
     fn installed(&self, sys: &Sys) -> Result<Vec<&String>> {
         let mut out = Vec::new();
         for p in &self.packages {
-            if sys.fs.lstat(&module_dir(self.prefix.as_ref(), p)?)?.is_some() {
+            if sys.fs.lstat(&module_dir(self.manager, self.prefix.as_ref(), p)?)?.is_some() {
                 out.push(p);
             }
         }
@@ -213,7 +275,8 @@ impl NpmUpdate {
 
 impl Action for NpmUpdate {
     fn describe(&self, _: &Sys) -> String {
-        format!("update with npm in {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
+        let m = self.manager.as_str();
+        format!("update with {m} in {}: {}", prefix_text(self.prefix.as_ref()), self.packages.join(" "))
     }
 
     fn reversibility(&self) -> Reversibility {
@@ -224,8 +287,9 @@ impl Action for NpmUpdate {
         if self.installed(sys)?.is_empty() {
             return Ok(Precheck::AlreadyDone);
         }
-        if !sys.run.has("npm") {
-            return Ok(Precheck::blocked("npm is missing"));
+        let m = self.manager.as_str();
+        if !sys.run.has(m) {
+            return Ok(Precheck::blocked(format!("{m} is missing")));
         }
         Ok(Precheck::Ready)
     }
@@ -237,14 +301,13 @@ impl Action for NpmUpdate {
     fn apply(&self, sys: &Sys, _: &Undo) -> Result<Option<String>> {
         let prefix = sys.fs.abs(&prefix_loc(self.prefix.as_ref())?);
         let present = self.installed(sys)?;
-        sys.run.check(
-            &Cmd::new("npm")
-                .args(["update", "--global", "--prefix"])
-                .arg(prefix)
-                .args(present)
-                .stdin(Stdin::Null)
-                .output(Output::Inherit),
-        )?;
+        let mut cmd = self.manager.command("update", prefix);
+        // pnpm keeps a dependency within the range package.json saved; the
+        // latest release is what npm's global update gives.
+        if self.manager == Manager::Pnpm {
+            cmd = cmd.arg("--latest");
+        }
+        sys.run.check(&cmd.args(present).stdin(Stdin::Null).output(Output::Inherit))?;
         Ok(None)
     }
 
@@ -468,7 +531,8 @@ mod tests {
     #[test]
     fn npm_is_skipped_when_every_package_is_there() {
         let s = Sandbox::new();
-        let op = NpmInstall { packages: vec!["pyright".into(), "@scope/tool".into()], prefix: None };
+        let op =
+            NpmInstall { packages: vec!["pyright".into(), "@scope/tool".into()], prefix: None, manager: Manager::Npm };
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
@@ -482,7 +546,7 @@ mod tests {
     #[test]
     fn npm_installs_under_local() {
         let s = Sandbox::new();
-        let op = NpmInstall { packages: vec!["pyright".into()], prefix: None };
+        let op = NpmInstall { packages: vec!["pyright".into()], prefix: None, manager: Manager::Npm };
         op.apply(&s.sys, &Undo::Nothing).unwrap();
         let want = format!("npm install --global --prefix {}/.local pyright", s.home().display());
         assert_eq!(s.commands(), [want]);
@@ -492,7 +556,7 @@ mod tests {
     fn npm_uses_a_custom_prefix() {
         let s = Sandbox::new();
         let prefix = Some(Loc::new(Root::Home, ".local/share/pi").unwrap());
-        let op = NpmInstall { packages: vec!["pyright".into()], prefix: prefix.clone() };
+        let op = NpmInstall { packages: vec!["pyright".into()], prefix: prefix.clone(), manager: Manager::Npm };
         assert_eq!(op.describe(&s.sys), "install with npm into ~/.local/share/pi: pyright");
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
@@ -508,6 +572,60 @@ mod tests {
     fn an_older_journal_entry_means_local() {
         let op: NpmInstall = serde_json::from_str(r#"{"packages":["pyright"]}"#).unwrap();
         assert_eq!(op.prefix, None);
+        assert_eq!(op.manager, Manager::Npm);
+    }
+
+    #[test]
+    fn pnpm_installs_into_its_own_project() {
+        let s = Sandbox::new();
+        let prefix = Some(Loc::new(Root::Home, ".local/share/oc").unwrap());
+        let op = NpmInstall { packages: vec!["@scope/web".into()], prefix, manager: Manager::Pnpm };
+        assert_eq!(op.describe(&s.sys), "install with pnpm into ~/.local/share/oc: @scope/web");
+        s.put(&s.home().join(".local/share/oc/lib/node_modules/@scope/web/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        let home = s.home().display();
+        assert_eq!(
+            s.commands(),
+            [format!("pnpm add --config.strict-dep-builds=false --dir {home}/.local/share/oc @scope/web")]
+        );
+        assert!(op.verify(&s.sys).is_err());
+        s.put(&s.home().join(".local/share/oc/node_modules/@scope/web/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        op.verify(&s.sys).unwrap();
+    }
+
+    #[test]
+    fn pnpm_creates_the_project_directory() {
+        let s = Sandbox::new();
+        let prefix = Some(Loc::new(Root::Home, ".local/share/oc").unwrap());
+        let op = NpmInstall { packages: vec!["tool".into()], prefix, manager: Manager::Pnpm };
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        assert!(s.home().join(".local/share/oc").is_dir());
+    }
+
+    #[test]
+    fn pnpm_missing_blocks() {
+        let s = Sandbox::new();
+        let op = NpmInstall { packages: vec!["tool".into()], prefix: None, manager: Manager::Pnpm };
+        s.missing(&["pnpm"]);
+        let Precheck::Blocked { reason, .. } = op.precheck(&s.sys).unwrap() else { panic!() };
+        assert_eq!(reason, "pnpm is missing");
+    }
+
+    #[test]
+    fn pnpm_update_takes_the_latest() {
+        let s = Sandbox::new();
+        let op = NpmUpdate { packages: vec!["tool".into(), "other".into()], prefix: None, manager: Manager::Pnpm };
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
+        s.put(&s.home().join(".local/node_modules/tool/package.json"), "{}");
+        assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);
+        op.apply(&s.sys, &Undo::Nothing).unwrap();
+        let home = s.home().display();
+        assert_eq!(
+            s.commands(),
+            [format!("pnpm update --config.strict-dep-builds=false --dir {home}/.local --latest tool")]
+        );
     }
 
     #[test]
@@ -530,7 +648,7 @@ mod tests {
     #[test]
     fn npm_update_touches_only_what_is_installed() {
         let s = Sandbox::new();
-        let op = NpmUpdate { packages: vec!["pyright".into(), "other".into()], prefix: None };
+        let op = NpmUpdate { packages: vec!["pyright".into(), "other".into()], prefix: None, manager: Manager::Npm };
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::AlreadyDone);
         s.put(&s.home().join(".local/lib/node_modules/pyright/package.json"), "{}");
         assert_eq!(op.precheck(&s.sys).unwrap(), Precheck::Ready);

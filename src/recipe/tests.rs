@@ -4,6 +4,7 @@ use crate::sys::Loc;
 use crate::sys::net::fake;
 use crate::testing::Sandbox;
 use crate::txn::op::Precheck;
+use crate::txn::ops::recipe::Manager;
 
 const LIBREWOLF: &str = "[librewolf]\nname=LibreWolf Software Repository\nbaseurl=https://repo.librewolf.net\n\
     gpgcheck=1\nrepo_gpgcheck=1\ngpgkey=https://repo.librewolf.net/pubkey.gpg\nenabled=1\n";
@@ -105,6 +106,19 @@ fn an_npm_prefix_reaches_the_install() {
     distro(&s, "arch");
     let Op::NpmInstall(n) = &plan(&s.sys, &m, true).unwrap()[0] else { panic!() };
     assert_eq!(n.prefix.as_ref().map(Loc::rel_str), Some(".local/share/pi"));
+    assert_eq!(n.manager, Manager::Npm);
+}
+
+#[test]
+fn a_pnpm_manager_reaches_the_install() {
+    if overridden() {
+        return;
+    }
+    let s = Sandbox::new();
+    let m = module_with(&s, r#"[{"kind":"npm","manager":"pnpm","packages":["@a/web"],"prefix":"~/.local/share/a"}]"#);
+    distro(&s, "arch");
+    let Op::NpmInstall(n) = &plan(&s.sys, &m, true).unwrap()[0] else { panic!() };
+    assert_eq!(n.manager, Manager::Pnpm);
 }
 
 #[test]
@@ -154,6 +168,7 @@ fn repo_is_fedora_only_and_bad_recipes_are_refused() {
         r#"[{"kind":"git","url":"https://h/z","dest":"~/z","links":{"~/.a":"/a"}}]"#,
         r#"[{"kind":"repo","fedora":"http://x/y.repo"}]"#,
         r#"[{"kind":"npm","packages":["a"],"distros":["debian"]}]"#,
+        r#"[{"kind":"npm","packages":["a"],"manager":"yarn"}]"#,
     ] {
         let body = format!(r#"{{"label":"x","description":"d","install":{bad}}}"#);
         s.put(&s.repo().join("modules/tools/x/module.json"), &body);

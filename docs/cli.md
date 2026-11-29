@@ -167,16 +167,17 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | Kind | Fields | What it does |
 |---|---|---|
 | `pkg` | `arch`, `fedora`: lists of a name or `{"name": "...", "aur": true}` | Installs what is missing with the distribution's package manager. The `aur` flag is Arch only; on a `fedora` entry the manifest fails to load. The first `pkg` recipe with a list for this distribution is the module's list. |
-| `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `distros` | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. A name has no version and is lowercase. |
+| `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `manager` (`npm`, the default, or `pnpm`), `distros` | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. With `pnpm`, `pnpm add --dir <prefix>` into a project of its own, skipped when every package is in `<prefix>/node_modules`; dependency build scripts are not run, and the install does not fail for skipping them, so a package that needs one is not supported. A name has no version and is lowercase. `othala update` runs `npm update --global` or `pnpm update --latest`. |
 | `git` | `url` (https), `dest` (under `~/`), `links`, `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. `links` maps a path under `~/` to a file in the clone, relative to `dest`; `link` places them (see The linker). |
 | `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
-An example of each of the last three, and an `npm` with a `prefix`, then the rules:
+An example of each of the last three, an `npm` with a `prefix` and one with `pnpm`, then the rules:
 
 ```json
 { "kind": "npm", "packages": ["pyright"], "distros": ["fedora"] }
 { "kind": "npm", "packages": ["@earendil-works/pi-coding-agent"], "prefix": "~/.local/share/pi" }
+{ "kind": "npm", "manager": "pnpm", "packages": ["@openchamber/web"], "prefix": "~/.local/share/openchamber" }
 { "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
 { "kind": "repo", "fedora": "https://repo.librewolf.net/librewolf.repo" }
 ```

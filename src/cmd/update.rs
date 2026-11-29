@@ -352,8 +352,9 @@ fn update_recipes(ctx: &Ctx) -> Result<()> {
     for n in module::enabled(sys, &all)? {
         for r in module::find(&all, &n)?.manifest.install.iter().filter(|r| r.applies(distro)) {
             match r {
-                Recipe::Npm { packages, prefix, .. } => {
-                    ops.push(NpmUpdate { packages: packages.clone(), prefix: npm_prefix(prefix.as_deref())? }.into());
+                Recipe::Npm { packages, prefix, manager, .. } => {
+                    let prefix = npm_prefix(prefix.as_deref())?;
+                    ops.push(NpmUpdate { packages: packages.clone(), prefix, manager: *manager }.into());
                 }
                 Recipe::Git { dest, .. } => {
                     let dest = home_loc("dest", dest)?;

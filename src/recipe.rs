@@ -97,8 +97,9 @@ pub fn plan(sys: &Sys, module: &Module, assume_yes: bool) -> Result<Vec<Op>> {
         let name = module.name.as_str();
         match recipe {
             Recipe::Pkg { .. } => {}
-            Recipe::Npm { packages, prefix, .. } => {
-                ops.push(NpmInstall { packages: packages.clone(), prefix: npm_prefix(prefix.as_deref())? }.into());
+            Recipe::Npm { packages, prefix, manager, .. } => {
+                let prefix = npm_prefix(prefix.as_deref())?;
+                ops.push(NpmInstall { packages: packages.clone(), prefix, manager: *manager }.into());
             }
             Recipe::Git { url, dest, .. } => {
                 ops.push(CloneInto { url: url.clone(), dest: home_loc("dest", dest)? }.into());

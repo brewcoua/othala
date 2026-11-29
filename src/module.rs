@@ -19,6 +19,7 @@ use crate::recipe;
 use crate::release;
 use crate::sys::{Kind, Loc, Root, Sys};
 use crate::theme::local_toml::LocalToml;
+use crate::txn::ops::recipe::Manager;
 
 /// Where a module sits, and so which machines it can run on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -86,12 +87,14 @@ pub enum Recipe {
         #[serde(default)]
         fedora: Vec<Package>,
     },
-    /// Global npm packages, installed under `prefix` (under `~/`, default
-    /// `~/.local`).
+    /// Node packages, installed under `prefix` (under `~/`, default
+    /// `~/.local`) by `manager`: npm's global packages, or a pnpm project.
     Npm {
         packages: Vec<String>,
         #[serde(default)]
         prefix: Option<String>,
+        #[serde(default)]
+        manager: Manager,
         #[serde(default)]
         distros: Vec<Distro>,
     },
