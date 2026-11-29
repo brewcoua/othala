@@ -68,8 +68,8 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`claude` (Claude Code), `pi` and `searxng`
-(Pi's web access: a local metasearch engine for `web_search`, chromium for `web_render`).
+`claude` (Claude Code), `agents` (OpenChamber's user unit) and `searxng`
+(web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
 `documents` has nothing to link: it installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
 On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
@@ -137,7 +137,7 @@ documented in `othala/cli` (`docs/cli.md`).
 | [02-stow.md](docs/02-stow.md) | The link layer: a module's `home/`, its three file categories and its traps |
 | [10-themes.md](docs/10-themes.md) | The preset schema, the role vocabulary, adding a preset or an emitter |
 | [11-settings.md](docs/11-settings.md) | Changing the look from the terminal, and where an apply lands |
-| [20-plasma.md](docs/20-plasma.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) · [25-pi.md](docs/25-pi.md) | Per-component guides |
+| [20-plasma.md](docs/20-plasma.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
 | [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables, and the move to Plasma |
 

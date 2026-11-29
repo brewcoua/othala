@@ -20,7 +20,7 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
 Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
-`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `claude` (Claude Code's settings; [`24-agents.md`](24-agents.md)), `agents` (OpenChamber's user unit; [`24-agents.md`](24-agents.md)), `pi` ([`25-pi.md`](25-pi.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
+`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `claude` (Claude Code's settings; [`24-agents.md`](24-agents.md)), `agents` (OpenChamber's user unit; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
 `greeter`, `snapper`, `hardware`, `plasma`, `theme`, `yazi`, `btop`, `documents`) have nothing to link.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
@@ -62,7 +62,7 @@ breaks theme switching or clobbers a tracked file.
 | Category | Meaning | Applications |
 |---|---|---|
 | **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `agents`, `searxng`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
 | **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | `btop` |
 
 `.ci/check-categories.sh` reads that table out of SPECS.md §2.2 and holds the repository to it:

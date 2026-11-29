@@ -1,10 +1,10 @@
 # SearXNG
 
 The `searxng` module runs a local [SearXNG](https://docs.searxng.org), a metasearch engine, for
-Pi's `web_search` tool ([`25-pi.md`](25-pi.md#web)). It listens on `127.0.0.1:8888` only. The
+the agents' `web_search` tool. It listens on `127.0.0.1:8888` only. The
 container starts on the first request and stops after 15 minutes without one, so it costs nothing
-while unused, and any number of Pi sessions share it. The module also installs chromium, which
-Pi's `web_render` runs headless.
+while unused, and any number of agent sessions share it. The module also installs chromium, which
+`web_render` runs headless.
 
 ```
 modules/tools/searxng/home/.config/

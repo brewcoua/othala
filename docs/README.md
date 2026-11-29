@@ -34,9 +34,8 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
 | [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
 | [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |
-| [24-agents.md](24-agents.md) | Claude Code: the release, its rules, skills and subagents, permissions |
-| [25-pi.md](25-pi.md) | Pi: the offline install, merged settings, providers, the theme |
-| [26-searxng.md](26-searxng.md) | The local SearXNG behind Pi's web search: socket activation, engines, checking and stopping it |
+| [24-agents.md](24-agents.md) | OpenCode and OpenChamber, the agents repository's links, the Claude Code release, permissions |
+| [26-searxng.md](26-searxng.md) | The local SearXNG behind the agents' web search: socket activation, engines, checking and stopping it |
 
 ## Operations
 

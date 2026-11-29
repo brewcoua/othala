@@ -1,8 +1,8 @@
 # Claude Code
 
 The `claude` module installs Claude Code and links its rules, skills and subagents from the
-[agents repository](https://github.com/brewcoua/agents); Pi ([`25-pi.md`](25-pi.md)) loads the
-same repository. Its `settings.json` stays in this repository.
+[agents repository](https://github.com/brewcoua/agents); the `agents` module links the same
+repository for OpenCode. Its `settings.json` stays in this repository.
 
 ```
 modules/tools/claude/module.json   # the release recipe, and a git recipe: the clone and its links
@@ -34,9 +34,6 @@ mention of Claude, Pi or AI in a commit message.
 ([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
 the opt-in `documents` module, which installs packages and links nothing; without it the skill says
 which module is missing.
-
-**Through Pi.** Pi's Claude bridge runs a Claude Code child that loads no `CLAUDE.md`, skills or
-subagents, and Pi runs the tools. These links serve Claude Code run on its own.
 
 ## OpenCode and OpenChamber
 
@@ -88,7 +85,7 @@ sets `DISABLE_AUTOUPDATER` to `1`: `othala update` is what updates Claude Code, 
 signed-release recipe, and Claude Code's own updater would replace the binary without that check. In the permissions,
 read-only commands and git queries are allowed, history rewrites and pushes ask, and `rm -rf`,
 `sudo`, `git reset --hard` and the like are denied. Secrets (`.env`, keys, certificates, SSH
-identities) are denied to `Read`. Two of the rules of Pi's guardrails extension have no equivalent:
+identities) are denied to `Read`. Two rules have no equivalent in them:
 
 - Piping into an interpreter (`curl … | sh`). Claude Code permission rules match command
   prefixes, so nothing here catches a pipe in the middle of a command.
@@ -100,7 +97,9 @@ Commit them or revert them.
 
 ## Removed modules
 
-`agents-common` became part of `claude`, and `opencode` was removed. `othala update` rewrites a
-`local.toml` that names them. The opencode package stays installed, since `othala sync` never
-removes anything; `pacman -Rs opencode` removes it on Arch. Claude Code is the `claude` module's
+`agents-common` became part of `claude`, `opencode` was removed, and `pi` became `agents`.
+`othala update` rewrites a `local.toml` that names them. Its pull removes the links into the `pi`
+module's `home/`; nothing removes Pi's install in `~/.local/share/pi`, its state in `~/.pi`, or
+`~/.pi/agent/AGENTS.md`, a link into the agents clone. `rm -rf ~/.local/share/pi ~/.pi` removes
+them, Pi's sessions and its `auth.json` with them. Claude Code is the `claude` module's
 `release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.

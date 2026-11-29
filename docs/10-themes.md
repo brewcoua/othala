@@ -172,7 +172,6 @@ application is told, and the templates those files are rendered from.
 | `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors`; fonts, icons, cursor and foot as the terminal merged into `~/.config/kdeglobals` and `kcminputrc` | the colour scheme is re-applied under its other name, then KWin reconfigures: Qt applications repaint, GTK ones follow through kde-gtk-config |
 | `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup |
 | `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build` |
-| `pi` | `~/.pi/agent/themes/othala.json` | none: Pi hot-reloads it |
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile | none: restart |
 
 Applications that cannot live-reload are listed as such on purpose. Do not claim a theme switch

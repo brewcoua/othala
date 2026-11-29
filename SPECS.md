@@ -205,7 +205,7 @@ the contract.
 | Category | Meaning | Applications |
 |---|---|---|
 | **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `claude`, `agents`, `searxng`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `pi` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `btop` |
 
 The table names applications, not modules. An application's `home/` is in the module of the same
@@ -509,21 +509,19 @@ resolved state as their context. Required emitters:
 | `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
 | `task` | `generated/taskrc`: Taskwarrior's `dark-16` or `light-16` theme, so its colours come from the terminal palette | none: read on every run |
 | `mpv` | `generated/mpv.conf`: the OSD font and colours, and uosc's | none: read at start |
-| `pi` | `~/.pi/agent/themes/othala.json`, the theme the `pi` module's settings select by name | none: Pi hot-reloads it |
 
 There is deliberately no emitter for hardware. It changes when the machine's GPU does, not when
 the theme does, and emitters run on every theme switch; `othala hardware` writes it (§2.4, §9).
 
 A tools module does not `requires` `theme`: it works on a machine without the theme module, where
-nothing renders its emitter. For the five whose generated file the application includes
-or selects unconditionally (`foot`, `task`, `mpv`, `bat`, `pi`), an `[[output]]` may name a `fallback`, a file in the
+nothing renders its emitter. For the four whose generated file the application includes
+or selects unconditionally (`foot`, `task`, `mpv`, `bat`), an `[[output]]` may name a `fallback`, a file in the
 same `emit/<app>/` directory. When `link` or `module add` finds the output path missing, it writes
 the fallback there and runs the emitter's reload hooks; a rendered theme overwrites it, and an
 existing output is never touched. The fallbacks are the default preset's (`nocturne`) rendering,
 committed with a header comment saying so. Regenerate one by hand: `othala preset use nocturne` in a
 throwaway HOME with that module enabled, copy the output over the fallback, and swap the generated
-header for the fallback's comment. `pi`'s fallback is JSON, which has no comments, so it has no header and
-its `emit.toml` says what it is.
+header for the fallback's comment.
 
 Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
 switch is instant for them; document the restart.
@@ -963,8 +961,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/24-agents.md` | Claude Code: the release, its rules, skills and subagents, permissions. |
-| `docs/25-pi.md` | Pi: the install, the offline switches, the merged settings, providers, the theme. |
+| `docs/24-agents.md` | OpenCode and OpenChamber, the agents repository's links, and the Claude Code release. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
