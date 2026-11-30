@@ -109,9 +109,12 @@ before=$(snapshot)
 
 # --- the install -------------------------------------------------------------
 
+# A copy the checkout can fetch from after this script adds a release to it.
+seed=$(mktemp -d)/seed.git
+git clone -q --bare --no-local "$SEED" "$seed"
 installer=$(mktemp -d)/install.sh
 git -C "$SEED" show master:install.sh >"$installer"
-export OTHALA_SOURCE=$SEED OTHALA_REF=master
+export OTHALA_SOURCE=$seed OTHALA_REF=master
 install_log=$(mktemp)
 run_install() {
     if [ "$PIPE" = 1 ]; then sh <"$installer" >"$1" 2>&1; else sh "$installer" >"$1" 2>&1; fi
@@ -229,4 +232,21 @@ run_install "$install_log.3" || {
     fail "installing again after the rollback failed"
 }
 check "installing again after the rollback works" test "$(othala self version)" = 'othala 0.23.0'
+
+# --- self update moves the app, the payload and the venv together ---------------
+
+work=$(mktemp -d)/work
+git clone -q "$seed" "$work"
+sed -i 's/^version = "0.23.0"/version = "0.23.1"/' "$work/cli/pyproject.toml"
+sed -i '/^name = "othala"$/{n;s/version = "0.23.0"/version = "0.23.1"/}' "$work/cli/uv.lock"
+sed -i 's/^__version__ = "0.23.0"/__version__ = "0.23.1"/' "$work/cli/othala/__init__.py"
+git -C "$work" commit -q -am "release 0.23.1"
+git -C "$work" push -q origin master
+othala self update
+check "self update moved the checkout to the release" \
+    test "$(git -C "$checkout" rev-parse HEAD)" = "$(git -C "$work" rev-parse HEAD)"
+check "the launcher runs the new version" test "$(othala self version)" = 'othala 0.23.1'
+check "the venv was swapped in whole" bash -c "test -x '$python' && test ! -e '$checkout/cli/.venv.new' && test ! -e '$checkout/cli/.venv.old'"
+check "the swapped venv still imports the locked runtime" "$python" -I -B -c 'import jinja2, tomlkit, numpy, PIL'
+check "the second self update has nothing to do" bash -c "othala self update 2>&1 | grep -q 'up to date'"
 printf '%s checks passed\n' "$passed"
