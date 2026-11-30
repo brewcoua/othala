@@ -1,0 +1,346 @@
+"""Read-only preflight for retiring the standalone Config and Agents checkouts."""
+
+import hashlib
+import os
+import stat
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+from .paths import PathError, Paths
+
+_IMPORT = "d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46"
+# b3cf1ed rewired only the imported Config CI files for the monorepo.
+_RELOCATED_CONFIG = b"65a12dee7a368b1279589c9426ed8a84460dc970748058dc568abe56258a0aa9"
+_CONFIG_ORIGIN = b"https://gitlab.com/futharkd/othala/config"
+_AGENTS_ORIGIN = b"https://github.com/brewcoua/agents"
+
+_Tree = dict[Path, tuple[bytes, bytes]]
+
+
+class MigrationError(PathError):
+    """The staged checkout or a legacy path could not be verified."""
+
+
+@dataclass(frozen=True)
+class MigrationStep:
+    action: Literal["archive-and-link", "keep-alias", "leave-missing"]
+    path: Path
+    target: Path
+    archive: Path | None = None
+    legacy_head: str | None = None
+
+
+@dataclass(frozen=True)
+class MigrationPlan:
+    checkout: Path
+    checkout_head: str
+    steps: tuple[MigrationStep, MigrationStep]
+
+
+def _git(repo: Path, *args: str) -> bytes:
+    env = {
+        name: value for name, value in os.environ.items() if not name.startswith("GIT_")
+    }
+    env.update(
+        GIT_CONFIG_GLOBAL=os.devnull,
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_OPTIONAL_LOCKS="0",
+        GIT_NO_REPLACE_OBJECTS="1",
+        GIT_NO_LAZY_FETCH="1",
+        GIT_ALLOW_PROTOCOL="",
+    )
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            f"core.hooksPath={os.devnull}",
+            *args,
+        ],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        detail = result.stderr.decode(errors="replace").strip() or str(
+            result.returncode
+        )
+        raise MigrationError(f"{repo}: git {args[0]} failed: {detail}")
+    return result.stdout
+
+
+def _mode(path: Path) -> int | None:
+    try:
+        return path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+
+
+def _checkout(repo: Path) -> str:
+    git_dir = repo / ".git"
+    if not stat.S_ISDIR(_mode(repo) or 0) or not stat.S_ISDIR(_mode(git_dir) or 0):
+        raise MigrationError(f"{repo} is not a standalone Git checkout")
+    if _mode(git_dir / "info/grafts") is not None:
+        raise MigrationError(f"{repo}: cannot verify grafted Git history")
+    for option, path in [
+        ("--show-toplevel", repo),
+        ("--absolute-git-dir", git_dir),
+        ("--git-common-dir", git_dir),
+    ]:
+        actual = _git(repo, "rev-parse", "--path-format=absolute", option)
+        if actual != os.fsencode(path.resolve(strict=True)) + b"\n":
+            raise MigrationError(f"{repo} does not own its Git checkout")
+    return _git(repo, "rev-parse", "--verify", "HEAD^{commit}").strip().decode("ascii")
+
+
+def _tree(repo: Path, ref: str) -> _Tree:
+    entries = {}
+    for entry in _git(repo, "ls-tree", "-rtz", ref).split(b"\0")[:-1]:
+        info, name = entry.split(b"\t", 1)
+        mode, _, oid = info.split()
+        entries[Path(os.fsdecode(name))] = mode, oid
+    return entries
+
+
+def _verify_files(
+    root: Path, tree: _Tree, *, sha1: bool = False, legacy: bool = False
+) -> _Tree:
+    """Check exact bytes and Git modes on disk; return SHA-256 blob IDs."""
+    if not tree or not stat.S_ISDIR(_mode(root) or 0):
+        raise MigrationError(f"{root} is not a populated payload directory")
+    seen = set()
+    files = {}
+    pending = [root]
+    while pending:
+        for path in pending.pop().iterdir():
+            rel = path.relative_to(root)
+            if legacy and rel == Path(".git"):
+                continue
+            if rel not in tree:
+                raise MigrationError(f"{path}: untracked or ignored entry")
+            seen.add(rel)
+            mode, oid = tree[rel]
+            current = path.lstat()
+            if mode == b"040000" and stat.S_ISDIR(current.st_mode):
+                files[rel] = mode, b""
+                pending.append(path)
+                continue
+            if mode == b"120000" and stat.S_ISLNK(current.st_mode):
+                data = os.fsencode(os.readlink(path))
+                header = f"blob {len(data)}\0".encode()
+                digest = hashlib.sha256(header + data)
+                old_digest = (
+                    hashlib.sha1(header + data, usedforsecurity=False)
+                    if sha1
+                    else digest
+                )
+            elif stat.S_ISREG(current.st_mode) and mode == (
+                b"100755" if current.st_mode & stat.S_IXUSR else b"100644"
+            ):
+                header = f"blob {current.st_size}\0".encode()
+                with path.open("rb") as stream:
+                    digest = hashlib.file_digest(
+                        stream, lambda header=header: hashlib.sha256(header)
+                    )
+                    old_digest = digest
+                    if sha1:
+                        stream.seek(0)
+                        old_digest = hashlib.file_digest(
+                            stream,
+                            lambda header=header: hashlib.sha1(
+                                header, usedforsecurity=False
+                            ),
+                        )
+            else:
+                raise MigrationError(f"{path}: tracked mode differs or is unsupported")
+            if old_digest.hexdigest().encode() != oid:
+                raise MigrationError(f"{path}: tracked content differs from HEAD")
+            files[rel] = mode, digest.hexdigest().encode()
+    if missing := tree.keys() - seen:
+        raise MigrationError(f"{root / min(missing)}: tracked entry is missing")
+    return files
+
+
+def _verify_index(repo: Path, head: str, *payloads: str) -> None:
+    if _git(
+        repo,
+        "diff-index",
+        "--cached",
+        "--ignore-submodules=none",
+        "--name-only",
+        head,
+        "--",
+        *payloads,
+    ):
+        raise MigrationError(f"{repo}: staged changes")
+
+
+def _verify_legacy(repo: Path, head: str, origin: bytes) -> None:
+    git_dir = repo / ".git"
+    for name in (
+        "MERGE_HEAD",
+        "CHERRY_PICK_HEAD",
+        "REVERT_HEAD",
+        "rebase-apply",
+        "rebase-merge",
+        "BISECT_START",
+        "objects/info/alternates",
+        "worktrees",
+    ):
+        if _mode(git_dir / name) is not None:
+            raise MigrationError(f"{repo}: unsupported Git state ({name})")
+    _verify_index(repo, head)
+    urls = _git(repo, "remote", "get-url", "--all", "origin")
+    if urls not in (origin + b"\n", origin + b".git\n"):
+        raise MigrationError(
+            f"{repo}: origin is not the standalone project's HTTPS URL"
+        )
+    default = _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD").strip()
+    branch = os.fsdecode(_git(repo, "symbolic-ref", "HEAD").removesuffix(b"\n"))
+    upstream = _git(
+        repo, "for-each-ref", "--format=%(upstream:remotename) %(upstream)", branch
+    ).strip()
+    if (
+        not default.startswith(b"refs/remotes/origin/")
+        or upstream != b"origin " + default
+        or _git(repo, "rev-parse", "--verify", os.fsdecode(default)).strip()
+        != head.encode()
+    ):
+        raise MigrationError(
+            f"{repo}: HEAD is not at the recorded origin default branch"
+        )
+    if _git(repo, "rev-list", "--max-count=1", "--all", "--not", "--remotes=origin"):
+        raise MigrationError(f"{repo}: unpublished local refs")
+
+
+def _step(
+    repo: Path,
+    target: Path,
+    origin: bytes,
+    import_head: bytes,
+    *,
+    sha1_tree: _Tree | None = None,
+) -> MigrationStep:
+    mode = _mode(repo)
+    if mode is None:
+        # A missing leaf beneath a dangling parent is not a usable legacy path.
+        for parent in repo.parents:
+            if _mode(parent) is not None:
+                if not parent.is_dir():
+                    raise MigrationError(f"{parent} is not a directory")
+                break
+        return MigrationStep("leave-missing", repo, target)
+    if stat.S_ISLNK(mode):
+        if repo.is_dir() and repo.resolve(strict=True) == target.resolve(strict=True):
+            return MigrationStep("keep-alias", repo, target)
+        raise MigrationError(f"{repo} does not point to {target}")
+    if not stat.S_ISDIR(mode):
+        raise MigrationError(f"{repo} is not a checkout directory")
+
+    head = _checkout(repo)
+    _verify_legacy(repo, head, origin)
+    sha1 = _git(repo, "rev-parse", "--show-object-format").strip() == b"sha1"
+    if not (sha1 and sha1_tree is not None) and head.encode() != import_head:
+        raise MigrationError(f"{repo}: HEAD differs from the imported commit")
+    files = _verify_files(repo, _tree(repo, head), sha1=sha1, legacy=True)
+    if sha1 and files != sha1_tree:
+        raise MigrationError(f"{repo}: tracked tree differs from the import")
+
+    archive = repo.with_name(f"{repo.name}.pre-monorepo")
+    suffix = 0
+    while _mode(archive) is not None:
+        suffix += 1
+        archive = repo.with_name(f"{repo.name}.pre-monorepo.{suffix}")
+    return MigrationStep("archive-and-link", repo, target, archive, head)
+
+
+def _staged_payload(
+    checkout: Path,
+    head: str,
+    anchor: str,
+    name: str,
+    *,
+    alternative: bytes | None = None,
+) -> _Tree:
+    imported = _git(checkout, "rev-parse", "--verify", f"{anchor}:{name}").strip()
+    staged = _git(checkout, "rev-parse", "--verify", f"{head}:{name}").strip()
+    if staged not in (imported, alternative):
+        raise MigrationError(
+            f"{checkout / name}: staged payload differs from the import"
+        )
+    return _verify_files(checkout / name, _tree(checkout, f"{head}:{name}"))
+
+
+def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPlan:
+    """Plan against the installer staging path, even while legacy discovery wins.
+
+    The default import anchor is pinned. Any explicit anchor must be trusted by
+    the caller. This is a snapshot; a cutover must revalidate it under its
+    mutation lock and use a no-overwrite rename for each archive.
+    """
+    data = Path(paths.data)
+    checkout = data / "checkout"
+    try:
+        head = _checkout(checkout)
+        if _git(checkout, "rev-parse", "--show-object-format").strip() != b"sha256":
+            raise MigrationError(f"{checkout}: expected the SHA-256 monorepo")
+        anchor = (
+            _git(
+                checkout,
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                f"{import_commit}^{{commit}}",
+            )
+            .strip()
+            .decode("ascii")
+        )
+        _git(checkout, "merge-base", "--is-ancestor", anchor, head)
+        entry = checkout / "cli/othala/__main__.py"
+        if (
+            not stat.S_ISREG(_mode(entry) or 0)
+            or not stat.S_ISDIR(_mode(entry.parent) or 0)
+            or not stat.S_ISDIR(_mode(entry.parent.parent) or 0)
+            or not _git(
+                checkout, "ls-tree", head, "--", str(entry.relative_to(checkout))
+            ).startswith(b"100")
+        ):
+            raise MigrationError(f"{entry}: staged CLI entry point is missing")
+
+        _verify_index(checkout, head, "config", "agents")
+        config_files = _staged_payload(
+            checkout, head, anchor, "config", alternative=_RELOCATED_CONFIG
+        )
+        manifest = config_files.get(Path("othala.toml"))
+        if manifest is None or manifest[0] not in (b"100644", b"100755"):
+            raise MigrationError(
+                f"{checkout / 'config'}: expected a tracked othala.toml"
+            )
+        agents_files = _staged_payload(checkout, head, anchor, "agents")
+        agents = Path(paths.home) / ".local/share/othala/agents"
+        config_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^2").strip()
+        agents_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^3").strip()
+        return MigrationPlan(
+            checkout,
+            head,
+            (
+                _step(
+                    data / "config", checkout / "config", _CONFIG_ORIGIN, config_parent
+                ),
+                _step(
+                    agents,
+                    checkout / "agents",
+                    _AGENTS_ORIGIN,
+                    agents_parent,
+                    sha1_tree=agents_files,
+                ),
+            ),
+        )
+    except OSError as error:
+        raise MigrationError(str(error)) from error
