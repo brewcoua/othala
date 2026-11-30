@@ -42,7 +42,7 @@ Before the split, one checkout at `~/.local/share/othala/repo` held everything. 
 
 It runs while `repo` exists, so an update that stopped halfway is finished by the next one. It does not delete `repo`: that checkout may hold commits that were never pushed, and removing a git checkout is not something a transaction can undo. It ends with `info: the old checkout is still at ~/.local/share/othala/repo; delete it once othala doctor passes`. A machine with `OTHALA_ROOT` pointing at `repo` is left alone.
 
-The Python `update` leaves legacy checkouts in place. Stage the managed monorepo with [`install-source.sh`](../install-source.sh) before switching away from a legacy checkout.
+The Python `update` leaves legacy checkouts in place. `install.sh` archives and links them once, as a transaction ([`cutover.md`](cutover.md)).
 
 ### Compatibility
 
@@ -413,16 +413,9 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 The one-line install, and what the user sees, is in the config repository's SPECS.md section 10 and `docs/01-bootstrap.md`. The mechanics:
 
-The repository-root [`install.sh`](../install.sh) installs one file and is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It:
+The repository-root [`install.sh`](../install.sh) is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It installs the Python CLI in a managed checkout and cuts a Rust install over to it, in the steps and with the guarantees described in [`cutover.md`](cutover.md). `OTHALA_SOURCE` and `OTHALA_REF` select the Git source and an explicit ref; the published default is one marked block in the script. Then run `othala bootstrap` on Arch, and `othala setup` on Arch or Fedora.
 
-1. refuses to run as root or without sudo, and stops naming `curl` or `sha256sum` when either is missing;
-2. installs `git` when it is missing: `pacman -S --needed git` on Arch, `dnf install git` on Fedora, and on any other distribution stops and asks for it;
-3. downloads the latest release (or `OTHALA_VERSION`): the binary and `SHA256SUMS`, over https only;
-4. checks the binary against `SHA256SUMS`, and runs the downloaded binary's `self version`, which must name the same release;
-5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory, refusing a path pacman owns;
-6. offers to run `othala bootstrap` on Arch and `othala setup` on any other distribution, when there is a terminal to ask on, and otherwise says which to run.
-
-Use [`install-source.sh`](../install-source.sh) for a managed Python checkout, or `install.sh` for the Rust binary. Then run `othala bootstrap` on Arch, and `othala setup` on Arch or Fedora.
+[`install-source.sh`](../install-source.sh) is the staging step on its own: it clones, builds the locked runtime venv, and self-tests a candidate without touching the launcher or the legacy clones.
 
 ### Bootstrap
 
@@ -474,7 +467,7 @@ Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `boots
 
 **Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and publishes them as a GitLab release. `SHA256SUMS` comes from the same release as the binary, so it catches a corrupted or half-published download, not a tampered one: the binary is trusted as far as the GitLab release is.
 
-**Self update.** The Python CLI fetches the managed checkout's upstream and checks the target's compatibility. `--to X.Y.Z` selects a release tag. Python refuses the Rust journal operation `self_replace`; use the Rust CLI to roll back a standalone binary replacement. The Rust CLI checks the release checksum and runs a self-test before replacing its binary. A binary pacman owns is never replaced.
+**Self update.** The Python CLI fetches the managed checkout's upstream and checks the target's compatibility. `--to X.Y.Z` selects a release tag. Python refuses the Rust journal operation `self_replace`; use the Rust CLI to roll back a standalone binary replacement. The Rust CLI checks the release checksum and runs a self-test before replacing its binary. A binary pacman owns is never replaced. In the managed checkout the venv moves with the commit: when `cli/uv.lock` or `cli/pyproject.toml` changes, `uv sync --locked --no-dev` builds the target's venv at `cli/.venv.new`, which must run the new code before the link transaction runs, and is renamed over `cli/.venv` only after it. A failure at any step leaves the old commit and its venv.
 
 **Migrating from the bash CLI.** A machine set up before the Rust CLI has `~/.local/bin/othala` as a link into the checkout's old `bin/`, which no longer exists. Running `install.sh` once replaces the link with the binary; `othala doctor` reports a leftover link.
 
