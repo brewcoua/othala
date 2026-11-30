@@ -501,6 +501,28 @@ class Recovery(unittest.TestCase):
         self.assertFalse((self.home / "new/deep").exists())
         self.assertEqual((self.home / "new/keep").read_bytes(), b"mine")
 
+    def test_move_rollback_recreates_the_original_parent(self):
+        # Rust fails here; this is a deliberate Python divergence.
+        (self.home / "new").mkdir()
+        (self.home / "new/file").write_bytes(b"moved")
+        journal = self.store.load(self.txn_id)
+        journal["entries"] = [
+            {
+                "op": {
+                    "op": "move",
+                    "from": {"root": "home", "rel": "gone/dir/original"},
+                    "to": {"root": "home", "rel": "new/file"},
+                },
+                "what": "move file",
+                "status": "applied",
+                "undo": {"undo": "path", "prev": {"was": "absent"}, "made": []},
+            }
+        ]
+        self.store.save(journal)
+        self.assertEqual(rollback(self.paths, self.txn_id), ["move file"])
+        self.assertEqual((self.home / "gone/dir/original").read_bytes(), b"moved")
+        self.assertFalse((self.home / "new/file").exists())
+
     def test_symlink_parent_cannot_escape_root(self):
         outside = self.home.parent / "outside"
         outside.mkdir()

@@ -452,15 +452,12 @@ def _restore_link(
     fs.remove_made(made)
 
 
-def _restore_move(
-    fs: TxnFs, source: Loc, dest: Loc, *, from_trash: bool = False
-) -> None:
-    if from_trash:
-        if fs.lstat(source) is None or fs.lstat(dest) is not None:
-            return
-        fs.make_parents(dest)
-    elif fs.lstat(dest) is not None or fs.lstat(source) is None:
+def _restore_move(fs: TxnFs, source: Loc, dest: Loc) -> None:
+    if fs.lstat(source) is None or fs.lstat(dest) is not None:
         return
+    # Rust renames without this and fails once the move removed the now-empty original
+    # parent; Python recreates it.
+    fs.make_parents(dest)
     fs.rename(source, dest)
 
 
@@ -498,9 +495,7 @@ def _reverter(
             trash = artifact(txn_id, index, "trash")
             if undo["undo"] != "trashed" or Loc.parse(undo["trash"]) != trash:
                 raise ValueError("invalid trash record")
-            return partial(
-                _restore_move, fs, trash, Loc.parse(op["loc"]), from_trash=True
-            )
+            return partial(_restore_move, fs, trash, Loc.parse(op["loc"]))
 
         if undo["undo"] != "path" or not isinstance(undo.get("made"), list):
             raise ValueError("expected path undo record")
