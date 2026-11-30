@@ -40,10 +40,14 @@ BWRAP = shutil.which("bwrap") or "bwrap"
 def _available() -> bool:
     if not shutil.which(BWRAP) or not RUST.is_file() or os.geteuid() == 0:
         return False
-    return subprocess.run(
-        [BWRAP, "--unshare-net", "--ro-bind", "/", "/", "--", "/usr/bin/true"],
-        capture_output=True, check=False,
-    ).returncode == 0
+    return (
+        subprocess.run(
+            [BWRAP, "--unshare-net", "--ro-bind", "/", "/", "--", "/usr/bin/true"],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    )
 
 
 AVAILABLE = _available()
@@ -82,6 +86,26 @@ exit 0
 _PGREP = '[ -f "$S/pgrep.ok" ]\n'
 _FC_LIST = """
 [ "$1" = -q ] && grep -qx -- "$2" "$S/fonts" 2>/dev/null
+"""
+
+# Run the Python platform APIs while CLI dispatch is being ported separately.
+_PLATFORM = """
+import sys
+from functools import partial
+from othala import cli, txn, {module}
+from othala.cmd_txn import Options, forward_logs
+from othala.paths import PathError, Paths
+
+args = sys.argv[1:]
+paths = Paths.from_env()
+log = partial(cli._log, color="never")
+options = Options("--dry-run" in args, "--yes" in args, True, "never", log)
+command = " ".join(["othala", *args])
+try:
+    with forward_logs(log):
+        sys.exit({entry})
+except (OSError, PathError, txn.TxnError) as error:
+    sys.exit(cli._fail(str(error), getattr(error, "hint", None), "never"))
 """
 
 PCI_AMD, PCI_INTEL, PCI_NVIDIA = "0x1002", "0x8086", "0x10de"
@@ -149,7 +173,9 @@ class Side:
         (self.stubs.state / "units.known").write_text(
             "".join(f"{u}\n" for u in machine.units)
         )
-        (self.stubs.state / "fonts").write_text("".join(f"{f}\n" for f in machine.fonts))
+        (self.stubs.state / "fonts").write_text(
+            "".join(f"{f}\n" for f in machine.fonts)
+        )
         self.env = {
             "HOME": str(self.home),
             "XDG_CONFIG_HOME": str(self.home / ".config"),
@@ -251,7 +277,15 @@ class Side:
         return result
 
     def scrub(self, text: str) -> str:
-        return STAMP.sub("<stamp>", TXN.sub("<txn>", text.replace(str(self.root), "<sb>")))
+        return STAMP.sub(
+            "<stamp>", TXN.sub("<txn>", text.replace(str(self.root), "<sb>"))
+        )
+
+    def platform(
+        self, module: str, entry: str, *args: str, code: int | None = 0
+    ) -> "Result":
+        script = _PLATFORM.format(module=module, entry=entry)
+        return self.run(*args, code=code, launcher=[sys.executable, "-c", script])
 
     def calls(self) -> list[str]:
         return [

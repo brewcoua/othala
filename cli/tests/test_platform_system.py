@@ -1,6 +1,5 @@
 """Rust sandbox parity for system files, units and their rollback."""
 
-import sys
 import unittest
 from unittest.mock import patch
 
@@ -9,29 +8,11 @@ from _twin import Machine, Side, Twins, needs_twin
 from othala import _txn_fs, txn
 from othala.paths import Paths
 
-# Call the platform entry point while CLI dispatch is being ported separately.
-_RUN = """
-import sys
-from functools import partial
-from othala import cli, system, txn
-from othala.cmd_txn import Options, forward_logs
-from othala.paths import Paths
-
-args = sys.argv[1:]
-paths = Paths.from_env()
-log = partial(cli._log, color="never")
-options = Options("--dry-run" in args, True, True, "never", log)
-command = " ".join(["othala", *args])
-try:
-    with forward_logs(log):
-        sys.exit(system.run(paths, command, options))
-except (OSError, txn.TxnError) as error:
-    sys.exit(cli._fail(str(error), getattr(error, "hint", None), "never"))
-"""
-
 
 def python_run(side: Side, *args: str, code: int = 0):
-    return side.run(*args, code=code, launcher=[sys.executable, "-c", _RUN])
+    return side.platform(
+        "system", "system.run(paths, command, options)", *args, code=code
+    )
 
 
 @needs_twin
@@ -57,7 +38,10 @@ class SystemParity(unittest.TestCase):
                 self.assertEqual(journals[0][0]["status"], "rolled-back")
 
     def test_current_file_and_units_are_independent_and_revert(self):
-        entries = {"repo/system/etc/default/grub": "GRUB\n", "etc/default/grub": "GRUB\n"}
+        entries = {
+            "repo/system/etc/default/grub": "GRUB\n",
+            "etc/default/grub": "GRUB\n",
+        }
         units = ("greetd.service", "firewalld.service", "bluetooth.service")
         for distro in ("arch", "fedora"):
             with self.subTest(distro=distro):
@@ -75,7 +59,7 @@ class SystemParity(unittest.TestCase):
                     twins.rust.tree(under="etc"), twins.python.tree(under="etc")
                 )
                 for side in twins.sides:
-                    ident, = side.txn_ids()
+                    (ident,) = side.txn_ids()
                     side.run("--yes", "txn", "rollback", ident)
                 self.assertEqual(twins.rust.calls(), twins.python.calls())
                 self.assertEqual(twins.rust.journals(), twins.python.journals())
@@ -89,12 +73,15 @@ class SystemOps(unittest.TestCase):
     def test_rust_wire_for_user_unit_and_revert_without_sudo(self):
         side = Side(self, [], Machine())
         side.unit("p.service", "disabled")
-        with patch.dict("os.environ", side.env, clear=True), patch.object(
-            _txn_fs, "ETC", str(side.etc)
+        with (
+            patch.dict("os.environ", side.env, clear=True),
+            patch.object(_txn_fs, "ETC", str(side.etc)),
         ):
             paths = Paths.from_env()
             result = txn.run(
-                paths, "system", "othala system",
+                paths,
+                "system",
+                "othala system",
                 [{"op": "enable_unit", "unit": "p.service", "user": True}],
             )
             assert result.id is not None
