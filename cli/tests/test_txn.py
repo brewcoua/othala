@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import select
+import signal
 import stat
 import subprocess
 import sys
@@ -130,8 +131,9 @@ class Apply(unittest.TestCase):
         )
         self.assertIn("does not hold", journal["entries"][1]["error"])
 
-    def test_applying_record_save_failure_never_starts_that_op(self):
+    def test_journal_save_failure_stops_without_reverting(self):
         last = {**self.write, "loc": {"root": "home", "rel": "never"}}
+        first = {**self.write, "loc": {"root": "home", "rel": "first"}}
         save = JournalStore.save
 
         def fail_before_second_apply(
@@ -149,15 +151,60 @@ class Apply(unittest.TestCase):
                 side_effect=fail_before_second_apply,
             ),
             self.assertRaisesRegex(
-                TxnError, "changes reverted.*could not persist undo"
-            ),
+                TxnError, "stopped without reverting: could not persist undo"
+            ) as caught,
         ):
-            run(self.paths, "link", "othala link", [self.write, last])
+            run(self.paths, "link", "othala link", [first, self.write, last])
+        (journal,) = self.store.pending()
+        self.assertIn(
+            f"othala txn rollback {journal['id']}", caught.exception.hint or ""
+        )
+        self.assertEqual(
+            [e["status"] for e in journal["entries"]], ["applied", "pending", "pending"]
+        )
+        self.assertTrue((self.home / "first").exists())
         self.assertFalse((self.home / "never").exists())
         self.assertFalse((self.home / "parent").exists())
-        (journal,) = self.store.all()
-        self.assertEqual(journal["status"], "rolled-back")
-        self.assertEqual(journal["entries"][1]["undo"], {"undo": "nothing"})
+        rollback(self.paths, journal["id"])
+        self.assertFalse((self.home / "first").exists())
+
+    def test_best_effort_op_failure_is_a_warning_and_never_reverted(self):
+        first = {**self.write, "loc": {"root": "home", "rel": "first"}}
+        second = {**self.write, "loc": {"root": "home", "rel": "second"}}
+        last = {**self.write, "loc": {"root": "home", "rel": "last"}}
+        write = TxnFs.write_file
+
+        def corrupt_second(
+            fs: TxnFs, loc: Loc, data: bytes, mode: int, *, parents_mode: int = 0o755
+        ) -> None:
+            write(fs, loc, b"bad\n" if loc.rel == "second" else data, mode)
+
+        with (
+            patch("othala.txn._BEST_EFFORT_OPS", frozenset({"write_file"})),
+            patch.object(
+                TxnFs, "write_file", autospec=True, side_effect=corrupt_second
+            ),
+            self.assertLogs("othala.txn", "WARNING") as logs,
+        ):
+            summary = run(self.paths, "link", "othala link", [first, second, last])
+            self.assertIn("does not hold", logs.output[0])
+            txn_id = summary.id
+            assert txn_id is not None
+            self.assertEqual(summary.ok, 3)
+            self.assertEqual(
+                [e["status"] for e in self.store.load(txn_id)["entries"]],
+                ["applied"] * 3,
+            )
+            self.assertIn(
+                "does not hold", self.store.load(txn_id)["entries"][1]["error"]
+            )
+            self.assertEqual(
+                rollback(self.paths, txn_id),
+                ["write ~/first", "write ~/second", "write ~/last"][::-1],
+            )
+        for name in ("first", "second", "last"):
+            self.assertTrue((self.home / name).exists())
+        self.assertEqual(self.store.load(txn_id)["status"], "rolled-back")
 
     def test_existing_backup_fails_apply_without_overwriting_either_file(self):
         link = self.home / "link"
@@ -431,6 +478,107 @@ class Recovery(unittest.TestCase):
         self.assertTrue((self.home / "link").is_symlink())
 
 
+# Applies three writes. The child announces each stage on stdout and waits for the
+# presses the test sends: "applying" inside the second write, "reverting" inside
+# the first revert step (only when a second press is expected).
+SIGINT_CHILD = """\
+import sys, time
+from othala import txn
+from othala._txn_fs import TxnFs
+from othala.paths import Paths
+from othala.txn import TxnError, run
+
+presses = int(sys.argv[1])
+write, unlink = TxnFs.write_file, TxnFs.unlink
+
+def wait(stage, count):
+    print(stage, flush=True)
+    while txn._interrupts.count < count:
+        time.sleep(0.01)
+
+def write_file(fs, loc, data, mode, **kwargs):
+    write(fs, loc, data, mode, **kwargs)
+    if loc.rel == "two":
+        wait("applying", 1)
+
+def unlink_file(fs, loc):
+    if loc.rel == "two" and presses > 1:
+        wait("reverting", 2)
+    unlink(fs, loc)
+
+TxnFs.write_file, TxnFs.unlink = write_file, unlink_file
+ops = [
+    {"op": "write_file", "loc": {"root": "home", "rel": name},
+     "content": b"x\\n", "mode": 0o600}
+    for name in ("one", "two", "three")
+]
+try:
+    run(Paths.from_env(), "link", "othala link", ops)
+except TxnError as error:
+    print("error:", error, flush=True)
+    sys.exit(3)
+"""
+
+
+def sigint_child(root: Path, env: dict[str, str], presses: int) -> str:
+    """Run the child, send `presses` real SIGINTs, and return its error line."""
+    child = subprocess.Popen(
+        [sys.executable, "-c", SIGINT_CHILD, str(presses)],
+        cwd=root,
+        env={**env, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    assert child.stdout is not None
+    try:
+        for stage in ("applying", "reverting")[:presses]:
+            assert child.stdout.readline().strip() == stage
+            child.send_signal(signal.SIGINT)
+        out, err = child.communicate(timeout=10)
+    finally:
+        child.kill()
+    assert child.returncode == 3, (child.returncode, out, err)
+    return out.strip().splitlines()[-1]
+
+
+class Interrupt(unittest.TestCase):
+    def setUp(self):
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        self.root = Path(sandbox.name)
+        self.home = self.root / "home"
+        self.home.mkdir()
+        self.env = {"HOME": str(self.home), "XDG_STATE_HOME": str(self.root / "state")}
+        self.store = JournalStore(Paths.from_env(self.env).state)
+
+    def test_first_ctrl_c_finishes_the_step_and_reverts(self):
+        error = sigint_child(self.root, self.env, 1)
+        self.assertRegex(error, "link failed, changes reverted: interrupted")
+        self.assertEqual(list(self.home.iterdir()), [])
+        (journal,) = self.store.all()
+        self.assertEqual(journal["status"], "rolled-back")
+        self.assertEqual(
+            [e["status"] for e in journal["entries"]],
+            ["reverted", "reverted", "pending"],
+        )
+
+    def test_second_ctrl_c_abandons_the_revert_for_rollback(self):
+        error = sigint_child(self.root, self.env, 2)
+        self.assertRegex(error, "could not be fully reverted: revert abandoned")
+        (journal,) = self.store.pending()
+        self.assertEqual(
+            [e["status"] for e in journal["entries"]],
+            ["applied", "reverted", "pending"],
+        )
+        self.assertTrue((self.home / "one").exists())
+        self.assertEqual(rollback(self.paths_for_env(), journal["id"]), ["write ~/one"])
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def paths_for_env(self) -> Paths:
+        return Paths.from_env(self.env)
+
+
 @unittest.skipUnless(RUST_BIN, "set OTHALA_RUST_BIN to the built Rust CLI")
 class RustInterop(unittest.TestCase):
     def setUp(self):
@@ -499,6 +647,23 @@ class RustInterop(unittest.TestCase):
         self.assertTrue((self.home / ".zshenv").is_symlink())
         self.assertEqual(self.store.load(journal["id"])["status"], "rolled-back")
         self.assertEqual(self.store.pending(), [])
+
+    def test_rust_reads_and_heals_journals_left_by_ctrl_c(self):
+        sigint_child(self.root, self.env, 1)
+        (done,) = self.store.all()
+        self.assertEqual(
+            json.loads(self.cli("txn", "show", done["id"], "--json")), done
+        )
+        self.assertEqual(done["status"], "rolled-back")
+        sigint_child(self.root, self.env, 2)
+        (journal,) = self.store.pending()
+        self.assertEqual(journal["status"], "in-progress")
+        self.assertEqual(
+            json.loads(self.cli("txn", "show", journal["id"], "--json")), journal
+        )
+        self.cli("heal")
+        self.assertEqual(self.store.load(journal["id"])["status"], "rolled-back")
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def test_rust_observes_and_undoes_all_python_filesystem_ops(self):
         def home(rel: str) -> dict[str, str]:

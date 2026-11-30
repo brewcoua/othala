@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import shutil
+import signal
 import stat
 import time
 from collections.abc import Callable, Generator, Iterable, Mapping
@@ -29,6 +30,9 @@ _MAX_BYTES = 16 << 20
 _FILE = "journal.json"
 _TOUCHED = {"applying", "applied", "failed", "reverting", "revert-failed"}
 _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
+# Op kinds with nothing to undo (Rust's Reversibility::None, such as reloads). A
+# failed apply is a warning, and rollback only marks them reverted.
+_BEST_EFFORT_OPS: frozenset[str] = frozenset()
 
 TxnStatus = Literal["in-progress", "committed", "rolled-back", "revert-failed"]
 OpStatus = Literal[
@@ -67,6 +71,53 @@ class TxnError(Exception):
     def __init__(self, message: str, hint: str | None = None):
         super().__init__(message)
         self.hint = hint
+
+
+class _Interrupts:
+    """Count Ctrl-C presses while a transaction runs, as the Rust CLI does.
+
+    The first stops apply after the current op and reverts, the second abandons
+    the revert, the third exits at once. Outside a transaction Ctrl-C is untouched.
+    """
+
+    count = 0
+
+    def __enter__(self) -> None:
+        self.count = 0
+        try:
+            self._previous = signal.signal(signal.SIGINT, self._press)
+        except ValueError:  # not the main thread
+            self._installed = False
+        else:
+            self._installed = True
+
+    def __exit__(self, *_: object) -> None:
+        if self._installed:
+            signal.signal(signal.SIGINT, self._previous)
+
+    def _press(self, _signum: int, _frame: object) -> None:
+        self.count += 1
+        if self.count >= 3:
+            os._exit(130)
+        if self.count == 1:
+            _LOG.warning(
+                "interrupted: stopping after this step and putting things back "
+                "(Ctrl-C again to stop that)"
+            )
+
+
+_interrupts = _Interrupts()
+
+
+class _SaveFailed(Exception):
+    """The journal could not be written, so what is on disk may be stale."""
+
+
+def _save(store: "JournalStore", journal: Journal) -> None:
+    try:
+        store.save(journal)
+    except (OSError, TxnError) as error:
+        raise _SaveFailed(str(error)) from error
 
 
 @dataclass(frozen=True)
@@ -393,10 +444,14 @@ def _link_target(value: object) -> str:
     return value
 
 
-def _reverter(fs: TxnFs, txn_id: str, index: int, entry: Entry) -> Callable[[], None]:
+def _reverter(
+    fs: TxnFs, txn_id: str, index: int, entry: Entry
+) -> Callable[[], None] | None:
     op = entry["op"]
     undo = entry["undo"]
     kind = op["op"]
+    if kind in _BEST_EFFORT_OPS:
+        return None
     if kind not in _FILESYSTEM_OPS:
         raise TxnError(
             f"transaction {txn_id}: unsupported rollback operation {kind!r}",
@@ -454,6 +509,15 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
     ]
     first_error = None
     for entry, revert in steps:
+        if revert is None:
+            entry["status"] = "reverted"
+            continue
+        if _interrupts.count >= 2:
+            store.save(journal)
+            raise TxnError(
+                "revert abandoned (second Ctrl-C)",
+                f"run othala txn rollback {journal['id']} to finish putting things back",
+            )
         entry["status"] = "reverting"
         store.save(journal)
         try:
@@ -499,7 +563,8 @@ def rollback(paths: Paths, txn_id: str, *, dry_run: bool = False) -> list[str]:
                     "roll back the newer ones first (othala txn list)",
                 )
 
-        return _revert_all(TxnFs(paths), store, journal)
+        with _interrupts:
+            return _revert_all(TxnFs(paths), store, journal)
 
 
 @dataclass(frozen=True)
@@ -851,30 +916,31 @@ def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) ->
     ):
         if entry["status"] != "pending":
             continue
+        if _interrupts.count:
+            raise TxnError("interrupted")
         try:
             entry["undo"] = action.prepare(journal["id"], index)
-        except (OSError, TxnError, ValueError, KeyboardInterrupt) as error:
+        except (OSError, TxnError, ValueError) as error:
             entry["status"] = "reverted"
-            entry["error"] = str(error) or "interrupted"
-            raise TxnError(f"{entry['what']}: {entry['error']}") from error
+            entry["error"] = str(error)
+            raise TxnError(f"{entry['what']}: {error}") from error
         entry["status"] = "applying"
-        try:
-            store.save(journal)
-        except (OSError, TxnError, KeyboardInterrupt):
-            # The op has not started even if the journal rename already landed.
-            entry["status"] = "reverted"
-            entry["undo"] = {"undo": "nothing"}
-            raise
+        _save(store, journal)
         try:
             action.apply(entry["undo"])
             action.verify()
-        except (OSError, TxnError, KeyboardInterrupt) as error:
+        except (OSError, TxnError) as error:
+            entry["error"] = str(error)
+            if entry["op"]["op"] in _BEST_EFFORT_OPS:
+                _LOG.warning("%s: %s", entry["what"], error)
+                entry["status"] = "applied"
+                _save(store, journal)
+                continue
             entry["status"] = "failed"
-            entry["error"] = str(error) or "interrupted"
-            store.save(journal)
-            raise TxnError(f"{entry['what']}: {entry['error']}") from error
+            _save(store, journal)
+            raise TxnError(f"{entry['what']}: {error}") from error
         entry["status"] = "applied"
-        store.save(journal)
+        _save(store, journal)
 
 
 def run(
@@ -916,30 +982,34 @@ def run(
         journal = new_journal(scope, command, entries)
         txn_id = journal["id"]
         hint = f"run othala txn show {txn_id} and othala txn rollback {txn_id}"
-        store.save(journal, new=True)
-        try:
-            _apply_all(store, journal, actions)
-        except (OSError, TxnError, KeyboardInterrupt) as error:
-            message = str(error) or "interrupted"
+        with _interrupts:
+            store.save(journal, new=True)
             try:
-                _revert_all(fs, store, journal)
-            except (OSError, TxnError, KeyboardInterrupt) as revert_error:
-                reason = str(revert_error) or "revert interrupted"
+                _apply_all(store, journal, actions)
+            except _SaveFailed as error:
+                # Same as Rust: the journal is stale, so reverting from it would guess.
                 raise TxnError(
-                    f"{scope} failed ({message}) and could not be fully reverted: {reason}",
+                    f"{scope}: could not save {txn_id}, stopped without reverting: {error}",
                     hint,
-                ) from revert_error
-            raise TxnError(f"{scope} failed, changes reverted: {message}") from error
+                ) from error
+            except (OSError, TxnError) as error:
+                try:
+                    _revert_all(fs, store, journal)
+                except (OSError, TxnError) as revert_error:
+                    raise TxnError(
+                        f"{scope} failed ({error}) and could not be fully reverted: {revert_error}",
+                        hint,
+                    ) from revert_error
+                raise TxnError(f"{scope} failed, changes reverted: {error}") from error
 
-        journal["status"] = "committed"
-        try:
-            store.save(journal)
-        except (OSError, TxnError, KeyboardInterrupt) as error:
-            # A failed final save might already have published the committed state.
-            message = str(error) or "interrupted"
-            raise TxnError(
-                f"{scope}: could not record commit for {txn_id}: {message}", hint
-            ) from error
+            journal["status"] = "committed"
+            try:
+                store.save(journal)
+            except (OSError, TxnError) as error:
+                # A failed final save might already have published the committed state.
+                raise TxnError(
+                    f"{scope}: could not record commit for {txn_id}: {error}", hint
+                ) from error
         try:
             store.prune()
         except OSError as error:
