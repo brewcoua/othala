@@ -10,6 +10,7 @@ from typing import NoReturn
 
 from . import (
     __version__,
+    cmd_link,
     cmd_module,
     cmd_txn,
     compat,
@@ -190,6 +191,23 @@ def _parser() -> argparse.ArgumentParser:
     complete.add_argument("shell", choices=completions.SHELLS)
     complete.set_defaults(command="completions")
 
+    for name, description in (
+        ("link", "Link modules' home/ into $HOME. Default: every enabled module."),
+        ("unlink", "Remove modules' links."),
+    ):
+        linking = commands.add_parser(name, help=description)
+        linking.intermixed = True
+        linking.add_argument("names", type=_module_name, nargs="*", metavar="PACKAGES")
+        linking.set_defaults(command=name, all_enabled=False)
+        if name == "unlink":
+            linking.add_argument(
+                "--all",
+                action="store_true",
+                dest="all_enabled",
+                help="Every enabled module.",
+            )
+        _global_options(linking)
+
     own = commands.add_parser("self", help="The othala binary itself.")
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
     version = own_commands.add_parser("version", help="Print the version.")
@@ -348,6 +366,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"unrecognized arguments: {' '.join(extras)}")
     if hasattr(args, "topic"):
         parser.parse_args([*getattr(args, "topic_prefix", []), *args.topic, "--help"])
+    if args.command == "unlink" and args.all_enabled and args.names:
+        parser.error("--all cannot be used with module names")
 
     color = getattr(args, "color", os.environ.get("OTHALA_COLOR", "auto"))
     if color not in _COLORS:
@@ -414,7 +434,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 130
     elif args.command in ("txn", "heal"):
         return _transactions(args, paths, color)
-    elif args.command == "module":
+    elif args.command in ("module", "link", "unlink"):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
     return 0
 
@@ -439,6 +459,16 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
     try:
         compat.require(paths)
         with cmd_txn.forward_logs(log):
+            if args.command in ("link", "unlink"):
+                cmd_link.run(
+                    paths,
+                    args.names,
+                    command,
+                    options,
+                    unlink=args.command == "unlink",
+                    all_enabled=args.all_enabled,
+                )
+                return 0
             if args.module_command == "list":
                 text = cmd_module.list_modules(paths, as_json=args.json)
             elif args.module_command == "show":
