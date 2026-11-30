@@ -4,12 +4,16 @@ From the CLI checkout, build and check the Rust baseline:
     cargo build --locked --bin othala
     python3 tests/cli_parity.py target/debug/othala
 
-For the Python candidate, pass its executable launcher or an interpreter and
-absolute script path:
-    python3 tests/cli_parity.py -- python3 /path/to/othala.py
+For the Python candidate, pass an interpreter and its arguments after the
+script name (use `--` if the launcher has options of its own). From the CLI
+checkout:
+    PYTHONPATH=. python3 tests/cli_parity.py python3 -m othala
 
 Only the launcher's executable is resolved before changing into the test
 directory. Use absolute paths for any launcher arguments that refer to files.
+PYTHONPATH, when set, is forwarded with its entries made absolute. Every case
+sets OTHALA_ROOT; root discovery without it differs by design between the
+implementations and is covered by tests/test_paths.py.
 """
 
 import argparse
@@ -64,6 +68,13 @@ class CliParity(unittest.TestCase):
             "TMUX_TMPDIR": str(runtime),
             "XDG_RUNTIME_DIR": str(runtime),
         }
+        if "PYTHONPATH" in os.environ:
+            # The tests run from the sandbox, so relative entries would break.
+            self.env["PYTHONPATH"] = os.pathsep.join(
+                os.path.abspath(entry)
+                for entry in os.environ["PYTHONPATH"].split(os.pathsep)
+                if entry
+            )
 
     def cli(self, *args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
@@ -103,15 +114,14 @@ class CliParity(unittest.TestCase):
                 contents[relative] = path.read_bytes()
         return contents
 
-    def test_root_honors_override_and_xdg_default(self):
+    def test_root_honors_override_and_joins_a_relative_one_to_cwd(self):
         override = self.cli("root")
         self.assertEqual(override.stdout, f"{self.checkout}\n")
         self.assertEqual(override.stderr, "")
-        del self.env["OTHALA_ROOT"]
-        self.env["XDG_DATA_HOME"] = str(self.sandbox / "xdg-data")
-        default = self.cli("root")
-        self.assertEqual(default.stdout, f"{self.sandbox}/xdg-data/othala/config\n")
-        self.assertEqual(default.stderr, "")
+        self.env["OTHALA_ROOT"] = "repo"
+        relative = self.cli("root")
+        self.assertEqual(relative.stdout, f"{self.checkout}\n")
+        self.assertEqual(relative.stderr, "")
 
     def test_version_help_and_zsh_completion(self):
         version = self.cli("--version")
@@ -367,9 +377,15 @@ if __name__ == "__main__":
         description="Check the CLI contracts shared by the Rust and Python launchers."
     )
     parser.add_argument(
-        "launcher", nargs="+", help="executable followed by any launcher arguments"
+        "launcher",
+        nargs=argparse.REMAINDER,
+        help="executable followed by any launcher arguments, e.g. python3 -m othala",
     )
     options = parser.parse_args()
+    if options.launcher[:1] == ["--"]:
+        options.launcher.pop(0)
+    if not options.launcher:
+        parser.error("a launcher is required")
     if os.geteuid() == 0:
         parser.error("run these CLI tests as a non-root user")
     executable = shutil.which(options.launcher[0])
