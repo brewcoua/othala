@@ -1,6 +1,7 @@
-"""Confined filesystem operations used by transaction recovery."""
+"""Confined filesystem operations used by the transaction runner."""
 
 import errno
+import hashlib
 import os
 import secrets
 import stat
@@ -8,6 +9,7 @@ from collections import deque
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from io import BufferedReader
 from pathlib import Path
 
 from .paths import Paths, display_path
@@ -19,16 +21,27 @@ class Loc:
     rel: str
 
     @classmethod
-    def parse(cls, value: object) -> "Loc":
+    def parse(cls, value: object, *, allow_root: bool = False) -> "Loc":
         match value:
             case {"root": str(root), "rel": str(rel)} if (
                 root in ("home", "state", "config", "data", "cache")
                 and "\0" not in rel
-                and not any(part in ("", ".", "..") for part in rel.split("/"))
+                and (
+                    (not rel and allow_root)
+                    or not any(part in ("", ".", "..") for part in rel.split("/"))
+                )
             ):
+                rel.encode("utf-8")
                 return cls(root, rel)
             case _:
                 raise ValueError(f"invalid writable location: {value!r}")
+
+    def parent(self) -> "Loc | None":
+        parent, sep, _ = self.rel.rpartition("/")
+        return Loc(self.root, parent) if sep else None
+
+    def wire(self) -> dict[str, str]:
+        return {"root": self.root, "rel": self.rel}
 
 
 def mkdirs(path: Path, mode: int) -> None:
@@ -54,7 +67,7 @@ def write_atomic(parent: int, name: str, data: bytes, mode: int) -> None:
         with suppress(OSError):
             os.unlink(temporary, dir_fd=parent)
         raise
-    # Recovery opens parents with O_PATH (including execute-only directories).
+    # Transaction operations open parents with O_PATH (including execute-only directories).
     fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY, dir_fd=parent)
     try:
         os.fsync(fd)
@@ -74,15 +87,16 @@ def same_target(actual: str | None, expected: str) -> bool:
     return actual is not None and _target_parts(actual) == _target_parts(expected)
 
 
-def _read_file(parent: int, name: str, limit: int = -1) -> bytes:
+@contextmanager
+def _file(parent: int, name: str) -> Generator[BufferedReader, None, None]:
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-    with os.fdopen(fd, "rb") as file:
+    with open(fd, "rb") as file:
         if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
             raise OSError(errno.EINVAL, "not a regular file", name)
-        return file.read(limit)
+        yield file
 
 
-class RecoveryFs:
+class TxnFs:
     def __init__(self, paths: Paths):
         self.paths = paths
 
@@ -94,10 +108,10 @@ class RecoveryFs:
 
     @contextmanager
     def _parent(
-        self, loc: Loc, *, create: bool = False
+        self, loc: Loc, *, create: int | None = None
     ) -> Generator[tuple[int, str], None, None]:
         root = Path(getattr(self.paths, loc.root))
-        if create and loc.root != "home":
+        if create is not None and loc.root != "home":
             mkdirs(root, 0o700 if loc.root == "state" else 0o755)
 
         *parents, name = loc.rel.split("/")
@@ -117,13 +131,13 @@ class RecoveryFs:
                         )
                     os.close(stack.pop())
                     continue
-                if create:
+                if create is not None:
                     with suppress(FileExistsError):
-                        os.mkdir(part, 0o755, dir_fd=stack[-1])
+                        os.mkdir(part, create, dir_fd=stack[-1])
                 try:
                     directory = os.open(part, flags | os.O_NOFOLLOW, dir_fd=stack[-1])
                 except NotADirectoryError as error:
-                    if create:
+                    if create is not None:
                         raise  # Rust's create_dir_all requires real directories.
                     try:
                         target = os.readlink(part, dir_fd=stack[-1])
@@ -167,16 +181,35 @@ class RecoveryFs:
             raise
 
     def read_file(self, loc: Loc, limit: int = -1) -> bytes:
-        with self._parent(loc) as (parent, name):
-            return _read_file(parent, name, limit)
+        with self._parent(loc) as (parent, name), _file(parent, name) as file:
+            return file.read(limit)
 
-    def make_parents(self, loc: Loc) -> None:
-        with self._parent(loc, create=True):
+    def sha256(self, loc: Loc) -> str | None:
+        try:
+            with self._parent(loc) as (parent, name), _file(parent, name) as file:
+                return hashlib.file_digest(file, "sha256").hexdigest()
+        except FileNotFoundError:
+            return None
+
+    def directory_target(self, loc: Loc) -> bool:
+        # Treat the final component as a parent to follow it under the same root.
+        with suppress(OSError), self._parent(Loc(loc.root, f"{loc.rel}/.")):
+            return True
+        return False
+
+    def make_parents(self, loc: Loc, mode: int = 0o755) -> None:
+        with self._parent(loc, create=mode):
             pass
 
-    def mkdir(self, loc: Loc) -> None:
-        with self._parent(loc, create=True) as (parent, name):
-            os.mkdir(name, 0o755, dir_fd=parent)
+    def mkdir(self, loc: Loc, mode: int = 0o755) -> None:
+        with self._parent(loc, create=mode) as (parent, name):
+            try:
+                os.mkdir(name, mode, dir_fd=parent)
+            except FileExistsError:
+                if not stat.S_ISDIR(
+                    os.stat(name, dir_fd=parent, follow_symlinks=False).st_mode
+                ):
+                    raise
 
     def unlink(self, loc: Loc) -> None:
         with self._parent(loc) as (parent, name):
@@ -185,24 +218,30 @@ class RecoveryFs:
     def remove_made(self, made: list[Loc]) -> None:
         for loc in reversed(made):
             meta = self.lstat(loc)
-            if meta is None or not stat.S_ISDIR(meta.st_mode):
-                continue
-            with self._parent(loc) as (parent, name):
-                fd = os.open(
-                    name, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=parent
-                )
-                try:
-                    if not os.listdir(fd):
-                        os.rmdir(name, dir_fd=parent)
-                finally:
-                    os.close(fd)
+            if meta is not None and stat.S_ISDIR(meta.st_mode):
+                self.remove_empty_dir(loc)
 
-    def write_file(self, loc: Loc, data: bytes, mode: int) -> None:
-        with self._parent(loc, create=True) as (parent, name):
+    def remove_empty_dir(self, loc: Loc) -> bool:
+        with self._parent(loc) as (parent, name):
+            fd = os.open(
+                name, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=parent
+            )
+            try:
+                if os.listdir(fd):
+                    return False
+                os.rmdir(name, dir_fd=parent)
+                return True
+            finally:
+                os.close(fd)
+
+    def write_file(
+        self, loc: Loc, data: bytes, mode: int, *, parents_mode: int = 0o755
+    ) -> None:
+        with self._parent(loc, create=parents_mode) as (parent, name):
             write_atomic(parent, name, data, mode)
 
     def symlink(self, loc: Loc, target: str, *, replace: bool = False) -> None:
-        with self._parent(loc, create=replace) as (parent, name):
+        with self._parent(loc, create=0o755 if replace else None) as (parent, name):
             if not replace:
                 os.symlink(target, name, dir_fd=parent)
                 return
@@ -229,9 +268,10 @@ class RecoveryFs:
                 if stat.S_ISLNK(meta.st_mode):
                     os.symlink(os.readlink(src, dir_fd=src_fd), dst, dir_fd=dst_fd)
                 elif stat.S_ISREG(meta.st_mode):
-                    write_atomic(
-                        dst_fd, dst, _read_file(src_fd, src), stat.S_IMODE(meta.st_mode)
-                    )
+                    with _file(src_fd, src) as file:
+                        write_atomic(
+                            dst_fd, dst, file.read(), stat.S_IMODE(meta.st_mode)
+                        )
                 else:
                     raise OSError(
                         errno.EXDEV, "cannot move across filesystems", self.show(source)

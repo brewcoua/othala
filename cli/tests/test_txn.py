@@ -7,15 +7,194 @@ import os
 import select
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from othala._txn_fs import Loc, TxnFs
 from othala.paths import Paths
-from othala.txn import Journal, JournalStore, TxnError, lock, new_journal, rollback
+from othala.txn import Journal, JournalStore, TxnError, lock, new_journal, rollback, run
 
 RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
+
+
+class Apply(unittest.TestCase):
+    def setUp(self):
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        self.home = Path(sandbox.name) / "home"
+        self.home.mkdir()
+        self.paths = Paths.from_env({"HOME": str(self.home)})
+        self.store = JournalStore(self.paths.state)
+        self.write = {
+            "op": "write_file",
+            "loc": {"root": "home", "rel": "parent/new"},
+            "content": b"data\n",
+            "mode": 0o640,
+        }
+
+    def test_dry_run_and_noop_leave_no_journal(self):
+        plan = run(self.paths, "link", "othala link", [self.write], dry_run=True)
+        self.assertEqual(plan.plan, ("write ~/parent/new",))
+        self.assertEqual(plan.ok, 0)
+        self.assertIsNone(plan.id)
+        self.assertEqual(list(self.home.iterdir()), [])
+        summary = run(self.paths, "link", "othala link", [self.write])
+        self.assertIsNotNone(summary.id)
+        self.assertEqual(summary.ok, 1)
+        again = run(self.paths, "link", "othala link", [self.write])
+        self.assertEqual(again.skipped, 1)
+        self.assertIsNone(again.id)
+        self.assertEqual(len(self.store.all()), 1)
+
+    def test_unsupported_op_rejects_entire_plan_before_creating_lock(self):
+        with self.assertRaisesRegex(TxnError, "unsupported.*guard_files"):
+            run(
+                self.paths,
+                "link",
+                "othala link",
+                [self.write, {"op": "guard_files"}],
+            )
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_blocked_precheck_leaves_earlier_ready_op_untouched(self):
+        (self.home / "blocked").mkdir()
+        blocked = {**self.write, "loc": {"root": "home", "rel": "blocked"}}
+        with (
+            self.assertLogs("othala.txn", level="ERROR"),
+            self.assertRaisesRegex(
+                TxnError, "blocked is a directory; nothing was changed"
+            ),
+        ):
+            run(self.paths, "link", "othala link", [self.write, blocked])
+        self.assertEqual(self.store.all(), [])
+        self.assertFalse((self.home / "parent").exists())
+
+    def test_unfinished_journal_blocks_apply_but_not_dry_run(self):
+        pending = new_journal("link", "othala link", [])
+        self.store.save(pending)
+        with self.assertRaisesRegex(TxnError, f"{pending['id']} did not finish"):
+            run(self.paths, "link", "othala link", [self.write])
+        plan = run(self.paths, "link", "othala link", [self.write], dry_run=True)
+        self.assertEqual(plan.plan, ("write ~/parent/new",))
+        self.assertFalse((self.home / "parent").exists())
+        self.assertEqual(self.store.all(), [pending])
+
+    def test_write_ahead_lock_and_stash_then_verify_failure_unwinds(self):
+        original = self.home / "original"
+        original.write_bytes(b"before\n")
+        original.chmod(0o600)
+        first = {**self.write, "loc": {"root": "home", "rel": "original"}}
+        last = {**self.write, "loc": {"root": "home", "rel": "never"}}
+        write = TxnFs.write_file
+
+        def corrupt_second_write(
+            fs: TxnFs, loc: Loc, data: bytes, mode: int, *, parents_mode: int = 0o755
+        ) -> None:
+            if loc == Loc("home", "parent/new"):
+                (journal,) = self.store.pending()
+                entries = journal["entries"]
+                self.assertEqual(
+                    [e["status"] for e in entries], ["applied", "applying", "pending"]
+                )
+                self.assertEqual(entries[1]["undo"]["prev"], {"was": "absent"})
+                stash = self.store.state / entries[0]["undo"]["prev"]["stash"]["rel"]
+                self.assertEqual(stash.read_bytes(), b"before\n")
+                self.assertEqual(stat.S_IMODE(stash.stat().st_mode), 0o600)
+                with (
+                    self.assertRaisesRegex(TxnError, "another othala"),
+                    lock(self.paths.state, wait=0),
+                ):
+                    self.fail("apply did not hold the shared lock")
+                data = b"bad\n"
+            write(fs, loc, data, mode, parents_mode=parents_mode)
+
+        with (
+            patch.object(
+                TxnFs, "write_file", autospec=True, side_effect=corrupt_second_write
+            ),
+            self.assertRaisesRegex(TxnError, "changes reverted.*does not hold"),
+        ):
+            run(self.paths, "link", "othala link", [first, self.write, last])
+        self.assertEqual(original.read_bytes(), b"before\n")
+        self.assertEqual(stat.S_IMODE(original.stat().st_mode), 0o600)
+        self.assertFalse((self.home / "parent").exists())
+        self.assertFalse((self.home / "never").exists())
+        (journal,) = self.store.all()
+        self.assertEqual(journal["status"], "rolled-back")
+        self.assertEqual(
+            [e["status"] for e in journal["entries"]],
+            ["reverted", "reverted", "pending"],
+        )
+        self.assertIn("does not hold", journal["entries"][1]["error"])
+
+    def test_applying_record_save_failure_never_starts_that_op(self):
+        last = {**self.write, "loc": {"root": "home", "rel": "never"}}
+        save = JournalStore.save
+
+        def fail_before_second_apply(
+            store: JournalStore, journal: Journal, *, new: bool = False
+        ) -> None:
+            if journal["entries"][1]["status"] == "applying":
+                raise OSError("could not persist undo")
+            save(store, journal, new=new)
+
+        with (
+            patch.object(
+                JournalStore,
+                "save",
+                autospec=True,
+                side_effect=fail_before_second_apply,
+            ),
+            self.assertRaisesRegex(
+                TxnError, "changes reverted.*could not persist undo"
+            ),
+        ):
+            run(self.paths, "link", "othala link", [self.write, last])
+        self.assertFalse((self.home / "never").exists())
+        self.assertFalse((self.home / "parent").exists())
+        (journal,) = self.store.all()
+        self.assertEqual(journal["status"], "rolled-back")
+        self.assertEqual(journal["entries"][1]["undo"], {"undo": "nothing"})
+
+    def test_existing_backup_fails_apply_without_overwriting_either_file(self):
+        link = self.home / "link"
+        backup = self.home / "backup"
+        link.write_bytes(b"original\n")
+        backup.write_bytes(b"older backup\n")
+        op = {
+            "op": "symlink",
+            "link": {"root": "home", "rel": "link"},
+            "target": "elsewhere",
+            "backup": {"root": "home", "rel": "backup"},
+        }
+        with self.assertRaisesRegex(
+            TxnError, "changes reverted.*backup.*already exists"
+        ):
+            run(self.paths, "link", "othala link", [self.write, op])
+        self.assertEqual(link.read_bytes(), b"original\n")
+        self.assertEqual(backup.read_bytes(), b"older backup\n")
+        self.assertFalse((self.home / "parent").exists())
+
+    def test_new_journal_never_overwrites_existing_id(self):
+        kept = new_journal("link", "othala earlier", [])
+        kept["status"] = "committed"
+        self.store.save(kept)
+
+        def with_existing_id(scope: str, command: str, entries: list) -> Journal:
+            journal = new_journal(scope, command, entries)
+            journal["id"] = kept["id"]
+            return journal
+
+        with (
+            patch("othala.txn.new_journal", side_effect=with_existing_id),
+            self.assertRaisesRegex(TxnError, "transaction.*already exists"),
+        ):
+            run(self.paths, "link", "othala link", [self.write])
+        self.assertEqual(self.store.load(kept["id"]), kept)
+        self.assertFalse((self.home / "parent").exists())
 
 
 class TransactionStorage(unittest.TestCase):
@@ -320,6 +499,107 @@ class RustInterop(unittest.TestCase):
         self.assertTrue((self.home / ".zshenv").is_symlink())
         self.assertEqual(self.store.load(journal["id"])["status"], "rolled-back")
         self.assertEqual(self.store.pending(), [])
+
+    def test_rust_observes_and_undoes_all_python_filesystem_ops(self):
+        def home(rel: str) -> dict[str, str]:
+            return {"root": "home", "rel": rel}
+
+        original = self.home / "settings"
+        original.write_bytes(b"original\n")
+        original.chmod(0o640)
+        (self.home / "link").write_bytes(b"previous link destination")
+        (self.home / "move-from").write_bytes(b"moving")
+        (self.home / "old/deep").mkdir(parents=True)
+        (self.home / "old/deep/link").symlink_to("../../settings")
+        summary = run(
+            self.paths,
+            "link",
+            "othala link",
+            [
+                {
+                    "op": "write_file",
+                    "loc": home("settings"),
+                    "content": b"new",
+                    "mode": 0o600,
+                },
+                {"op": "mkdir", "loc": home("created/deep"), "mode": 0o750},
+                {
+                    "op": "symlink",
+                    "link": home("link"),
+                    "target": "settings",
+                    "backup": {"root": "state", "rel": "backup/test/link"},
+                },
+                {"op": "move", "from": home("move-from"), "to": home("moved/file")},
+                {
+                    "op": "remove",
+                    "loc": home("old/deep/link"),
+                    "prune_up_to": home("old"),
+                },
+            ],
+        )
+        self.assertEqual(summary.ok, 5)
+        assert summary.id is not None
+        journal = self.store.load(summary.id)
+        self.assertEqual(
+            json.loads(self.cli("txn", "show", summary.id, "--json")), journal
+        )
+        self.assertEqual(journal["status"], "committed")
+        self.assertNotIn("content", journal["entries"][0]["op"])
+        self.assertEqual(
+            stat.S_IMODE((self.home / "created/deep").stat().st_mode), 0o750
+        )
+        self.assertFalse((self.home / "old/deep").exists())
+        self.assertTrue((self.home / "old").is_dir())
+        self.cli("--yes", "txn", "rollback", summary.id)
+        self.assertEqual(original.read_bytes(), b"original\n")
+        self.assertEqual(stat.S_IMODE(original.stat().st_mode), 0o640)
+        self.assertEqual(
+            (self.home / "link").read_bytes(), b"previous link destination"
+        )
+        self.assertEqual((self.home / "move-from").read_bytes(), b"moving")
+        self.assertEqual(os.readlink(self.home / "old/deep/link"), "../../settings")
+        self.assertFalse((self.home / "created").exists())
+        self.assertFalse((self.home / "moved").exists())
+
+    def test_rust_heals_python_process_exit_between_apply_and_verify(self):
+        original = self.home / "settings"
+        original.write_bytes(b"before\n")
+        child = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """\
+import os
+from othala._txn_fs import TxnFs
+from othala.paths import Paths
+from othala.txn import run
+
+write = TxnFs.write_file
+def exit_after_write(fs, loc, data, mode, **kwargs):
+    write(fs, loc, data, mode, **kwargs)
+    if loc.root == "home":
+        os._exit(87)
+
+TxnFs.write_file = exit_after_write
+run(Paths.from_env(), "link", "othala link", [
+    {"op": "write_file", "loc": {"root": "home", "rel": "settings"},
+     "content": b"after\\n", "mode": 0o600},
+])
+""",
+            ],
+            cwd=self.root,
+            env={**self.env, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+        self.assertEqual(child.returncode, 87, child.stderr)
+        self.assertEqual(original.read_bytes(), b"after\n")
+        (journal,) = self.store.pending()
+        self.assertEqual(journal["entries"][0]["status"], "applying")
+        self.cli("heal")
+        self.assertEqual(original.read_bytes(), b"before\n")
+        self.assertEqual(self.store.load(journal["id"])["status"], "rolled-back")
 
     def test_python_resumes_rust_trash_recovery_after_interruption(self):
         module_home = Path(self.paths.root) / "modules/tools/zsh/home"
