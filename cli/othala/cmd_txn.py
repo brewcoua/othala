@@ -65,7 +65,11 @@ class _Forward(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         level = _LEVELS.get(record.levelno, "error" if record.levelno > 40 else "info")
-        self._log(getattr(record, "txn_mark", level), record.getMessage(), scope="txn")
+        self._log(
+            getattr(record, "txn_mark", level),
+            record.getMessage(),
+            scope=getattr(record, "txn_scope", "txn"),
+        )
 
 
 @contextmanager

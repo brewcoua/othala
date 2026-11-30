@@ -4,13 +4,15 @@ import errno
 import hashlib
 import os
 import secrets
+import shutil
 import stat
 from collections import deque
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from io import BufferedReader
 from pathlib import Path
+from typing import IO
 
 from .paths import Paths, display_path
 
@@ -53,7 +55,7 @@ class Loc:
     def parse(cls, value: object, *, allow_root: bool = False) -> "Loc":
         match value:
             case {"root": str(root), "rel": str(rel)} if (
-                root in ("home", "state", "config", "data", "cache")
+                root in ("home", "repo", "state", "config", "data", "cache")
                 and "\0" not in rel
                 and (
                     (not rel and allow_root)
@@ -130,7 +132,115 @@ class TxnFs:
         self.paths = paths
 
     def _path(self, loc: Loc) -> Path:
-        return Path(getattr(self.paths, loc.root)) / loc.rel
+        # The checkout is `paths.root`; every other root is a field of the same name.
+        base = self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
+        return Path(base) / loc.rel
+
+    def abs(self, loc: Loc) -> str:
+        return str(self._path(loc))
+
+    def locate(self, path: str) -> Loc | None:
+        """The most specific root an absolute path falls under, as Rust's `locate`."""
+        best: tuple[int, Loc] | None = None
+        target = Path(os.path.normpath(path)) if path.startswith("/") else None
+        if target is None:
+            return None
+        for root in ("home", "repo", "state", "cache", "config", "data"):
+            base = Path(self.abs(Loc(root, "")))
+            if target == base or base in target.parents:
+                depth = len(base.parts)
+                if best is None or depth > best[0]:
+                    rel = "/".join(target.parts[depth:])
+                    best = (depth, Loc(root, rel))
+        return best[1] if best else None
+
+    def exists(self, loc: Loc) -> bool:
+        return self.lstat(loc) is not None
+
+    def listdir(self, loc: Loc) -> list[str]:
+        with io_context("reading directory", self._path(loc)):
+            if not loc.rel:
+                return sorted(os.listdir(self._path(loc)))
+            with self._parent(loc) as (parent, name):
+                fd = os.open(
+                    name, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=parent
+                )
+                try:
+                    return sorted(os.listdir(fd))
+                finally:
+                    os.close(fd)
+
+    def walk(self, loc: Loc) -> list[tuple[Loc, os.stat_result]]:
+        """Every path below `loc`, without following symlinks, sorted by path."""
+        out: list[tuple[Loc, os.stat_result]] = []
+        stack = [loc]
+        while stack:
+            directory = stack.pop()
+            for name in self.listdir(directory):
+                child = Loc(
+                    loc.root, f"{directory.rel}/{name}" if directory.rel else name
+                )
+                meta = self.lstat(child)
+                if meta is None:
+                    continue
+                if stat.S_ISDIR(meta.st_mode):
+                    stack.append(child)
+                out.append((child, meta))
+        out.sort(key=lambda item: item[0].rel)
+        return out
+
+    def remove_tree(self, loc: Loc, roots: tuple[str, ...], *, depth: int = 0) -> None:
+        """Remove a tree othala made; refuses roots outside `roots` or a path too shallow."""
+        if (
+            loc.root not in roots
+            or len(loc.rel.split("/")) < max(depth, 1)
+            or not loc.rel
+        ):
+            raise OSError(f"refusing to remove the tree {self.abs(loc)}")
+        with io_context("removing", self._path(loc)):
+            try:
+                with self._parent(loc) as (parent, name):
+                    shutil.rmtree(name, dir_fd=parent)
+            except FileNotFoundError:
+                pass
+
+    def write_stream(
+        self,
+        loc: Loc,
+        reader: IO[bytes],
+        cap: int,
+        mode: int,
+        accept: Callable[[str, int], None],
+    ) -> str:
+        """Stream `reader` into `loc` atomically, hashing as it goes; `accept(sha256, size)` may veto."""
+        digest = hashlib.sha256()
+        with (
+            io_context("writing", self._path(loc)),
+            self._parent(loc) as (parent, name),
+        ):
+            temporary = f".{name}.part-{os.getpid()}-{secrets.token_hex(4)}"
+            fd = os.open(
+                temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode, dir_fd=parent
+            )
+            try:
+                total = 0
+                with os.fdopen(fd, "wb") as file:
+                    while chunk := reader.read(64 * 1024):
+                        total += len(chunk)
+                        if total > cap:
+                            raise OSError(f"larger than the {cap} bytes allowed")
+                        digest.update(chunk)
+                        file.write(chunk)
+                    os.fchmod(file.fileno(), mode)
+                    file.flush()
+                    os.fsync(file.fileno())
+                accept(digest.hexdigest(), total)
+                os.replace(temporary, name, src_dir_fd=parent, dst_dir_fd=parent)
+            except BaseException:
+                with suppress(OSError):
+                    os.unlink(temporary, dir_fd=parent)
+                raise
+        return digest.hexdigest()
 
     def show(self, loc: Loc) -> str:
         return show_path(self._path(loc), self.paths.home)
@@ -139,8 +249,10 @@ class TxnFs:
     def _parent(
         self, loc: Loc, *, create: int | None = None
     ) -> Generator[tuple[int, str], None, None]:
-        root = Path(getattr(self.paths, loc.root))
-        if create is not None and loc.root != "home":
+        root = Path(
+            self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
+        )
+        if create is not None and loc.root not in ("home", "repo"):
             mkdirs(root, 0o700 if loc.root == "state" else 0o755)
 
         *parents, name = loc.rel.split("/")

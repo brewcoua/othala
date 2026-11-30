@@ -29,7 +29,7 @@ class Sandboxed(unittest.TestCase):
             "HOME": str(self.home),
             "OTHALA_ROOT": str(self.repo),
             "OTHALA_OS_ID": "arch",
-            "PATH": f"{self.bin}{os.pathsep}{os.defpath}",
+            "PATH": str(self.bin),
             "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
             "NO_COLOR": "1",
         }
@@ -180,69 +180,6 @@ class ModuleServices(Sandboxed):
         self.assertIn('enabled = ["app"]', self.enabled())
         journals = [p for p in (self.state / "txn").iterdir()]
         self.assertEqual(len(journals), 1)
-
-    def test_add_refuses_a_module_with_install_work_left_and_changes_nothing(self):
-        self.module(
-            "editor",
-            install=[{"kind": "pkg", "arch": ["neovim", "git"]}],
-        )
-        self.stub("pacman", "echo git")
-        result = self.cli("module", "add", "editor", code=1)
-        self.assertIn("module editor still needs packages neovim", result.stderr)
-        self.assertIn("this port does not run install recipes", result.stderr)
-        self.assertEqual(self.enabled(), "[modules]\nenabled = []\n")
-        self.assertFalse((self.state / "txn").exists())
-        self.stub("pacman", "echo git; echo neovim")
-        self.cli("module", "add", "editor")
-        self.assertIn('enabled = ["editor"]', self.enabled())
-        self.assertEqual(self.called(), ["pacman -Qq", "pacman -Qq"])
-
-    def test_add_on_fedora_asks_rpm_and_needs_dnf(self):
-        self.env["OTHALA_OS_ID"] = "fedora"
-        self.module(
-            "editor", install=[{"kind": "pkg", "arch": ["a"], "fedora": ["vim"]}]
-        )
-        result = self.cli("module", "add", "editor", code=1)
-        self.assertIn(
-            "dnf is missing; it is needed to install packages on Fedora", result.stderr
-        )
-        self.stub("dnf", "")
-        self.stub("rpm", "")
-        result = self.cli("module", "add", "editor", code=1)
-        self.assertIn("module editor still needs packages vim", result.stderr)
-        self.stub("rpm", "echo vim")
-        self.cli("module", "add", "editor")
-        self.assertEqual(self.called()[-1], "rpm -q --qf %{NAME}\\n vim")
-
-    def test_add_refuses_release_recipes_and_unmet_npm_and_git_recipes(self):
-        release = {
-            "kind": "release",
-            "version": {"github": "o/t"},
-            "asset": "t-{version}",
-            "platforms": {"x86_64": "x"},
-            "dest": "~/.local/share/t/{version}",
-            "links": {"~/.local/bin/t": "{dir}"},
-        }
-        self.module("rel", install=[release])
-        result = self.cli("module", "add", "rel", code=1)
-        self.assertIn("rel: a release download", result.stderr)
-        self.module(
-            "tools",
-            install=[
-                {"kind": "npm", "packages": ["pi"], "prefix": "~/.local/share/pi"},
-                {"kind": "git", "url": "https://h/z.git", "dest": "~/.local/share/z"},
-            ],
-        )
-        result = self.cli("module", "add", "tools", code=1)
-        self.assertIn(
-            "tools: npm packages pi; tools: the clone at ~/.local/share/z",
-            result.stderr,
-        )
-        (self.home / ".local/share/pi/lib/node_modules/pi").mkdir(parents=True)
-        (self.home / ".local/share/z/.git").mkdir(parents=True)
-        self.stub("git", "echo https://h/z.git/")
-        self.cli("module", "add", "tools")
-        self.assertIn('enabled = ["tools"]', self.enabled())
 
     def test_concurrent_adds_do_not_overwrite_each_others_list(self):
         self.module("a", install=[{"kind": "pkg", "arch": ["pa"]}])

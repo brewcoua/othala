@@ -3,6 +3,7 @@
 import json
 import sys
 from collections.abc import Sequence
+from functools import partial
 
 from tomlkit.toml_document import TOMLDocument
 
@@ -12,8 +13,8 @@ from . import (
     link,
     local_toml,
     merge,
-    module_install,
     modules,
+    recipe,
     render,
     txn,
 )
@@ -235,16 +236,15 @@ def service(paths: Paths, name: str, verb: str, options: Options) -> int:
 def _run_txn(
     paths: Paths, command: str, ops: list[dict[str, object]], options: Options
 ) -> None:
-    summary = txn.run(
+    txn.run(
         paths,
         "module",
         command,
         ops,
         dry_run=options.dry_run,
         locked=not options.dry_run,
+        report=True,
     )
-    for what in summary.plan:
-        options.log("plan", what, scope="module")
 
 
 def _enable(
@@ -278,7 +278,20 @@ def _enable(
         }
     ]
 
-    stow = StowDir.modules(paths, all_modules, [module.name], modules.distro())
+    machine = modules.distro()
+    assert machine is not None  # `runs_here` refused a machine with no distribution
+    ops.extend(
+        recipe.install_ops(
+            paths,
+            all_modules,
+            [module.name],
+            machine,
+            partial(options.log, scope="module"),
+            yes=options.yes,
+        )
+    )
+
+    stow = StowDir.modules(paths, all_modules, [module.name], machine)
     plan = link.link(paths, stow, stow.packages(), link.stamp())
     for message in plan.conflicts(paths, dry_run=options.dry_run):
         options.log("warn", message, scope="module")
@@ -311,14 +324,6 @@ def _add(paths: Paths, names: Sequence[str], command: str, options: Options) -> 
     document, _ = local_toml.read(paths)
     on = modules.enabled(all_modules, machine, _listed(document))
     todo = _newly_enabled(all_modules, names, on, machine, options)
-    for name in todo:
-        assert machine is not None  # `runs_here` refused a machine with no distribution
-        left = module_install.pending(paths, all_modules, name, machine)
-        if left:
-            raise ModuleError(
-                f"module {name} still needs {'; '.join(left)}, and this port does not run install recipes",
-                f"install them with the Rust othala (othala module add {name}), or by hand, then run this again",
-            )
     for name in todo:
         module = modules.find(all_modules, name)
         _enable(paths, all_modules, module, on, command, options)

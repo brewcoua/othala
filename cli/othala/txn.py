@@ -19,6 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict, cast, get_args
 
+from . import _txn_guard, _txn_pkg, _txn_release
 from ._txn_fs import (
     Loc,
     TxnFs,
@@ -27,6 +28,21 @@ from ._txn_fs import (
     same_target,
     show_path,
     write_atomic,
+)
+from ._txn_op import (
+    Action,
+    OldLink,
+    Previous,
+    SavedFile,
+    TxnError,
+    artifact,
+    capture,
+    link_target,
+    missing_dirs,
+    path_undo,
+    previous,
+    restore,
+    reversibility,
 )
 from ._txn_reload import Reload
 from .paths import Paths
@@ -41,7 +57,8 @@ _TOUCHED = {"applying", "applied", "failed", "reverting", "revert-failed"}
 _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
 # Op kinds with nothing to undo (Rust's Reversibility::None, such as reloads). A
 # failed apply is a warning, and rollback only marks them reverted.
-_BEST_EFFORT_OPS = frozenset({"reload"})
+_BUILDERS = {**_txn_pkg.BUILDERS, **_txn_release.BUILDERS, **_txn_guard.BUILDERS}
+_REVERTERS = {**_txn_pkg.REVERTERS, **_txn_release.REVERTERS, **_txn_guard.REVERTERS}
 
 TxnStatus = Literal["in-progress", "committed", "rolled-back", "revert-failed"]
 OpStatus = Literal[
@@ -74,12 +91,6 @@ class Journal(TypedDict):
     started: str
     status: TxnStatus
     entries: list[Entry]
-
-
-class TxnError(Exception):
-    def __init__(self, message: str, hint: str | None = None):
-        super().__init__(message)
-        self.hint = hint
 
 
 class _Interrupts:
@@ -133,9 +144,30 @@ def _save(store: "JournalStore", journal: Journal) -> None:
 class Summary:
     ok: int = 0
     skipped: int = 0
+    failed: int = 0
     id: str | None = None
     plan: tuple[str, ...] = ()
     skips: tuple[str, ...] = ()
+
+
+def _say(
+    scope: str, mark: str, message: str, *args: object, level: int = logging.INFO
+) -> None:
+    """One progress line as Rust's `status!` prints it, in `scope`'s own transaction."""
+    _LOG.log(level, message, *args, extra={"txn_mark": mark, "txn_scope": scope})
+
+
+def counts(journal: Journal) -> tuple[int, int, int]:
+    """Entries applied, skipped, and the others that carry an error."""
+    applied = skipped = failed = 0
+    for entry in journal["entries"]:
+        if entry["status"] == "applied":
+            applied += 1
+        elif entry["status"] == "skipped":
+            skipped += 1
+        elif "error" in entry:
+            failed += 1
+    return applied, skipped, failed
 
 
 def new_journal(scope: str, command: str, entries: list[Entry]) -> Journal:
@@ -366,68 +398,8 @@ class JournalStore:
                     shutil.rmtree(txn_id, dir_fd=txns)
 
 
-@dataclass(frozen=True)
-class _SavedFile:
-    stash: Loc
-    mode: int
-
-
-@dataclass(frozen=True)
-class _OldLink:
-    target: str
-
-
-_Previous = Literal["absent", "dir"] | _SavedFile | _OldLink
-
-
-def _previous(value: object, stash: Loc) -> _Previous:
-    match value:
-        case {"was": "absent"}:
-            return "absent"
-        case {"was": "dir"}:
-            return "dir"
-        case {"was": "link", "target": str(target)} if target and "\0" not in target:
-            return _OldLink(target)
-        case {"was": "file", "stash": raw, "mode": int(mode)} if (
-            type(mode) is int and 0 <= mode <= 0o7777
-        ):
-            if Loc.parse(raw) == stash:
-                return _SavedFile(stash, mode)
-    raise ValueError("invalid previous path state or stash")
-
-
-def _restore_write(fs: TxnFs, loc: Loc, prev: _Previous, made: list[Loc]) -> None:
-    meta = fs.lstat(loc)
-    match prev:
-        case "absent":
-            if meta is not None:
-                if stat.S_ISDIR(meta.st_mode):
-                    raise TxnError(f"{fs.show(loc)} is now a directory; leaving it")
-                fs.unlink(loc)
-        case "dir":
-            if meta is None:
-                fs.mkdir(loc)
-        case _OldLink(target):
-            if not same_target(fs.readlink(loc), target):
-                fs.symlink(loc, target, replace=True)
-        case _SavedFile(stash, mode):
-            try:
-                data = fs.read_file(stash)
-            except OSError as error:
-                if error.errno != errno.ENOENT:
-                    raise
-                raise TxnError(
-                    f"the saved copy of {fs.show(loc)} is gone ({fs.show(stash)})"
-                ) from None
-            same = (
-                meta is not None
-                and stat.S_ISREG(meta.st_mode)
-                and stat.S_IMODE(meta.st_mode) == mode
-                and meta.st_size == len(data)
-                and fs.read_file(loc, len(data) + 1) == data
-            )
-            if not same:
-                fs.write_file(loc, data, mode)
+def _restore_write(fs: TxnFs, loc: Loc, prev: Previous, made: list[Loc]) -> None:
+    restore(fs, loc, prev)
     fs.remove_made(made)
 
 
@@ -436,16 +408,16 @@ def _restore_link(
     link: Loc,
     target: str,
     backup: Loc | None,
-    prev: _Previous,
+    prev: Previous,
     made: list[Loc],
 ) -> None:
     if same_target(fs.readlink(link), target):
         fs.unlink(link)
     match prev:
-        case _OldLink(old):
+        case OldLink(old):
             if fs.lstat(link) is None:
                 fs.symlink(link, old)
-        case "dir" | _SavedFile():
+        case "dir" | SavedFile():
             if (
                 backup is not None
                 and fs.lstat(backup) is not None
@@ -467,25 +439,21 @@ def _restore_move(
     fs.rename(source, dest)
 
 
-def _artifact(txn_id: str, index: int, directory: str) -> Loc:
-    return Loc("state", f"txn/{txn_id}/{directory}/{index}")
-
-
-def _link_target(value: object) -> str:
-    if not isinstance(value, str) or not value or "\0" in value:
-        raise ValueError("invalid symlink target")
-    value.encode("utf-8")
-    return value
-
-
 def _reverter(
     fs: TxnFs, txn_id: str, index: int, entry: Entry
 ) -> Callable[[], None] | None:
     op = entry["op"]
     undo = entry["undo"]
     kind = op["op"]
-    if kind in _BEST_EFFORT_OPS:
+    if reversibility(kind) == "none":
         return None
+    if kind in _REVERTERS:
+        try:
+            return _REVERTERS[kind](fs, txn_id, index, op, undo)
+        except (KeyError, ValueError, TypeError) as error:
+            raise TxnError(
+                f"{entry['what']}: invalid rollback record: {error}"
+            ) from error
     if kind not in _FILESYSTEM_OPS:
         raise TxnError(
             f"transaction {txn_id}: unsupported rollback operation {kind!r}",
@@ -493,7 +461,7 @@ def _reverter(
         )
     try:
         if kind == "remove":
-            trash = _artifact(txn_id, index, "trash")
+            trash = artifact(txn_id, index, "trash")
             if undo["undo"] != "trashed" or Loc.parse(undo["trash"]) != trash:
                 raise ValueError("invalid trash record")
             return partial(
@@ -503,14 +471,14 @@ def _reverter(
         if undo["undo"] != "path" or not isinstance(undo.get("made"), list):
             raise ValueError("expected path undo record")
         made = [Loc.parse(loc) for loc in undo["made"]]
-        prev = _previous(undo["prev"], _artifact(txn_id, index, "stash"))
+        prev = previous(undo["prev"], artifact(txn_id, index, "stash"))
         if kind == "mkdir":
             Loc.parse(op["loc"])
             return partial(fs.remove_made, made)
         if kind == "write_file":
             return partial(_restore_write, fs, Loc.parse(op["loc"]), prev, made)
         if kind == "symlink":
-            target = _link_target(op["target"])
+            target = link_target(op["target"])
             backup = Loc.parse(op["backup"]) if op.get("backup") is not None else None
             return partial(
                 _restore_link, fs, Loc.parse(op["link"]), target, backup, prev, made
@@ -563,7 +531,13 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
             if first_error is None:
                 first_error = error
         else:
-            _LOG.info("reverted: %s", entry["what"], extra={"txn_mark": "reverted"})
+            if reversibility(entry["op"]["op"]) == "snapshot":
+                _LOG.warning(
+                    "%s: not undone by othala; use the snapper pre/post pair",
+                    entry["what"],
+                )
+            else:
+                _LOG.info("reverted: %s", entry["what"], extra={"txn_mark": "reverted"})
             entry["status"] = "reverted"
         store.save(journal)
     journal["status"] = "revert-failed" if first_error else "rolled-back"
@@ -615,61 +589,12 @@ def rollback(paths: Paths, txn_id: str, *, dry_run: bool = False) -> list[str]:
         return rollback_locked(paths, store, store.load(txn_id))
 
 
-@dataclass(frozen=True)
-class _Action:
-    wire: dict[str, Any]
-    describe: Callable[[], str]
-    already_done: Callable[[], bool]
-    prepare: Callable[[str, int], dict[str, Any]]
-    apply: Callable[[dict[str, Any]], str | None]
-    verify: Callable[[], None]
-
-
-def _missing_dirs(fs: TxnFs, loc: Loc) -> list[Loc]:
-    missing = []
-    parent = loc.parent()
-    while parent is not None:
-        meta = fs.lstat(parent)
-        if meta is not None:
-            if stat.S_ISDIR(meta.st_mode) or (
-                stat.S_ISLNK(meta.st_mode) and fs.directory_target(parent)
-            ):
-                break
-            raise TxnError(f"{fs.show(parent)} is in the way: it is not a directory")
-        missing.append(parent)
-        parent = parent.parent()
-    missing.reverse()
-    return missing
-
-
-def _path_undo(made: list[Loc], prev: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {
-        "undo": "path",
-        "prev": {"was": "absent"} if prev is None else prev,
-        "made": [loc.wire() for loc in made],
-    }
-
-
-def _capture(fs: TxnFs, loc: Loc, stash: Loc) -> dict[str, Any]:
-    meta = fs.lstat(loc)
-    if meta is None:
-        return {"was": "absent"}
-    if stat.S_ISLNK(meta.st_mode):
-        return {"was": "link", "target": _link_target(fs.readlink(loc))}
-    if stat.S_ISDIR(meta.st_mode):
-        return {"was": "dir"}
-    if not stat.S_ISREG(meta.st_mode):
-        raise TxnError(f"{fs.show(loc)} is a special file")
-    fs.write_file(stash, fs.read_file(loc), 0o600, parents_mode=0o700)
-    return {"was": "file", "stash": stash.wire(), "mode": stat.S_IMODE(meta.st_mode)}
-
-
-def _write_action(fs: TxnFs, loc: Loc, content: bytes, mode: int) -> _Action:
+def _write_action(fs: TxnFs, loc: Loc, content: bytes, mode: int) -> Action:
     shown = fs.show(loc)
     digest = hashlib.sha256(content).hexdigest()
 
     def already_done() -> bool:
-        _missing_dirs(fs, loc)
+        missing_dirs(fs, loc)
         meta = fs.lstat(loc)
         if meta is not None and stat.S_ISDIR(meta.st_mode):
             raise TxnError(f"{shown} is a directory")
@@ -681,8 +606,8 @@ def _write_action(fs: TxnFs, loc: Loc, content: bytes, mode: int) -> _Action:
         )
 
     def prepare(txn_id: str, index: int) -> dict[str, Any]:
-        prev = _capture(fs, loc, _artifact(txn_id, index, "stash"))
-        return _path_undo(_missing_dirs(fs, loc), prev)
+        prev = capture(fs, loc, artifact(txn_id, index, "stash"))
+        return path_undo(missing_dirs(fs, loc), prev)
 
     def verify() -> None:
         meta = fs.lstat(loc)
@@ -693,7 +618,7 @@ def _write_action(fs: TxnFs, loc: Loc, content: bytes, mode: int) -> _Action:
         if fs.sha256(loc) != digest:
             raise TxnError(f"{shown} does not hold what was written")
 
-    return _Action(
+    return Action(
         {"op": "write_file", "loc": loc.wire(), "sha256": digest, "mode": mode},
         lambda: f"write {shown}",
         already_done,
@@ -703,11 +628,11 @@ def _write_action(fs: TxnFs, loc: Loc, content: bytes, mode: int) -> _Action:
     )
 
 
-def _mkdir_action(fs: TxnFs, loc: Loc, mode: int) -> _Action:
+def _mkdir_action(fs: TxnFs, loc: Loc, mode: int) -> Action:
     shown = fs.show(loc)
 
     def already_done() -> bool:
-        _missing_dirs(fs, loc)
+        missing_dirs(fs, loc)
         meta = fs.lstat(loc)
         if meta is None:
             return False
@@ -716,17 +641,17 @@ def _mkdir_action(fs: TxnFs, loc: Loc, mode: int) -> _Action:
         return True
 
     def prepare(_txn_id: str, _index: int) -> dict[str, Any]:
-        made = _missing_dirs(fs, loc)
+        made = missing_dirs(fs, loc)
         if fs.lstat(loc) is None:
             made.append(loc)
-        return _path_undo(made)
+        return path_undo(made)
 
     def verify() -> None:
         meta = fs.lstat(loc)
         if meta is None or not stat.S_ISDIR(meta.st_mode):
             raise TxnError(f"{shown} is not a directory")
 
-    return _Action(
+    return Action(
         {"op": "mkdir", "loc": loc.wire(), "mode": mode},
         lambda: f"create {shown}/",
         already_done,
@@ -738,7 +663,7 @@ def _mkdir_action(fs: TxnFs, loc: Loc, mode: int) -> _Action:
 
 def _symlink_action(
     fs: TxnFs, link: Loc, target: str, backup: Loc | None, replace_link: bool
-) -> _Action:
+) -> Action:
     shown = fs.show(link)
 
     def describe() -> str:
@@ -749,7 +674,7 @@ def _symlink_action(
         return what
 
     def already_done() -> bool:
-        _missing_dirs(fs, link)
+        missing_dirs(fs, link)
         if same_target(fs.readlink(link), target):
             return True
         meta = fs.lstat(link)
@@ -762,19 +687,19 @@ def _symlink_action(
         raise TxnError(f"{shown} exists and is not ours")
 
     def prepare(_txn_id: str, _index: int) -> dict[str, Any]:
-        made = _missing_dirs(fs, link)
+        made = missing_dirs(fs, link)
         meta = fs.lstat(link)
         if meta is None:
-            return _path_undo(made)
+            return path_undo(made)
         is_link = stat.S_ISLNK(meta.st_mode)
         prev = (
-            {"was": "link", "target": _link_target(fs.readlink(link))}
+            {"was": "link", "target": link_target(fs.readlink(link))}
             if is_link
             else {"was": "dir"}
         )
         if backup is not None and not (is_link and replace_link):
-            made = _missing_dirs(fs, backup) + made
-        return _path_undo(made, prev)
+            made = missing_dirs(fs, backup) + made
+        return path_undo(made, prev)
 
     def apply(_: dict[str, Any]) -> None:
         fs.make_parents(link)
@@ -795,7 +720,7 @@ def _symlink_action(
         if not same_target(fs.readlink(link), target):
             raise TxnError(f"{shown} does not point at {target}")
 
-    return _Action(
+    return Action(
         {
             "op": "symlink",
             "link": link.wire(),
@@ -811,7 +736,7 @@ def _symlink_action(
     )
 
 
-def _remove_action(fs: TxnFs, loc: Loc, stop: Loc | None) -> _Action:
+def _remove_action(fs: TxnFs, loc: Loc, stop: Loc | None) -> Action:
     shown = fs.show(loc)
 
     def already_done() -> bool:
@@ -821,7 +746,7 @@ def _remove_action(fs: TxnFs, loc: Loc, stop: Loc | None) -> _Action:
         return meta is None
 
     def prepare(txn_id: str, index: int) -> dict[str, Any]:
-        return {"undo": "trashed", "trash": _artifact(txn_id, index, "trash").wire()}
+        return {"undo": "trashed", "trash": artifact(txn_id, index, "trash").wire()}
 
     def apply(undo: dict[str, Any]) -> None:
         trash = Loc.parse(undo["trash"])
@@ -841,7 +766,7 @@ def _remove_action(fs: TxnFs, loc: Loc, stop: Loc | None) -> _Action:
         if fs.lstat(loc) is not None:
             raise TxnError(f"{shown} is still there")
 
-    return _Action(
+    return Action(
         {
             "op": "remove",
             "loc": loc.wire(),
@@ -855,7 +780,7 @@ def _remove_action(fs: TxnFs, loc: Loc, stop: Loc | None) -> _Action:
     )
 
 
-def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> _Action:
+def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> Action:
     shown = fs.show(source)
     to = fs.show(dest)
 
@@ -876,26 +801,28 @@ def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> _Action:
         if fs.lstat(source) is not None or fs.lstat(dest) is None:
             raise TxnError(f"{shown} was not moved")
 
-    return _Action(
+    return Action(
         {"op": "move", "from": source.wire(), "to": dest.wire()},
         lambda: f"move {shown} → {to}",
         already_done,
-        lambda _id, _index: _path_undo(_missing_dirs(fs, dest)),
+        lambda _id, _index: path_undo(missing_dirs(fs, dest)),
         apply,
         verify,
     )
 
 
-def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> _Action:
+def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> Action:
     kind = spec.get("op")
-    if kind != "reload" and kind not in _FILESYSTEM_OPS:
+    if kind != "reload" and kind not in _FILESYSTEM_OPS and kind not in _BUILDERS:
         raise TxnError(
             f"{scope}: unsupported apply operation {kind!r}; nothing was changed"
         )
     try:
+        if isinstance(kind, str) and kind in _BUILDERS:
+            return _BUILDERS[kind](fs, spec)
         if kind == "reload":
             reload = Reload(fs.paths, spec)
-            return _Action(
+            return Action(
                 reload.wire(),
                 lambda: reload.description,
                 reload.already_done,
@@ -922,7 +849,7 @@ def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> _Action:
             return _symlink_action(
                 fs,
                 Loc.parse(spec["link"]),
-                _link_target(spec["target"]),
+                link_target(spec["target"]),
                 Loc.parse(backup) if backup is not None else None,
                 replace_link,
             )
@@ -934,13 +861,13 @@ def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> _Action:
                 Loc.parse(stop, allow_root=True) if stop is not None else None,
             )
         return _move_action(fs, Loc.parse(spec["from"]), Loc.parse(spec["to"]))
-    except (KeyError, ValueError) as error:
+    except (KeyError, ValueError, TypeError) as error:
         raise TxnError(
             f"{scope}: invalid {kind} operation: {error}; nothing was changed"
         ) from error
 
 
-def _precheck(scope: str, actions: list[_Action]) -> list[Entry]:
+def _precheck(scope: str, actions: list[Action], report: bool) -> list[Entry]:
     entries: list[Entry] = []
     blocked = []
     for action in actions:
@@ -949,6 +876,8 @@ def _precheck(scope: str, actions: list[_Action]) -> list[Entry]:
         try:
             if action.already_done():
                 status = "skipped"
+                if report:
+                    _say(scope, "skip", "%s", what, level=logging.DEBUG)
         except (OSError, TxnError) as error:
             blocked.append(error)
             _LOG.error("%s: %s", what, error)
@@ -968,7 +897,13 @@ def _precheck(scope: str, actions: list[_Action]) -> list[Entry]:
     return entries
 
 
-def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) -> None:
+def _apply_all(
+    store: JournalStore,
+    journal: Journal,
+    actions: list[Action],
+    report: bool = False,
+) -> None:
+    scope = journal["scope"]
     for index, (entry, action) in enumerate(
         zip(journal["entries"], actions, strict=True)
     ):
@@ -976,11 +911,16 @@ def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) ->
             continue
         if _interrupts.count:
             raise TxnError("interrupted")
+        kind = reversibility(entry["op"]["op"])
         try:
             entry["undo"] = action.prepare(journal["id"], index)
         except (OSError, TxnError, ValueError) as error:
             entry["status"] = "reverted"
             entry["error"] = str(error)
+            if report:
+                _say(
+                    scope, "failed", "%s: %s", entry["what"], error, level=logging.ERROR
+                )
             raise TxnError(f"{entry['what']}: {error}") from error
         entry["status"] = "applying"
         _save(store, journal)
@@ -989,18 +929,49 @@ def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) ->
             action.verify()
         except (OSError, TxnError) as error:
             entry["error"] = str(error)
-            if entry["op"]["op"] in _BEST_EFFORT_OPS:
-                _LOG.warning("%s: %s", entry["what"], error)
+            if kind == "none":
+                _say(
+                    scope,
+                    "unverified",
+                    "%s: %s",
+                    entry["what"],
+                    error,
+                    level=logging.WARNING,
+                )
                 entry["status"] = "applied"
                 _save(store, journal)
                 continue
             entry["status"] = "failed"
             _save(store, journal)
+            if report:
+                _say(
+                    scope, "failed", "%s: %s", entry["what"], error, level=logging.ERROR
+                )
             raise TxnError(f"{entry['what']}: {error}") from error
         entry["status"] = "applied"
         if note is not None:
             entry["note"] = note
         _save(store, journal)
+        if report:
+            mark = {"full": "ok", "snapshot": "irreversible", "none": "unverified"}[
+                kind
+            ]
+            suffix = f" ({note})" if note is not None else ""
+            _say(scope, mark, "%s%s", entry["what"], suffix)
+
+
+def _summary_line(scope: str, found: tuple[int, int, int], txn_id: str) -> None:
+    ok, skipped, failed = found
+    _say(
+        scope,
+        "info",
+        "%s: %d ok, %d skipped, %d failed (txn %s)",
+        scope,
+        ok,
+        skipped,
+        failed,
+        txn_id,
+    )
 
 
 def run(
@@ -1011,8 +982,13 @@ def run(
     *,
     dry_run: bool = False,
     locked: bool = False,
+    report: bool = False,
 ) -> Summary:
     """Run a plan, using Rust op fields plus bytes `content` for writes.
+
+    With `report`, the run prints Rust's progress itself: skipped and planned
+    ops, one line per applied op, and the `N ok, M skipped, K failed` summary.
+    Without it the caller prints what it wants from the returned `Summary`.
 
     A dry run only prechecks. A real run prechecks and applies under the mutation
     lock; unfinished journals must be recovered before it can start. Pass
@@ -1023,12 +999,25 @@ def run(
     if not actions:
         return Summary()
     if dry_run:
-        entries = _precheck(scope, actions)
+        entries = _precheck(scope, actions, report)
         plan = tuple(entry["what"] for entry in entries if entry["status"] == "pending")
         skips = tuple(
             entry["what"] for entry in entries if entry["status"] == "skipped"
         )
-        return Summary(skipped=len(skips), plan=plan, skips=skips)
+        if report and plan:
+            for what in plan:
+                _say(scope, "plan", "%s", what)
+            _say(
+                scope,
+                "info",
+                "%s: %d to change, %d already done (dry run)",
+                scope,
+                len(plan),
+                len(skips),
+            )
+        elif report:
+            _say(scope, "debug", "%s: nothing to do", scope, level=logging.DEBUG)
+        return Summary(skipped=len(skips), plan=() if report else plan, skips=skips)
 
     with nullcontext() if locked else lock(paths.state):
         store = JournalStore(paths.state, home=paths.home)
@@ -1039,12 +1028,14 @@ def run(
                 f"transaction {txn_id} did not finish, so its changes may be half made",
                 f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
             )
-        entries = _precheck(scope, actions)
+        entries = _precheck(scope, actions, report)
         skips = tuple(
             entry["what"] for entry in entries if entry["status"] == "skipped"
         )
         skipped = len(skips)
         if skipped == len(entries):
+            if report:
+                _say(scope, "debug", "%s: nothing to do", scope, level=logging.DEBUG)
             return Summary(skipped=skipped, skips=skips)
 
         journal = new_journal(scope, command, entries)
@@ -1064,7 +1055,7 @@ def run(
         with _interrupts:
             store.save(journal, new=True)
             try:
-                _apply_all(store, journal, actions)
+                _apply_all(store, journal, actions, report)
             except _SaveFailed as error:
                 # Same as Rust: the journal is stale, so reverting from it would guess.
                 raise TxnError(
@@ -1072,13 +1063,18 @@ def run(
                     hint,
                 ) from error
             except (OSError, TxnError) as error:
+                summary_line = counts(journal)
                 try:
                     _revert_all(fs, store, journal)
                 except (OSError, TxnError) as revert_error:
+                    if report:
+                        _summary_line(scope, summary_line, txn_id)
                     raise TxnError(
                         f"{scope} failed ({error}) and could not be fully reverted: {revert_error}",
                         hint,
                     ) from revert_error
+                if report:
+                    _summary_line(scope, summary_line, txn_id)
                 raise TxnError(f"{scope} failed, changes reverted: {error}") from error
 
             journal["status"] = "committed"
@@ -1089,10 +1085,11 @@ def run(
                 raise TxnError(
                     f"{scope}: could not record commit for {txn_id}: {error}", hint
                 ) from error
+        ok, skipped, failed = counts(journal)
+        if report:
+            _summary_line(scope, (ok, skipped, failed), txn_id)
         try:
             store.prune()
         except OSError as error:
             _LOG.warning("could not prune old transactions: %s", error)
-        return Summary(
-            ok=len(entries) - skipped, skipped=skipped, id=txn_id, skips=skips
-        )
+        return Summary(ok=ok, skipped=skipped, failed=failed, id=txn_id, skips=skips)

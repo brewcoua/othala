@@ -51,8 +51,13 @@ class Apply(unittest.TestCase):
         self.assertEqual(len(self.store.all()), 1)
 
     def test_unsupported_op_rejects_entire_plan_before_creating_lock(self):
-        with self.assertRaisesRegex(TxnError, "unsupported.*guard_files"):
-            run(self.paths, "link", "othala link", [self.write, {"op": "guard_files"}])
+        with self.assertRaisesRegex(TxnError, "unsupported.*install_system_file"):
+            run(
+                self.paths,
+                "link",
+                "othala link",
+                [self.write, {"op": "install_system_file"}],
+            )
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_reload_runs_after_writes_and_is_not_replayed_on_rollback(self):
@@ -235,7 +240,10 @@ class Apply(unittest.TestCase):
             write(fs, loc, b"bad\n" if loc.rel == "second" else data, mode)
 
         with (
-            patch("othala.txn._BEST_EFFORT_OPS", frozenset({"write_file"})),
+            patch(
+                "othala.txn.reversibility",
+                lambda kind: "none" if kind == "write_file" else "full",
+            ),
             patch.object(
                 TxnFs, "write_file", autospec=True, side_effect=corrupt_second
             ),
@@ -440,7 +448,7 @@ class Recovery(unittest.TestCase):
         journal["entries"].insert(
             0,
             {
-                "op": {"op": "guard_files"},
+                "op": {"op": "install_system_file"},
                 "what": "guard the shell rc files",
                 "status": "reverting",
                 "undo": {"undo": "nothing"},
@@ -448,7 +456,7 @@ class Recovery(unittest.TestCase):
         )
         self.store.save(journal)
         before = self.journal_file.read_bytes()
-        with self.assertRaisesRegex(TxnError, "unsupported.*guard_files"):
+        with self.assertRaisesRegex(TxnError, "unsupported.*install_system_file"):
             rollback(self.paths, self.txn_id)
         self.assertEqual((self.home / "link").readlink(), Path("new"))
         self.assertEqual(self.journal_file.read_bytes(), before)

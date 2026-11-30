@@ -3,8 +3,9 @@
 import os
 import re
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any, Literal
 
 from .paths import display_path
 from .snapshot import _ALLOWED_ENV, _which
@@ -46,8 +47,20 @@ def display(argv: Sequence[str]) -> str:
     return " ".join(parts)
 
 
-def run(argv: Sequence[str]) -> Out:
-    """Run to completion; a non-zero exit is an `Out`, not an error."""
+def run(
+    argv: Sequence[str],
+    *,
+    privileged: bool = False,
+    stdin: Literal["null", "inherit"] = "null",
+    output: Literal["capture", "inherit", "null"] = "capture",
+    env: Mapping[str, str] | None = None,
+    cwd: str | None = None,
+) -> Out:
+    """Run to completion; a non-zero exit is an `Out`, not an error.
+
+    `privileged` goes through `sudo -- <program>` with no environment carried
+    over, as Rust does. `env` adds to the allow-listed environment.
+    """
     program = argv[0]
     exe = _which(program)
     if exe is None:
@@ -55,29 +68,48 @@ def run(argv: Sequence[str]) -> Out:
             f"{program} is not installed (not found on PATH)",
             "cannot find binary path",
         )
-    env = {
+    command = [exe, *argv[1:]]
+    if privileged:
+        sudo = _which("sudo")
+        if sudo is None:
+            raise ProcError(
+                "this needs root, and sudo is not installed",
+                "cannot find binary path",
+            )
+        command = [sudo, "--", *command]
+    child_env = {
         key: value
         for key, value in os.environ.items()
         if key in _ALLOWED_ENV or key.startswith(("LC_", "XDG_", "OTHALA_"))
     }
+    child_env.update(env or {})
+    shown = display(["sudo", *argv] if privileged else argv)
     try:
         done = subprocess.run(
-            [exe, *argv[1:]],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
+            command,
+            env=child_env,
+            cwd=cwd,
+            stdin=None if stdin == "inherit" else subprocess.DEVNULL,
+            stdout={"capture": subprocess.PIPE, "inherit": None}.get(
+                output, subprocess.DEVNULL
+            ),
+            stderr={"capture": subprocess.PIPE, "inherit": None}.get(
+                output, subprocess.DEVNULL
+            ),
             check=False,
         )
     except OSError as error:
-        raise ProcError(f"starting {display(argv)}", str(error)) from error
+        raise ProcError(f"starting {shown}", str(error)) from error
     return Out(
-        done.returncode if done.returncode >= 0 else None, done.stdout, done.stderr
+        done.returncode if done.returncode >= 0 else None,
+        done.stdout or b"",
+        done.stderr or b"",
     )
 
 
-def check(argv: Sequence[str]) -> Out:
+def check(argv: Sequence[str], **options: Any) -> Out:
     """Run, and fail with the program's own complaint on a non-zero exit."""
-    out = run(argv)
+    out = run(argv, **options)
     if out.code == 0:
         return out
     why = next(
@@ -89,5 +121,6 @@ def check(argv: Sequence[str]) -> Out:
         "",
     )
     code = "a signal" if out.code is None else f"status {out.code}"
-    message = f"{display(argv)} failed with {code}"
+    shown = display(["sudo", *argv] if options.get("privileged") else argv)
+    message = f"{shown} failed with {code}"
     raise ProcError(f"{message}: {why}" if why else message)

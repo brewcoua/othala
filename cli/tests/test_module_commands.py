@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -19,7 +18,7 @@ class ModuleCommands(unittest.TestCase):
             "HOME": str(self.home),
             "OTHALA_ROOT": str(self.repo),
             "OTHALA_OS_ID": "arch",
-            "PATH": f"{self.root / 'bin'}{os.pathsep}{os.defpath}",
+            "PATH": str(self.root / "bin"),
             "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
             "NO_COLOR": "1",
         }

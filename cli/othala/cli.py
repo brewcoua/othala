@@ -473,7 +473,26 @@ def _log(
     env = os.environ
     levels = {"off": 0, "error": 1, "warn": 2, "info": 3, "debug": 4, "trace": 5}
     # Marks that are more than a level: a hint and a plan are info, a revert warns.
-    mark_levels = {"hint": "info", "plan": "info", "reverted": "warn", "skip": "debug"}
+    mark_levels = {
+        "hint": "info",
+        "plan": "info",
+        "reverted": "warn",
+        "skip": "debug",
+        "ok": "info",
+        "irreversible": "info",
+        "unverified": "warn",
+        "failed": "error",
+        "blocked": "error",
+        "revert-failed": "error",
+    }
+    plain_marks = {
+        "reverted": "info",
+        "irreversible": "ok",
+        "unverified": "warn",
+        "failed": "error",
+        "blocked": "error",
+        "revert-failed": "error",
+    }
     default_level = 2 if quiet else 3 + min(verbose, 2)
     if levels[mark_levels.get(mark, mark)] > levels.get(
         env.get("OTHALA_LOG", "").lower(), default_level
@@ -489,7 +508,7 @@ def _log(
         color == "always" or (color == "auto" and (forced or terminal))
     )
     if not use_color:
-        print(f"{'info' if mark == 'reverted' else mark}: {message}", file=sys.stderr)
+        print(f"{plain_marks.get(mark, mark)}: {message}", file=sys.stderr)
         return
 
     locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
@@ -503,6 +522,12 @@ def _log(
         "hint": (("→" if utf8 else ">"), "\x1b[2m"),
         "plan": (("◌" if utf8 else "o"), "\x1b[2m"),
         "reverted": (("↺" if utf8 else "<"), "\x1b[33m"),
+        "ok": (("✓" if utf8 else "+"), "\x1b[32m"),
+        "irreversible": (("⊘" if utf8 else "#"), "\x1b[35m"),
+        "unverified": ("~", "\x1b[1m\x1b[33m"),
+        "failed": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
+        "blocked": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
+        "revert-failed": (("‼" if utf8 else "!!"), "\x1b[1m\x1b[5m\x1b[31m"),
     }[mark]
     if mark == "hint":
         message = re.sub(r"(\()(othala [^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m", message)
