@@ -29,3 +29,35 @@ straight to `othala setup`. See [`docs/cli.md`](docs/cli.md).
 
 The tests use the minimal config in `cli/tests/fixtures/`. From the repository root,
 run `.ci/check.sh` for the pre-commit checks or `config/.ci/check.sh` for config alone.
+
+### Python CLI
+
+Use uv from `cli/` as a non-root user. The project requires Python 3.13 or newer;
+use 3.13 to match CI. The tests need Git and `ssh-keygen`. Install GNU Stow to
+enable the optional Stow comparisons.
+
+```sh
+cd cli
+uv sync --locked --python 3.13
+uv run --locked python -m othala --version
+uv run --locked ruff check othala tests
+uv run --locked ty check othala tests
+uv run --locked python -m unittest discover -s tests
+```
+
+To include Rust interop tests and check the Rust CLI contracts, use a local
+`target/debug/othala` or build it once:
+
+```sh
+cargo build --locked --bin othala
+OTHALA_RUST_BIN="$PWD/target/debug/othala" uv run --locked python -m unittest discover -s tests
+uv run --locked python tests/cli_parity.py target/debug/othala
+```
+
+GitLab's `python-check` reuses the Rust binary from `check`. To measure the
+Python CLI against the same contract suite, run it locally. This suite covers
+selected commands and is not a Python CI gate during the transition.
+
+```sh
+PYTHONPATH=. uv run --locked python tests/cli_parity.py python -m othala
+```

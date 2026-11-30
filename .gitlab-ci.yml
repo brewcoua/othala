@@ -61,6 +61,31 @@ check:
     paths:
       - target/othala-ci
 
+python-check:
+  stage: check
+  image: archlinux:base-devel
+  needs: [check]
+  rules:
+    - *untagged
+    - when: on_success
+  variables:
+    OTHALA_RUST_BIN: "$CI_PROJECT_DIR/target/othala-ci"
+  before_script:
+    - pacman -Syu --noconfirm --needed git openssh stow uv
+    - *as-user
+    - cd "$CI_PROJECT_DIR/cli"
+    # Theme interop looks for the usual local Cargo build path.
+    - runuser -u ci -- test -x "$OTHALA_RUST_BIN"
+    - runuser -u ci -- mkdir -p target/debug
+    - runuser -u ci -- ln -s "$OTHALA_RUST_BIN" target/debug/othala
+  script:
+    - runuser -u ci -- uv sync --locked --python 3.13
+    - runuser -u ci -- uv run --locked ruff check othala tests
+    - runuser -u ci -- uv run --locked ty check othala tests
+    - runuser -u ci -- uv run --locked python -m unittest discover -s tests
+    # Running the same contracts against Python stays local during the transition.
+    - runuser -u ci -- uv run --locked python tests/cli_parity.py "$OTHALA_RUST_BIN"
+
 # A static binary for install.sh and self update. Only protected tags reach
 # here.
 release:
