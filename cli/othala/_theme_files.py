@@ -14,6 +14,10 @@ class ThemeError(PathError):
     """A theme input could not be read."""
 
 
+class UsageError(ThemeError):
+    """A mistake in the arguments the parser could not catch; it exits 2."""
+
+
 def shown(root: str, relative: str) -> str:
     return display_path(join(root, relative))
 
@@ -132,3 +136,21 @@ def read(root: str, relative: str, *, required=False) -> str | None:
         raise ThemeError(
             f"decoding UTF-8 in {shown(root, relative)}: {reason} from index {error.start}"
         ) from error
+
+
+def metadata(root: str, relative: str) -> os.stat_result | None:
+    """The metadata of what `relative` leads to, symlinks inside `root` followed."""
+    with _rooted_open(root, relative, os.O_PATH, "inspecting") as fd:
+        return None if fd is None else os.fstat(fd)
+
+
+def read_capped(root: str, relative: str, cap: int) -> bytes | None:
+    """A file's bytes, refusing more than `cap` of them."""
+    with _rooted_open(root, relative, os.O_RDONLY, "reading") as fd:
+        if fd is None:
+            return None
+        with open(fd, "rb", closefd=False) as source:
+            data = source.read(cap + 1)
+    if len(data) > cap:
+        raise ThemeError(f"{shown(root, relative)} is larger than {cap} bytes")
+    return data

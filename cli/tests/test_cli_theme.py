@@ -70,7 +70,7 @@ class CliThemeTests(unittest.TestCase):
         self.case.cli("emit", "foot")
         self.assertEqual(self.case.sandbox_contents(), after)
 
-    def test_preset_use_refuses_unported_wallpaper_effects(self):
+    def test_preset_use_refuses_unported_split_wallpapers(self):
         preset = self.case.checkout / "presets/ember/preset.json"
         spec = json.loads(preset.read_bytes())
         spec["wallpaper_mode"] = "split"
@@ -78,21 +78,6 @@ class CliThemeTests(unittest.TestCase):
         error = self.case.cli("preset", "use", "ember", code=1)
         self.assertIn("split wallpapers", error.stderr)
         self.assertFalse((self.state / "theme.json").exists())
-        del spec["wallpaper_mode"]
-        preset.write_text(json.dumps(spec))
-        asset = (
-            self.home
-            / ".local/share/wallpapers"
-            / spec["wallpaper"]
-            / "contents/images"
-        )
-        asset.mkdir(parents=True)
-        (asset / "image.png").touch()
-        error = self.case.cli("preset", "use", "ember", code=1)
-        self.assertIn("wallpaper thumbnails and palettes", error.stderr)
-        self.assertFalse((self.state / "theme.json").exists())
-        self.assertFalse((self.state / "themes.json").exists())
-        self.assertFalse((self.state / "txn").exists())
 
     @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
     def test_new_preset_key_lands_where_rust_puts_it(self):

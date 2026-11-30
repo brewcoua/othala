@@ -174,7 +174,7 @@ def plan_preset_use(paths: Paths, name: str, *, for_apply: bool = False) -> Pres
                     hooks.append(hook)
 
     if local_changed or catalogue.stale(paths):
-        index = catalogue.build(paths, overrides, require_complete=for_apply)
+        index = catalogue.build(paths, overrides)
         writes.extend(
             (write, already_done(write)) for write in [*index.cache, index.file]
         )
