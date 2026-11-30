@@ -1,20 +1,21 @@
 # The othala CLI
 
-How the `othala` binary behaves: its commands, output and exit codes, transactions, modules, the linker, the maintenance loop, the installer and self update, the files it keeps in the state directory, and how it decides a checkout is compatible.
+How the `othala` CLI behaves: commands, transactions, modules, the linker, the maintenance loop, installers, state files and checkout compatibility.
 
-The data the binary applies lives in the [config repository](https://gitlab.com/futharkd/othala/config) ([SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md): layout, presets, emitters, assets, packages, system files).
+The config payload describes its layout, presets, emitters, assets, packages and system files in [`config/SPECS.md`](../config/SPECS.md).
 
-One statically linked Rust binary, installed at `~/.local/bin/othala` with `oth` as a link to it. It never lives in a checkout and reads one.
+The Python CLI, config and agents are versioned together in one managed Git checkout. The legacy Rust binary, installed at `~/.local/bin/othala`, reads a separate config checkout. Where their behavior differs, this reference names the implementation.
 
 ## Checkouts and environment
 
 | Checkout | Variable | Default | Clone URL (override) |
 |---|---|---|---|
-| config | `OTHALA_ROOT` | `~/.local/share/othala/config` | `https://gitlab.com/futharkd/othala/config.git` (`OTHALA_REPO`) |
+| managed (Python) | `OTHALA_ROOT` selects a config payload for reading | `$XDG_DATA_HOME/othala/checkout` | `https://gitlab.com/futharkd/othala/cli.git` (`OTHALA_REPO`) |
+| config (Rust) | `OTHALA_ROOT` | `~/.local/share/othala/config` | `https://gitlab.com/futharkd/othala/config.git` (`OTHALA_REPO`) |
 
-Releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). The other paths are below. `othala root` prints the config checkout's path, and `othala cd` is a zsh function in the config repository's `40-alias.zsh` that changes into it, since a program cannot change its parent shell's directory.
+Rust binary releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). `othala root` prints the config payload's path. The `othala cd` zsh function changes into that directory.
 
-`othala bootstrap` and `othala setup` clone the checkout over https, so no key is needed, and prints the `git remote set-url` line that switches it to ssh for pushing. `othala repo pull` fetches and fast-forwards it and never merges; a dirty tree or diverged history stops it. In the same transaction it removes the links to files in a module's `home/` that the fast-forward deletes, since `othala link` plans only the files that are there, so a removed module's links would otherwise dangle. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility.
+`othala bootstrap` and `othala setup` can clone an absent checkout over HTTPS and print the `git remote set-url` line that switches it to SSH for pushing. In Python they clone the monorepo and leave any explicitly selected or legacy config checkout alone. `othala repo pull` fetches and fast-forwards the checkout; a dirty tree or diverged history stops it. In the same transaction it removes links to deleted module files. In Python, `repo pull` only moves the managed checkout and `--dry-run` uses the last fetched refs. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility without fetching.
 
 ### Paths
 
@@ -29,11 +30,11 @@ Releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`).
 | modules dir | `<OTHALA_ROOT>/modules`, holding `<layer>/<name>/{module.json,home,emit}` (see Modules) |
 | exported to emitters and hooks | `OTHALA_ROOT OTHALA_CONFIG_DIR OTHALA_STATE_DIR OTHALA_DATA_DIR OTHALA_CACHE_DIR OTHALA_GENERATED_DIR OTHALA_BACKUP_DIR` |
 
-The environment is read once, in `Paths::from_env` (`src/paths.rs`); nothing else reads `OTHALA_*` except the clone URL (`Checkout::url`) and the options of `setup` (`OTHALA_PRESET`). A relative `OTHALA_ROOT` is made absolute against the working directory. The config checkout has no stow directory: a module's `home/` is linked.
+A relative `OTHALA_ROOT` is resolved against the working directory. The linker uses each module's `home/` directory.
 
 ### Migrating from `~/.local/share/othala/repo`
 
-Before the split, one checkout at `~/.local/share/othala/repo` held everything. The first `othala update` after upgrading moves a machine off it, in the `repo` step and one transaction:
+Before the split, one checkout at `~/.local/share/othala/repo` held everything. The legacy Rust `othala update` moves a machine off it, in the `repo` step and one transaction:
 
 1. clone the config checkout, if it is not there;
 2. check it against the binary (see below);
@@ -41,9 +42,11 @@ Before the split, one checkout at `~/.local/share/othala/repo` held everything. 
 
 It runs while `repo` exists, so an update that stopped halfway is finished by the next one. It does not delete `repo`: that checkout may hold commits that were never pushed, and removing a git checkout is not something a transaction can undo. It ends with `info: the old checkout is still at ~/.local/share/othala/repo; delete it once othala doctor passes`. A machine with `OTHALA_ROOT` pointing at `repo` is left alone.
 
+The Python `update` leaves legacy checkouts in place. Stage the managed monorepo with [`install-source.sh`](../install-source.sh) before switching away from a legacy checkout.
+
 ### Compatibility
 
-The binary and the checkouts update separately, the binary from releases and the checkouts from git, so either can be ahead. The checkout has an `othala.toml` at its root:
+The managed checkout versions the Python CLI and its config together. A separately selected config payload, or the config checkout used by Rust, can be ahead of or behind the running CLI. The config payload has an `othala.toml` at its root:
 
 ```toml
 cli = ">=0.12.0"  # a semver requirement on the binary
@@ -93,10 +96,10 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | `othala display primary <output>` | Make the output KScreen's primary (`kscreen-doctor output.<output>.priority.1`). KScreen keeps the layout, set in System Settings; the wallpaper modes read the monitors and the primary from `kscreen-doctor -j`, and a `split` wallpaper is reapplied. |
 | `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
-| `othala update` | `self update` → `repo` (pull, and the migration above) → the `[modules]` migration (see Modules) → system upgrade → `sync pkg` → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
+| `othala update` | Update the checkout → migrate `[modules]` → system upgrade → declared packages → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
 | `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. The theme and assets sections are skipped while the `theme` module is not enabled. The plasma section warns when the `plasma` module is enabled and no `plasmashell` runs. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
-| `othala self update [--check] [--to X.Y.Z]` | Install the latest release over this binary. `--check` only asks. |
+| `othala self update [--check] [--to X.Y.Z]` | Update the managed checkout in Python, or install a release over the Rust binary. `--check` only asks. |
 | `othala repo pull\|status` | See Checkouts and environment. |
 | `othala txn list\|show <id>\|rollback <id>` | What othala changed, and undoing it. `othala history` is `txn list`. |
 | `othala heal` | Rolls back every unfinished transaction, oldest first, without asking: for a machine where nothing can prompt. Exits non-zero when a rollback fails. `--dry-run` lists what it would roll back. See Transactions. |
@@ -399,8 +402,8 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 `othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in six places:
 
-- the binary updates first and then execs the new one, guarded by `OTHALA_UPDATE_RESUMED` so it cannot loop, so every later step runs the code the release shipped;
-- the pull comes next, because everything after it acts on what it brought; the migration above runs here, both checkouts' `othala.toml` are checked against the binary right after, and the `[modules]` migration (see Modules) follows, so every later step acts on the enabled modules;
+- Python updates the CLI, config and agents together in one pull. The running process uses its current code; re-run `othala update` from the new checkout if the new config schema requires it. Rust updates the binary first, then hands off to it before pulling the separate config checkout;
+- the `[modules]` migration (see Modules) follows the checkout compatibility check, so later steps act on the enabled modules;
 - the upgrade (`-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora) comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
 - recipe updates come after `sync pkg`: `sync` reinstalls a `release` at the publisher's latest version, which prunes the old one, but leaves an installed `npm` or `git` recipe alone, so this step runs `npm update` and `git pull --ff-only` for the enabled modules' recipes that apply here;
 - `link` comes before the theme, because fragments are only read through configs that are already linked;
@@ -419,7 +422,7 @@ The repository-root [`install.sh`](../install.sh) installs one file and is kept 
 5. installs it at `~/.local/bin/othala`, with `oth` a link to it, by a rename in that directory, refusing a path pacman owns;
 6. offers to run `othala bootstrap` on Arch and `othala setup` on any other distribution, when there is a terminal to ask on, and otherwise says which to run.
 
-A fresh machine is therefore `install.sh`, then `othala bootstrap` (Arch only), then `othala setup`.
+Use [`install-source.sh`](../install-source.sh) for a managed Python checkout, or `install.sh` for the Rust binary. Then run `othala bootstrap` on Arch, and `othala setup` on Arch or Fedora.
 
 ### Bootstrap
 
@@ -429,7 +432,7 @@ A fresh machine is therefore `install.sh`, then `othala bootstrap` (Arch only), 
 |---|---|
 | `base` | `pacman -S --needed base-devel git`. |
 | `helper` | Builds `paru` from source with `makepkg -si`, unless an AUR helper is installed and runs. A helper that is installed and will not run (a libalpm soname bump under it) counts as absent, which makes this step the rebuild as well. |
-| `checkout` | Clone both checkouts, or fast-forward them, then check them against the binary. |
+| `checkout` | Clone or fast-forward the managed checkout in Python, or the config checkout in Rust, then check compatibility. |
 | `hardware` | `othala hardware`. |
 | `system` | `othala system`. |
 
@@ -471,7 +474,7 @@ Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `boots
 
 **Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and publishes them as a GitLab release. `SHA256SUMS` comes from the same release as the binary, so it catches a corrupted or half-published download, not a tampered one: the binary is trusted as far as the GitLab release is.
 
-**Self update.** `othala self update` applies the same checks as `install.sh`: the checksum, a version newer than the running one (unless `--to` names one), and a self-test of the new binary before it is renamed over the old. A binary pacman owns is never replaced.
+**Self update.** The Python CLI fetches the managed checkout's upstream and checks the target's compatibility. `--to X.Y.Z` selects a release tag. Python refuses the Rust journal operation `self_replace`; use the Rust CLI to roll back a standalone binary replacement. The Rust CLI checks the release checksum and runs a self-test before replacing its binary. A binary pacman owns is never replaced.
 
 **Migrating from the bash CLI.** A machine set up before the Rust CLI has `~/.local/bin/othala` as a link into the checkout's old `bin/`, which no longer exists. Running `install.sh` once replaces the link with the binary; `othala doctor` reports a leftover link.
 
