@@ -59,6 +59,18 @@ class ModuleCommands(unittest.TestCase):
             [(row["name"], row["enabled"]) for row in rows],
             [("base", True), ("editor", True)],
         )
+        self.assertEqual(
+            list(rows[0]),
+            [
+                "name",
+                "layer",
+                "label",
+                "description",
+                "enabled",
+                "runs_here",
+                "requires",
+            ],
+        )
         text = self.cli("mod", "show", "editor").stdout
         for line in ("editor (tools): Editor", "requires:  base", "  ~/.editorrc"):
             self.assertIn(f"{line}\n", text)

@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from os.path import join
 
 import tomlkit
-from tomlkit.exceptions import ParseError
+from tomlkit.exceptions import TOMLKitError
 from tomlkit.items import Table
 from tomlkit.toml_document import TOMLDocument
 
@@ -33,7 +33,7 @@ def _read_local(paths: Paths) -> tuple[TOMLDocument, bool]:
     text = _theme_files.read(paths.config, "local.toml")
     try:
         return tomlkit.parse((text or "").removeprefix("\ufeff")), text is not None
-    except ParseError as error:
+    except TOMLKitError as error:
         raise ModuleError(
             f"could not read {paths.local_toml}; "
             f"see config repo SPECS.md §9 for the supported syntax: {error}"
@@ -69,13 +69,13 @@ def list_modules(paths: Paths, *, as_json: bool) -> str:
     if as_json:
         rows = [
             {
+                "name": module.name,
+                "layer": module.layer,
+                "label": module.label,
                 "description": module.description,
                 "enabled": module.name in on,
-                "label": module.label,
-                "layer": module.layer,
-                "name": module.name,
-                "requires": module.requires,
                 "runs_here": module.runs_here(machine),
+                "requires": module.requires,
             }
             for module in all_modules
         ]
