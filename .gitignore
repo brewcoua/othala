@@ -1,3 +1,6 @@
 /.cache/
 /target/
 /dist/
+
+# Written locally by the Paseo app; carried over at cutover, never tracked.
+/agents/plugins/paseo-managed-bridge/

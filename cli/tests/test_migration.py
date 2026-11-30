@@ -47,6 +47,8 @@ class MigrationTests(unittest.TestCase):
             (target / "script").write_bytes(b"#!/bin/sh\n")
             (target / "script").chmod(0o755)
             (target / "link").symlink_to("script")
+            (target / "plugins").mkdir()
+            (target / "plugins/README").write_text("plugins\n")
 
         entry = self.checkout / "cli/othala/__main__.py"
         entry.parent.mkdir(parents=True)
@@ -178,6 +180,64 @@ class MigrationTests(unittest.TestCase):
                     extra.rmdir()
                 else:
                     extra.unlink()
+
+    def bridge(self, root, text="bridge\n"):
+        path = root / "plugins/paseo-managed-bridge"
+        path.mkdir()
+        (path / "server.js").write_text(text)
+        return path
+
+    def test_paseo_bridge_is_accepted_and_planned_for_carry_over(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        source = self.bridge(self.agents)
+
+        step = self.plan().steps[1]
+
+        self.assertEqual(step.action, "archive-and-link")
+        self.assertEqual(step.carry_over.source, source)
+        self.assertEqual(
+            step.carry_over.destination,
+            self.checkout / "agents/plugins/paseo-managed-bridge",
+        )
+        self.assertFalse(step.carry_over.destination.exists())
+
+    def test_paseo_bridge_already_carried_over_is_not_replanned(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        self.bridge(self.agents)
+        self.bridge(self.checkout / "agents")
+
+        self.assertIsNone(self.plan().steps[1].carry_over)
+
+    def test_other_untracked_entry_beside_paseo_bridge_refuses(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        self.bridge(self.agents)
+        (self.agents / "plugins/other").touch()
+
+        with self.assertRaisesRegex(MigrationError, "untracked or ignored"):
+            self.plan()
+
+    def test_paseo_bridge_destination_conflict_refuses(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        self.bridge(self.agents)
+        self.bridge(self.checkout / "agents", "different\n")
+
+        with self.assertRaisesRegex(MigrationError, "different content"):
+            self.plan()
+
+    def test_paseo_bridge_does_not_excuse_a_customization(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        self.bridge(self.agents)
+        (self.agents / "script").write_bytes(b"custom\n")
+
+        with self.assertRaisesRegex(MigrationError, "tracked content differs"):
+            self.plan()
+
+    def test_paseo_bridge_symlink_refuses(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        (self.agents / "plugins/paseo-managed-bridge").symlink_to("elsewhere")
+
+        with self.assertRaisesRegex(MigrationError, "expected a plain directory"):
+            self.plan()
 
     def test_index_changes_refuse_even_if_worktree_matches_head(self):
         self.clone(self.config_seed, CONFIG_URL, self.config)

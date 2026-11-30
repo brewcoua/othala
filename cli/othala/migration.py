@@ -16,11 +16,23 @@ _RELOCATED_CONFIG = b"65a12dee7a368b1279589c9426ed8a84460dc970748058dc568abe5625
 _CONFIG_ORIGIN = b"https://gitlab.com/futharkd/othala/config"
 _AGENTS_ORIGIN = b"https://github.com/brewcoua/agents"
 
+# Local state the Paseo app writes into the Agents clone. It is not part of the
+# repo; the monorepo ignores it, so cutover carries it over instead of losing it.
+_PASEO_BRIDGE = Path("plugins/paseo-managed-bridge")
+
 _Tree = dict[Path, tuple[bytes, bytes]]
 
 
 class MigrationError(PathError):
     """The staged checkout or a legacy path could not be verified."""
+
+
+@dataclass(frozen=True)
+class CarryOver:
+    """Copy or move `source` to the absent `destination` before archiving."""
+
+    source: Path
+    destination: Path
 
 
 @dataclass(frozen=True)
@@ -30,6 +42,7 @@ class MigrationStep:
     target: Path
     archive: Path | None = None
     legacy_head: str | None = None
+    carry_over: CarryOver | None = None
 
 
 @dataclass(frozen=True)
@@ -108,8 +121,36 @@ def _tree(repo: Path, ref: str) -> _Tree:
     return entries
 
 
+def _local_state(path: Path) -> dict[Path, tuple[int, bytes]] | None:
+    """Exec bit and SHA-256 of every file under a plain directory; None if absent."""
+    if _mode(path) is None:
+        return None
+    if not stat.S_ISDIR(_mode(path) or 0):
+        raise MigrationError(f"{path}: expected a plain directory")
+    state = {}
+    pending = [path]
+    while pending:
+        for entry in pending.pop().iterdir():
+            current = entry.lstat()
+            rel = entry.relative_to(path)
+            if stat.S_ISDIR(current.st_mode):
+                pending.append(entry)
+            elif stat.S_ISREG(current.st_mode):
+                with entry.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").digest()
+                state[rel] = current.st_mode & stat.S_IXUSR, digest
+            else:
+                raise MigrationError(f"{entry}: unsupported local-state entry")
+    return state
+
+
 def _verify_files(
-    root: Path, tree: _Tree, *, sha1: bool = False, legacy: bool = False
+    root: Path,
+    tree: _Tree,
+    *,
+    sha1: bool = False,
+    legacy: bool = False,
+    local: Path | None = None,
 ) -> _Tree:
     """Check exact bytes and Git modes on disk; return SHA-256 blob IDs."""
     if not tree or not stat.S_ISDIR(_mode(root) or 0):
@@ -123,6 +164,8 @@ def _verify_files(
             if legacy and rel == Path(".git"):
                 continue
             if rel not in tree:
+                if rel == local:
+                    continue
                 raise MigrationError(f"{path}: untracked or ignored entry")
             seen.add(rel)
             mode, oid = tree[rel]
@@ -226,6 +269,7 @@ def _step(
     import_head: bytes,
     *,
     sha1_tree: _Tree | None = None,
+    local: Path | None = None,
 ) -> MigrationStep:
     mode = _mode(repo)
     if mode is None:
@@ -248,16 +292,25 @@ def _step(
     sha1 = _git(repo, "rev-parse", "--show-object-format").strip() == b"sha1"
     if not (sha1 and sha1_tree is not None) and head.encode() != import_head:
         raise MigrationError(f"{repo}: HEAD differs from the imported commit")
-    files = _verify_files(repo, _tree(repo, head), sha1=sha1, legacy=True)
+    files = _verify_files(repo, _tree(repo, head), sha1=sha1, legacy=True, local=local)
     if sha1 and files != sha1_tree:
         raise MigrationError(f"{repo}: tracked tree differs from the import")
+    carry_over = None
+    if local is not None and (state := _local_state(repo / local)) is not None:
+        destination = target / local
+        if not stat.S_ISDIR(_mode(destination.parent) or 0):
+            raise MigrationError(f"{destination.parent}: carry-over parent is missing")
+        if (existing := _local_state(destination)) is None:
+            carry_over = CarryOver(repo / local, destination)
+        elif existing != state:
+            raise MigrationError(f"{destination}: exists with different content")
 
     archive = repo.with_name(f"{repo.name}.pre-monorepo")
     suffix = 0
     while _mode(archive) is not None:
         suffix += 1
         archive = repo.with_name(f"{repo.name}.pre-monorepo.{suffix}")
-    return MigrationStep("archive-and-link", repo, target, archive, head)
+    return MigrationStep("archive-and-link", repo, target, archive, head, carry_over)
 
 
 def _staged_payload(
@@ -267,6 +320,7 @@ def _staged_payload(
     name: str,
     *,
     alternative: bytes | None = None,
+    local: Path | None = None,
 ) -> _Tree:
     imported = _git(checkout, "rev-parse", "--verify", f"{anchor}:{name}").strip()
     staged = _git(checkout, "rev-parse", "--verify", f"{head}:{name}").strip()
@@ -274,7 +328,9 @@ def _staged_payload(
         raise MigrationError(
             f"{checkout / name}: staged payload differs from the import"
         )
-    return _verify_files(checkout / name, _tree(checkout, f"{head}:{name}"))
+    return _verify_files(
+        checkout / name, _tree(checkout, f"{head}:{name}"), local=local
+    )
 
 
 def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPlan:
@@ -322,7 +378,9 @@ def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPl
             raise MigrationError(
                 f"{checkout / 'config'}: expected a tracked othala.toml"
             )
-        agents_files = _staged_payload(checkout, head, anchor, "agents")
+        agents_files = _staged_payload(
+            checkout, head, anchor, "agents", local=_PASEO_BRIDGE
+        )
         agents = Path(paths.home) / ".local/share/othala/agents"
         config_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^2").strip()
         agents_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^3").strip()
@@ -339,6 +397,7 @@ def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPl
                     _AGENTS_ORIGIN,
                     agents_parent,
                     sha1_tree=agents_files,
+                    local=_PASEO_BRIDGE,
                 ),
             ),
         )
