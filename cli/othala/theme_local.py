@@ -8,9 +8,9 @@ read here as `toml_edit` reads it: root entries, then sections, each
 carrying the blank and comment lines in front of it.
 
 Only what `othala` edits is understood: `preset` (or the old `theme`), the
-`[overrides]` table and its `[overrides.<name>]` tables. Everything else is
-kept as text. Dotted keys, inline tables or arrays of tables standing in for
-`[overrides]` are refused rather than rewritten differently.
+`[overrides]` table and its `[overrides.<name>]` tables, dotted keys included.
+Everything else is kept as text. An `overrides` that is not a table (an inline
+table, an array of tables, a value) is replaced by a table, as Rust does.
 """
 
 import json
@@ -258,23 +258,19 @@ def _parse(text: str) -> _Doc:
     return doc
 
 
-def _unsupported(what: str) -> ThemeError:
-    return ThemeError(
-        f"local.toml writes {what}, which othala cannot edit in place; "
-        "write [overrides] as tables (config repo SPECS.md §9)"
-    )
-
-
-def _check_supported(doc: _Doc) -> None:
-    if any(e.name[:1] == ("overrides",) for e in doc.entries):
-        raise _unsupported("overrides as a key")
-    for section in doc.overrides():
-        if section.path[:1] == ("[[]]",) or any(
-            len(e.name) != 1 for e in section.entries
-        ):
-            raise _unsupported("overrides as dotted keys or an array of tables")
-    if any(s.path[:2] == ("[[]]", "overrides") for s in doc.sections):
-        raise _unsupported("overrides as an array of tables")
+def _drop_replaced(doc: _Doc) -> int | None:
+    """Drop an `overrides` that is not a table; where its table goes: before every
+    other table for a root key, in the array's place for an array of tables."""
+    slot = 0 if any(e.name == ("overrides",) for e in doc.entries) else None
+    doc.entries[:] = [e for e in doc.entries if e.name != ("overrides",)]
+    arrays = [s for s in doc.sections if s.path[:2] == ("[[]]", "overrides")]
+    if arrays:
+        slot = doc.sections.index(arrays[0])
+        # The tables below an array of tables belong to its last element.
+        doc.sections[:] = [
+            s for s in doc.sections if s not in arrays and s.path[:1] != ("overrides",)
+        ]
+    return slot
 
 
 # --- editing ---------------------------------------------------------------
@@ -311,22 +307,78 @@ def _value_span(text: str) -> tuple[int, int]:
 
 
 def _entry_json(entry: _Entry) -> Any:
-    return tomllib.loads(entry.text)[entry.name[0]]
+    value: Any = tomllib.loads(entry.text)
+    for name in entry.name:
+        value = value[name]
+    return value
 
 
 def _same(a: Any, b: Any) -> bool:
     return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
 
 
-def _put(entries: list[_Entry], name: str, value: Any) -> None:
-    """Make `name` hold `value`: in place, the comment after it kept, else at the end."""
+def _revalue(entry: _Entry, value: Any) -> None:
+    """Only the value is new: the decor around the old one, a comment after it, stays."""
+    start, end = _value_span(entry.text)
+    entry.text = entry.text[:start] + toml_value(value) + entry.text[end:]
+
+
+def _new(name: tuple[str, ...], value: Any) -> _Entry:
+    dotted = ".".join(key(part) for part in name)
+    return _Entry("", name, f"{dotted} = {toml_value(value)}\n")
+
+
+def _grouped(entries: list[_Entry], base: tuple[str, ...]) -> list[_Entry]:
+    """The keys of a dotted table together, at its first, as toml_edit prints them."""
+    out: list[_Entry] = []
+    done: set[tuple[str, ...]] = set()
     for entry in entries:
-        if entry.name == (name,):
-            # The decor around the old value stays; only the value is new.
-            start, end = _value_span(entry.text)
-            entry.text = entry.text[:start] + toml_value(value) + entry.text[end:]
-            return
-    entries.append(_Entry("", (name,), f"{key(name)} = {toml_value(value)}\n"))
+        head = entry.name[: len(base) + 1]
+        if entry.name[: len(base)] != base or len(entry.name) <= len(head):
+            out.append(entry)
+        elif head not in done:
+            done.add(head)
+            out.extend(
+                _grouped([e for e in entries if e.name[: len(head)] == head], head)
+            )
+    return out
+
+
+def _sync_entries(
+    entries: list[_Entry], want: dict[str, Any], base: tuple[str, ...]
+) -> None:
+    """Make the table at `base` (dotted keys included) hold `want`, keeping what is
+    unchanged in place and putting a new key after the table's last.
+
+    A value over a dotted table takes the place of its first key. A table over a
+    value is the caller's, which writes it as a section."""
+
+    def inside(e: _Entry) -> bool:
+        return e.name[: len(base)] == base and len(e.name) > len(base)
+
+    # A table keeps its place among the keys when its first one goes.
+    entries[:] = _grouped(entries, base)
+    entries[:] = [e for e in entries if not inside(e) or e.name[len(base)] in want]
+    for name, value in want.items():
+        full = (*base, name)
+        found = [e for e in entries if e.name[: len(full)] == full]
+        if isinstance(value, dict):
+            if any(len(e.name) > len(full) for e in found):
+                _sync_entries(entries, value, full)
+            else:
+                entries[:] = [e for e in entries if e not in found]
+        elif not found:
+            last = [i for i, e in enumerate(entries) if inside(e)]
+            entries.insert(
+                last[-1] + 1 if base and last else len(entries), _new(full, value)
+            )
+        elif found[0].name == full:
+            if not _same(_entry_json(found[0]), value):
+                _revalue(found[0], value)
+        else:
+            at = entries.index(found[0])
+            entries[:] = [e for e in entries if e not in found]
+            entries.insert(at, _new(full, value))
 
 
 def _set_preset(doc: _Doc, base: str | None) -> None:
@@ -341,7 +393,7 @@ def _set_preset(doc: _Doc, base: str | None) -> None:
         return
     for entry in doc.entries:
         if entry.name == ("preset",):
-            _put([entry], "preset", base)
+            _revalue(entry, base)
             return
     # A file of only comments: they stay in front of its first key.
     lead = doc.trailing if not doc.entries and not doc.sections else ""
@@ -362,19 +414,32 @@ def _take_lead(doc: _Doc) -> str:
     return lead
 
 
-def _sync(doc: _Doc, want: dict[str, Any]) -> None:
-    """Make the overrides tables hold exactly `want`, keeping what is unchanged in place."""
+def _sync(doc: _Doc, want: dict[str, Any], slot: int | None) -> None:
+    """Make the overrides tables hold exactly `want`, keeping what is unchanged in place.
+
+    `slot` is where a table replacing a table-less `overrides` goes."""
     found = doc.overrides()
     top = next((s for s in found if s.path == ("overrides",)), None)
+    # `overrides.shape.radius = 4` at the root: the table is made of root keys.
+    dotted = any(e.name[:1] == ("overrides",) for e in doc.entries)
     # New tables go after the last overrides table, or where the old block
     # stood when none is left, or at the end of the file.
-    block_at = doc.sections.index(found[0]) if found else len(doc.sections)
+    if found:
+        block_at = doc.sections.index(found[0])
+    elif dotted:
+        block_at = 0
+    else:
+        block_at = len(doc.sections) if slot is None else slot
     for section in found:
         name = section.path[1] if len(section.path) > 1 else None
         wanted = name is not None and isinstance(want.get(name), dict)
-        # A value over a table drops the table; a table is kept only if wanted
-        # and without the tables under it, which no override has.
-        if section is not top and (not wanted or len(section.path) > 2):
+        # A value over a table drops the table; a table is kept only if wanted.
+        # One under it (no override has any) stays while its key is wanted, as
+        # Rust leaves it for the apply to refuse.
+        deeper = len(section.path) > 2 and not (
+            wanted and section.path[2] in want[name]
+        )
+        if section is not top and (not wanted or deeper):
             doc.sections.remove(section)
     rest = [s for s in found if s in doc.sections]
 
@@ -385,31 +450,38 @@ def _sync(doc: _Doc, want: dict[str, Any]) -> None:
         last = below[-1] if below else top if top in rest else None
         return doc.sections.index(last) + 1 if last else block_at
 
-    entries = top.entries if top else []
-    entries[:] = [
-        e
-        for e in entries
-        if e.name[0] in want and not isinstance(want[e.name[0]], dict)
-    ]
-    flat = {k: v for k, v in want.items() if not isinstance(v, dict)}
-    if flat and top is None:
-        # Brand new, or an implicit table that has only tables so far and
-        # now has values: its header prints in front of the first table.
-        first = next((s for s in rest), None)
-        top = _Section(
-            None if found else "\n", ("overrides",), "[overrides]\n", new=first is None
+    def below(name: str) -> bool:
+        # A dotted table of values has no section of its own.
+        where = doc.entries if dotted else top.entries if top else []
+        prefix = ("overrides", name) if dotted else (name,)
+        return any(
+            e.name[: len(prefix)] == prefix and len(e.name) > len(prefix) for e in where
         )
-        doc.sections.insert(doc.sections.index(first) if first else after_block(), top)
-        if first is None:
-            rest.append(top)
-        entries = top.entries
-    for name, value in flat.items():
-        current = next((e for e in entries if e.name == (name,)), None)
-        if current is None or not _same(_entry_json(current), value):
-            _put(entries, name, value)
+
+    flat = {k: v for k, v in want.items() if not isinstance(v, dict)}
+    if dotted:
+        _sync_entries(doc.entries, want, ("overrides",))
+    else:
+        if flat and top is None:
+            # Brand new, or an implicit table that has only tables so far and
+            # now has values: its header prints in front of the first table.
+            first = next((s for s in rest), None)
+            top = _Section(
+                None if found else "\n",
+                ("overrides",),
+                "[overrides]\n",
+                new=first is None,
+            )
+            doc.sections.insert(
+                doc.sections.index(first) if first else after_block(), top
+            )
+            if first is None:
+                rest.append(top)
+        if top is not None:
+            _sync_entries(top.entries, want, ())
 
     for name, table in want.items():
-        if not isinstance(table, dict):
+        if not isinstance(table, dict) or below(name):
             continue
         sub = next((s for s in rest if s.path == ("overrides", name)), None)
         if sub is None:
@@ -418,11 +490,7 @@ def _sync(doc: _Doc, want: dict[str, Any]) -> None:
             )
             doc.sections.insert(after_block(), sub)
             rest.append(sub)
-        sub.entries[:] = [e for e in sub.entries if e.name[0] in table]
-        for k, v in table.items():
-            current = next((e for e in sub.entries if e.name == (k,)), None)
-            if current is None or not _same(_entry_json(current), v):
-                _put(sub.entries, k, v)
+        _sync_entries(sub.entries, table, ())
     if top is not None and not top.entries:
         # Only tables below it: no header of its own.
         doc.sections.remove(top)
@@ -450,15 +518,16 @@ def render(text: str | None, new: dict[str, Any], base: str | None) -> str:
         preset = "" if base is None else f"preset = {toml_value(base)}\n"
         return HEADER + preset + sections(new)
     doc = _parse(text.removeprefix("﻿"))
-    _check_supported(doc)
     _set_preset(doc, base)
+    slot = _drop_replaced(doc)
     lead = _take_lead(doc)
     if not new:
         for section in doc.overrides():
             doc.sections.remove(section)
+        doc.entries[:] = [e for e in doc.entries if e.name[:1] != ("overrides",)]
         doc.trailing += lead
     else:
-        _sync(doc, new)
+        _sync(doc, new, slot)
         if lead:
             first = _first_header(doc)
             if first is not None:
@@ -468,7 +537,12 @@ def render(text: str | None, new: dict[str, Any], base: str | None) -> str:
 
 def _first_header(doc: _Doc) -> _Section | None:
     """The overrides header that comes first among those that were in the file; else the table's own."""
-    found = doc.overrides()
+    # `[overrides]` with only dotted tables is implicit: it prints a header but cannot hold the lead.
+    found = [
+        s
+        for s in doc.overrides()
+        if s.path != ("overrides",) or any(len(e.name) == 1 for e in s.entries)
+    ]
     old = [s for s in found if not s.new]
     if old:
         return old[0]

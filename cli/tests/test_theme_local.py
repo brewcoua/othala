@@ -16,7 +16,6 @@ from pathlib import Path
 from test_render_parity import RUST
 
 from othala import theme_local
-from othala._theme_files import ThemeError
 
 CLI = Path(__file__).resolve().parents[1]
 FIXTURE = CLI / "tests/fixtures/config"
@@ -115,11 +114,36 @@ class WriterTests(unittest.TestCase):
             f"\n[overrides.shape]\nradius = 4\n{HEADER}",
         )
 
-    def test_overrides_written_as_dotted_keys_are_refused(self):
-        with self.assertRaisesRegex(ThemeError, "cannot edit"):
-            theme_local.render("overrides.shape.radius = 4\n", {}, None)
-        with self.assertRaisesRegex(ThemeError, "cannot edit"):
-            theme_local.render("[overrides]\nshape.radius = 4\n", {}, None)
+    def test_dotted_keys_are_edited_in_place_and_kept_together(self):
+        source = '[overrides]\nshape.radius = 4 # px\nscheme = "x"\nshape.gap = 2\n'
+        new = {"shape": {"radius": 8, "gap": 2, "blur": True}, "scheme": "x"}
+        self.assertEqual(
+            theme_local.render(source, new, None),
+            '\n[overrides]\nshape.radius = 8 # px\nshape.gap = 2\nshape.blur = true\nscheme = "x"\n',
+        )
+        self.assertEqual(
+            theme_local.render(
+                "overrides.shape.radius = 4\n", {"shape": {"radius": 8}}, None
+            ),
+            "overrides.shape.radius = 8\n",
+        )
+        self.assertEqual(
+            theme_local.render("overrides.shape.radius = 4\n", {}, None), "\n"
+        )
+
+    def test_an_overrides_that_is_not_a_table_is_replaced_by_one(self):
+        self.assertEqual(
+            theme_local.render(
+                "overrides = { shape = { radius = 4 } }\n",
+                {"shape": {"radius": 8}},
+                None,
+            ),
+            "\n[overrides.shape]\nradius = 8\n",
+        )
+        self.assertEqual(
+            theme_local.render('[[overrides]]\nscheme = "x"\n', {"scheme": "y"}, None),
+            '\n[overrides]\nscheme = "y"\n',
+        )
 
     def test_values_are_written_as_toml_edit_writes_them(self):
         cases = {
@@ -173,6 +197,21 @@ SHAPES = (
         'enabled = ["foot"]\n\n# end\n'
     ),
     f"{HEADER}",
+    # dotted keys, inline tables and arrays of tables, which Rust edits in place or replaces
+    "[overrides]\nshape.radius = 4\n",
+    '# top\n[overrides]\n# why\nshape.radius = 4 # c\n# more\nshape.gap = 2\ncolors.primary = "#ff0066"\nscheme = "ember-dark"\n\n[modules]\nenabled = ["foot"]\n',
+    '[overrides]\nshape.radius = 4\nscheme = "ember-dark"\nshape.gap = 2\n',
+    'preset = "ember"\n# c\noverrides.shape.radius = 4\noverrides.scheme = "ember-dark"\n# t\n[modules]\nenabled = ["foot"]\n[other]\nx = 1\n',
+    'overrides.shape.radius = 4\n[modules]\nenabled = ["foot"]\n[other]\nx = 1\n',
+    'preset = "ember"\n# inl\noverrides = { scheme = "ember-dark", shape = { radius = 4 } }\nother = 1\n[modules]\nenabled = ["foot"]\n',
+    '[modules]\nenabled = ["foot"]\n[[overrides]]\nscheme = "ember-dark"\n[other]\nx = 1\n',
+    '# lead\n[[overrides]]\nscheme = "ember-dark"\n[[overrides]]\nscheme = "x"\n[modules]\nenabled = ["foot"]\n',
+    'overrides = 5\n[modules]\nenabled = ["foot"]\n',
+    "[overrides.shape]\nradius.x = 4\n",
+    '[overrides]\nshape.radius = 4\n[overrides.colors]\nprimary = "#ff0066"\n',
+    '[overrides]\nshape = { radius = 4, gap = 2 }\ncolors.primary = "#ff0066"\n',
+    "overrides.shape = { radius = 4 }\n",
+    'preset = "ember"\ntheme = "x"\noverrides.shape.radius = 4 # k\n',
 )
 EDITS = (
     ("theme", "set", "shape.radius", "8"),
@@ -181,6 +220,10 @@ EDITS = (
     ("theme", "unset", "shape.radius"),
     ("theme", "unset", "scheme"),
     ("theme", "unset", "--all"),
+    ("theme", "set", "shape.gap", "2"),
+    ("theme", "set", "shape.radius", "8", "shape.gap", "3", "scheme", "nocturne-dark"),
+    ("theme", "unset", "shape.gap"),
+    ("preset", "use", "ember"),
 )
 
 
@@ -188,7 +231,10 @@ EDITS = (
     RUST.is_file() and os.geteuid() != 0, "needs the Rust binary and a non-root user"
 )
 class RustParityTests(unittest.TestCase):
-    def edited(self, launcher: list[str], text: str, edit: tuple[str, ...]) -> str:
+    def edited(
+        self, launcher: list[str], text: str, edit: tuple[str, ...]
+    ) -> tuple[int, str]:
+        """The exit code and the file after: an edit both refuse leaves it as it was."""
         sandbox = Path(self.enterContext(tempfile.TemporaryDirectory()))
         home, repo = sandbox / "home", sandbox / "repo"
         (home / ".config/othala").mkdir(parents=True)
@@ -214,8 +260,7 @@ class RustParityTests(unittest.TestCase):
         done = subprocess.run(
             [*launcher, *edit], env=env, capture_output=True, check=False
         )
-        self.assertEqual(done.returncode, 0, done.stderr.decode())
-        return local.read_text()
+        return done.returncode, local.read_text()
 
     def test_every_edit_of_every_shape_matches_rust(self):
         python = [sys.executable, "-m", "othala"]
