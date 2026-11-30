@@ -396,6 +396,51 @@ class Recipes(Machine):
         )
 
 
+class Other(Machine):
+    def test_ops_other_commands_wrote_roll_back_with_the_snapper_warning(self):
+        entries = [
+            {
+                "op": op,
+                "what": f"did {op['op']}",
+                "status": "applied",
+                "undo": {"undo": "nothing"},
+            }
+            for op in (
+                {
+                    "op": "system_upgrade",
+                    "tool": {"tool": "pacman"},
+                    "noconfirm": False,
+                },
+                {
+                    "op": "npm_update",
+                    "packages": ["pi"],
+                    "prefix": None,
+                    "manager": "npm",
+                },
+                {"op": "pull_in", "dest": {"root": "home", "rel": "z"}},
+                {
+                    "op": "exec",
+                    "what": "x",
+                    "argv": {"program": "true", "args": []},
+                    "visible": False,
+                    "tty": False,
+                },
+            )
+        ]
+        paths = Paths.from_env(self.env)
+        store = txn_module.JournalStore(paths.state, home=paths.home)
+        journal = txn_module.new_journal("update", "othala update", entries)
+        store.save(journal, new=True)
+        err = self.run_cli("-y", "txn", "rollback", journal["id"])
+        for kind in ("system_upgrade", "npm_update", "pull_in"):
+            self.assertIn(
+                f"warn: did {kind}: not undone by othala; use the snapper pre/post pair\n",
+                err,
+            )
+        self.assertNotIn("did exec", err)
+        self.assertEqual(store.load(journal["id"])["status"], "rolled-back")
+
+
 class Releases(Machine):
     VERSION = "1.2.3"
 
