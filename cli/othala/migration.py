@@ -313,6 +313,14 @@ def _step(
     return MigrationStep("archive-and-link", repo, target, archive, head, carry_over)
 
 
+def _imported(checkout: Path, anchor: str, name: str) -> _Tree:
+    """The import's payload as `_verify_files` reports a directory; SHA-1 clones compare against it."""
+    return {
+        rel: (mode, b"" if mode == b"040000" else oid)
+        for rel, (mode, oid) in _tree(checkout, f"{anchor}:{name}").items()
+    }
+
+
 def _staged_payload(
     checkout: Path, head: str, name: str, *, local: Path | None = None
 ) -> _Tree:
@@ -383,7 +391,8 @@ def plan_migration(
             raise MigrationError(
                 f"{checkout / 'config'}: expected a tracked othala.toml"
             )
-        agents_files = _staged_payload(checkout, head, "agents", local=_PASEO_BRIDGE)
+        _staged_payload(checkout, head, "agents", local=_PASEO_BRIDGE)
+        agents_files = _imported(checkout, anchor, "agents")
         agents = Path(paths.home) / ".local/share/othala/agents"
         config_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^2").strip()
         agents_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^3").strip()

@@ -316,6 +316,13 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(plan.steps[0].action, "archive-and-link")
         self.assertNotEqual(plan.checkout_head, self.import_commit)
 
+    def test_clean_agents_clone_still_matches_after_the_payload_moves_on(self):
+        self.clone(self.agents_seed, AGENTS_URL, self.agents)
+        (self.checkout / "agents/script").write_bytes(b"#!/bin/sh\n# later\n")
+        self.commit(self.checkout)
+
+        self.assertEqual(self.plan().steps[1].action, "archive-and-link")
+
     def test_keep_customized_turns_a_refusal_into_a_kept_path(self):
         self.clone(self.config_seed, CONFIG_URL, self.config)
         (self.config / "othala.toml").write_text("custom\n")
