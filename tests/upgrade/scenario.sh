@@ -9,12 +9,14 @@
 #   AGENTS     clean | custom | bridge | none     the legacy agents clone
 #   PIPE       1 runs install.sh as `cat install.sh | sh`, as curl | sh does
 #   RUST       0 starts from nothing instead of Rust 0.23.0
+#   UV_BOOTSTRAP  1 expects no uv on PATH: the installer must fetch it, with the
+#                 curl in /gate-shim serving a local file for Astral's URL
 #
 # Refuses to run unless HOME is empty, so it cannot touch a real machine.
 set -euo pipefail
 
 : "${SEED:?}" "${RUST_BIN:?}"
-CONFIG=${CONFIG:-clean} AGENTS=${AGENTS:-clean} PIPE=${PIPE:-0} RUST=${RUST:-1}
+CONFIG=${CONFIG:-clean} AGENTS=${AGENTS:-clean} PIPE=${PIPE:-0} RUST=${RUST:-1} UV_BOOTSTRAP=${UV_BOOTSTRAP:-0}
 
 [ -z "$(ls -A "$HOME" 2>/dev/null)" ] || {
     echo "refusing: HOME=$HOME is not empty" >&2
@@ -27,6 +29,11 @@ export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.test
 export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.test
 export PATH="$HOME/.local/bin:$PATH" USER="${USER:-tester}" UV_OFFLINE="${UV_OFFLINE:-1}" UV_LINK_MODE=copy
+
+if [ "$UV_BOOTSTRAP" = 1 ]; then
+    PATH="/gate-shim:$PATH"
+    ! command -v uv >/dev/null || fail "uv is on PATH; the bootstrap scenario needs an image without it"
+fi
 
 # The import commit the migration is pinned to, and its two legacy parents.
 ANCHOR=d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46
@@ -103,7 +110,7 @@ fi
 # transaction state and caches.
 snapshot() {
     find "$HOME" \( -path "$checkout" -o -path "$HOME/.local/state" -o -path "$HOME/.cache" \) -prune -o \
-        \( -type f -printf '%p f %s\n' -o -printf '%p %y %l\n' \) | sort
+        -path "$bin/uv" -prune -o \( -type f -printf '%p f %s\n' -o -printf '%p %y %l\n' \) | sort
 }
 before=$(snapshot)
 
@@ -127,6 +134,11 @@ cat "$install_log"
 ok "install.sh finished ($([ "$PIPE" = 1 ] && echo piped || echo from a file))"
 
 python=$checkout/cli/.venv/bin/python
+if [ "$UV_BOOTSTRAP" = 1 ]; then
+    check "the installer fetched uv" grep -Fq 'installing uv' "$install_log"
+    check "uv is installed in ~/.local/bin" test -x "$bin/uv"
+    check "the fetched uv runs" "$bin/uv" --version
+fi
 check "the checkout is staged with its venv" test -x "$python"
 check "the launcher is a script, not the Rust binary" not_elf "$bin/othala"
 check "the launcher execs the checkout's Python" grep -Fq "exec $python -s -B -m othala" "$bin/othala"

@@ -10,10 +10,13 @@
 #                                     throwaway HOME; needs network for uv
 #
 # Needs podman or docker and the images from the Containerfiles here, built
-# once with network (git and uv come from the distribution's own repositories):
+# once with network (git and uv come from the distribution's own repositories);
+# the -nouv images are the same without uv, for the uv bootstrap scenario:
 #
-#   podman build -t othala-gate-arch   -f tests/upgrade/Containerfile.arch   tests/upgrade
-#   podman build -t othala-gate-fedora -f tests/upgrade/Containerfile.fedora tests/upgrade
+#   for d in arch fedora; do
+#     podman build --target gate -t othala-gate-$d      -f tests/upgrade/Containerfile.$d tests/upgrade
+#     podman build --target nouv -t othala-gate-$d-nouv -f tests/upgrade/Containerfile.$d tests/upgrade
+#   done
 #
 # The run itself uses --network=none. uv's cache and its managed Pythons come
 # from the host (UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR, default locations) and
@@ -64,8 +67,9 @@ run_local() { # run_local <name> <env...>: same scenario, no container
 }
 
 run() { # run <distro> <name> <env...>
-    local distro=$1 name=$2
+    local distro=$1 name=$2 image=$1
     shift 2
+    case " $* " in *" UV_BOOTSTRAP=1 "*) image=$distro-nouv ;; esac
     if [ "$local" = 1 ]; then
         run_local "$name" "$@"
         return
@@ -77,11 +81,12 @@ run() { # run <distro> <name> <env...>
         --tmpfs /home/tester:rw,exec,mode=1777 \
         -v "$tmp/seed.git:/seed:ro" -v "$tmp/rust-othala:/rust-othala:ro" \
         -v "$root/tests/upgrade/scenario.sh:/scenario.sh:ro" \
+        -v "$root/tests/upgrade/uv-bootstrap:/gate-shim:ro" \
         -v "$uv_python:/uv/python:ro" -v "$uv_cache:/uv/cache$volume" \
         -e HOME=/home/tester -e USER=tester -e SEED=/seed -e RUST_BIN=/rust-othala \
         -e UV_PYTHON_INSTALL_DIR=/uv/python -e UV_CACHE_DIR=/uv/cache \
         -e TERM=dumb "${env[@]}" \
-        "localhost/othala-gate-$distro" bash /scenario.sh
+        "localhost/othala-gate-$image" bash /scenario.sh
 }
 
 failed=0
@@ -94,5 +99,7 @@ for distro in $distros; do
     run "$distro" "customized config, clean agents with the bridge" CONFIG=custom AGENTS=bridge PIPE=0 || failed=1
     run "$distro" "clean config, customized agents" CONFIG=clean AGENTS=custom PIPE=0 || failed=1
     run "$distro" "fresh install, no prior othala" RUST=0 CONFIG=none AGENTS=none PIPE=1 || failed=1
+    # The local mode cannot take uv away from the job's own image.
+    [ "$local" = 1 ] || run "$distro" "no uv: the installer fetches it (local installer file)" UV_BOOTSTRAP=1 CONFIG=clean AGENTS=bridge PIPE=1 || failed=1
 done
 exit "$failed"
