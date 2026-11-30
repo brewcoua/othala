@@ -5,11 +5,11 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Generator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 
 from .paths import Paths
-from .txn import Journal, JournalStore, TxnError, lock, rollback
+from .txn import Journal, JournalStore, TxnError, lock, rollback_locked, rollback_plan
 
 # (utf8 glyph, ascii glyph, escape) per mark, as src/ui/style.rs draws them.
 _MARKS = {
@@ -65,7 +65,7 @@ class _Forward(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         level = _LEVELS.get(record.levelno, "error" if record.levelno > 40 else "info")
-        self._log(level, record.getMessage(), scope="txn")
+        self._log(getattr(record, "txn_mark", level), record.getMessage(), scope="txn")
 
 
 @contextmanager
@@ -143,7 +143,7 @@ def _dump(value: object) -> str:
 
 
 def list_transactions(paths: Paths, *, as_json: bool, color: str) -> str:
-    journals = JournalStore(paths.state).all()
+    journals = JournalStore(paths.state, home=paths.home).all()
     if as_json:
         rows = []
         for journal in journals:
@@ -173,7 +173,7 @@ def list_transactions(paths: Paths, *, as_json: bool, color: str) -> str:
 
 
 def show_transaction(paths: Paths, txn_id: str, *, as_json: bool, color: str) -> str:
-    journal = JournalStore(paths.state).load(txn_id)
+    journal = JournalStore(paths.state, home=paths.home).load(txn_id)
     if as_json:
         # Rust prints its own field order, whatever order the file was written in.
         entries = [
@@ -238,93 +238,61 @@ def _confirm_undo(journal: Journal, options: Options) -> bool:
     return _confirm(question, False)
 
 
-def _roll_back(paths: Paths, txn_id: str, log: Log) -> None:
-    """Roll one transaction back, saying what Rust says around the revert."""
-    store = JournalStore(paths.state)
-    journal = store.load(txn_id)
-    if journal["status"] == "rolled-back":
-        log("info", f"transaction {txn_id} is already rolled back", scope="txn")
-        return
-    if journal["status"] == "committed":
-        latest = max(
-            (j["id"] for j in store.all() if j["status"] != "rolled-back"),
-            default=None,
-        )
-        # Rust logs nothing before this error, so it cannot wait for rollback().
-        if latest != txn_id:
-            raise TxnError(
-                f"transaction {txn_id} is not the latest; later changes build on it",
-                "roll back the newer ones first (othala txn list)",
-            )
-    log(
-        "info",
-        f"rolling back {txn_id} ({journal['scope']}: {journal['command']})",
-        scope="txn",
-    )
-    for what in rollback(paths, txn_id):
-        log("reverted", f"reverted: {what}", scope="txn")
-    log("info", f"rolled back {txn_id}", scope="txn")
-
-
 def undo(paths: Paths, txn_id: str, options: Options) -> int:
-    store = JournalStore(paths.state)
-    if options.dry_run:
-        journal = store.load(txn_id)
-        if journal["status"] == "committed":
-            _confirm_undo(journal, options)
-        for what in rollback(paths, txn_id, dry_run=True):
-            options.log("plan", f"revert {what}")
-        return 0
-    # Rust asks while holding the lock, so a busy one fails before the question.
-    with lock(paths.state):
+    store = JournalStore(paths.state, home=paths.home)
+    with nullcontext() if options.dry_run else lock(paths.state):
         journal = store.load(txn_id)
         if journal["status"] == "committed" and not _confirm_undo(journal, options):
             return 1
-    _roll_back(paths, txn_id, options.log)
+        if options.dry_run:
+            for what in rollback_plan(journal):
+                options.log("plan", f"revert {what}")
+        else:
+            rollback_locked(paths, store, journal)
     return 0
 
 
 def heal(paths: Paths, options: Options) -> int:
     """Roll back every unfinished transaction, oldest first, without asking."""
-    store = JournalStore(paths.state)
-    if options.dry_run:
+    store = JournalStore(paths.state, home=paths.home)
+    with nullcontext() if options.dry_run else lock(paths.state):
         pending = store.pending()
-    else:
-        with lock(paths.state):
-            pending = store.pending()
-    if not pending:
-        options.log("info", "no unfinished transactions")
-        return 0
-    failed = 0
-    for journal in pending:
-        if options.dry_run:
-            options.log("plan", f"roll back {journal['id']} ({journal['command']})")
-            continue
-        try:
-            _roll_back(paths, journal["id"], options.log)
-        except (OSError, TxnError) as error:
-            options.log("error", f"{journal['id']}: {error}")
-            failed += 1
+        if not pending:
+            options.log("info", "no unfinished transactions")
+            return 0
+        failed = 0
+        for journal in pending:
+            if options.dry_run:
+                options.log("plan", f"roll back {journal['id']} ({journal['command']})")
+                continue
+            try:
+                rollback_locked(paths, store, journal)
+            except (OSError, TxnError) as error:
+                options.log("error", f"{journal['id']}: {error}")
+                failed += 1
     return 1 if failed else 0
 
 
 def recover(paths: Paths, options: Options) -> None:
     """Before a command changes anything: offer to roll back unfinished transactions.
 
-    Refuses while one is left, as Rust does. The transaction code takes the lock
-    itself, so this runs before the caller holds it, inside `forward_logs`.
+    Call before taking the mutation lock, inside `forward_logs`.
     """
-    for journal in JournalStore(paths.state).pending():
-        txn_id = journal["id"]
-        options.log(
-            "warn",
-            f"transaction {txn_id} ({journal['scope']}) did not finish: {journal['command']}",
-        )
-        question = f"roll back the unfinished transaction {txn_id}?"
-        if interactive(options) and (options.yes or _confirm(question, True)):
-            _roll_back(paths, txn_id, options.log)
-        else:
-            raise TxnError(
-                f"transaction {txn_id} did not finish, so its changes may be half made",
-                f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
+    if options.dry_run:
+        return
+    store = JournalStore(paths.state, home=paths.home)
+    with lock(paths.state):
+        for journal in store.pending():
+            txn_id = journal["id"]
+            options.log(
+                "warn",
+                f"transaction {txn_id} ({journal['scope']}) did not finish: {journal['command']}",
             )
+            question = f"roll back the unfinished transaction {txn_id}?"
+            if interactive(options) and (options.yes or _confirm(question, True)):
+                rollback_locked(paths, store, journal)
+            else:
+                raise TxnError(
+                    f"transaction {txn_id} did not finish, so its changes may be half made",
+                    f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
+                )

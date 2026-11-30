@@ -51,13 +51,17 @@ class Apply(unittest.TestCase):
         self.assertEqual(len(self.store.all()), 1)
 
     def test_unsupported_op_rejects_entire_plan_before_creating_lock(self):
-        with self.assertRaisesRegex(TxnError, "unsupported.*guard_files"):
-            run(
-                self.paths,
-                "link",
-                "othala link",
-                [self.write, {"op": "guard_files"}],
-            )
+        for kind in ("guard_files", "reload"):
+            with (
+                self.subTest(kind=kind),
+                self.assertRaisesRegex(TxnError, f"unsupported.*{kind}"),
+            ):
+                run(
+                    self.paths,
+                    "link",
+                    "othala link",
+                    [self.write, {"op": kind}],
+                )
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_blocked_precheck_leaves_earlier_ready_op_untouched(self):

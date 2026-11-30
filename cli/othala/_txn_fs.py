@@ -15,6 +15,35 @@ from pathlib import Path
 from .paths import Paths, display_path
 
 
+def show_path(path: Path, home: str | None = None) -> str:
+    if home is not None and path.is_relative_to(home):
+        relative = path.relative_to(home)
+        return f"~/{display_path(str(relative))}" if relative.parts else "~"
+    return display_path(str(path))
+
+
+class _ContextError(OSError):
+    def __str__(self) -> str:
+        return self.strerror or super().__str__()
+
+
+@contextmanager
+def io_context(operation: str, path: Path) -> Generator[None, None, None]:
+    try:
+        yield
+    except _ContextError:
+        raise
+    except OSError as error:
+        detail = (
+            f"{error.strerror} (os error {error.errno})"
+            if error.errno is not None
+            else str(error)
+        )
+        raise _ContextError(
+            error.errno, f"{operation} {show_path(path)}: {detail}"
+        ) from error
+
+
 @dataclass(frozen=True)
 class Loc:
     root: str
@@ -100,11 +129,11 @@ class TxnFs:
     def __init__(self, paths: Paths):
         self.paths = paths
 
+    def _path(self, loc: Loc) -> Path:
+        return Path(getattr(self.paths, loc.root)) / loc.rel
+
     def show(self, loc: Loc) -> str:
-        path = Path(getattr(self.paths, loc.root)) / loc.rel
-        if path.is_relative_to(self.paths.home):
-            return f"~/{display_path(str(path.relative_to(self.paths.home)))}"
-        return display_path(str(path))
+        return show_path(self._path(loc), self.paths.home)
 
     @contextmanager
     def _parent(
@@ -163,25 +192,31 @@ class TxnFs:
                 os.close(fd)
 
     def lstat(self, loc: Loc) -> os.stat_result | None:
-        try:
-            with self._parent(loc) as (parent, name):
-                return os.stat(name, dir_fd=parent, follow_symlinks=False)
-        except FileNotFoundError:
-            return None
+        with io_context("inspecting", self._path(loc)):
+            try:
+                with self._parent(loc) as (parent, name):
+                    return os.stat(name, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError:
+                return None
 
     def readlink(self, loc: Loc) -> str | None:
-        try:
-            with self._parent(loc) as (parent, name):
-                return os.readlink(name, dir_fd=parent)
-        except FileNotFoundError:
-            return None
-        except OSError as error:
-            if error.errno == errno.EINVAL:
+        with io_context("reading link", self._path(loc)):
+            try:
+                with self._parent(loc) as (parent, name):
+                    return os.readlink(name, dir_fd=parent)
+            except FileNotFoundError:
                 return None
-            raise
+            except OSError as error:
+                if error.errno == errno.EINVAL:
+                    return None
+                raise
 
     def read_file(self, loc: Loc, limit: int = -1) -> bytes:
-        with self._parent(loc) as (parent, name), _file(parent, name) as file:
+        with (
+            io_context("reading", self._path(loc)),
+            self._parent(loc) as (parent, name),
+            _file(parent, name) as file,
+        ):
             return file.read(limit)
 
     def sha256(self, loc: Loc) -> str | None:
@@ -212,7 +247,10 @@ class TxnFs:
                     raise
 
     def unlink(self, loc: Loc) -> None:
-        with self._parent(loc) as (parent, name):
+        with (
+            io_context("removing", self._path(loc)),
+            self._parent(loc) as (parent, name),
+        ):
             os.unlink(name, dir_fd=parent)
 
     def remove_made(self, made: list[Loc]) -> None:
@@ -237,7 +275,10 @@ class TxnFs:
     def write_file(
         self, loc: Loc, data: bytes, mode: int, *, parents_mode: int = 0o755
     ) -> None:
-        with self._parent(loc, create=parents_mode) as (parent, name):
+        with (
+            io_context("writing", self._path(loc)),
+            self._parent(loc, create=parents_mode) as (parent, name),
+        ):
             write_atomic(parent, name, data, mode)
 
     def symlink(self, loc: Loc, target: str, *, replace: bool = False) -> None:

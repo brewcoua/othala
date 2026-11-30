@@ -19,7 +19,15 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict, cast, get_args
 
-from ._txn_fs import Loc, TxnFs, mkdirs, same_target, write_atomic
+from ._txn_fs import (
+    Loc,
+    TxnFs,
+    io_context,
+    mkdirs,
+    same_target,
+    show_path,
+    write_atomic,
+)
 from .paths import Paths
 
 _LOG = logging.getLogger(__name__)
@@ -32,7 +40,7 @@ _TOUCHED = {"applying", "applied", "failed", "reverting", "revert-failed"}
 _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
 # Op kinds with nothing to undo (Rust's Reversibility::None, such as reloads). A
 # failed apply is a warning, and rollback only marks them reverted.
-_BEST_EFFORT_OPS: frozenset[str] = frozenset()
+_BEST_EFFORT_OPS = frozenset({"reload"})
 
 TxnStatus = Literal["in-progress", "committed", "rolled-back", "revert-failed"]
 OpStatus = Literal[
@@ -151,8 +159,11 @@ def lock(
 ) -> Generator[None, None, None]:
     """Hold an exclusive flock on the shared lock file until the scope exits."""
     state = Path(state)
-    mkdirs(state, 0o700)
-    fd = os.open(state / "othala.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    path = state / "othala.lock"
+    with io_context("creating", state):
+        mkdirs(state, 0o700)
+    with io_context("opening", path):
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
         start = time.monotonic()
         told = False
@@ -170,6 +181,9 @@ def lock(
                     _LOG.info("waiting for another othala to finish")
                     told = True
                 time.sleep(0.1)
+            except OSError:
+                with io_context("locking", path):
+                    raise
         yield
     finally:
         os.close(fd)
@@ -197,7 +211,7 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"invalid JSON constant {value}")
 
 
-def _decode(data: bytes, txn_id: str, path: Path) -> Journal:
+def _decode(data: bytes, txn_id: str, path: str) -> Journal:
     try:
         journal = json.loads(data.decode("utf-8"), parse_constant=_invalid_constant)
         # Reject lone surrogates even if a JSON escape hid them from UTF-8 decoding.
@@ -243,8 +257,9 @@ def _decode(data: bytes, txn_id: str, path: Path) -> Journal:
 class JournalStore:
     """Storage below a configured state root. Hold the mutation lock for writes."""
 
-    def __init__(self, state: str | os.PathLike[str]):
+    def __init__(self, state: str | os.PathLike[str], *, home: str | None = None):
         self.state = Path(state)
+        self.home = home
 
     @staticmethod
     def _check_id(txn_id: str) -> None:
@@ -258,22 +273,25 @@ class JournalStore:
 
     def _load(self, txns: int, txn_id: str) -> Journal:
         path = self.state / "txn" / txn_id / _FILE
-        with _directory(txn_id, txns) as txn:
+        with io_context("opening", path), _directory(txn_id, txns) as txn:
             fd = os.open(_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=txn)
-            with os.fdopen(fd, "rb") as file:
+            with io_context("reading", path), os.fdopen(fd, "rb") as file:
                 if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
-                    raise TxnError(f"reading {path}: not a regular file")
+                    shown = show_path(path, self.home)
+                    raise TxnError(f"reading {shown}: not a regular file")
                 data = file.read(_MAX_BYTES + 1)
         if len(data) > _MAX_BYTES:
-            raise TxnError(f"{path} is larger than {_MAX_BYTES} bytes")
-        return _decode(data, txn_id, path)
+            raise TxnError(f"{show_path(path)} is larger than {_MAX_BYTES} bytes")
+        return _decode(data, txn_id, show_path(path, self.home))
 
     def load(self, txn_id: str) -> Journal:
         self._check_id(txn_id)
         try:
             with _directory(self.state) as state, _directory("txn", state) as txns:
                 return self._load(txns, txn_id)
-        except FileNotFoundError:
+        except OSError as error:
+            if error.errno != errno.ENOENT:
+                raise
             raise TxnError(f"no transaction {txn_id}", "run othala txn list") from None
 
     def save(self, journal: Journal, *, new: bool = False) -> None:
@@ -381,7 +399,9 @@ def _restore_write(fs: TxnFs, loc: Loc, prev: _Previous, made: list[Loc]) -> Non
         case _SavedFile(stash, mode):
             try:
                 data = fs.read_file(stash)
-            except FileNotFoundError:
+            except OSError as error:
+                if error.errno != errno.ENOENT:
+                    raise
                 raise TxnError(
                     f"the saved copy of {fs.show(loc)} is gone ({fs.show(stash)})"
                 ) from None
@@ -509,15 +529,15 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
     ]
     first_error = None
     for entry, revert in steps:
-        if revert is None:
-            entry["status"] = "reverted"
-            continue
         if _interrupts.count >= 2:
             store.save(journal)
             raise TxnError(
                 "revert abandoned (second Ctrl-C)",
                 f"run othala txn rollback {journal['id']} to finish putting things back",
             )
+        if revert is None:
+            entry["status"] = "reverted"
+            continue
         entry["status"] = "reverting"
         store.save(journal)
         try:
@@ -529,6 +549,7 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
             if first_error is None:
                 first_error = error
         else:
+            _LOG.info("reverted: %s", entry["what"], extra={"txn_mark": "reverted"})
             entry["status"] = "reverted"
         store.save(journal)
     journal["status"] = "revert-failed" if first_error else "rolled-back"
@@ -538,33 +559,46 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
     return [entry["what"] for entry, _ in steps]
 
 
+def rollback_plan(journal: Journal) -> list[str]:
+    return [entry["what"] for _, entry in _touched(journal)]
+
+
+def rollback_locked(paths: Paths, store: JournalStore, journal: Journal) -> list[str]:
+    """Reverse a loaded journal while the caller holds the mutation lock."""
+    txn_id = journal["id"]
+    if journal["status"] == "rolled-back":
+        _LOG.info("transaction %s is already rolled back", txn_id)
+        return []
+    if journal["status"] == "committed":
+        latest = max(
+            (j["id"] for j in store.all() if j["status"] != "rolled-back"),
+            default=None,
+        )
+        if latest != txn_id:
+            raise TxnError(
+                f"transaction {txn_id} is not the latest; later changes build on it",
+                "roll back the newer ones first (othala txn list)",
+            )
+
+    _LOG.info("rolling back %s (%s: %s)", txn_id, journal["scope"], journal["command"])
+    with _interrupts:
+        steps = _revert_all(TxnFs(paths), store, journal)
+    _LOG.info("rolled back %s", txn_id)
+    return steps
+
+
 def rollback(paths: Paths, txn_id: str, *, dry_run: bool = False) -> list[str]:
     """Reverse filesystem entries in one journal and return their descriptions.
 
     Execution takes the mutation lock and refuses any unsupported touched entry.
     A dry run only lists touched entries in rollback order, without taking the lock.
     """
-    store = JournalStore(paths.state)
+    store = JournalStore(paths.state, home=paths.home)
     if dry_run:
-        return [entry["what"] for _, entry in _touched(store.load(txn_id))]
+        return rollback_plan(store.load(txn_id))
 
     with lock(paths.state):
-        journal = store.load(txn_id)
-        if journal["status"] == "rolled-back":
-            return []
-        if journal["status"] == "committed":
-            latest = max(
-                (j["id"] for j in store.all() if j["status"] != "rolled-back"),
-                default=None,
-            )
-            if latest != txn_id:
-                raise TxnError(
-                    f"transaction {txn_id} is not the latest; later changes build on it",
-                    "roll back the newer ones first (othala txn list)",
-                )
-
-        with _interrupts:
-            return _revert_all(TxnFs(paths), store, journal)
+        return rollback_locked(paths, store, store.load(txn_id))
 
 
 @dataclass(frozen=True)
@@ -966,7 +1000,7 @@ def run(
         return Summary(skipped=len(entries) - len(plan), plan=plan)
 
     with lock(paths.state):
-        store = JournalStore(paths.state)
+        store = JournalStore(paths.state, home=paths.home)
         pending = store.pending()
         if pending:
             txn_id = pending[0]["id"]

@@ -9,6 +9,11 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from othala import cmd_txn
+from othala.paths import Paths
+from othala.txn import JournalStore, TxnError, lock, new_journal
 
 CLI = Path(__file__).resolve().parents[1]
 RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
@@ -183,6 +188,22 @@ class Rollback(Sandboxed):
         )
         self.cli("-y", "txn", "rollback", second)
 
+    def test_successful_steps_are_reported_when_rollback_fails(self):
+        txn_id = self.python_journal()
+        target = self.home / "a/new"
+        target.unlink()
+        target.mkdir()
+        result = self.cli("-y", "txn", "rollback", txn_id, code=1)
+        self.assertEqual(
+            result.stderr,
+            f"info: rolling back {txn_id} (link: othala link)\n"
+            "info: reverted: create ~/dir/sub/\n"
+            "error: write ~/a/new: revert failed: ~/a/new is now a directory; leaving it\n"
+            "error: ~/a/new is now a directory; leaving it\n",
+        )
+        self.assertTrue(target.is_dir())
+        self.assertFalse((self.home / "dir").exists())
+
     def test_unsupported_operation_refuses_before_any_change(self):
         txn_id = self.python_journal()
         self.set_status(txn_id, "in-progress")
@@ -227,6 +248,32 @@ class Heal(Sandboxed):
             "info: reverted: create ~/dir/sub/\ninfo: reverted: write ~/a/new\n",
         )
         self.assertEqual(self.cli("-q", "heal").stderr, "")
+
+    def test_heal_holds_one_lock_for_all_pending_journals(self):
+        paths = Paths.from_env(self.env)
+        store = JournalStore(paths.state)
+        ids = ["20200101-000000-abcd", "20200101-000001-abcd"]
+        for txn_id in reversed(ids):
+            journal = new_journal("link", "othala link", [])
+            journal["id"] = txn_id
+            store.save(journal)
+        completed = []
+
+        def log(_mark, message, **_kwargs):
+            if message.startswith("rolled back "):
+                with (
+                    self.assertRaisesRegex(TxnError, "another othala"),
+                    lock(paths.state, wait=0),
+                ):
+                    self.fail("heal released the mutation lock between journals")
+                completed.append(message.removeprefix("rolled back "))
+
+        options = cmd_txn.Options(False, False, True, "never", log)
+        with cmd_txn.forward_logs(log):
+            self.assertEqual(cmd_txn.heal(paths, options), 0)
+        self.assertEqual(completed, ids)
+        with lock(paths.state, wait=0):
+            self.assertEqual(store.pending(), [])
 
 
 class Prompt(Sandboxed):
@@ -298,6 +345,39 @@ class Prompt(Sandboxed):
         result, text = self.pty_run(code.format(yes=False, no_input=False), b"\n")
         self.assertEqual(result, 0, text)
         self.assertFalse((self.home / "a").exists())
+
+    def test_recover_holds_the_lock_at_the_prompt_and_dry_run_never_locks(self):
+        txn_id = self.python_journal()
+        self.set_status(txn_id, "in-progress")
+        paths = Paths.from_env(self.env)
+        lock_path = Path(paths.state) / "othala.lock"
+        lock_path.unlink()
+
+        def log(*_args, **_kwargs):
+            pass
+
+        def confirm(_question, _default):
+            with (
+                self.assertRaisesRegex(TxnError, "another othala"),
+                lock(paths.state, wait=0),
+            ):
+                self.fail("recovery prompted before acquiring the mutation lock")
+            return True
+
+        dry = cmd_txn.Options(True, False, True, "never", log)
+        cmd_txn.recover(paths, dry)
+        self.assertFalse(lock_path.exists())
+        self.assertTrue((self.home / "a/new").exists())
+        real = cmd_txn.Options(False, False, False, "never", log)
+        with (
+            patch.object(cmd_txn, "interactive", return_value=True),
+            patch.object(cmd_txn, "_confirm", side_effect=confirm),
+            cmd_txn.forward_logs(log),
+        ):
+            cmd_txn.recover(paths, real)
+        self.assertFalse((self.home / "a/new").exists())
+        with lock(paths.state, wait=0):
+            self.assertEqual(JournalStore(paths.state).pending(), [])
 
 
 @unittest.skipUnless(RUST_BIN, "set OTHALA_RUST_BIN to the built Rust CLI")
@@ -399,6 +479,34 @@ class RustParity(Sandboxed):
                 ["txn", "show", txn_id, "--json"],
             ],
         )
+
+    def test_reload_is_marked_reverted_without_running_or_reporting_it(self):
+        base, txn_id = self.make_base(unfinished=True)
+        journal_path = next(base.rglob("journal.json"))
+        journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        journal["entries"].append(
+            {
+                "op": {"op": "reload", "hook": "makoctl"},
+                "what": "reload mako",
+                "status": "applying",
+                "undo": {"undo": "nothing"},
+            }
+        )
+        journal_path.write_text(
+            json.dumps(journal, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        self.assert_same(base, [["heal"], ["txn", "show", txn_id, "--json"]])
+
+    def test_lock_and_journal_format_errors_match_rust(self):
+        base, txn_id = self.make_base(unfinished=True)
+        lock_path = next(base.rglob("othala.lock"))
+        lock_path.unlink()
+        lock_path.symlink_to("other.lock")
+        journal_path = next(base.rglob("journal.json"))
+        journal = json.loads(journal_path.read_text(encoding="utf-8"))
+        journal["format"] = 2
+        journal_path.write_text(json.dumps(journal), encoding="utf-8")
+        self.assert_same(base, [["heal"], ["txn", "show", txn_id]])
 
     def test_rust_reads_what_python_wrote_and_prints_the_same(self):
         assert RUST_BIN is not None
