@@ -19,7 +19,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict, cast, get_args
 
-from . import _txn_guard, _txn_pkg, _txn_release
+from . import _txn_checkout, _txn_guard, _txn_pkg, _txn_release
 from ._txn_fs import (
     Loc,
     TxnFs,
@@ -57,8 +57,18 @@ _TOUCHED = {"applying", "applied", "failed", "reverting", "revert-failed"}
 _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
 # Op kinds with nothing to undo (Rust's Reversibility::None, such as reloads). A
 # failed apply is a warning, and rollback only marks them reverted.
-_BUILDERS = {**_txn_pkg.BUILDERS, **_txn_release.BUILDERS, **_txn_guard.BUILDERS}
-_REVERTERS = {**_txn_pkg.REVERTERS, **_txn_release.REVERTERS, **_txn_guard.REVERTERS}
+_BUILDERS = {
+    **_txn_checkout.BUILDERS,
+    **_txn_pkg.BUILDERS,
+    **_txn_release.BUILDERS,
+    **_txn_guard.BUILDERS,
+}
+_REVERTERS = {
+    **_txn_checkout.REVERTERS,
+    **_txn_pkg.REVERTERS,
+    **_txn_release.REVERTERS,
+    **_txn_guard.REVERTERS,
+}
 
 TxnStatus = Literal["in-progress", "committed", "rolled-back", "revert-failed"]
 OpStatus = Literal[
@@ -439,12 +449,21 @@ def _restore_move(
     fs.rename(source, dest)
 
 
+def _reject_binary_replace(kind: object) -> None:
+    if kind == "self_replace":
+        raise TxnError(
+            "self_replace changes a standalone Rust binary; this othala uses a managed checkout",
+            "use the Rust othala for a binary rollback, or othala self update for the checkout",
+        )
+
+
 def _reverter(
     fs: TxnFs, txn_id: str, index: int, entry: Entry
 ) -> Callable[[], None] | None:
     op = entry["op"]
     undo = entry["undo"]
     kind = op["op"]
+    _reject_binary_replace(kind)
     if reversibility(kind) == "none":
         return None
     if kind in _REVERTERS:
@@ -548,7 +567,10 @@ def _revert_all(fs: TxnFs, store: JournalStore, journal: Journal) -> list[str]:
 
 
 def rollback_plan(journal: Journal) -> list[str]:
-    return [entry["what"] for _, entry in _touched(journal)]
+    touched = _touched(journal)
+    for _, entry in touched:
+        _reject_binary_replace(entry["op"]["op"])
+    return [entry["what"] for _, entry in touched]
 
 
 def rollback_locked(paths: Paths, store: JournalStore, journal: Journal) -> list[str]:
@@ -813,6 +835,7 @@ def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> Action:
 
 def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> Action:
     kind = spec.get("op")
+    _reject_binary_replace(kind)
     if kind != "reload" and kind not in _FILESYSTEM_OPS and kind not in _BUILDERS:
         raise TxnError(
             f"{scope}: unsupported apply operation {kind!r}; nothing was changed"

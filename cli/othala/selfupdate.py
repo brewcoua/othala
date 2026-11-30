@@ -12,6 +12,7 @@ payload files the update deletes go through `txn.run`; if that fails, the
 move is reverted too.
 """
 
+import logging
 import os
 import re
 import subprocess
@@ -23,11 +24,12 @@ from os.path import isfile, join
 from pathlib import Path
 
 from . import __version__ as VERSION
-from . import compat, txn
+from . import _proc, compat, txn
+from ._txn_checkout import GIT
 from .link import normalize, resolve
 from .paths import PathError, Paths
 
-_GIT = ("git", "-c", "core.hooksPath=/dev/null")
+_LOG = logging.getLogger(__name__)
 _STABLE_TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 _SCHEMA = re.compile(rb"^CONFIG_SCHEMA\s*=\s*(\d+)\s*$", re.MULTILINE)
 _VERSION = re.compile(rb'^__version__\s*=\s*"([^"]+)"\s*$', re.MULTILINE)
@@ -109,8 +111,9 @@ class Updater:
         argv: list[str], *, interactive: bool = False
     ) -> subprocess.CompletedProcess[str]:
         # Fetch may ask for an SSH passphrase, so it keeps the terminal.
+        _LOG.debug("run: %s", _proc.display([*GIT, *argv]))
         return subprocess.run(
-            [*_GIT, *argv],
+            [*GIT, *argv],
             stdin=None if interactive else subprocess.DEVNULL,
             stdout=None if interactive else subprocess.PIPE,
             stderr=None if interactive else subprocess.PIPE,
@@ -133,7 +136,7 @@ class Updater:
             raise SelfUpdateError(
                 f"git {argv[0]} failed: {(done.stderr or '').strip() or done.returncode}"
             )
-        return (done.stdout or "").strip()
+        return (done.stdout or "").rstrip("\r\n")
 
     def rev(self, what: str) -> str | None:
         done = self.git("rev-parse", "--verify", "--quiet", f"{what}^{{commit}}")
@@ -208,7 +211,7 @@ class Updater:
 
     # --- update --------------------------------------------------------
 
-    def _require_signed(self) -> bool:
+    def require_signed(self) -> bool:
         try:
             text = Path(self.paths.local_toml).read_text("utf-8")
         except FileNotFoundError:
@@ -222,7 +225,7 @@ class Updater:
         update = document.get("update")
         return isinstance(update, dict) and update.get("require_signed") is True
 
-    def _verify(self, commit: str) -> None:
+    def verify_signature(self, commit: str) -> None:
         done = self.git("verify-commit", commit)
         if done.returncode:
             line = (done.stderr or "").strip().splitlines()
@@ -232,7 +235,9 @@ class Updater:
                 "import the signing key, or drop [update] require_signed from local.toml",
             )
 
-    def _plan(self, *, fetch: bool, pin: str | None) -> tuple[str, str] | str:
+    def plan(
+        self, *, fetch: bool, pin: str | None = None, tags: bool = False
+    ) -> tuple[str, str] | str:
         """`(from, to)` to move, or `up-to-date` / `ahead`."""
         if not isfile(join(self.dir, ".git", "HEAD")):
             raise SelfUpdateError(f"{self.dir} is not a git checkout")
@@ -244,9 +249,8 @@ class Updater:
             )
         if fetch:
             # --tags: a pin names a tag the default fetch may not bring.
-            done = self.git(
-                "fetch", "--quiet", "--tags", self.remote(), interactive=True
-            )
+            extra = ("--tags", self.remote()) if tags else ()
+            done = self.git("fetch", "--quiet", *extra, interactive=True)
             if done.returncode:
                 raise SelfUpdateError(f"git fetch failed ({done.returncode})")
         source, target = self.head(), None
@@ -281,7 +285,7 @@ class Updater:
 
     def _blob(self, commit: str, path: str) -> bytes | None:
         done = subprocess.run(
-            [*_GIT, "-C", self.dir, "show", f"{commit}:{path}"],
+            [*GIT, "-C", self.dir, "show", f"{commit}:{path}"],
             capture_output=True,
             check=False,
         )
@@ -319,7 +323,7 @@ class Updater:
                 "not updating to it",
             )
 
-    def _deleted_links(self, source: str, target: str) -> list[dict[str, object]]:
+    def deleted_links(self, source: str, target: str) -> list[dict[str, object]]:
         """Removals of home links to module files the move deletes.
 
         `link` plans only the files that are there, so a removed module would
@@ -363,17 +367,17 @@ class Updater:
     def update(self, *, pin: str | None = None, dry_run: bool = False) -> Outcome:
         """Fetch and fast-forward the checkout, or to the tag `pin`."""
         tag = tag_version(pin) if pin is not None else None
-        planned = self._plan(fetch=not dry_run, pin=tag)
+        planned = self.plan(fetch=not dry_run, pin=tag, tags=True)
         if isinstance(planned, str):
             head = self.head()
             return Outcome(planned, head, head)
         source, target = planned
-        if self._require_signed():
-            self._verify(target)
+        if self.require_signed():
+            self.verify_signature(target)
         self.check_compat(target)
         if dry_run:
             return Outcome("available", source, target)
-        removals = self._deleted_links(source, target)
+        removals = self.deleted_links(source, target)
         # --ff-only refuses a downgrade pin; `--keep` moves a clean tree
         # either way and refuses rather than lose a change made since.
         move = (

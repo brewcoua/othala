@@ -315,7 +315,9 @@ class Twin(unittest.TestCase):
         if code is not None:
             self.assertEqual(rust.code, code, label)
         self.assertEqual(python.code, rust.code, label)
-        self.assertEqual(python.out, rust.out, label)
+        self.assertEqual(
+            self.python.scrub(python.out), self.rust.scrub(rust.out), label
+        )
         self.assertEqual(
             self.python.scrub(python.err), self.rust.scrub(rust.err), label
         )

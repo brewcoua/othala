@@ -13,6 +13,7 @@ from . import (
     cmd_diff,
     cmd_link,
     cmd_module,
+    cmd_repo,
     cmd_selfupdate,
     cmd_theme,
     cmd_txn,
@@ -375,6 +376,20 @@ def _parser() -> argparse.ArgumentParser:
     update.set_defaults(command="self_update")
 
     help_text = "Print help for the given command."
+    repo = commands.add_parser("repo", help="Inspect or update the checkout.")
+    repo_commands = repo.add_subparsers(required=True, metavar="COMMAND")
+    for name, description in (
+        ("pull", "Fetch and fast-forward the managed checkout."),
+        ("status", "HEAD, its upstream, uncommitted changes and compatibility."),
+    ):
+        child = repo_commands.add_parser(name, help=description)
+        child.set_defaults(command=f"repo_{name}")
+        _global_options(child)
+    repo_help = repo_commands.add_parser("help", help=help_text, allow_abbrev=False)
+    repo_help.add_argument("topic", nargs="*")
+    repo_help.set_defaults(topic_prefix=["repo"])
+    _global_options(repo)
+
     _module_parser(
         commands.add_parser(
             "module",
@@ -652,6 +667,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "link",
         "unlink",
         "self_update",
+        "repo_pull",
+        "repo_status",
         "emit",
         "diff",
         *_THEME_CHANGES,
@@ -711,6 +728,12 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
     )
     try:
         with cmd_txn.forward_logs(log):
+            if args.command == "repo_status":
+                return cmd_repo.status(paths)
+            if args.command == "repo_pull":
+                with cmd_txn.mutating(paths, options):
+                    cmd_repo.pull(paths, command, options)
+                return 0
             if args.command != "self_update":
                 compat.require(paths)
             if args.command == "emit":

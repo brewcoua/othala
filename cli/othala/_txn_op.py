@@ -20,6 +20,7 @@ _NOT_FULL: dict[str, Reversibility] = {
     "npm_update": "snapshot",
     "pull_in": "snapshot",
     "add_repo": "snapshot",
+    "clone": "snapshot",
 }
 
 
