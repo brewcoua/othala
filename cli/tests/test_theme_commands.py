@@ -124,12 +124,22 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
             if not (preset / "preset.json").is_file():
                 continue
             with self.subTest(preset=preset.name):
+                index = Path(self.paths.state, "themes.json")
+                if index.exists():
+                    # Changing the preset rebuilds even a fresh index. Make
+                    # its bytes differ from a new build whichever second runs.
+                    mtime = index.stat().st_mtime_ns
+                    data = index.read_bytes()
+                    stamp = json.loads(data)["generated_at"]
+                    index.write_bytes(
+                        data.replace(stamp.encode(), b"1970-01-01T00:00:00Z", 1)
+                    )
+                    os.utime(index, ns=(mtime, mtime))
                 self.compare_dry_run(preset.name)
                 rust = self.rust("preset", "use", preset.name)
                 self.assertEqual(rust.returncode, 0, rust.stderr.decode())
                 # A same-second apply can skip rewriting identical catalogue
                 # bytes while still updating local.toml. Compare a fresh index.
-                index = Path(self.paths.state, "themes.json")
                 fresh = max(index.stat().st_mtime_ns, self.local.stat().st_mtime_ns)
                 os.utime(index, ns=(fresh, fresh))
                 self.assertFalse(catalogue.stale(self.paths))
