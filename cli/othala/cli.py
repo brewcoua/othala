@@ -12,6 +12,7 @@ from . import (
     __version__,
     cmd_link,
     cmd_module,
+    cmd_selfupdate,
     cmd_txn,
     compat,
     completions,
@@ -212,6 +213,15 @@ def _parser() -> argparse.ArgumentParser:
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
     version = own_commands.add_parser("version", help="Print the version.")
     version.set_defaults(command="version")
+    update = own_commands.add_parser("update", help="Update the managed checkout.")
+    update.add_argument(
+        "--check", action="store_true", help="Only check for a newer release."
+    )
+    update.add_argument(
+        "--to", metavar="X.Y.Z", help="Update to this version, even an older one."
+    )
+    update.add_argument("--json", action="store_true", help="With --check: print JSON.")
+    update.set_defaults(command="self_update")
 
     help_text = "Print help for the given command."
     _module_parser(
@@ -294,7 +304,7 @@ def _parser() -> argparse.ArgumentParser:
         child_help.set_defaults(topic_prefix=[name])
         for command in (group, read):
             _global_options(command)
-    for command in (root, cd, snap, complete, own, version):
+    for command in (root, cd, snap, complete, own, version, update):
         _global_options(command)
     return parser
 
@@ -368,6 +378,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.parse_args([*getattr(args, "topic_prefix", []), *args.topic, "--help"])
     if args.command == "unlink" and args.all_enabled and args.names:
         parser.error("--all cannot be used with module names")
+    if args.command == "self_update" and args.json and not args.check:
+        parser.error("--json requires --check")
 
     color = getattr(args, "color", os.environ.get("OTHALA_COLOR", "auto"))
     if color not in _COLORS:
@@ -434,7 +446,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 130
     elif args.command in ("txn", "heal"):
         return _transactions(args, paths, color)
-    elif args.command in ("module", "link", "unlink"):
+    elif args.command in ("module", "link", "unlink", "self_update"):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
     return 0
 
@@ -457,7 +469,8 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
         log=log,
     )
     try:
-        compat.require(paths)
+        if args.command != "self_update":
+            compat.require(paths)
         with cmd_txn.forward_logs(log):
             if args.command in ("link", "unlink"):
                 cmd_link.run(
@@ -469,7 +482,12 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                     all_enabled=args.all_enabled,
                 )
                 return 0
-            if args.module_command == "list":
+            if args.command == "self_update":
+                if not args.check:
+                    cmd_selfupdate.update(paths, args.to, options)
+                    return 0
+                text = cmd_selfupdate.check(paths, args.to, as_json=args.json)
+            elif args.module_command == "list":
                 text = cmd_module.list_modules(paths, as_json=args.json)
             elif args.module_command == "show":
                 text = cmd_module.show_module(paths, args.name)
