@@ -1,5 +1,6 @@
 """Bring the managed checkout, packages, links and system files up to date."""
 
+from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
         steps.next("declared packages")
         steps.must(
             "run othala sync pkg, then othala update",
-            partial(_packages, paths, command, options),
+            partial(packages, paths, command, options),
         )
         steps.next("recipe updates")
         steps.must(resume, partial(_recipes, paths, command, options))
@@ -242,12 +243,15 @@ def _upgrade(paths: Paths, command: str, options: Options) -> None:
     _txn(paths, "pkg", command, [op], options)
 
 
-def _packages(paths: Paths, command: str, options: Options) -> None:
+def packages(
+    paths: Paths, command: str, options: Options, names: Sequence[str] = ()
+) -> None:
+    """Install what `names` (default: every enabled module) declare, with what they require."""
     all_modules = modules.load_all(paths)
     machine = modules.distro()
     if machine is None:
         raise PathError("this distribution has no package lists")
-    names = cmd_module.enabled(paths, all_modules, machine)
+    names = names or cmd_module.enabled(paths, all_modules, machine)
     ops = recipe.install_ops(
         paths,
         all_modules,

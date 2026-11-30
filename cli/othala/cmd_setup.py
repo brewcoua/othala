@@ -273,7 +273,7 @@ def _run_step(
                 paths, theme_apply.Request(name, theme_apply.OWN), command, options
             )
         case "plugins":
-            _plugins(paths, command, options)
+            plugins(paths, command, options)
         case "services":
             _services(paths, command, options)
         case "defaults":
@@ -362,7 +362,7 @@ def _layout(paths: Paths, options: Options) -> bool:
     return True
 
 
-def _plugins(paths: Paths, command: str, options: Options) -> None:
+def plugins(paths: Paths, command: str, options: Options) -> None:
     def warn(message: str) -> None:
         options.log("warn", message, scope="plugins")
 

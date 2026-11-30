@@ -19,6 +19,7 @@ from . import (
     cmd_selfupdate,
     cmd_setup,
     cmd_steps,
+    cmd_sync,
     cmd_theme,
     cmd_txn,
     cmd_update,
@@ -54,6 +55,7 @@ _THEME_CHANGES = (
     "scheme_set",
     "scheme_rm",
 )
+_SYNC_ALIASES = {"pkgs": "pkg", "packages": "pkg"}
 _THEME_COMMANDS = {
     "theme": theme.show,
     "preset": theme.list_presets,
@@ -435,6 +437,30 @@ def _parser() -> argparse.ArgumentParser:
                 help="Every enabled module.",
             )
         _global_options(linking)
+
+    sync = commands.add_parser(
+        "sync",
+        help="Install what the modules declare, and the editor and tmux plugins.",
+    )
+    sync.intermixed = True
+    sync.add_argument(
+        "target",
+        metavar="TARGET",
+        nargs="?",
+        type=lambda v: _SYNC_ALIASES.get(v, v),
+        choices=("pkg", "plugins", "all"),
+        default="all",
+        help="Packages, plugins or both.",
+    )
+    sync.add_argument(
+        "modules",
+        metavar="MODULES",
+        type=_module_name,
+        nargs="*",
+        help="With pkg: only these modules and what they require. Default: every enabled module.",
+    )
+    sync.set_defaults(command="sync")
+    _global_options(sync)
 
     own = commands.add_parser("self", help="The othala CLI and managed checkout.")
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
@@ -821,6 +847,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "module",
         "link",
         "unlink",
+        "sync",
         "self_update",
         "repo_pull",
         "repo_status",
@@ -920,6 +947,9 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 return display.primary(paths, args.output, command, options)
             if args.command != "self_update":
                 compat.require(paths)
+            if args.command == "sync":
+                cmd_sync.run(paths, args.target, args.modules, command, options)
+                return 0
             if args.command == "hardware":
                 return hardware.run(paths, command, options)
             if args.command == "system":
