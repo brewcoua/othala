@@ -1,5 +1,6 @@
 """Choose modules and configure the desktop they make."""
 
+import os
 import sys
 from collections.abc import Sequence
 from functools import partial
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from . import (
     _proc,
+    _prompt,
     _txn_login,
     assets,
     cmd_bootstrap,
@@ -16,6 +18,7 @@ from . import (
     link,
     local_toml,
     modules,
+    render,
     theme,
     theme_apply,
     txn,
@@ -87,7 +90,7 @@ def run(
         todo, done = cmd_steps.selected(paths, "setup", ORDER, start, only, options)
         with cmd_steps.open_log(paths, "setup", options) as log:
             on = None
-            if not only and "modules" not in todo:
+            if "modules" not in todo:
                 try:
                     on = _enabled(paths)
                 except cmd_steps.STEP_ERRORS:
@@ -146,6 +149,20 @@ def run(
             )
 
 
+def _dim(options: Options, text: str) -> str:
+    """`text` dimmed when stderr takes colour, as Rust's `dim` does for the picker rows."""
+    env = os.environ
+    color = options.color
+    if color == "auto" and env.get("OTHALA_COLOR") in ("always", "never"):
+        color = env["OTHALA_COLOR"]
+    forced = (env.get("CLICOLOR_FORCE") or env.get("FORCE_COLOR") or "0") != "0"
+    terminal = env.get("TERM") not in (None, "", "dumb") and sys.stderr.isatty()
+    use = not env.get("NO_COLOR") and (
+        color == "always" or (color == "auto" and (forced or terminal))
+    )
+    return f"\x1b[2m{text}\x1b[22m" if use else text
+
+
 def _modules(
     paths: Paths, names: Sequence[str], command: str, options: Options
 ) -> list[str]:
@@ -156,21 +173,19 @@ def _modules(
     on = modules.enabled(all_modules, machine, listed)
     chosen = names or on
     if not names and interactive(options) and not options.yes:
-        choices = [module for module in all_modules if module.runs_here(machine)]
-        print("which modules does this machine use?", file=sys.stderr)
-        for module in choices:
-            mark = "*" if module.name in on else " "
-            print(f"  {mark} {module.name}  {module.label}", file=sys.stderr)
+        here = [module for module in all_modules if module.runs_here(machine)]
+        width = max((len(module.name) for module in here), default=0)
+        rows = [
+            f"{module.name:{width}}  {_dim(options, module.label)}" for module in here
+        ]
+        ticked = [i for i, module in enumerate(here) if module.name in on]
         try:
-            answer = input(
-                "Module names (comma separated; Enter keeps the defaults, - clears): "
-            ).strip()
-        except EOFError:
-            raise PathError("setup cancelled") from None
-        if answer:
-            chosen = (
-                [] if answer == "-" else [part.strip() for part in answer.split(",")]
+            picked = _prompt.multi_select(
+                "which modules does this machine use?", rows, ticked
             )
+        except _prompt.PromptError as error:
+            raise PathError(str(error)) from None
+        chosen = [here[i].name for i in picked]
     want = modules.closure(all_modules, chosen)
     had = on if listed is not None else []
     adding = [n for n in want if n not in had]
@@ -288,27 +303,15 @@ def _preset(paths: Paths, preset: str | None, options: Options) -> str:
     if existing := theme._local_preset(read_local(paths)):
         return existing
     directory = Path(paths.root, "presets")
-    fs = TxnFs(paths)
-    loc = Loc("repo", "presets")
-    names = [
-        Path(name).stem
-        for name in (fs.listdir(loc) if fs.lstat(loc) is not None else [])
-        if name.endswith(".toml")
-    ]
+    names = render.shipped_names(paths)
     if not names:
         raise PathError(f"no presets in {link.show(str(directory), paths.home)}")
     fallback = "nocturne" if "nocturne" in names else names[0]
     if interactive(options) and not options.yes:
-        print("which preset?", file=sys.stderr)
-        for name in names:
-            print(f"  {name}", file=sys.stderr)
-        while True:
-            try:
-                answer = input(f"Preset [{fallback}]: ").strip() or fallback
-            except EOFError:
-                raise PathError("setup cancelled") from None
-            if answer in names:
-                return answer
+        try:
+            return names[_prompt.select("which preset?", names, names.index(fallback))]
+        except _prompt.PromptError as error:
+            raise PathError(str(error)) from None
     options.log(
         "warn",
         f"local.toml names no preset; applying {fallback} (othala preset use <name> changes it)",

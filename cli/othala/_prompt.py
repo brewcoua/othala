@@ -61,19 +61,24 @@ class _Frame:
 
     def write(self, text: str, color: int | None = None) -> None:
         current = ""
-        for char in text:
-            if char == "\n":
-                self._push(current, color)
-                current = ""
-                self._finish()
+        for piece in re.split(r"(\x1b\[[0-9;]*m)", text):
+            if piece.startswith("\x1b["):
+                # An escape sequence in the text takes no room.
+                current += piece
                 continue
-            size = _width(char)
-            if size > max(self.width - self._used, 0):
-                self._push(current, color)
-                current = ""
-                self._finish()
-            self._used += size
-            current += char
+            for char in piece:
+                if char == "\n":
+                    self._push(current, color)
+                    current = ""
+                    self._finish()
+                    continue
+                size = _width(char)
+                if size > max(self.width - self._used, 0):
+                    self._push(current, color)
+                    current = ""
+                    self._finish()
+                self._used += size
+                current += char
         self._push(current, color)
 
     def _push(self, text: str, color: int | None) -> None:
@@ -333,6 +338,49 @@ def _answered(screen: _Screen, question: str, answer: str) -> None:
     screen.draw(frame, empty_line=True)
 
 
+def _list(
+    frame: _Frame, rows: list[str], highlighted: int, checked: list[bool] | None
+) -> None:
+    """The visible page of options: `>` on the highlighted one, `^` and `v` where it scrolls."""
+    total = len(rows)
+    if total <= _PAGE:
+        start, end, at = 0, total, highlighted
+    elif highlighted < _PAGE // 2:
+        start, end, at = 0, _PAGE, highlighted
+    elif total - highlighted - 1 < _PAGE // 2:
+        start, end = total - _PAGE, total
+        at = highlighted - start
+    else:
+        start = highlighted - _PAGE // 2
+        end, at = start + _PAGE, _PAGE // 2
+    for place, row in enumerate(rows[start:end]):
+        if place == at:
+            frame.write(">", _CYAN)
+        elif place == 0 and start > 0:
+            frame.write("^")
+        elif place + 1 == end - start and end < total:
+            frame.write("v")
+        else:
+            frame.write(" ", _CYAN)
+        frame.write(" ")
+        if checked is not None:
+            ticked = checked[start + place]
+            frame.write(
+                "[x]" if ticked else "[ ]",
+                _CYAN if place == at else _GREEN if ticked else None,
+            )
+            frame.write(" ")
+        frame.write(row, _CYAN if place == at else None)
+        frame.write("\n")
+
+
+def _help(frame: _Frame, text: str) -> None:
+    frame.write("[", _CYAN)
+    frame.write(text, _CYAN)
+    frame.write("]", _CYAN)
+    frame.write("\n")
+
+
 def confirm(question: str, default: bool) -> bool:
     """Yes or no, as `inquire::Confirm` asks it; Enter takes the default."""
     typed, cursor = "", 0
@@ -379,6 +427,16 @@ def confirm(question: str, default: bool) -> bool:
                     typed, cursor = edited
 
 
+def _ranked(typed: str, options: list[str]) -> list[int]:
+    ranked = [
+        (index, score)
+        for index, option in enumerate(options)
+        if (score := _score(typed, option)) is not None
+    ]
+    ranked.sort(key=lambda pair: -pair[1])
+    return [index for index, _ in ranked]
+
+
 def select(question: str, options: list[str], default: int = 0) -> int:
     """The index of the option picked in a terminal; raises PromptError when there is none."""
     typed, cursor = "", 0
@@ -394,16 +452,8 @@ def select(question: str, options: list[str], default: int = 0) -> int:
                 frame.mark_cursor(_width(typed[:cursor]))
                 frame.write(typed + " " if cursor == len(typed) else typed)
                 frame.write("\n")
-                for place, index in enumerate(shown):
-                    mark = ">" if place == highlighted else " "
-                    frame.write(mark, _CYAN)
-                    frame.write(" ")
-                    frame.write(options[index], _CYAN if place == highlighted else None)
-                    frame.write("\n")
-                frame.write("[", _CYAN)
-                frame.write(HELP, _CYAN)
-                frame.write("]", _CYAN)
-                frame.write("\n")
+                _list(frame, [options[i] for i in shown], highlighted, None)
+                _help(frame, HELP)
                 screen.draw(frame, empty_line=False)
                 redraw = False
             for key in _keys(_read()):
@@ -436,12 +486,80 @@ def select(question: str, options: list[str], default: int = 0) -> int:
                     changed = edited[0] != typed
                     typed, cursor = edited
                     if changed:
-                        ranked = [
-                            (index, score)
-                            for index, option in enumerate(options)
-                            if (score := _score(typed, option)) is not None
-                        ]
-                        ranked.sort(key=lambda pair: -pair[1])
-                        now = [index for index, _ in ranked]
+                        now = _ranked(typed, options)
                         if now != shown:
                             shown, highlighted = now, 0
+
+
+MULTI_HELP = "↑↓ to move, space to select one, → to all, ← to none, type to filter"
+
+
+def multi_select(
+    question: str, options: list[str], ticked: list[int] | None = None
+) -> list[int]:
+    """The indices ticked, ascending, as `inquire::MultiSelect` asks for them."""
+    typed, cursor = "", 0
+    shown = list(range(len(options)))
+    highlighted = 0
+    checked = set(ticked or ())
+    with _session() as screen:
+        redraw = True
+        while True:
+            if redraw:
+                frame = _Frame(_terminal_width())
+                frame.write("?", _GREEN)
+                frame.write(f" {question} ")
+                frame.mark_cursor(_width(typed[:cursor]))
+                frame.write(typed + " " if cursor == len(typed) else typed)
+                frame.write("\n")
+                _list(
+                    frame,
+                    [options[i] for i in shown],
+                    highlighted,
+                    [i in checked for i in shown],
+                )
+                _help(frame, MULTI_HELP)
+                screen.draw(frame, empty_line=False)
+                redraw = False
+            for key in _keys(_read()):
+                if key in ("enter", "ctrl-j"):
+                    picked = sorted(checked)
+                    _answered(screen, question, ", ".join(options[i] for i in picked))
+                    return picked
+                if key in ("escape", "ctrl-g", "ctrl-d"):
+                    raise _canceled(screen, question)
+                if key == "ctrl-c":
+                    raise PromptError("Operation was interrupted by the user")
+                if key in ("up", "ctrl-p", "down", "ctrl-n"):
+                    step = -1 if key in ("up", "ctrl-p") else 1
+                    moved = (highlighted + step) % len(shown) if shown else 0
+                elif key in ("pageup", "home", "pagedown", "end"):
+                    last = max(len(shown) - 1, 0)
+                    moved = {
+                        "pageup": max(highlighted - _PAGE, 0),
+                        "home": 0,
+                        "pagedown": min(highlighted + _PAGE, last),
+                        "end": last,
+                    }[key]
+                elif key == " ":
+                    if highlighted < len(shown):
+                        checked ^= {shown[highlighted]}
+                        redraw = True
+                    continue
+                elif key in ("right", "left"):
+                    checked = set(shown) if key == "right" else set()
+                    redraw = True
+                    continue
+                elif (edited := _edit(key, typed, cursor)) is not None:
+                    redraw |= edited != (typed, cursor)
+                    changed = edited[0] != typed
+                    typed, cursor = edited
+                    if changed:
+                        now = _ranked(typed, options)
+                        if now != shown:
+                            shown, highlighted = now, 0
+                    continue
+                else:
+                    continue
+                redraw |= moved != highlighted
+                highlighted = moved
