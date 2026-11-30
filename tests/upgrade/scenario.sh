@@ -26,7 +26,7 @@ unset XDG_DATA_HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME OTHALA_ROOT
 export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Fixture GIT_AUTHOR_EMAIL=fixture@example.test
 export GIT_COMMITTER_NAME=Fixture GIT_COMMITTER_EMAIL=fixture@example.test
-export PATH="$HOME/.local/bin:$PATH" USER="${USER:-tester}" UV_OFFLINE=1 UV_LINK_MODE=copy
+export PATH="$HOME/.local/bin:$PATH" USER="${USER:-tester}" UV_OFFLINE="${UV_OFFLINE:-1}" UV_LINK_MODE=copy
 
 # The import commit the migration is pinned to, and its two legacy parents.
 ANCHOR=d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46
