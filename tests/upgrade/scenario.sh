@@ -35,8 +35,8 @@ if [ "$UV_BOOTSTRAP" = 1 ]; then
     ! command -v uv >/dev/null || fail "uv is on PATH; the bootstrap scenario needs an image without it"
 fi
 
-# The import commit the migration is pinned to, and its two legacy parents.
-ANCHOR=d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46
+# The import commit the migration is pinned to; its config and agents trees are the legacy clones.
+ANCHOR=40476ac005feece9b81fb3f72c627a8d756eec9b
 data=$HOME/.local/share/othala
 bin=$HOME/.local/bin
 checkout=$data/checkout
@@ -72,8 +72,10 @@ if [ "$RUST" = 1 ]; then
     if [ "$CONFIG" != none ]; then
         config=$data/config
         git init -q --object-format=sha256 -b master "$config"
-        git -C "$config" fetch -q --no-tags "$SEED" "$(git -C "$SEED" rev-parse "$ANCHOR^2")"
-        git -C "$config" reset -q --hard FETCH_HEAD
+        # SHA-256 like the installed clone; the SHA-1 seed cannot be fetched into it.
+        git -C "$SEED" archive "$ANCHOR:config" | tar -x -C "$config"
+        git -C "$config" add -A
+        git -C "$config" commit -q -m import
         git -C "$config" remote add origin https://gitlab.com/futharkd/othala/config.git
         git -C "$config" update-ref refs/remotes/origin/master HEAD
         git -C "$config" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
