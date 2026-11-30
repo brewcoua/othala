@@ -244,7 +244,11 @@ def _upgrade(paths: Paths, command: str, options: Options) -> None:
 
 
 def packages(
-    paths: Paths, command: str, options: Options, names: Sequence[str] = ()
+    paths: Paths,
+    command: str,
+    options: Options,
+    names: Sequence[str] = (),
+    scope: str = "packages",
 ) -> None:
     """Install what `names` (default: every enabled module) declare, with what they require."""
     all_modules = modules.load_all(paths)
@@ -257,7 +261,7 @@ def packages(
         all_modules,
         names,
         machine,
-        partial(options.log, scope="packages"),
+        partial(options.log, scope=scope),
         yes=options.yes,
     )
     _txn(paths, "packages", command, ops, options)

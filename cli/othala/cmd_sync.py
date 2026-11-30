@@ -19,6 +19,6 @@ def run(
         raise UsageError("usage: othala sync pkg [<module>…]; only pkg takes modules")
     with mutating(paths, options):
         if target != "plugins":
-            cmd_update.packages(paths, command, options, names)
+            cmd_update.packages(paths, command, options, names, "sync")
         if target != "pkg":
             cmd_setup.plugins(paths, command, options)

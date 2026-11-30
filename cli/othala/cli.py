@@ -655,6 +655,37 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Rust's src/ui/highlight.rs, in the same order; a rule that starts with `^` applies once.
+_HIGHLIGHTS = tuple(
+    (re.compile(pattern), replacement)
+    for pattern, replacement in (
+        (
+            r"((config repo )?SPECS\.md §[0-9.]+|docs/[0-9a-z-]+\.md( §[0-9.]+)?)",
+            "\x1b[2m\\1\x1b[22m",
+        ),
+        (r"(^|[ (=])((~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m"),
+        (r"^([A-Za-z0-9._-]+):( |$)", "\x1b[1m\\1\x1b[22m:\\2"),
+        (r"(^|[ (])([0-9]+ [a-z-]+(\([a-z]+\))?)", "\\1\x1b[35m\\2\x1b[39m"),
+        (r"(; install )([^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m"),
+        (
+            r"(run |\()((sudo [^ ;,()]+|othala|oth|snapper)( [^ ;,()]+)+)",
+            "\\1\x1b[36m\\2\x1b[39m",
+        ),
+    )
+)
+
+
+def _highlight(message: str) -> str:
+    home = os.environ.get("HOME", "")
+    if len(home) > 1:
+        message = message.replace(f"{home}/", "~/")
+    for pattern, replacement in _HIGHLIGHTS:
+        message = pattern.sub(
+            replacement, message, count=int(pattern.pattern[0] == "^")
+        )
+    return message
+
+
 def _log(
     mark: str,
     message: str,
@@ -725,12 +756,7 @@ def _log(
         "blocked": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
         "revert-failed": (("‼" if utf8 else "!!"), "\x1b[1m\x1b[5m\x1b[31m"),
     }[mark]
-    if mark == "hint":
-        message = re.sub(r"(\()(othala [^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m", message)
-    else:
-        message = re.sub(
-            r"(^|[ (=])((?:~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m", message
-        )
+    message = _highlight(message)
     scope_label = f"\x1b[2m{scope:<10}\x1b[0m" if scope else ""
     print(f"{style}{glyph}\x1b[0m {scope_label}{message}", file=sys.stderr)
 
