@@ -18,6 +18,7 @@ from . import (
     cmd_txn,
     compat,
     completions,
+    doctor,
     modules,
     snapshot,
     theme,
@@ -201,6 +202,18 @@ def _parser() -> argparse.ArgumentParser:
     complete = commands.add_parser("completions", help="Print shell completions.")
     complete.add_argument("shell", choices=completions.SHELLS)
     complete.set_defaults(command="completions")
+
+    doctor_command = commands.add_parser(
+        "doctor",
+        help="Check the machine against the checkout; change nothing.",
+        description=(
+            "Check the machine against the checkout; change nothing. Fails on a "
+            "problem; warnings do not count."
+        ),
+    )
+    doctor_command.add_argument("--json", action="store_true", help="Print JSON.")
+    doctor_command.set_defaults(command="doctor")
+    _global_options(doctor_command)
 
     emit = commands.add_parser(
         "emit", help="Render one emitter against the current look."
@@ -445,6 +458,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"othala {__version__}")
     elif args.command == "completions":
         sys.stdout.write(completions.render(args.shell, parser))
+    elif args.command == "doctor":
+        if os.getuid() == 0:
+            return _fail(
+                "othala does not run as root; it asks for sudo when it needs it",
+                "run it as your own user",
+                color,
+                quiet=getattr(args, "quiet", False),
+            )
+        return doctor.command(paths, as_json=args.json, color=color)
     elif args.command in _THEME_COMMANDS:
         quiet = getattr(args, "quiet", False)
         if os.getuid() == 0:

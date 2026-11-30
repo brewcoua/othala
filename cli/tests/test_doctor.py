@@ -11,8 +11,10 @@ import io
 import json
 import os
 import shutil
+import sys
 import unittest
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 
 import cli_parity
@@ -114,6 +116,18 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("\n       M modules/tools/starship/module.json\n", stderr)
         self.assertNotIn("\nsystem\n", stderr)
         self.assertTrue(stderr.endswith("info: no problems, 4 warning(s)\n"), stderr)
+
+    @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
+    def test_cli_reports_an_incompatible_checkout_instead_of_refusing_it(self):
+        self.put("othala.toml", 'cli = ">=0.99.0"\nschema = 99\n')
+        self.case.launcher = [sys.executable, "-m", "othala"]
+        self.case.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+        before = self.case.sandbox_contents()
+        result = self.case.cli("doctor", "--json", code=1)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["sections"][0]["name"], "deps")
+        self.assertGreaterEqual(report["problems"], 1)
+        self.assertEqual(self.case.sandbox_contents(), before)
 
     def test_checkout_and_link_problems_fail_but_other_checks_still_run(self):
         self.put(".config/starship.toml", "mine", home=True)
