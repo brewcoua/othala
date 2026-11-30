@@ -8,14 +8,13 @@ checkout. `plan` reads the targets and returns the writes; it changes nothing.
 import json
 import os
 import stat
-import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import PurePath
 from typing import Any, Literal
 
-from . import _fsread, kconfig, local_toml, modules, theme
+from . import _fsread, _prompt, kconfig, local_toml, modules, theme
 from . import _theme_files as files
 from ._txn_fs import Loc, TxnFs
 from .cmd_txn import Options, interactive
@@ -357,19 +356,7 @@ def asker(paths: Paths, options: Options, scope: str) -> Callable[[Edit], Choice
 
 
 def _select(question: str, choices: list[tuple[str, Choice]]) -> Choice:
-    sys.stderr.write(f"? {question}\n")
-    for number, (label, _) in enumerate(choices, 1):
-        sys.stderr.write(f"  {number}) {label}\n")
-    while True:
-        sys.stderr.write(f"  choice [1-{len(choices)}, default 1]: ")
-        sys.stderr.flush()
-        try:
-            answer = input().strip()
-        except EOFError:
-            raise TxnError("operation was canceled by the user") from None
-        except KeyboardInterrupt:
-            raise TxnError("operation was interrupted by the user") from None
-        if not answer:
-            return choices[0][1]
-        if answer.isdigit() and 1 <= int(answer) <= len(choices):
-            return choices[int(answer) - 1][1]
+    try:
+        return choices[_prompt.select(question, [label for label, _ in choices])][1]
+    except _prompt.PromptError as error:
+        raise TxnError(str(error)) from None
