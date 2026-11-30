@@ -1,0 +1,204 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from othala import modules
+from othala.modules import ModuleError
+from othala.paths import Paths
+
+
+class ModuleTests(unittest.TestCase):
+    def setUp(self):
+        sandbox = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.home = sandbox / "home"
+        self.root = sandbox / "repo"
+        self.home.mkdir()
+        self.paths = Paths.from_env(
+            {"HOME": str(self.home), "OTHALA_ROOT": str(self.root)}
+        )
+
+    def put(self, layer: str, name: str, body: str) -> None:
+        path = self.root / "modules" / layer / name / "module.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+
+    def simple(self, layer: str, name: str, *requires: str) -> None:
+        req = ",".join(f'"{r}"' for r in requires)
+        self.put(
+            layer, name, f'{{"label":"{name}","description":"d","requires":[{req}]}}'
+        )
+
+    def load(self) -> list[modules.Module]:
+        return modules.load_all(self.paths)
+
+    def test_discovers_modules_sorted_with_their_layer(self):
+        self.put(
+            "tools",
+            "nvim",
+            '{"label":"Editor","description":"d","requires":["theme"],"emit":["nvim"],'
+            '"service":"x.service","install":[{"kind":"pkg","arch":["neovim",{"name":"qs","aur":true}]}]}',
+        )
+        self.simple("desktop", "plasma")
+        self.simple("tools", "theme")
+        stray = self.root / "modules/tools/stray/notes.txt"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("no manifest")
+        (self.root / "modules/README").write_text("not a layer")
+        found = self.load()
+        self.assertEqual([m.name for m in found], ["nvim", "plasma", "theme"])
+        nvim = modules.find(found, "nvim")
+        self.assertEqual(nvim.layer, "tools")
+        self.assertEqual(nvim.emit, ("nvim",))
+        self.assertEqual(nvim.service, "x.service")
+        self.assertEqual([p.name for p in nvim.packages("arch")], ["neovim", "qs"])
+        self.assertTrue(nvim.home.endswith("nvim/home"))
+        with self.assertRaisesRegex(ModuleError, "no module named nope") as raised:
+            modules.find(found, "nope")
+        self.assertEqual(raised.exception.hint, "modules: nvim plasma theme")
+
+    def test_a_bad_manifest_is_an_error(self):
+        bodies = [
+            '{"label":"x"}',
+            '{"label":"x","description":"d","extra":1}',
+            '{"label":"x","label":"y","description":"d"}',
+            '{"label":"x","description":"d","requires":null}',
+            '{"label":"x","description":"d","requires":["../x"]}',
+            '{"label":"x","description":"d","install":[{"kind":"pkg","arch":["-bad"]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"nope"}]}',
+            '{"label":"x","description":"d","install":[{"kind":"pkg","fedora":[{"name":"a","aur":true}]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"pkg","arch":["a"],"distros":["arch"]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"npm","packages":["a@1"]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"http://h/a","dest":"~/a"}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/x":"../a"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"release","version":"https://h/v","asset":"a","platforms":{"x":"y"},"dest":"~/a-{version}","links":{"~/b":"{dir}"}}]}',
+            '{"label":"x","description":"d","service":NaN}',
+            "[]",
+        ]
+        for body in bodies:
+            with self.subTest(body=body):
+                self.put("tools", "a", body)
+                with self.assertRaises(ModuleError):
+                    self.load()
+
+    def test_a_valid_release_and_unflagged_extras_load(self):
+        self.put(
+            "tools",
+            "a",
+            '{"label":"x","description":"d","install":['
+            '{"kind":"pkg","arch":[{"name":"a","aur":true,"zzz":1}]},'
+            '{"kind":"release","version":{"github":"o/r"},"asset":"a-{version}-{platform}.tgz",'
+            '"platforms":{"x86_64":"x"},"dest":"~/.local/share/t-{version}",'
+            '"links":{"~/.local/bin/t":"{dir}/bin/t"},'
+            '"verify":{"checksums":"https://h/{version}/SUMS"}}]}',
+        )
+        self.assertEqual(self.load()[0].install[1].kind, "release")
+
+    def test_unknown_layer_is_an_error(self):
+        self.simple("misc", "a")
+        with self.assertRaisesRegex(ModuleError, "not a module layer") as raised:
+            self.load()
+        self.assertEqual(raised.exception.hint, "layers: system desktop tools")
+
+    def test_same_name_in_two_layers_is_an_error(self):
+        self.simple("tools", "dup")
+        self.simple("system", "dup")
+        with self.assertRaisesRegex(ModuleError, r"dup.*system.*tools"):
+            self.load()
+
+    def test_closure_adds_requirements_first(self):
+        self.simple("tools", "a", "b")
+        self.simple("tools", "b", "c")
+        self.simple("tools", "c")
+        self.assertEqual(modules.closure(self.load(), ["a", "c"]), ["c", "b", "a"])
+
+    def test_unknown_requirement_names_the_known_modules(self):
+        self.simple("tools", "a", "ghost")
+        with self.assertRaisesRegex(ModuleError, "no module named ghost") as raised:
+            modules.closure(self.load(), ["a"])
+        self.assertEqual(raised.exception.hint, "modules: a")
+
+    def test_cycle_is_an_error(self):
+        self.simple("tools", "a", "b")
+        self.simple("tools", "b", "a")
+        with self.assertRaisesRegex(ModuleError, "a -> b -> a"):
+            modules.closure(self.load(), ["a"])
+
+    def test_distro_follows_the_environment_then_os_release(self):
+        etc = self.root / "etc"
+        etc.mkdir(parents=True)
+        self.assertIsNone(modules.distro({}, str(etc)))
+        for text, want in [
+            ('NAME="Arch Linux"\nID=arch\n', "arch"),
+            ('ID="fedora"\nVERSION_ID=43\n', "fedora"),
+            ("ID_LIKE=arch\n", None),
+            ("ID=debian\n", None),
+        ]:
+            (etc / "os-release").write_text(text)
+            self.assertEqual(modules.distro({}, str(etc)), want, text)
+        self.assertEqual(modules.distro({"OTHALA_OS_ID": "fedora"}, str(etc)), "fedora")
+        self.assertEqual(modules.distro({"OTHALA_OS_ID": ""}, str(etc)), None)
+
+    def test_a_module_runs_where_it_has_packages(self):
+        self.put(
+            "tools",
+            "arch-only",
+            '{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"]}]}',
+        )
+        self.put(
+            "tools",
+            "both",
+            '{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"],"fedora":["y"]}]}',
+        )
+        self.simple("tools", "bare")
+        self.simple("system", "sys")
+        found = self.load()
+
+        def here(distro):
+            return [m.name for m in found if m.runs_here(distro)]
+
+        self.assertEqual(here(None), [])
+        self.assertEqual(here("fedora"), ["bare", "both"])
+        self.assertEqual(modules.find(found, "both").packages("fedora")[0].name, "y")
+        self.assertEqual(here("arch"), ["arch-only", "bare", "both", "sys"])
+
+    def test_absent_list_enables_every_runnable_module_and_what_it_requires(self):
+        self.simple("tools", "a")
+        self.simple("system", "b")
+        found = self.load()
+        self.assertEqual(modules.enabled(found, None, None), [])
+        self.assertEqual(modules.enabled(found, "arch", None), ["a", "b"])
+        self.assertEqual(modules.enabled(found, "fedora", None), ["a"])
+
+    def test_an_explicit_list_is_closed_under_requires(self):
+        self.simple("tools", "a", "b")
+        self.simple("tools", "b")
+        self.simple("tools", "c")
+        found = self.load()
+        self.assertEqual(modules.enabled(found, None, ["a"]), ["b", "a"])
+        self.assertEqual(modules.enabled(found, None, []), [])
+        with self.assertLogs("othala.modules", "WARNING"):
+            self.assertEqual(modules.enabled(found, None, ["ghost", "c"]), ["c"])
+
+    def test_a_renamed_module_reads_as_its_successors(self):
+        self.simple("tools", "claude")
+        self.simple("tools", "zsh")
+        found = self.load()
+        self.assertEqual(
+            modules.enabled(found, None, ["agents-common", "opencode", "zsh"]),
+            ["claude", "zsh"],
+        )
+        listed = ["agents", "agents-common", "opencode", "ghost"]
+        self.assertEqual(modules.renamed(found, listed), ["claude", "ghost"])
+        only = [m for m in found if m.name != "claude"]
+        self.assertEqual(modules.renamed(only, ["agents"]), [])
+
+    def test_a_module_that_exists_is_not_renamed(self):
+        self.simple("tools", "agents")
+        self.simple("tools", "opencode")
+        found = self.load()
+        self.assertEqual(modules.renamed(found, ["agents"]), ["agents"])
+        self.assertEqual(modules.renamed(found[:1], ["pi"]), ["agents"])
+
+
+if __name__ == "__main__":
+    unittest.main()
