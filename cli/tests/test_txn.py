@@ -51,16 +51,67 @@ class Apply(unittest.TestCase):
         self.assertEqual(len(self.store.all()), 1)
 
     def test_unsupported_op_rejects_entire_plan_before_creating_lock(self):
-        for kind in ("guard_files", "reload"):
+        with self.assertRaisesRegex(TxnError, "unsupported.*guard_files"):
+            run(self.paths, "link", "othala link", [self.write, {"op": "guard_files"}])
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_reload_runs_after_writes_and_is_not_replayed_on_rollback(self):
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        called = self.home / "called"
+        bat = bin_dir / "bat"
+        bat.write_text(
+            "#!/bin/sh\n"
+            'test -f "$HOME/parent/new" || exit 99\n'
+            'printf "%s\\n" "$@" >> "$HOME/called"\n'
+            "exit 1\n"
+        )
+        bat.chmod(0o755)
+        ops = [self.write, {"op": "reload", "hook": "bat-cache"}]
+        with patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(bin_dir)}):
+            plan = run(self.paths, "theme", "othala theme", ops, dry_run=True)
+            self.assertEqual(
+                plan.plan, ("write ~/parent/new", "rebuild bat's theme cache")
+            )
+            self.assertFalse(called.exists())
+            with self.assertLogs("othala.txn", "WARNING"):
+                summary = run(self.paths, "theme", "othala theme", ops)
+            txn_id = summary.id
+            assert txn_id is not None
+            journal = self.store.load(txn_id)
+            self.assertEqual(journal["status"], "committed")
+            self.assertEqual(
+                journal["entries"][-1],
+                {
+                    "op": {"op": "reload", "hook": "bat-cache"},
+                    "what": "rebuild bat's theme cache",
+                    "status": "applied",
+                    "undo": {"undo": "nothing"},
+                    "error": "bat cache --build failed; bat keeps its previous colours",
+                },
+            )
+            rollback(self.paths, txn_id)
+        self.assertEqual(called.read_text(), "cache\n--build\n")
+        self.assertFalse((self.home / "parent").exists())
+
+    def test_invalid_reload_rejects_entire_plan_before_creating_lock(self):
+        for hook in (
+            {},
+            {"hook": "unknown"},
+            {"hook": "signal", "process": "--inverse", "signal": "USR2"},
+            {"hook": "signal", "process": "foo", "signal": "USR2\0"},
+        ):
             with (
-                self.subTest(kind=kind),
-                self.assertRaisesRegex(TxnError, f"unsupported.*{kind}"),
+                self.subTest(hook=hook),
+                self.assertRaisesRegex(
+                    TxnError, "invalid reload operation.*nothing was changed"
+                ),
             ):
                 run(
                     self.paths,
-                    "link",
-                    "othala link",
-                    [self.write, {"op": kind}],
+                    "theme",
+                    "othala theme",
+                    [self.write, {"op": "reload", **hook}],
                 )
         self.assertEqual(list(self.home.iterdir()), [])
 

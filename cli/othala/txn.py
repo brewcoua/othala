@@ -1,4 +1,4 @@
-"""Apply and recover filesystem transactions using Rust format-1 journals."""
+"""Apply and recover transactions using Rust format-1 journals."""
 
 import errno
 import fcntl
@@ -28,6 +28,7 @@ from ._txn_fs import (
     show_path,
     write_atomic,
 )
+from ._txn_reload import Reload
 from .paths import Paths
 
 _LOG = logging.getLogger(__name__)
@@ -607,7 +608,7 @@ class _Action:
     describe: Callable[[], str]
     already_done: Callable[[], bool]
     prepare: Callable[[str, int], dict[str, Any]]
-    apply: Callable[[dict[str, Any]], None]
+    apply: Callable[[dict[str, Any]], str | None]
     verify: Callable[[], None]
 
 
@@ -874,11 +875,21 @@ def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> _Action:
 
 def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> _Action:
     kind = spec.get("op")
-    if kind not in _FILESYSTEM_OPS:
+    if kind != "reload" and kind not in _FILESYSTEM_OPS:
         raise TxnError(
             f"{scope}: unsupported apply operation {kind!r}; nothing was changed"
         )
     try:
+        if kind == "reload":
+            reload = Reload(fs.paths, spec)
+            return _Action(
+                reload.wire(),
+                lambda: reload.description,
+                reload.already_done,
+                lambda _id, _index: {"undo": "nothing"},
+                lambda _: reload.apply(),
+                lambda: None,
+            )
         if kind in ("write_file", "mkdir"):
             loc = Loc.parse(spec["loc"])
             mode = spec["mode"]
@@ -961,7 +972,7 @@ def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) ->
         entry["status"] = "applying"
         _save(store, journal)
         try:
-            action.apply(entry["undo"])
+            note = action.apply(entry["undo"])
             action.verify()
         except (OSError, TxnError) as error:
             entry["error"] = str(error)
@@ -974,6 +985,8 @@ def _apply_all(store: JournalStore, journal: Journal, actions: list[_Action]) ->
             _save(store, journal)
             raise TxnError(f"{entry['what']}: {error}") from error
         entry["status"] = "applied"
+        if note is not None:
+            entry["note"] = note
         _save(store, journal)
 
 
@@ -985,7 +998,7 @@ def run(
     *,
     dry_run: bool = False,
 ) -> Summary:
-    """Run a filesystem plan, using Rust op fields plus bytes `content` for writes.
+    """Run a plan, using Rust op fields plus bytes `content` for writes.
 
     A dry run only prechecks. A real run prechecks and applies under the mutation
     lock; unfinished journals must be recovered before it can start.
