@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import _archive, _net, _proc, local_toml, modules
+from . import _archive, _net, _proc, _prompt, local_toml, modules
 from . import _txn_pkg as txn_pkg
 from ._txn_fs import Loc, TxnFs
 from .modules import Distro, Module, ModuleError, Recipe
@@ -59,20 +59,10 @@ def _interactive() -> bool:
 
 
 def _ask(question: str, default: bool) -> bool:
-    suffix = "(Y/n)" if default else "(y/N)"
-    while True:
-        sys.stderr.write(f"? {question} {suffix} ")
-        sys.stderr.flush()
-        try:
-            answer = input().strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            raise ModuleError("operation was canceled by the user") from None
-        if not answer:
-            return default
-        if answer in ("y", "yes"):
-            return True
-        if answer in ("n", "no"):
-            return False
+    try:
+        return _prompt.confirm(question, default)
+    except _prompt.PromptError as error:
+        raise ModuleError(str(error)) from None
 
 
 def confirm(question: str, default: bool, *, yes: bool) -> bool:

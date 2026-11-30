@@ -9,6 +9,7 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from . import _prompt
 from .paths import Paths
 from .txn import Journal, JournalStore, TxnError, lock, rollback_locked, rollback_plan
 
@@ -214,22 +215,10 @@ def show_transaction(paths: Paths, txn_id: str, *, as_json: bool, color: str) ->
 
 
 def _confirm(question: str, default: bool) -> bool:
-    suffix = "(Y/n)" if default else "(y/N)"
-    while True:
-        sys.stderr.write(f"? {question} {suffix} ")
-        sys.stderr.flush()
-        try:
-            answer = input().strip().lower()
-        except EOFError:
-            raise TxnError("operation was canceled by the user") from None
-        except KeyboardInterrupt:
-            raise TxnError("operation was interrupted by the user") from None
-        if not answer:
-            return default
-        if answer in ("y", "yes"):
-            return True
-        if answer in ("n", "no"):
-            return False
+    try:
+        return _prompt.confirm(question, default)
+    except _prompt.PromptError as error:
+        raise TxnError(str(error)) from None
 
 
 def _confirm_undo(journal: Journal, options: Options) -> bool:

@@ -1,4 +1,4 @@
-"""A menu drawn the way Rust's `inquire::Select` draws it (src/ui/prompt.rs, `Prompter::select`).
+"""Prompts drawn the way Rust's `inquire` draws them (src/ui/prompt.rs): a menu (`Select`) and yes/no (`Confirm`).
 
 Same keys, same frame, same escape sequences: the question, the options with
 `>` on the highlighted one, a help line, then the answer where the menu was.
@@ -7,6 +7,7 @@ at 7 options), and `inquire`'s exact fuzzy scores; an option matches when the
 typed text is a subsequence of it, and matches rank by how tightly they hold it.
 """
 
+import contextlib
 import os
 import re
 import select as _select
@@ -14,11 +15,11 @@ import sys
 import termios
 import tty
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 
 HELP = "↑↓ to move, enter to select, type to filter"
 _PAGE = 7
-_GREEN, _CYAN, _RED = 10, 14, 1
+_GREEN, _CYAN, _RED, _RED_LIGHT = 10, 14, 1, 9
 # A segment of text and its colour: a 256-colour index, or None.
 type Segment = tuple[str, int | None]
 type Row = tuple[Segment, ...]
@@ -271,17 +272,119 @@ def _score(typed: str, option: str) -> int | None:
     return score
 
 
-def select(question: str, options: list[str], default: int = 0) -> int:
-    """The index of the option picked in a terminal; raises PromptError when there is none."""
-    colored = "NO_COLOR" not in os.environ
-    screen = _Screen(colored)
+def _edit(key: str, typed: str, cursor: int) -> tuple[str, int] | None:
+    """The text field after `key`, or None when the key is not one it handles."""
+    if key.startswith("ctrl-") and len(key) == 6 and key != "ctrl-h":
+        key = key[-1]
+    if key == "backspace" and cursor:
+        return typed[: cursor - 1] + typed[cursor:], cursor - 1
+    if key == "delete" and cursor < len(typed):
+        return typed[:cursor] + typed[cursor + 1 :], cursor
+    if key == "ctrl-delete":
+        return typed[:cursor] + typed[_next_word(typed, cursor) :], cursor
+    if key == "left" and cursor:
+        return typed, cursor - 1
+    if key == "ctrl-left":
+        return typed, _previous_word(typed, cursor)
+    if key == "right" and cursor < len(typed):
+        return typed, cursor + 1
+    if key == "ctrl-right":
+        return typed, _next_word(typed, cursor)
+    if key == "home":
+        return typed, 0
+    if key == "end":
+        return typed, len(typed)
+    if len(key) == 1 and key >= " ":
+        return typed[:cursor] + key + typed[cursor:], cursor + 1
+    return None
+
+
+@contextlib.contextmanager
+def _session() -> Generator[_Screen]:
+    """Raw mode and bracketed paste on; the cursor left under the last frame."""
+    screen = _Screen("NO_COLOR" not in os.environ)
     saved = termios.tcgetattr(0)
     tty.setraw(0, termios.TCSADRAIN)
     screen.emit("\x1b[?2004h")
+    try:
+        yield screen
+    finally:
+        screen.leave()
+        os.write(2, b"\x1b[?2004l")
+        termios.tcsetattr(0, termios.TCSADRAIN, saved)
+
+
+def _canceled(screen: _Screen, question: str) -> PromptError:
+    frame = _Frame(_terminal_width())
+    frame.write("?", _GREEN)
+    frame.write(f" {question} ")
+    frame.write("<canceled>", _RED)
+    frame.write("\n")
+    screen.draw(frame, empty_line=True)
+    return PromptError("Operation was canceled by the user")
+
+
+def _answered(screen: _Screen, question: str, answer: str) -> None:
+    frame = _Frame(_terminal_width())
+    frame.write(">" if screen.color else "?", _GREEN)
+    frame.write(f" {question} ")
+    frame.write(answer, _CYAN)
+    frame.write("\n")
+    screen.draw(frame, empty_line=True)
+
+
+def confirm(question: str, default: bool) -> bool:
+    """Yes or no, as `inquire::Confirm` asks it; Enter takes the default."""
+    typed, cursor = "", 0
+    error = ""
+    with _session() as screen:
+        redraw = True
+        while True:
+            if redraw:
+                frame = _Frame(_terminal_width())
+                if error:
+                    frame.write("#", _RED_LIGHT)
+                    frame.write(" ")
+                    frame.write(error, _RED_LIGHT)
+                    frame.write("\n")
+                frame.write("?", _GREEN)
+                frame.write(f" {question} ")
+                frame.write("(Y/n)" if default else "(y/N)")
+                frame.write(" ")
+                frame.mark_cursor(_width(typed[:cursor]))
+                frame.write(typed + " " if cursor == len(typed) else typed)
+                frame.write("\n")
+                screen.draw(frame, empty_line=False)
+                redraw = False
+            for key in _keys(_read()):
+                if key in ("enter", "ctrl-j"):
+                    word = typed.lower()
+                    if not typed:
+                        answer = default
+                    elif len(typed) <= 3 and word in ("y", "yes", "n", "no"):
+                        answer = word[0] == "y"
+                    else:
+                        error = "Invalid answer, try typing 'y' for yes or 'n' for no"
+                        redraw = True
+                        continue
+                    _answered(screen, question, "Yes" if answer else "No")
+                    return answer
+                if key in ("escape", "ctrl-g", "ctrl-d"):
+                    raise _canceled(screen, question)
+                if key == "ctrl-c":
+                    raise PromptError("Operation was interrupted by the user")
+                edited = _edit(key, typed, cursor)
+                if edited is not None:
+                    redraw |= edited != (typed, cursor)
+                    typed, cursor = edited
+
+
+def select(question: str, options: list[str], default: int = 0) -> int:
+    """The index of the option picked in a terminal; raises PromptError when there is none."""
     typed, cursor = "", 0
     shown = list(range(len(options)))
     highlighted = default
-    try:
+    with _session() as screen:
         redraw = True
         while True:
             if redraw:
@@ -306,31 +409,16 @@ def select(question: str, options: list[str], default: int = 0) -> int:
             for key in _keys(_read()):
                 if key in ("enter", "ctrl-j"):
                     if highlighted < len(shown):
-                        answer = shown[highlighted]
-                        frame = _Frame(_terminal_width())
-                        frame.write(">" if colored else "?", _GREEN)
-                        frame.write(f" {question} ")
-                        frame.write(options[answer], _CYAN)
-                        frame.write("\n")
-                        screen.draw(frame, empty_line=True)
-                        return answer
+                        _answered(screen, question, options[shown[highlighted]])
+                        return shown[highlighted]
                     redraw = True
                 elif key in ("escape", "ctrl-g", "ctrl-d"):
-                    frame = _Frame(_terminal_width())
-                    frame.write("?", _GREEN)
-                    frame.write(f" {question} ")
-                    frame.write("<canceled>", _RED)
-                    frame.write("\n")
-                    screen.draw(frame, empty_line=True)
-                    raise PromptError("Operation was canceled by the user")
+                    raise _canceled(screen, question)
                 elif key == "ctrl-c":
                     raise PromptError("Operation was interrupted by the user")
-                elif key in ("up", "ctrl-p"):
-                    moved = (highlighted - 1) % len(shown) if shown else 0
-                    redraw |= moved != highlighted
-                    highlighted = moved
-                elif key in ("down", "ctrl-n"):
-                    moved = (highlighted + 1) % len(shown) if shown else 0
+                elif key in ("up", "ctrl-p", "down", "ctrl-n"):
+                    step = -1 if key in ("up", "ctrl-p") else 1
+                    moved = (highlighted + step) % len(shown) if shown else 0
                     redraw |= moved != highlighted
                     highlighted = moved
                 elif key in ("pageup", "home", "pagedown", "end"):
@@ -343,33 +431,11 @@ def select(question: str, options: list[str], default: int = 0) -> int:
                     }[key]
                     redraw |= moved != highlighted
                     highlighted = moved
-                else:
-                    before = (typed, cursor)
-                    if key.startswith("ctrl-") and len(key) == 6 and key != "ctrl-h":
-                        key = key[-1]
-                    if key == "backspace" and cursor:
-                        typed, cursor = typed[: cursor - 1] + typed[cursor:], cursor - 1
-                    elif key == "delete" and cursor < len(typed):
-                        typed = typed[:cursor] + typed[cursor + 1 :]
-                    elif key == "ctrl-delete":
-                        typed = typed[:cursor] + typed[_next_word(typed, cursor) :]
-                    elif key == "left" and cursor:
-                        cursor -= 1
-                    elif key == "ctrl-left":
-                        cursor = _previous_word(typed, cursor)
-                    elif key == "right" and cursor < len(typed):
-                        cursor += 1
-                    elif key == "ctrl-right":
-                        cursor = _next_word(typed, cursor)
-                    elif len(key) == 1 and key >= " ":
-                        typed, cursor = (
-                            typed[:cursor] + key + typed[cursor:],
-                            cursor + 1,
-                        )
-                    else:
-                        continue
-                    redraw |= (typed, cursor) != before
-                    if typed != before[0]:
+                elif (edited := _edit(key, typed, cursor)) is not None:
+                    redraw |= edited != (typed, cursor)
+                    changed = edited[0] != typed
+                    typed, cursor = edited
+                    if changed:
                         ranked = [
                             (index, score)
                             for index, option in enumerate(options)
@@ -379,7 +445,3 @@ def select(question: str, options: list[str], default: int = 0) -> int:
                         now = [index for index, _ in ranked]
                         if now != shown:
                             shown, highlighted = now, 0
-    finally:
-        screen.leave()
-        os.write(2, b"\x1b[?2004l")
-        termios.tcsetattr(0, termios.TCSADRAIN, saved)

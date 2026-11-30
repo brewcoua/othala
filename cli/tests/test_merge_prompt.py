@@ -26,13 +26,15 @@ KEPT = (
 UP, DOWN, ENTER, ESC, CTRL_C = b"\x1b[A", b"\x1b[B", b"\r", b"\x1b", b"\x03"
 
 
-def in_terminal(side: Side, keys: list[bytes]) -> tuple[int, bytes]:
-    """`link` with a terminal for stdin and stderr; the keys sent after each pause."""
+def in_terminal(
+    side: Side, keys: list[bytes], args: tuple[str, ...] = ("link",)
+) -> tuple[int, bytes]:
+    """`link` (or `args`) with a terminal for stdin and stderr; the keys sent after each pause."""
     env = {k: v for k, v in side.env.items() if k != "CI"}
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
     process = subprocess.Popen(
-        [*side.launcher, "link"],
+        [*side.launcher, *args],
         stdin=slave,
         stdout=slave,
         stderr=slave,
