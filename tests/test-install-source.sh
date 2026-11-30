@@ -1,5 +1,6 @@
 #!/bin/sh
-# Run with an absolute local seed path and a uv cache primed for Python 3.13.
+# Run with an absolute local seed path (a bare repository whose HEAD is the
+# candidate) and a uv cache primed for Python 3.13 and the locked wheels.
 set -eu
 
 [ "$#" -eq 1 ] || {
@@ -14,7 +15,8 @@ case "$seed" in
     exit 1
     ;;
 esac
-pin=703b2518248a6db7f3f906c429650f214d0123af9fff645ebd2e8f4ba128c7a2
+pin=$(git -C "$seed" rev-parse HEAD)
+version=$(git -C "$seed" show "$pin:cli/othala/__init__.py" | sed -n 's/^__version__ = "\(.*\)"$/\1/p')
 installer="$(CDPATH='' cd "$(dirname "$0")/.." && pwd)/install-source.sh"
 
 UV_CACHE_DIR="$(uv cache dir)"
@@ -53,20 +55,23 @@ sh "$installer" "$seed" "$pin"
 project="$checkout/cli"
 python="$project/.venv/bin/python"
 PYTHONPATH="$project" "$python" -B -m othala self version >"$tmp/version"
-grep -Fx 'othala 0.23.0' "$tmp/version"
+grep -Fx "othala $version" "$tmp/version"
 [ "$(PYTHONPATH="$project" "$python" -B -m othala root)" = "$config" ]
 "$python" -I -B -c '
 from importlib.metadata import distributions
 import sys
-import jinja2, tomlkit
+import jinja2, numpy, PIL, tomlkit
 
 assert sys.version_info[:2] == (3, 13)
 assert sys.prefix == sys.argv[1]
 assert {dist.metadata["Name"].lower() for dist in distributions()} == {
-    "jinja2", "markupsafe", "tomlkit"
+    "jinja2", "markupsafe", "numpy", "pillow", "tomlkit"
 }
-print(f"Python {sys.version.split()[0]}: Jinja2 and tomlkit, no dev dependencies")
+print(f"Python {sys.version.split()[0]}: the locked runtime, no dev dependencies")
 ' "$project/.venv"
+
+# The .pth the stager writes puts the CLI on sys.path without PYTHONPATH.
+(cd / && "$python" -E -s -B -m othala self version) | grep -Fx "othala $version"
 
 if sh "$installer" "$seed" "$pin" >"$tmp/repeat.log" 2>&1; then
     printf 'staging accepted an occupied checkout\n' >&2
@@ -74,7 +79,7 @@ if sh "$installer" "$seed" "$pin" >"$tmp/repeat.log" 2>&1; then
 fi
 grep -F "cannot reserve $checkout" "$tmp/repeat.log"
 [ "$(git -C "$checkout" rev-parse HEAD)" = "$pin" ]
-PYTHONPATH="$project" "$python" -B -m othala self version | grep -Fx 'othala 0.23.0'
+PYTHONPATH="$project" "$python" -B -m othala self version | grep -Fx "othala $version"
 
 diff -r "$tmp/config" "$config"
 diff -r "$tmp/agents" "$agents"
