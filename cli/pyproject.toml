@@ -1,0 +1,21 @@
+[project]
+name = "othala"
+version = "0.23.0"
+requires-python = ">=3.13"
+dependencies = [
+    "jinja2",
+    "tomlkit",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "ty",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff.lint]
+# Keep the explicit Generator type arguments used in the transaction code.
+ignore = ["UP043"]
