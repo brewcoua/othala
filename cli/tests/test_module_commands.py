@@ -66,7 +66,7 @@ class ModuleCommands(unittest.TestCase):
         self.cli("module", "show", "../editor", code=2)
         self.assertFalse(self.state.exists())
 
-    def test_dry_run_add_remove_and_rollback_preserve_local_configuration(self):
+    def test_dry_run_add_and_rollback_preserve_local_configuration(self):
         before = '# mine\npreset = "ember"\n\n[modules]\nenabled = [] # chosen\n\n[update]\nrequire_signed = true\n'
         self.local.write_text(before)
         result = self.cli("mod", "add", "editor", "--dry-run", "base")
@@ -77,16 +77,22 @@ class ModuleCommands(unittest.TestCase):
         self.cli("mod", "add", "editor")
         enabled = before.replace("[]", '["base", "editor"]')
         self.assertEqual(self.local.read_text(), enabled)
+        (journal,) = json.loads(self.cli("txn", "list", "--json").stdout)
+        self.cli("-y", "txn", "rollback", journal["id"])
+        self.assertEqual(self.local.read_text(), before)
+
+    def test_remove_checks_dependents_and_preserves_other_settings(self):
+        before = '# mine\npreset = "ember"\n\n[modules]\nenabled = ["base", "editor"] # chosen\n'
+        self.local.write_text(before)
         blocked = self.cli("module", "rm", "base", code=1)
         self.assertIn(
             "module base is required by editor, which stays enabled", blocked.stderr
         )
-        self.assertEqual(self.local.read_text(), enabled)
-        self.cli("module", "rm", "base", "editor")
         self.assertEqual(self.local.read_text(), before)
-        latest = json.loads(self.cli("txn", "list", "--json").stdout)[-1]["id"]
-        self.cli("-y", "txn", "rollback", latest)
-        self.assertEqual(self.local.read_text(), enabled)
+        self.cli("module", "rm", "base", "editor")
+        self.assertEqual(
+            self.local.read_text(), before.replace('["base", "editor"]', "[]")
+        )
 
     def test_add_validates_every_module_before_writing(self):
         self.put_module("desktop", layer="desktop")
