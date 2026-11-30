@@ -1,12 +1,15 @@
 """Exercise the Python theme commands through their CLI entry point."""
 
+import json
 import os
+import shutil
+import socket
 import sys
 import unittest
 from pathlib import Path
 
 import cli_parity
-from test_render_parity import RUST
+from test_render_parity import RUST, STUBS
 
 
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
@@ -17,8 +20,14 @@ class CliThemeTests(unittest.TestCase):
         self.case.setUp()
         self.case.launcher = [sys.executable, "-m", "othala"]
         self.case.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+        self.bin = self.case.sandbox / "bin"
+        self.case.env["PATH"] = str(self.bin)
+        self.home = self.case.home
+        self.state = self.home / ".local/state/othala"
+        self.local = self.home / ".config/othala/local.toml"
+        self.output = self.state / "generated/foot.ini"
 
-    def test_preset_use_only_previews(self):
+    def test_preset_use_previews_then_applies_and_repeats_without_changes(self):
         before = self.case.sandbox_contents()
         self.case.cli("--dry-run", "preset", "use", "ember")
         preview = self.case.cli("preset", "use", "ember", "--dry-run")
@@ -27,17 +36,283 @@ class CliThemeTests(unittest.TestCase):
             "plan: write ~/.local/state/othala/generated/foot.ini", preview.stderr
         )
         self.assertIn("info: would apply preset ember", preview.stderr)
-        apply = self.case.cli("preset", "use", "ember", code=1)
-        self.assertEqual(apply.stdout, "")
-        self.assertIn("applying a preset is not yet ported", apply.stderr)
         self.assertEqual(self.case.sandbox_contents(), before)
+        applied = self.case.cli("preset", "use", "ember")
+        self.assertEqual(applied.stdout, "")
+        self.assertIn("info: preset ember applied", applied.stderr)
+        self.assertTrue(self.output.is_file())
+        after = self.case.sandbox_contents()
+        self.case.cli("preset", "use", "ember")
+        self.assertEqual(self.case.sandbox_contents(), after)
 
-    def test_emit_without_stdout_is_unavailable(self):
+    def test_emit_requires_an_active_theme(self):
         before = self.case.sandbox_contents()
         emit = self.case.cli("emit", "foot", code=1)
         self.assertEqual(emit.stdout, "")
-        self.assertIn("emit without --stdout is not yet ported", emit.stderr)
+        self.assertIn("no preset is active, so there is nothing to render", emit.stderr)
         self.assertEqual(self.case.sandbox_contents(), before)
+
+    def test_emit_dry_run_then_repairs_output_and_repeats_without_changes(self):
+        self.case.cli("preset", "use", "ember")
+        expected = self.output.read_bytes()
+        self.output.write_bytes(b"before\n")
+        self.output.chmod(0o600)
+        before = self.case.sandbox_contents()
+        dry_run = self.case.cli("emit", "foot", "--dry-run")
+        self.assertIn(
+            "plan: write ~/.local/state/othala/generated/foot.ini", dry_run.stderr
+        )
+        self.assertEqual(self.case.sandbox_contents(), before)
+        self.case.cli("emit", "foot")
+        self.assertEqual(self.output.read_bytes(), expected)
+        self.assertEqual(self.output.stat().st_mode & 0o777, 0o644)
+        after = self.case.sandbox_contents()
+        self.case.cli("emit", "foot")
+        self.assertEqual(self.case.sandbox_contents(), after)
+
+    def test_preset_use_refuses_unported_wallpaper_effects(self):
+        preset = self.case.checkout / "presets/ember/preset.json"
+        spec = json.loads(preset.read_bytes())
+        spec["wallpaper_mode"] = "split"
+        preset.write_text(json.dumps(spec))
+        error = self.case.cli("preset", "use", "ember", code=1)
+        self.assertIn("split wallpapers", error.stderr)
+        self.assertFalse((self.state / "theme.json").exists())
+        del spec["wallpaper_mode"]
+        preset.write_text(json.dumps(spec))
+        asset = (
+            self.home
+            / ".local/share/wallpapers"
+            / spec["wallpaper"]
+            / "contents/images"
+        )
+        asset.mkdir(parents=True)
+        (asset / "image.png").touch()
+        error = self.case.cli("preset", "use", "ember", code=1)
+        self.assertIn("wallpaper thumbnails and palettes", error.stderr)
+        self.assertFalse((self.state / "theme.json").exists())
+        self.assertFalse((self.state / "themes.json").exists())
+        self.assertFalse((self.state / "txn").exists())
+
+    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
+    def test_new_preset_key_lands_where_rust_puts_it(self):
+        python = self.case.launcher
+        for text in (
+            '[modules]\nenabled = ["foot"]\n',
+            '# hi\n[modules]\nenabled = ["foot"]\n',
+            '# hi\n\n[modules]\nenabled = ["foot"]\n',
+            'foo = 1\n[modules]\nenabled = ["foot"]\n',
+        ):
+            written = []
+            for launcher in (python, [str(RUST)]):
+                shutil.rmtree(self.state, ignore_errors=True)
+                self.local.write_text(text)
+                self.case.launcher = launcher
+                self.case.cli("preset", "use", "ember")
+                written.append(self.local.read_text())
+            self.assertEqual(*written)
+
+    def home_tree(self, *, ignore_stamps: bool = False):
+        stamps = []
+        if ignore_stamps:
+            for name, key in (
+                ("theme.json", "applied_at"),
+                ("themes.json", "generated_at"),
+            ):
+                stamps.append(
+                    json.loads((self.state / name).read_bytes())[key].encode()
+                )
+        tree = {}
+        for path in self.home.rglob("*"):
+            if path == self.state / "othala.lock" or path.is_relative_to(
+                self.state / "txn"
+            ):
+                continue
+            if path.is_symlink():
+                content = os.readlink(path)
+            elif path.is_dir():
+                content = None
+            else:
+                content = path.read_bytes()
+                for stamp in stamps:
+                    content = content.replace(stamp, b"TIMESTAMP")
+            tree[path.relative_to(self.home)] = (path.lstat().st_mode, content)
+        return tree
+
+    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
+    def test_saved_preset_applies_in_rust_order_with_rust_hook_argv_and_recovery(self):
+        self.state.mkdir(parents=True)
+        self.local.write_text(
+            '# mine\ntheme = "nocturne" # old\n\n'
+            '[modules]\nenabled = ["starship", "foot"]\n\n'
+            "[overrides.shape]\nradius = 17 # keep the comment\n"
+        )
+        kdeglobals = self.home / ".config/kdeglobals"
+        kdeglobals.write_text(
+            "[Icons]\nColorScheme=Wrong\n[General]\nColorScheme=Othala\n"
+        )
+        wallpaper = self.case.sandbox / "my wallpaper.png"
+        wallpaper.touch()
+        saved = self.local.parent / "presets/weekend.toml"
+        saved.parent.mkdir()
+        saved.write_text(
+            f'preset = "ember"\nwallpaper = "{wallpaper}"\n\n[overrides.shape]\nradius = 8\n'
+        )
+        spec = self.case.checkout / "modules/tools/foot/emit/foot/emit.toml"
+        with spec.open("a") as emit:
+            for kind in (
+                "tmux",
+                "nvim",
+                "gsettings",
+                "bat-cache",
+                "makoctl",
+                "signal",
+                "kwin-reconfigure",
+                "plasma-colorscheme",
+                "plasma-wallpaper",
+            ):
+                emit.write(f'\n[[reload]]\nhook = "{kind}"\n')
+                if kind == "signal":
+                    emit.write('process = "waybar"\nsignal = "USR2"\n')
+        runtime = self.case.sandbox / "run"
+        self.case.env["USER"] = "fixture"
+        tmux = runtime / f"tmux-{os.getuid()}"
+        nvim = runtime / "nvim.fixture/other"
+        tmux.mkdir()
+        nvim.mkdir(parents=True)
+        tmux_sockets = (tmux / "a", tmux / "z")
+        nvim_sockets = (runtime / "nvim.1.0", nvim / "0")
+        for path in (*reversed(tmux_sockets), *nvim_sockets):
+            sock = self.enterContext(socket.socket(socket.AF_UNIX))
+            sock.bind(str(path))
+
+        hook_log = self.case.sandbox / "hooks"
+        self.case.env["OTHALA_TEST_HOOK_LOG"] = str(hook_log)
+        self.case.env["TEST_DO_NOT_INHERIT"] = "sentinel"
+        for name in (*STUBS, "pgrep"):
+            stub = self.bin / name
+            stub.write_text(
+                f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+
+name = Path(sys.argv[0]).name
+assert "TEST_DO_NOT_INHERIT" not in os.environ
+if name != "pgrep":
+    assert Path({str(self.output)!r}).is_file()
+    assert Path({str(self.state / "themes.json")!r}).is_file()
+with open(os.environ["OTHALA_TEST_HOOK_LOG"], "a") as log:
+    print(json.dumps([name, *sys.argv[1:]]), file=log)
+sys.exit(1 if name == "tmux" and sys.argv[2].endswith("/z") else 0)
+"""
+            )
+            stub.chmod(0o755)
+
+        python, rust = self.case.launcher, [str(RUST)]
+        before = self.home_tree()
+        expected_hooks = [
+            ["pgrep", "-x", name]
+            for name in ("mako", "waybar", "kwin_wayland", "plasmashell", "plasmashell")
+        ] + [
+            *[
+                ["tmux", "-S", str(p), "source-file", str(self.output)]
+                for p in tmux_sockets
+            ],
+            *[
+                ["nvim", "--server", str(p), "--remote-expr", "execute('OthalaTheme')"]
+                for p in nvim_sockets
+            ],
+            *[
+                ["gsettings", "set", "org.gnome.desktop.interface", key, value]
+                for key, value in (
+                    ("color-scheme", "prefer-dark"),
+                    ("gtk-theme", "Adwaita"),
+                    ("icon-theme", "Papirus-Dark"),
+                    ("font-name", "Inter 12"),
+                )
+            ],
+            ["bat", "cache", "--build"],
+            ["makoctl", "reload"],
+            ["pkill", "-x", "-USR2", "waybar"],
+            ["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"],
+            ["plasma-apply-colorscheme", "OthalaAlt"],
+            ["plasma-apply-wallpaperimage", str(wallpaper)],
+        ]
+        results = []
+        for apply, undo in ((rust, python), (python, rust)):
+            self.case.launcher = apply
+            self.case.cli("preset", "use", "weekend")
+            self.assertEqual(
+                [json.loads(line) for line in hook_log.read_text().splitlines()],
+                expected_hooks,
+            )
+            rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
+            (txn_id,) = [row["id"] for row in rows if row["status"] == "committed"]
+            actual = self.case.cli("txn", "show", txn_id, "--json")
+            entries = json.loads(actual.stdout)["entries"]
+            self.assertEqual(entries[0]["op"]["loc"]["rel"], "local.toml")
+            self.assertEqual(entries[1]["op"]["loc"]["rel"], "theme.json")
+            self.assertEqual(entries[4]["op"]["loc"]["rel"], "themes.json")
+            self.assertEqual(entries[5]["note"], "1 of 2")
+            self.assertEqual(entries[6]["note"], "2 of 2")
+            ops = [
+                (
+                    {key: value for key, value in e["op"].items() if key != "sha256"},
+                    e["what"],
+                    e["status"],
+                )
+                for e in entries
+            ]
+            results.append((self.home_tree(ignore_stamps=True), ops))
+            after = self.home_tree()
+            self.case.cli("preset", "use", "weekend")
+            self.assertEqual(self.home_tree(), after)
+            self.assertEqual(
+                json.loads(self.case.cli("txn", "list", "--json").stdout), rows
+            )
+            self.case.launcher = undo
+            other = self.case.cli("txn", "show", txn_id, "--json")
+            self.assertEqual(json.loads(other.stdout), json.loads(actual.stdout))
+            self.case.cli("--yes", "txn", "rollback", txn_id)
+            self.assertEqual(self.home_tree(), before)
+            self.assertEqual(
+                [json.loads(line) for line in hook_log.read_text().splitlines()],
+                expected_hooks,
+            )
+            hook_log.unlink()
+        self.assertEqual(*results)
+
+    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for emit parity")
+    def test_explicit_emit_reloads_unchanged_output_like_rust(self):
+        self.case.cli("preset", "use", "ember")
+        spec = self.case.checkout / "modules/tools/foot/emit/foot/emit.toml"
+        with spec.open("a") as emit:
+            emit.write('\n[[reload]]\nhook = "bat-cache"\n')
+        hook_log = self.case.sandbox / "hooks"
+        self.case.env["OTHALA_TEST_HOOK_LOG"] = str(hook_log)
+        bat = self.bin / "bat"
+        bat.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$OTHALA_TEST_HOOK_LOG"\n')
+        bat.chmod(0o755)
+        before = self.home_tree()
+        python = self.case.launcher
+        previews = []
+        for launcher in (python, [str(RUST)]):
+            self.case.launcher = launcher
+            dry = self.case.cli("emit", "foot", "--dry-run")
+            previews.append(dry.stderr)
+            self.assertEqual(self.home_tree(), before)
+            self.assertFalse(hook_log.exists())
+            rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
+            self.case.cli("emit", "foot")
+            self.assertEqual(self.home_tree(), before)
+            self.assertEqual(hook_log.read_text(), "cache\n--build\n")
+            hook_log.unlink()
+            after = json.loads(self.case.cli("txn", "list", "--json").stdout)
+            (record,) = [row for row in after if row not in rows]
+            self.assertEqual(
+                (record["scope"], record["ok"], record["skipped"]), ("emit", 1, 1)
+            )
+        self.assertEqual(*previews)
 
     @unittest.skipUnless(RUST.is_file(), "needs the Rust binary to apply a theme")
     def test_emit_stdout_reads_active_state_without_writing(self):

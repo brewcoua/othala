@@ -278,7 +278,15 @@ def recover(paths: Paths, options: Options) -> None:
 
     Call before taking the mutation lock, inside `forward_logs`.
     """
+    with mutating(paths, options):
+        pass
+
+
+@contextmanager
+def mutating(paths: Paths, options: Options) -> Generator[None, None, None]:
+    """Recover under the lock and keep it held through planning and apply."""
     if options.dry_run:
+        yield
         return
     store = JournalStore(paths.state, home=paths.home)
     with lock(paths.state):
@@ -296,3 +304,4 @@ def recover(paths: Paths, options: Options) -> None:
                     f"transaction {txn_id} did not finish, so its changes may be half made",
                     f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
                 )
+        yield

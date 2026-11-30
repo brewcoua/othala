@@ -1,42 +1,24 @@
-"""Command bodies for rendering and previewing theme changes."""
+"""Apply a preset or render one emitter, with the reloads last."""
 
-import os
-import shutil
-import subprocess
-from collections.abc import Callable
-from pathlib import Path
-
+from . import _theme_files as files
+from . import txn
 from ._theme_files import ThemeError
-from ._txn_fs import TxnFs
+from .cmd_txn import Options, mutating
 from .paths import Paths, display_path
-from .render import Hook, find, render
+from .render import Hook, Rendered, Write, find, render
 from .resolve import read_state
 from .theme import _check_name
 from .theme_apply import plan_preset_use
 
-# Description, executable, and (where applicable) the process to look for.
-_RELOAD = {
-    "tmux": ("reload tmux servers", "tmux", None),
-    "nvim": ("reload Neovim instances", "nvim", None),
-    "gsettings": ("set the GNOME interface settings", "gsettings", None),
-    "bat-cache": ("rebuild bat's theme cache", "bat", None),
-    "makoctl": ("reload mako", "makoctl", "mako"),
-    "kwin-reconfigure": ("reconfigure KWin", "qdbus6", "kwin_wayland"),
-    "plasma-colorscheme": (
-        "apply the Plasma colour scheme",
-        "plasma-apply-colorscheme",
-        "plasmashell",
-    ),
-    "plasma-wallpaper": (
-        "set the Plasma wallpaper",
-        "plasma-apply-wallpaperimage",
-        "plasmashell",
-    ),
-}
+
+def _inactive() -> ThemeError:
+    return ThemeError(
+        "no preset is active, so there is nothing to render",
+        "run othala preset use <name>",
+    )
 
 
-def emit_stdout(paths: Paths, app: str) -> bytes:
-    """Return the active theme's output for one emitter without writing it."""
+def _render_active(paths: Paths, app: str) -> Rendered:
     try:
         _check_name(app, "emitter")
     except ValueError as error:
@@ -44,12 +26,13 @@ def emit_stdout(paths: Paths, app: str) -> bytes:
 
     state = read_state(paths, strict=True)
     if state is None:
-        raise ThemeError(
-            "no preset is active, so there is nothing to render",
-            "run othala preset use <name>",
-        )
+        raise _inactive()
+    return render(paths, find(paths, app), state)
 
-    rendered = render(paths, find(paths, app), state)
+
+def emit_stdout(paths: Paths, app: str) -> bytes:
+    """Return the active theme's output for one emitter without writing it."""
+    rendered = _render_active(paths, app)
     if len(rendered.files) < 2:
         return b"".join(written.content for written in rendered.files)
     return b"\n".join(
@@ -58,84 +41,73 @@ def emit_stdout(paths: Paths, app: str) -> bytes:
     )
 
 
-def _running(process: str) -> bool:
-    exe = shutil.which("pgrep", path=os.environ.get("PATH", ""))
-    if exe is None:
-        return False
-    try:
-        result = subprocess.run(
-            [os.path.abspath(exe), "-x", process],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            stdin=subprocess.DEVNULL,
-            timeout=10,
-            check=False,
+def _run(
+    paths: Paths,
+    scope: str,
+    command: str,
+    writes: list[Write],
+    hooks: list[Hook],
+    options: Options,
+) -> None:
+    ops: list[dict[str, object]] = [
+        {
+            "op": "write_file",
+            "loc": write.loc.wire(),
+            "content": write.content,
+            "mode": write.mode,
+        }
+        for write in writes
+    ]
+    ops.extend({"op": "reload", "hook": hook.kind, **dict(hook.args)} for hook in hooks)
+    summary = txn.run(
+        paths, scope, command, ops, dry_run=options.dry_run, locked=not options.dry_run
+    )
+    for what in summary.skips:
+        options.log("skip", what)
+    for what in summary.plan:
+        options.log("plan", what)
+    if summary.plan:
+        options.log(
+            "info",
+            f"{scope}: {len(summary.plan)} to change, {summary.skipped} already done (dry run)",
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.returncode == 0
-
-
-def _sockets(directory: Path, prefix: str, *, exact: bool = False) -> bool:
-    try:
-        return any(
-            (p.name == prefix if exact else p.name.startswith(prefix)) and p.is_socket()
-            for p in directory.iterdir()
+    elif summary.id is not None:
+        options.log(
+            "info",
+            f"{scope}: {summary.ok} ok, {summary.skipped} skipped, 0 failed (txn {summary.id})",
         )
-    except OSError:
-        return False
-
-
-def _reload_status(paths: Paths, hook: Hook) -> tuple[str, bool]:
-    if hook.kind == "signal":
-        process = hook.get("process")
-        return f"send SIG{hook.get('signal')} to {process}", not _running(process)
-
-    description, executable, process = _RELOAD[hook.kind]
-    if shutil.which(executable, path=os.environ.get("PATH", "")) is None:
-        return description, True
-    if process is not None and not _running(process):
-        return description, True
-    session = paths.session
-    if hook.kind == "tmux":
-        return description, not _sockets(
-            Path(session.tmux_tmpdir, f"tmux-{session.uid}"), ""
-        )
-    if hook.kind == "nvim":
-        if _sockets(Path(session.runtime_dir), "nvim."):
-            return description, False
-        try:
-            listening = any(
-                _sockets(p, "0", exact=True)
-                for p in Path(session.tmpdir, f"nvim.{session.user}").iterdir()
-            )
-        except OSError:
-            listening = False
-        return description, not listening
-    return description, hook.kind == "plasma-wallpaper" and not hook.get("path")
-
-
-def dry_run_preset_use(
-    paths: Paths, name: str, *, log: Callable[[str, str], None]
-) -> int:
-    """Describe `preset use` with Rust's marks and without any writes or reloads."""
-    plan = plan_preset_use(paths, name)
-    for warning in plan.warnings:
-        log("warn", warning)
-    fs = TxnFs(paths)
-    statuses = [(f"write {fs.show(write.loc)}", done) for write, done in plan.writes]
-    statuses.extend(_reload_status(paths, hook) for hook in plan.hooks)
-    skipped = sum(done for _, done in statuses)
-    for description, done in statuses:
-        if done:
-            log("skip", description)
-    for description, done in statuses:
-        if not done:
-            log("plan", description)
-    todo = len(statuses) - skipped
-    if todo:
-        log("info", f"theme: {todo} to change, {skipped} already done (dry run)")
     else:
-        log("debug", "theme: nothing to do")
-    log("info", f"would apply preset {plan.state['preset']}")
-    return 0
+        options.log("debug", f"{scope}: nothing to do")
+
+
+def emit(paths: Paths, app: str, command: str, options: Options) -> None:
+    if not options.dry_run and not files.exists(paths.state, "theme.json"):
+        raise _inactive()
+    with mutating(paths, options):
+        rendered = _render_active(paths, app)
+        # An explicit emit asks for a reload even if the generated files match.
+        _run(paths, "emit", command, rendered.files, rendered.hooks, options)
+    if not options.dry_run:
+        options.log("info", f"emitted {app}")
+
+
+def preset_use(paths: Paths, name: str, command: str, options: Options) -> None:
+    with mutating(paths, options):
+        plan = plan_preset_use(paths, name, for_apply=not options.dry_run)
+        for warning in plan.warnings:
+            options.log("warn", warning)
+        _run(
+            paths,
+            "theme",
+            command,
+            [write for write, _ in plan.writes],
+            plan.hooks,
+            options,
+        )
+    preset = plan.state["preset"]
+    message = (
+        f"would apply preset {preset}"
+        if options.dry_run
+        else f"preset {preset} applied"
+    )
+    options.log("info", message)

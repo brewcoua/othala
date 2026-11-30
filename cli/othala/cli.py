@@ -521,24 +521,14 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
             compat.require(paths)
         with cmd_txn.forward_logs(log):
             if args.command == "emit":
-                if not args.stdout:
-                    return _fail(
-                        "emit without --stdout is not yet ported",
-                        "use othala emit <app> --stdout",
-                        color,
-                        quiet=quiet,
-                    )
-                sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))
+                if args.stdout:
+                    sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))
+                else:
+                    cmd_theme.emit(paths, args.app, command, options)
                 return 0
             if args.command == "preset_use":
-                if options.dry_run:
-                    return cmd_theme.dry_run_preset_use(paths, args.name, log=log)
-                return _fail(
-                    "applying a preset is not yet ported",
-                    "use othala preset use <name> --dry-run",
-                    color,
-                    quiet=quiet,
-                )
+                cmd_theme.preset_use(paths, args.name, command, options)
+                return 0
             if args.command in ("link", "unlink"):
                 cmd_link.run(
                     paths,

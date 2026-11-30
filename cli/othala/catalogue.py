@@ -14,6 +14,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from os.path import join
+from pathlib import Path
 from typing import Any
 
 from ._theme_files import ThemeError
@@ -152,7 +153,11 @@ def _wallpapers(paths: Paths) -> list[dict[str, Any]]:
 
 
 def build(
-    paths: Paths, overrides: Mapping[str, Any], *, generated_at: str | None = None
+    paths: Paths,
+    overrides: Mapping[str, Any],
+    *,
+    generated_at: str | None = None,
+    require_complete: bool = False,
 ) -> Index:
     """Resolve everything.
 
@@ -160,12 +165,33 @@ def build(
     build: one unusable preset must not cost the others.
     """
     presets, broken = _presets(paths, overrides)
+    wallpapers = _wallpapers(paths)
+    if require_complete:
+        # Rust only thumbnails files it can locate under one of its roots.
+        roots = (
+            paths.home,
+            paths.config,
+            paths.state,
+            paths.root,
+            paths.data,
+            paths.cache,
+            "/etc",
+        )
+        if wallpapers or any(
+            any(Path(image).is_relative_to(root) for root in roots)
+            for preset in presets
+            if (image := preset["wallpaper"]["path"]) is not None
+        ):
+            raise ThemeError(
+                "rebuilding the catalogue with wallpaper thumbnails and palettes is not yet ported",
+                "use the Rust othala to apply this preset",
+            )
     document = {
         "schema": SCHEMA,
         "generated_at": generated_at if generated_at is not None else now_utc(),
         "presets": presets,
         "schemes": _schemes(paths),
-        "wallpapers": _wallpapers(paths),
+        "wallpapers": wallpapers,
         "broken": broken,
         "overrides": overrides,
     }

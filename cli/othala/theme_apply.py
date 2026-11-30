@@ -6,7 +6,7 @@ from typing import Any
 
 import tomlkit
 from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import Table
+from tomlkit.items import AoT, Table
 
 from . import _theme_files as files
 from . import catalogue, cmd_module, modules
@@ -58,6 +58,23 @@ def _sync_overrides(table: Table, overrides: dict[str, Any], *, top: bool) -> No
             table[key] = value
 
 
+def _insert_preset(doc: tomlkit.TOMLDocument, base: str) -> None:
+    # Rust keeps the comments and blank lines in front of the first header with
+    # that header, so the new key lands before them and no blank line is added.
+    body = doc.body
+    first = next(
+        (i for i, (_, item) in enumerate(body) if isinstance(item, Table | AoT)),
+        None,
+    )
+    if first is None:
+        doc["preset"] = base
+        return
+    while first and body[first - 1][0] is None:
+        first -= 1
+    # tomlkit has no public insert at a position; uv.lock pins its version.
+    doc._insert_at(first, "preset", base)
+
+
 def _local_with_preset(
     paths: Paths, base: str, overrides: dict[str, Any]
 ) -> tuple[Write, dict[str, Any]]:
@@ -69,7 +86,10 @@ def _local_with_preset(
         legacy = doc.pop("theme", None)
         if "preset" not in doc and legacy is not None:
             doc["preset"] = legacy
-        doc["preset"] = base
+        if "preset" in doc:
+            doc["preset"] = base
+        else:
+            _insert_preset(doc, base)
         if not overrides:
             doc.pop("overrides", None)
         else:
@@ -88,7 +108,7 @@ def _local_with_preset(
     return write, doc.unwrap()
 
 
-def plan_preset_use(paths: Paths, name: str) -> PresetPlan:
+def plan_preset_use(paths: Paths, name: str, *, for_apply: bool = False) -> PresetPlan:
     """Resolve a shipped or saved preset and precheck its filesystem writes.
 
     A caller that applies the plan must hold the mutation lock while planning
@@ -114,9 +134,6 @@ def plan_preset_use(paths: Paths, name: str) -> PresetPlan:
             for screen, path in preset.screens.items()
             if screen not in screens
         )
-        if overrides.get("wallpaper_mode") == "split":
-            raise ThemeError("planning split wallpapers is not supported")
-
     local, document = _local_with_preset(paths, name, overrides)
     overrides = local_overrides(document)
     fs = TxnFs(paths)
@@ -128,6 +145,14 @@ def plan_preset_use(paths: Paths, name: str) -> PresetPlan:
     writes = [(local, False)] if local_changed else []
     resolved = resolve(paths, name, forced, overrides)
     state = resolved.state
+    if (
+        overrides.get("wallpaper_mode") == "split"
+        or state["wallpaper"]["mode"] == "split"
+    ):
+        raise ThemeError(
+            "applying split wallpapers is not yet ported",
+            "use the Rust othala to apply this preset",
+        )
     keep_stamp(state, read_state(paths))
     state_file = Write(
         Loc("state", "theme.json"),
@@ -149,7 +174,7 @@ def plan_preset_use(paths: Paths, name: str) -> PresetPlan:
                     hooks.append(hook)
 
     if local_changed or catalogue.stale(paths):
-        index = catalogue.build(paths, overrides)
+        index = catalogue.build(paths, overrides, require_complete=for_apply)
         writes.extend(
             (write, already_done(write)) for write in [*index.cache, index.file]
         )

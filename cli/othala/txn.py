@@ -12,7 +12,7 @@ import signal
 import stat
 import time
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -135,6 +135,7 @@ class Summary:
     skipped: int = 0
     id: str | None = None
     plan: tuple[str, ...] = ()
+    skips: tuple[str, ...] = ()
 
 
 def new_journal(scope: str, command: str, entries: list[Entry]) -> Journal:
@@ -997,11 +998,13 @@ def run(
     ops: Iterable[Mapping[str, object]],
     *,
     dry_run: bool = False,
+    locked: bool = False,
 ) -> Summary:
     """Run a plan, using Rust op fields plus bytes `content` for writes.
 
     A dry run only prechecks. A real run prechecks and applies under the mutation
-    lock; unfinished journals must be recovered before it can start.
+    lock; unfinished journals must be recovered before it can start. Pass
+    `locked=True` only if the caller already holds the lock around planning.
     """
     fs = TxnFs(paths)
     actions = [_action(fs, scope, op) for op in ops]
@@ -1010,9 +1013,12 @@ def run(
     if dry_run:
         entries = _precheck(scope, actions)
         plan = tuple(entry["what"] for entry in entries if entry["status"] == "pending")
-        return Summary(skipped=len(entries) - len(plan), plan=plan)
+        skips = tuple(
+            entry["what"] for entry in entries if entry["status"] == "skipped"
+        )
+        return Summary(skipped=len(skips), plan=plan, skips=skips)
 
-    with lock(paths.state):
+    with nullcontext() if locked else lock(paths.state):
         store = JournalStore(paths.state, home=paths.home)
         pending = store.pending()
         if pending:
@@ -1022,9 +1028,12 @@ def run(
                 f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
             )
         entries = _precheck(scope, actions)
-        skipped = sum(entry["status"] == "skipped" for entry in entries)
+        skips = tuple(
+            entry["what"] for entry in entries if entry["status"] == "skipped"
+        )
+        skipped = len(skips)
         if skipped == len(entries):
-            return Summary(skipped=skipped)
+            return Summary(skipped=skipped, skips=skips)
 
         journal = new_journal(scope, command, entries)
         txn_id = journal["id"]
@@ -1061,4 +1070,6 @@ def run(
             store.prune()
         except OSError as error:
             _LOG.warning("could not prune old transactions: %s", error)
-        return Summary(ok=len(entries) - skipped, skipped=skipped, id=txn_id)
+        return Summary(
+            ok=len(entries) - skipped, skipped=skipped, id=txn_id, skips=skips
+        )

@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+import stat
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -99,10 +100,15 @@ def _next_colorscheme(paths: Paths) -> str:
             f"{paths.config_home}/kdeglobals is outside {paths.home}"
         ) from error
     try:
-        text = files.read(paths.home, loc.rel) or ""
-    except (OSError, files.ThemeError) as error:
-        _LOG.debug("%s", error)
         text = ""
+        with files._rooted_open(
+            paths.home, loc.rel, os.O_RDONLY | os.O_NONBLOCK, "reading"
+        ) as fd:
+            if fd is not None and stat.S_ISREG(os.fstat(fd).st_mode):
+                with open(fd, encoding="utf-8", closefd=False) as config:
+                    text = config.read()
+    except (OSError, UnicodeError, files.ThemeError) as error:
+        _LOG.debug("%s", error)
     general = False
     active = None
     for line in text.splitlines():
@@ -136,7 +142,9 @@ class Reload:
             signal = self.args["signal"]
             if not re.fullmatch(r"[\w.][\w.+ -]*", process):
                 raise ValueError("expected a process name for signal hook")
-            if not re.fullmatch(r"(?:[A-Z]+|[0-9]+|RT(?:MIN|MAX)[+-][0-9]+)", signal):
+            if not re.fullmatch(
+                r"(?:[A-Z][A-Z0-9]*|[0-9]+|RT(?:MIN|MAX)[+-][0-9]+)", signal
+            ):
                 raise ValueError("expected a signal name or number for signal hook")
             # procps -x still accepts a regex; match only the named process.
             self.process = re.sub(r"[.+]", r"\\\g<0>", process)

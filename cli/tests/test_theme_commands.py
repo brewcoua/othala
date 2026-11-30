@@ -13,9 +13,12 @@ from test_render_parity import CONFIG, RUST, STUBS
 
 from othala import catalogue, modules
 from othala._theme_files import ThemeError
-from othala.cmd_theme import dry_run_preset_use, emit_stdout
+from othala._txn_fs import Loc, TxnFs
+from othala.cmd_theme import emit_stdout, preset_use
+from othala.cmd_txn import Options
 from othala.paths import Paths
 from othala.theme_apply import plan_preset_use
+from othala.txn import JournalStore, TxnError
 
 
 @unittest.skipUnless(RUST.is_file() and CONFIG.is_dir(), "needs the Rust binary")
@@ -115,7 +118,10 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
             if mark not in ("skip", "debug"):
                 lines.append(f"{mark}: {message}\n")
 
-        self.assertEqual(dry_run_preset_use(self.paths, preset, log=log), 0)
+        options = Options(
+            dry_run=True, yes=False, no_input=True, color="never", log=log
+        )
+        preset_use(self.paths, preset, f"othala preset use {preset}", options)
         self.assertEqual("".join(lines).encode(), rust.stderr)
         self.assertEqual(self.snapshot(), before)
 
@@ -188,6 +194,39 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         self.local.parent.parent.rmdir()
         self.compare_dry_run("ember")
         self.assertEqual(self.snapshot(), {})
+
+    def test_late_catalogue_write_failure_reverts_theme_before_hooks(self):
+        Path(self.paths.state).mkdir(parents=True)
+        before = self.local.read_bytes()
+        write = TxnFs.write_file
+
+        def fail_catalogue(fs, loc, content, mode, **kwargs):
+            if loc == Loc("state", "themes.json"):
+                raise OSError("fixture catalogue write failed")
+            write(fs, loc, content, mode, **kwargs)
+
+        options = Options(
+            dry_run=False, yes=False, no_input=True, color="never", log=lambda *_: None
+        )
+        with (
+            patch.object(TxnFs, "write_file", fail_catalogue),
+            self.assertRaisesRegex(
+                TxnError, "changes reverted.*catalogue write failed"
+            ),
+        ):
+            preset_use(self.paths, "ember", "othala preset use ember", options)
+        self.assertEqual(self.local.read_bytes(), before)
+        self.assertFalse(Path(self.paths.generated).exists())
+        self.assertFalse(Path(self.paths.state, "theme.json").exists())
+        self.assertFalse((self.home / "reloaded").exists())
+        (journal,) = JournalStore(self.paths.state).all()
+        self.assertEqual(journal["status"], "rolled-back")
+        self.assertTrue(
+            any(
+                e["op"].get("hook") == "bat-cache" and e["status"] == "pending"
+                for e in journal["entries"]
+            )
+        )
 
     def test_saved_preset_plans_the_same_files_as_rust(self):
         self.local.write_text(
