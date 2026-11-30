@@ -1,0 +1,4 @@
+# Gate image: the base image plus what install.sh needs and cannot install
+# offline. Built once with network; the gate itself runs with --network=none.
+FROM docker.io/library/archlinux:base-devel
+RUN pacman -Sy --noconfirm --needed git uv && pacman -Scc --noconfirm

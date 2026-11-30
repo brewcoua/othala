@@ -1,30 +1,45 @@
 #!/bin/sh
 #
-# othala installer (docs/01-bootstrap.md in the config repository).
+# othala installer (docs/01-bootstrap.md in the config payload).
 #
-#   curl --proto '=https' --tlsv1.2 -fsSL \
-#     https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+#   OTHALA_SOURCE=<https Git URL or absolute local seed> OTHALA_REF=<ref> sh install.sh
 #
-# It installs one file: the othala binary of the latest release, into
-# ~/.local/bin, after checking it against the release's SHA256SUMS and
-# running it once. Everything else is `othala bootstrap` on Arch and
-# `othala setup` elsewhere, which this offers to run at the end. Keep it that
-# way: this is the one piece of othala that runs unverified, so it stays small
-# enough to read in full before trusting it.
+# It takes a machine from nothing, or from the Rust othala with its separate
+# config and agents clones, to the Python othala in a managed checkout:
 #
-# Any distribution with curl and sha256sum. git is installed when missing, with
-# pacman on Arch and dnf on Fedora; anywhere else it has to be there already.
+#   1. uv, and Python 3.13 through uv, when missing
+#   2. the checkout at ${XDG_DATA_HOME:-~/.local/share}/othala/checkout, staged
+#      by install-source.sh (clone, locked runtime venv, self-test)
+#   3. the cutover (python -m othala.cutover): in one transaction, the legacy
+#      clones are archived as *.pre-monorepo and linked to the checkout, and the
+#      launcher in ~/.local/bin is swapped for one that runs the checkout's
+#      Python. The Rust launcher stays in the journal until the new one passes
+#      its self-test; `othala txn rollback <id>` puts the Rust layout back.
 #
-# POSIX sh, because /bin/sh is what the pipe above runs. Safe to re-run: it
-# replaces the binary, including the link the shell othala left in its place.
+# Everything else is `othala bootstrap` on Arch and `othala setup` elsewhere,
+# which this offers to run at the end. This is the one piece of othala that
+# runs unverified, so keep it small enough to read in full.
 #
-#   OTHALA_VERSION=v1.2.3   install that release instead of the latest
-#   OTHALA_RELEASES=<url>   the GitLab project releases come from (https)
+# Safe to re-run: an existing checkout is used as it is (`othala self update`
+# moves it), and a finished cutover changes nothing.
+#
+# POSIX sh, because /bin/sh is what a pipe runs. Needs git, and curl to fetch
+# uv or install-source.sh; git and uv are installed with pacman on Arch and
+# dnf on Fedora when missing.
+
+# --- the published location ------------------------------------------------
+# The one place to set when the monorepo is published. Until then the source
+# and the ref come from OTHALA_SOURCE and OTHALA_REF, which also select a local
+# seed: an absolute path to a Git repository. The ref is always explicit: a
+# branch, a tag or a full commit ID.
+DEFAULT_SOURCE=""
+DEFAULT_REF=""
+# ---------------------------------------------------------------------------
+
 set -eu
 
-OTHALA_RELEASES="${OTHALA_RELEASES:-https://gitlab.com/futharkd/othala/cli}"
-ASSET=othala-x86_64-linux-musl
-BIN_DIR="$HOME/.local/bin"
+OTHALA_SOURCE="${OTHALA_SOURCE:-$DEFAULT_SOURCE}"
+OTHALA_REF="${OTHALA_REF:-$DEFAULT_REF}"
 
 # The same output as the binary's: coloured glyphs on a colour terminal, the
 # plain info:/warn:/error: prefixes anywhere else, decided by the same rules.
@@ -61,10 +76,9 @@ die() {
 }
 
 # curl | sh leaves stdin pointing at the script, so a command that has to
-# prompt must be handed the terminal explicitly. Reopening stdin for the whole
-# script is not an option: sh is still reading it, and dash reads in chunks.
-# /dev/tty exists even without a controlling terminal (cron, CI), so it is
-# opened to find out rather than tested.
+# prompt must be handed the terminal explicitly. /dev/tty exists even without a
+# controlling terminal (cron, CI), so it is opened to find out rather than
+# tested.
 has_tty() { (: </dev/tty) 2>/dev/null; }
 
 with_tty() {
@@ -96,102 +110,121 @@ fetch() {
         --max-filesize 67108864 --retry 2 -o "$2" "$1"
 }
 
+# install_package <arch package> <fedora package>
+install_package() {
+    command -v sudo >/dev/null 2>&1 || return 1
+    case "$os" in
+    arch) with_tty sudo pacman -S --needed "$1" ;;
+    fedora) with_tty sudo dnf install "$2" ;;
+    *) return 1 ;;
+    esac
+}
+
 # --- 1. refuse what cannot work --------------------------------------------
 
 [ "$(id -u)" != 0 ] ||
     die "do not run this as root: othala lives in your \$HOME, and bootstrap refuses root too"
 
-command -v sudo >/dev/null 2>&1 || die "sudo is required to install packages"
-
-case "$OTHALA_RELEASES" in
-https://*/*) ;;
-*) die "OTHALA_RELEASES must be an https project URL (got $OTHALA_RELEASES)" ;;
+case "${HOME:-}" in
+/*) ;;
+*) die "HOME must be an absolute path" ;;
 esac
 
-# --- 2. what the check needs -----------------------------------------------
+[ -n "$OTHALA_SOURCE" ] && [ -n "$OTHALA_REF" ] ||
+    die "the monorepo is not published yet: set OTHALA_SOURCE (an https Git URL or an absolute local seed) and OTHALA_REF (a branch, tag or full commit ID)"
+case "$OTHALA_SOURCE" in
+https://*/* | /*) ;;
+*) die "OTHALA_SOURCE must be an https Git URL or an absolute local seed path (got $OTHALA_SOURCE)" ;;
+esac
+case "$OTHALA_REF" in
+-*) die "OTHALA_REF must be a branch, tag or full commit ID (got $OTHALA_REF)" ;;
+esac
 
-# git is for the checkout. curl and sha256sum fetch and check the release, and
-# are not worth installing blind on a distribution this does not know.
-for _tool in curl sha256sum; do
-    command -v "$_tool" >/dev/null 2>&1 || die "$_tool is required"
-done
-
+case "${XDG_DATA_HOME:-}" in
+/*) data="$XDG_DATA_HOME/othala" ;;
+*) data="$HOME/.local/share/othala" ;;
+esac
+checkout="$data/checkout"
+bin_dir="$HOME/.local/bin"
 os="$(os_id)"
-if ! command -v git >/dev/null 2>&1; then
-    case "$os" in
-    arch)
-        info "installing git"
-        with_tty sudo pacman -S --needed git
-        ;;
-    fedora)
-        info "installing git"
-        with_tty sudo dnf install git
-        ;;
-    *) die "git is required; install it and run this again (this is $os)" ;;
-    esac
+
+if pacman -Qoq "$bin_dir/othala" >/dev/null 2>&1; then
+    die "$bin_dir/othala belongs to the $(pacman -Qoq "$bin_dir/othala") package; update it with pacman"
 fi
 
-# --- 3. the release --------------------------------------------------------
+# --- 2. what the install needs ---------------------------------------------
+
+command -v git >/dev/null 2>&1 || install_package git git || true
+command -v git >/dev/null 2>&1 || die "git is required; install it and run this again (this is $os)"
+
+if ! command -v uv >/dev/null 2>&1; then
+    info "installing uv"
+    install_package uv uv || true
+fi
+if ! command -v uv >/dev/null 2>&1; then
+    # Astral's installer, https only, into ~/.local/bin without touching shell
+    # profiles; the venv and the launcher never depend on it being on PATH.
+    command -v curl >/dev/null 2>&1 || die "uv is required, and curl to install it"
+    tmp_uv="$(mktemp)"
+    fetch https://astral.sh/uv/install.sh "$tmp_uv" || die "could not download the uv installer"
+    UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$bin_dir" sh "$tmp_uv" || die "could not install uv"
+    rm -f "$tmp_uv"
+    PATH="$bin_dir:$PATH"
+    command -v uv >/dev/null 2>&1 || die "uv is still missing after its installer"
+fi
+uv python find 3.13 >/dev/null 2>&1 || {
+    info "installing Python 3.13"
+    uv python install 3.13 || die "could not install Python 3.13"
+}
+
+# --- 3. the checkout -------------------------------------------------------
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
+python="$checkout/cli/.venv/bin/python"
 
-tag="${OTHALA_VERSION:-}"
-if [ -z "$tag" ]; then
-    _host="${OTHALA_RELEASES#https://}"
-    _project="${_host#*/}"
-    _host="${_host%%/*}"
-    # The API wants the project path with its slashes escaped.
-    _id="$(printf '%s' "$_project" | sed 's|/|%2F|g')"
-    fetch "https://$_host/api/v4/projects/$_id/releases/permalink/latest" "$tmp/latest.json" ||
-        die "could not find the latest release at $OTHALA_RELEASES"
-    tag="$(sed -n 's/.*"tag_name" *: *"\([^"]*\)".*/\1/p' "$tmp/latest.json")"
-fi
-printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' ||
-    die "not a release tag: '$tag' (expected vX.Y.Z)"
-
-info "downloading othala $tag"
-base="$OTHALA_RELEASES/-/releases/$tag/downloads"
-fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download SHA256SUMS for $tag"
-fetch "$base/$ASSET" "$tmp/$ASSET" || die "could not download $ASSET for $tag"
-
-# --- 4. the checks ---------------------------------------------------------
-
-# SHA256SUMS comes from the same release as the binary, so this catches a
-# corrupted or half-published download, not a tampered release.
-# Exactly the one line for the binary, so nothing else in the file is checked
-# against a file that happens to be lying around.
-grep -E "^[0-9a-f]{64} [ *]$ASSET\$" "$tmp/SHA256SUMS" >"$tmp/sum" || die "SHA256SUMS lists no $ASSET"
-[ "$(wc -l <"$tmp/sum")" -eq 1 ] || die "SHA256SUMS lists $ASSET more than once"
-(cd "$tmp" && sha256sum --check --status sum) || die "$ASSET does not match SHA256SUMS; not installing it"
-
-chmod 0755 "$tmp/$ASSET"
-got="$("$tmp/$ASSET" self version 2>/dev/null || true)"
-[ "$got" = "othala ${tag#v}" ] || die "the downloaded othala failed its self-test (said '$got')"
-
-# --- 5. install ------------------------------------------------------------
-
-target="$BIN_DIR/othala"
-if pacman -Qoq "$target" >/dev/null 2>&1; then
-    die "$target belongs to the $(pacman -Qoq "$target") package; update it with pacman"
+if [ -e "$checkout" ] || [ -L "$checkout" ]; then
+    [ -x "$python" ] || die "$checkout exists but is not a working checkout; move it aside and run this again"
+    (cd / && "$python" -E -s -B -m othala self version >/dev/null 2>&1) ||
+        die "$checkout exists but its Python does not run othala; move it aside and run this again"
+    info "using the checkout at $checkout; othala self update moves it"
+else
+    # install-source.sh next to this file, or else the one in the ref itself.
+    stager=
+    case "$0" in
+    */install.sh | install.sh) [ ! -f "$0" ] || stager="$(dirname "$0")/install-source.sh" ;;
+    esac
+    if [ -z "$stager" ] || [ ! -f "$stager" ]; then
+        stager="$tmp/install-source.sh"
+        case "$OTHALA_SOURCE" in
+        /*)
+            git -C "$OTHALA_SOURCE" show "$OTHALA_REF:install-source.sh" >"$stager" ||
+                die "$OTHALA_REF in $OTHALA_SOURCE has no install-source.sh"
+            ;;
+        *)
+            command -v curl >/dev/null 2>&1 || die "curl is required"
+            fetch "${OTHALA_SOURCE%.git}/-/raw/$OTHALA_REF/install-source.sh" "$stager" ||
+                die "could not download install-source.sh for $OTHALA_REF"
+            ;;
+        esac
+    fi
+    sh "$stager" "$OTHALA_SOURCE" "$OTHALA_REF" || die "staging the checkout failed"
 fi
 
-mkdir -p "$BIN_DIR"
-# A rename within the directory: the old binary, or the link the shell othala
-# left, is replaced in one step, never half-written.
-cp "$tmp/$ASSET" "$BIN_DIR/.othala.new"
-chmod 0755 "$BIN_DIR/.othala.new"
-mv -f "$BIN_DIR/.othala.new" "$target"
-ln -sfn othala "$BIN_DIR/.oth.new"
-mv -Tf "$BIN_DIR/.oth.new" "$BIN_DIR/oth"
-info "installed othala ${tag#v} as $target"
+# --- 4. the cutover --------------------------------------------------------
+
+# Everything above left the Rust install as it was; from here the cutover is
+# one transaction and reverts itself when the new launcher fails its check.
+(cd / && "$python" -E -s -B -m othala.cutover) ||
+    die "the cutover did not finish; read the log above (a failed launcher check rolls itself back, and so does any failed step)"
+info "installed $(cd / && "$python" -E -s -B -m othala self version) as $bin_dir/othala"
 
 case ":${PATH:-}:" in
-*":$BIN_DIR:"*) ;;
-*) warn "$BIN_DIR is not on PATH; add it, or run $target directly" ;;
+*":$bin_dir:"*) ;;
+*) warn "$bin_dir is not on PATH; add it, or run $bin_dir/othala directly" ;;
 esac
 
-# --- 6. hand over ----------------------------------------------------------
+# --- 5. hand over ----------------------------------------------------------
 
 if [ "$os" = arch ]; then
     next=bootstrap
@@ -203,7 +236,7 @@ if has_tty && [ -t 2 ]; then
     read -r answer </dev/tty || answer=n
     case "$answer" in
     '' | y | Y | yes)
-        exec "$target" "$next" </dev/tty
+        exec "$bin_dir/othala" "$next" </dev/tty
         ;;
     esac
 fi

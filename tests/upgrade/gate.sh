@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# The upgrade gate: for each distribution, a container with no network installs
+# Rust othala 0.23.0 plus legacy clones, runs the new install.sh from a local
+# seed of this repository (its committed HEAD), and checks the result with
+# scenario.sh.
+#
+#   tests/upgrade/gate.sh [arch|fedora|all]
+#
+# Needs podman or docker and the images from the Containerfiles here, built
+# once with network (git and uv come from the distribution's own repositories):
+#
+#   podman build -t othala-gate-arch   -f tests/upgrade/Containerfile.arch   tests/upgrade
+#   podman build -t othala-gate-fedora -f tests/upgrade/Containerfile.fedora tests/upgrade
+#
+# The run itself uses --network=none. uv's cache and its managed Pythons come
+# from the host (UV_CACHE_DIR / UV_PYTHON_INSTALL_DIR, default locations) and
+# must already hold Python 3.13 and the locked wheels; the cache is mounted as a
+# throwaway overlay. Nothing of the host's othala, ~/.local or ~/.config is
+# mounted. RUST_BIN overrides the Rust build (cli/target/debug/othala by default).
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+engine=$(command -v podman || command -v docker) || {
+    echo "gate: podman or docker is required" >&2
+    exit 2
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+if [ -n "$(git -C "$root" status --porcelain --untracked-files=no -- install.sh install-source.sh cli/othala tests/upgrade)" ]; then
+    echo "gate: warning: uncommitted changes are not in the seed" >&2
+fi
+git clone -q --bare --no-local "$root" "$tmp/seed.git"
+git -C "$tmp/seed.git" symbolic-ref HEAD refs/heads/master
+git -C "$tmp/seed.git" rev-parse --verify -q master >/dev/null || {
+    echo "gate: the repository has no master branch" >&2
+    exit 2
+}
+strip -o "$tmp/rust-othala" "${RUST_BIN:-$root/cli/target/debug/othala}"
+[ "$("$tmp/rust-othala" self version)" = 'othala 0.23.0' ] || {
+    echo "gate: the Rust fixture is not othala 0.23.0" >&2
+    exit 2
+}
+
+uv_python=$(uv python dir)
+uv_cache=$(uv cache dir)
+volume=":O"
+[ "$(basename "$engine")" = podman ] || volume=":ro"
+
+run() { # run <distro> <name> <env...>
+    local distro=$1 name=$2
+    shift 2
+    local env=()
+    for pair in "$@"; do env+=(-e "$pair"); done
+    echo "=== $distro: $name"
+    "$engine" run --rm --network=none --userns=keep-id --user "$(id -u):$(id -g)" \
+        --tmpfs /home/tester:rw,exec,mode=1777 \
+        -v "$tmp/seed.git:/seed:ro" -v "$tmp/rust-othala:/rust-othala:ro" \
+        -v "$root/tests/upgrade/scenario.sh:/scenario.sh:ro" \
+        -v "$uv_python:/uv/python:ro" -v "$uv_cache:/uv/cache$volume" \
+        -e HOME=/home/tester -e USER=tester -e SEED=/seed -e RUST_BIN=/rust-othala \
+        -e UV_PYTHON_INSTALL_DIR=/uv/python -e UV_CACHE_DIR=/uv/cache \
+        -e TERM=dumb "${env[@]}" \
+        "localhost/othala-gate-$distro" bash /scenario.sh
+}
+
+failed=0
+for distro in $([ "${1:-all}" = all ] && echo "arch fedora" || echo "$1"); do
+    run "$distro" "clean config and agents, piped like curl | sh" CONFIG=clean AGENTS=clean PIPE=1 || failed=1
+    run "$distro" "customized config, agents with the Paseo bridge" CONFIG=custom AGENTS=bridge PIPE=0 || failed=1
+    run "$distro" "clean config, customized agents" CONFIG=clean AGENTS=custom PIPE=0 || failed=1
+    run "$distro" "fresh install, no prior othala" RUST=0 CONFIG=none AGENTS=none PIPE=1 || failed=1
+done
+exit "$failed"

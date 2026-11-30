@@ -1,0 +1,3 @@
+# Gate image: see Containerfile.arch.
+FROM registry.fedoraproject.org/fedora:latest
+RUN dnf install -y git uv && dnf clean all

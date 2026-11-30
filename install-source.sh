@@ -1,6 +1,8 @@
 #!/bin/sh
 #
 # Stage and test a source candidate without installing a launcher or running setup.
+# install.sh runs this, then the cutover. A `.pth` in the venv puts the checkout's
+# CLI on sys.path, so the launcher needs no PYTHONPATH.
 # Usage: sh install-source.sh <https Git URL or absolute local seed> <branch, tag or full commit ID>
 # Requires git and uv on PATH. uv provisions Python 3.13 if it is missing.
 set -eu
@@ -80,7 +82,10 @@ python="$venv/bin/python"
 "$python" -I -B -c 'import sys, jinja2, tomlkit; sys.exit(not (
     sys.version_info >= (3, 13) and sys.prefix != sys.base_prefix
 ))' || die "the candidate Python environment failed its self-test"
-version="$("$python" -E -s -B -m othala self version)" ||
+purelib="$("$python" -I -B -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" ||
+    die "could not find the venv's site-packages"
+printf '%s\n' "$project" >"$purelib/othala.pth"
+version="$(cd / && "$python" -E -s -B -m othala self version)" ||
     die "the source candidate failed its self-test"
 case "$version" in
 'othala '[0-9]*) ;;
