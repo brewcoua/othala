@@ -477,12 +477,17 @@ def local_overrides(document: Mapping[str, Any]) -> dict[str, Any]:
     return _overrides(dict(document))
 
 
-def read_state(paths: Paths) -> State | None:
-    """theme.json as a state, or None when absent or not one; a damaged file never stops a reapply."""
+def read_state(paths: Paths, *, strict: bool = False) -> State | None:
+    """Read theme.json; report malformed state when it is required for rendering."""
+    context = f"{files.shown(paths.state, 'theme.json')} is not a theme state"
     try:
         text = files.read(paths.state, "theme.json")
-        value = None if text is None else _state(_parse_json(text, ""))
-    except (ThemeError, ValueError):
+        value = None if text is None else _state(_parse_json(text, context))
+    except (ThemeError, ValueError) as error:
+        if strict:
+            if isinstance(error, ThemeError):
+                raise
+            raise ThemeError(f"{context}: {error}") from error
         return None
     if value is None:
         return None
