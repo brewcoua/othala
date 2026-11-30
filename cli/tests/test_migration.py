@@ -36,7 +36,7 @@ class MigrationTests(unittest.TestCase):
         self.agents_seed = root / "agents-seed"
         self.init(self.config_seed, "sha256")
         self.init(self.agents_seed, "sha1")
-        self.init(self.checkout, "sha256")
+        self.init(self.checkout, "sha1")
 
         for target in [self.config_seed, self.checkout / "config"]:
             target.mkdir(exist_ok=True)
@@ -55,7 +55,11 @@ class MigrationTests(unittest.TestCase):
         entry.touch()
         for repo in [self.config_seed, self.agents_seed, self.checkout]:
             self.commit(repo)
-        self.git(self.checkout, "fetch", str(self.config_seed), "main")
+        # The config seed is SHA-256, like the installed clone; the SHA-1
+        # checkout cannot fetch it, so the import records only its tree.
+        imported_config = self.git(
+            self.checkout, "commit-tree", "HEAD:config", "-m", "config"
+        )
         imported_agents = self.git(
             self.checkout, "commit-tree", "HEAD:agents", "-m", "agents"
         )
@@ -66,7 +70,7 @@ class MigrationTests(unittest.TestCase):
             "-p",
             "HEAD",
             "-p",
-            "FETCH_HEAD",
+            imported_config,
             "-p",
             imported_agents,
             "-m",
@@ -257,12 +261,36 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaisesRegex(MigrationError, "not at the recorded origin"):
             self.plan()
 
-    def test_config_tip_must_be_the_imported_commit_even_if_files_match(self):
-        self.commit(self.config_seed, "--allow-empty")
-        self.clone(self.config_seed, CONFIG_URL, self.config)
+    def test_clones_of_each_object_format_match_by_content(self):
+        for fmt in ["sha1", "sha256"]:
+            with self.subTest(fmt=fmt):
+                seed = self.config_seed.with_name(f"config-{fmt}")
+                self.init(seed, fmt)
+                (seed / "othala.toml").write_text("schema = 8\n")
+                (seed / ".gitignore").write_text("scratch\n")
+                self.commit(seed)
+                self.clone(seed, CONFIG_URL, self.config)
 
-        with self.assertRaisesRegex(MigrationError, "HEAD differs from the imported"):
-            self.plan()
+                self.assertEqual(self.plan().steps[0].action, "archive-and-link")
+                self.config.rename(self.config.with_name(f"config-{fmt}-done"))
+
+    def test_published_config_tree_must_match_bytes_and_modes(self):
+        for change in [
+            lambda p: p.write_bytes(b"custom\n"),
+            lambda p: p.chmod(0o755),
+        ]:
+            with self.subTest(change=change):
+                change(self.config_seed / "othala.toml")
+                self.commit(self.config_seed)
+                self.clone(self.config_seed, CONFIG_URL, self.config)
+                with self.assertRaisesRegex(MigrationError, "differs from the import"):
+                    self.plan()
+                self.config.rename(
+                    self.config.with_name(self.git(self.config, "rev-parse", "HEAD"))
+                )
+                self.git(self.config_seed, "switch", "--quiet", "--detach", "HEAD^")
+                self.git(self.config_seed, "branch", "--force", "main", "HEAD")
+                self.git(self.config_seed, "switch", "--quiet", "main")
 
     def test_shallow_agents_clone_is_accepted(self):
         self.clone(self.agents_seed, AGENTS_URL, self.agents, "--depth=1")

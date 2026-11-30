@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from .paths import PathError, Paths
 
-_IMPORT = "d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46"
+_IMPORT = "40476ac005feece9b81fb3f72c627a8d756eec9b"
 _CONFIG_ORIGIN = b"https://gitlab.com/futharkd/othala/config"
 _AGENTS_ORIGIN = b"https://github.com/brewcoua/agents"
 
@@ -52,7 +52,7 @@ class MigrationPlan:
     steps: tuple[MigrationStep, MigrationStep]
 
 
-def _git(repo: Path, *args: str) -> bytes:
+def _git(repo: Path, *args: str, stdin: bytes | None = None) -> bytes:
     env = {
         name: value for name, value in os.environ.items() if not name.startswith("GIT_")
     }
@@ -76,7 +76,8 @@ def _git(repo: Path, *args: str) -> bytes:
             *args,
         ],
         env=env,
-        stdin=subprocess.DEVNULL,
+        input=stdin,
+        stdin=None if stdin is not None else subprocess.DEVNULL,
         capture_output=True,
         check=False,
     )
@@ -152,7 +153,11 @@ def _verify_files(
     legacy: bool = False,
     local: Path | None = None,
 ) -> _Tree:
-    """Check exact bytes and Git modes on disk; return SHA-256 blob IDs."""
+    """Check exact bytes and Git modes on disk; return SHA-256 content IDs.
+
+    `sha1` is the object format of the repo `tree` came from. The returned IDs
+    do not depend on it, so clones of either format compare with `_imported`.
+    """
     if not tree or not stat.S_ISDIR(_mode(root) or 0):
         raise MigrationError(f"{root} is not a populated payload directory")
     seen = set()
@@ -266,9 +271,8 @@ def _step(
     repo: Path,
     target: Path,
     origin: bytes,
-    import_head: bytes,
+    imported: _Tree,
     *,
-    sha1_tree: _Tree | None = None,
     local: Path | None = None,
 ) -> MigrationStep:
     mode = _mode(repo)
@@ -290,10 +294,8 @@ def _step(
     head = _checkout(repo)
     _verify_legacy(repo, head, origin)
     sha1 = _git(repo, "rev-parse", "--show-object-format").strip() == b"sha1"
-    if not (sha1 and sha1_tree is not None) and head.encode() != import_head:
-        raise MigrationError(f"{repo}: HEAD differs from the imported commit")
     files = _verify_files(repo, _tree(repo, head), sha1=sha1, legacy=True, local=local)
-    if sha1 and files != sha1_tree:
+    if files != imported:
         raise MigrationError(f"{repo}: tracked tree differs from the import")
     carry_over = None
     if local is not None and (state := _local_state(repo / local)) is not None:
@@ -314,10 +316,25 @@ def _step(
 
 
 def _imported(checkout: Path, anchor: str, name: str) -> _Tree:
-    """The import's payload as `_verify_files` reports a directory; SHA-1 clones compare against it."""
+    """The import's payload as `_verify_files` reports a directory.
+
+    Legacy clones may use another object format than the checkout, so they
+    compare by modes and content, not by object or commit IDs.
+    """
+    tree = _tree(checkout, f"{anchor}:{name}")
+    blobs = [oid for mode, oid in tree.values() if mode != b"040000"]
+    out = _git(checkout, "cat-file", "--batch", stdin=b"".join(o + b"\n" for o in blobs))
+    digests = {}
+    pos = 0
+    for oid in blobs:
+        end = out.index(b"\n", pos)
+        size = int(out[pos:end].split()[2])
+        data = out[end + 1 : end + 1 + size]
+        digests[oid] = hashlib.sha256(b"blob %d\0" % size + data).hexdigest().encode()
+        pos = end + size + 2
     return {
-        rel: (mode, b"" if mode == b"040000" else oid)
-        for rel, (mode, oid) in _tree(checkout, f"{anchor}:{name}").items()
+        rel: (mode, b"" if mode == b"040000" else digests[oid])
+        for rel, (mode, oid) in tree.items()
     }
 
 
@@ -330,7 +347,7 @@ def _staged_payload(
     the legacy clones are compared with what was imported.
     """
     return _verify_files(
-        checkout / name, _tree(checkout, f"{head}:{name}"), local=local
+        checkout / name, _tree(checkout, f"{head}:{name}"), sha1=True, local=local
     )
 
 
@@ -359,8 +376,8 @@ def plan_migration(
     checkout = data / "checkout"
     try:
         head = _checkout(checkout)
-        if _git(checkout, "rev-parse", "--show-object-format").strip() != b"sha256":
-            raise MigrationError(f"{checkout}: expected the SHA-256 monorepo")
+        if _git(checkout, "rev-parse", "--show-object-format").strip() != b"sha1":
+            raise MigrationError(f"{checkout}: expected the SHA-1 monorepo")
         anchor = (
             _git(
                 checkout,
@@ -392,23 +409,22 @@ def plan_migration(
                 f"{checkout / 'config'}: expected a tracked othala.toml"
             )
         _staged_payload(checkout, head, "agents", local=_PASEO_BRIDGE)
-        agents_files = _imported(checkout, anchor, "agents")
         agents = Path(paths.home) / ".local/share/othala/agents"
-        config_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^2").strip()
-        agents_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^3").strip()
         return MigrationPlan(
             checkout,
             head,
             (
                 step(
-                    data / "config", checkout / "config", _CONFIG_ORIGIN, config_parent
+                    data / "config",
+                    checkout / "config",
+                    _CONFIG_ORIGIN,
+                    _imported(checkout, anchor, "config"),
                 ),
                 step(
                     agents,
                     checkout / "agents",
                     _AGENTS_ORIGIN,
-                    agents_parent,
-                    sha1_tree=agents_files,
+                    _imported(checkout, anchor, "agents"),
                     local=_PASEO_BRIDGE,
                 ),
             ),
