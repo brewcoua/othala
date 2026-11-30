@@ -8,7 +8,17 @@ from collections.abc import Sequence
 from functools import partial
 from typing import NoReturn
 
-from . import __version__, cmd_txn, compat, completions, snapshot, theme
+from . import (
+    __version__,
+    cmd_module,
+    cmd_txn,
+    compat,
+    completions,
+    modules,
+    snapshot,
+    theme,
+)
+from .link import LinkError
 from .paths import PathError, Paths, display_path
 from .txn import TxnError
 
@@ -22,8 +32,11 @@ _THEME_COMMANDS = {
 
 class _Parser(argparse.ArgumentParser):
     trailing_command = False
+    intermixed = False
 
     def parse_known_args(self, args=None, namespace=None):
+        if self.intermixed:
+            return self.parse_known_intermixed_args(args, namespace)
         if not self.trailing_command or args is None:
             return super().parse_known_args(args, namespace)
 
@@ -116,6 +129,36 @@ def _global_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _module_name(value: str) -> str:
+    if not modules.valid_name(value):
+        raise argparse.ArgumentTypeError(cmd_module.name_error(value))
+    return value
+
+
+def _module_parser(group: _Parser, help_text: str) -> None:
+    group.set_defaults(command="module", module_command="list", json=False)
+    children = group.add_subparsers(metavar="COMMAND")
+    listing = children.add_parser("list", help="Every module by layer.")
+    listing.add_argument("--json", action="store_true", help="Print JSON.")
+    show = children.add_parser("show", help="What a module holds.")
+    show.add_argument("name", type=_module_name, metavar="NAME")
+    show.set_defaults(module_command="show")
+    for verb, description in (
+        ("add", "Enable modules and what they require."),
+        ("rm", "Disable modules."),
+    ):
+        change = children.add_parser(verb, help=description)
+        change.intermixed = True
+        change.add_argument("names", type=_module_name, nargs="+", metavar="NAMES")
+        change.set_defaults(module_command=verb)
+        _global_options(change)
+    help_command = children.add_parser("help", help=help_text, allow_abbrev=False)
+    help_command.add_argument("topic", nargs="*")
+    help_command.set_defaults(topic_prefix=["module"])
+    for command in (group, listing, show):
+        _global_options(command)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="othala",
@@ -153,6 +196,14 @@ def _parser() -> argparse.ArgumentParser:
     version.set_defaults(command="version")
 
     help_text = "Print help for the given command."
+    _module_parser(
+        commands.add_parser(
+            "module",
+            aliases=["mod"],
+            help="Modules: what this machine uses (default: list).",
+        ),
+        help_text,
+    )
     help_command = commands.add_parser("help", help=help_text, allow_abbrev=False)
     help_command.add_argument("topic", nargs="*")
     own_help = own_commands.add_parser("help", help=help_text, allow_abbrev=False)
@@ -290,6 +341,7 @@ def _fail(message: str, hint: str | None, color: str, *, quiet: bool = False) ->
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
     parser = _parser()
     args, extras = parser.parse_known_args(argv)
     if extras and not (extras == ["--"] and hasattr(args, "command")):
@@ -362,6 +414,49 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 130
     elif args.command in ("txn", "heal"):
         return _transactions(args, paths, color)
+    elif args.command == "module":
+        return _managed(args, paths, color, " ".join(["othala", *argv]))
+    return 0
+
+
+def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -> int:
+    quiet = getattr(args, "quiet", False)
+    if os.getuid() == 0:
+        return _fail(
+            "othala does not run as root; it asks for sudo when it needs it",
+            "run it as your own user",
+            color,
+            quiet=quiet,
+        )
+    log = partial(_log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0))
+    options = cmd_txn.Options(
+        dry_run=getattr(args, "dry_run", False),
+        yes=getattr(args, "yes", False),
+        no_input=args.no_input,
+        color=color,
+        log=log,
+    )
+    try:
+        compat.require(paths)
+        with cmd_txn.forward_logs(log):
+            if args.module_command == "list":
+                text = cmd_module.list_modules(paths, as_json=args.json)
+            elif args.module_command == "show":
+                text = cmd_module.show_module(paths, args.name)
+            else:
+                cmd_module.change(
+                    paths,
+                    args.names,
+                    command,
+                    options,
+                    add=args.module_command == "add",
+                )
+                return 0
+        sys.stdout.buffer.write(text.encode())
+    except (OSError, PathError, TxnError, modules.ModuleError, LinkError) as error:
+        return _fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
+    except KeyboardInterrupt:
+        return 130
     return 0
 
 
