@@ -100,8 +100,8 @@ pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand
 shellcheck, shfmt, and zsh and Lua syntax, plus five rules this repository lives by: no
 colour literal in a tracked config, schemes and presets that agree with the wallpaper manifest,
 every emitter rendering every preset, every application in exactly one of the three file
-categories, and no dead link in the documentation. `.gitlab-ci.yml` runs the same entry point in
-a clean Arch container — a second opinion, not the gate.
+categories, and no dead link in the documentation. The `check` job of `.github/workflows/ci.yml` (and `.gitlab-ci.yml`) runs the same entry point on a
+clean runner — a second opinion, not the gate.
 
 ## Quick start
 

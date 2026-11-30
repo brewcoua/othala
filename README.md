@@ -41,6 +41,7 @@ cd cli
 uv sync --locked --python 3.13
 uv run --locked python -m othala --version
 uv run --locked ruff check othala tests
+uv run --locked ruff format --check othala tests
 uv run --locked ty check othala tests
 uv run --locked python -m unittest discover -s tests
 ```
@@ -54,9 +55,13 @@ OTHALA_RUST_BIN="$PWD/target/debug/othala" uv run --locked python -m unittest di
 uv run --locked python tests/cli_parity.py target/debug/othala
 ```
 
-GitLab's `python-check` reuses the Rust binary from `check`. To measure the
-Python CLI against the same contract suite, run it locally. This suite covers
-selected commands and is not a Python CI gate during the transition.
+GitHub Actions (`.github/workflows/ci.yml`) runs one job: ruff check and format, ty, the
+unittest suite without `OTHALA_RUST_BIN` (so the Rust-twin tests skip), then `.ci/check.sh`
+with the cargo hooks skipped (`SKIP=cargo-fmt,cargo-clippy,cargo-test`), the Python CLI
+standing in as the `othala` binary. `.gitlab-ci.yml` still builds Rust and runs the upgrade
+gate until Rust leaves the tree. To measure the Python CLI
+against the same contract suite, run it locally. That run covers selected
+commands and is not a Python CI gate during the transition.
 
 ```sh
 PYTHONPATH=. uv run --locked python tests/cli_parity.py python -m othala
