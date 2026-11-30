@@ -3,11 +3,14 @@
 import json
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 
 import cli_parity
 from test_render_parity import RUST
+
+from othala.resolve import now_utc
 
 
 @unittest.skipUnless(
@@ -136,14 +139,24 @@ class CliDiffTests(unittest.TestCase):
         self.case.cli("theme", "wallpaper", str(wallpaper))
         self.assertEqual(self.compare("--json").stdout, "[]\n")
 
+        # A changed state is stamped with the time, and the generated files
+        # print that stamp ("# written: ..."): they drift once the clock has
+        # moved on from the last apply and not before. Wait for it, or the
+        # rows depend on which second each run lands in.
+        state = self.case.home / ".local/state/othala"
+        applied = json.loads((state / "theme.json").read_text())["applied_at"]
+        while now_utc() == applied:
+            time.sleep(0.01)
+
         monitors("DP-1", "DP-2")
         self.assertEqual(
             json.loads(self.compare("--json").stdout),
             [
-                {
-                    "area": "theme",
-                    "change": "update",
-                    "path": str(self.case.home / ".local/state/othala/theme.json"),
-                }
+                {"area": "theme", "change": "update", "path": str(state / name)}
+                for name in (
+                    "theme.json",
+                    "generated/foot.ini",
+                    "generated/starship.toml",
+                )
             ],
         )
