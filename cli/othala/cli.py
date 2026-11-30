@@ -710,9 +710,9 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
         log=log,
     )
     try:
-        if args.command != "self_update":
-            compat.require(paths)
         with cmd_txn.forward_logs(log):
+            if args.command != "self_update":
+                compat.require(paths)
             if args.command == "emit":
                 if args.stdout:
                     sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))

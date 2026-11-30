@@ -27,7 +27,6 @@ from othala.resolve import now_utc
 CLI = Path(__file__).resolve().parents[1]
 STAMP = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 TXN = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
-OK_LINE = re.compile(r"^ok: .*\n", re.MULTILINE)
 EMBER = "wallhaven-ml96zk"
 
 
@@ -99,9 +98,7 @@ class Side:
         return TXN.sub("<txn>", value.replace(str(self.sandbox), "<sb>"))
 
     def messages(self, stderr: str) -> str:
-        # Rust says `ok: <what>` for each operation it applies; Python's
-        # transaction code does not yet, and says only the summary.
-        return self.text(OK_LINE.sub("", stderr))
+        return self.text(stderr)
 
     def tree(self) -> dict[str, tuple[int, object]]:
         tree: dict[str, tuple[int, object]] = {}

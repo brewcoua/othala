@@ -83,25 +83,15 @@ def _run_ops(
     ops: list[dict[str, object]],
     options: Options,
 ) -> None:
-    summary = txn.run(
-        paths, scope, command, ops, dry_run=options.dry_run, locked=not options.dry_run
+    txn.run(
+        paths,
+        scope,
+        command,
+        ops,
+        dry_run=options.dry_run,
+        locked=not options.dry_run,
+        report=True,
     )
-    for what in summary.skips:
-        options.log("skip", what)
-    for what in summary.plan:
-        options.log("plan", what)
-    if summary.plan:
-        options.log(
-            "info",
-            f"{scope}: {len(summary.plan)} to change, {summary.skipped} already done (dry run)",
-        )
-    elif summary.id is not None:
-        options.log(
-            "info",
-            f"{scope}: {summary.ok} ok, {summary.skipped} skipped, 0 failed (txn {summary.id})",
-        )
-    else:
-        options.log("debug", f"{scope}: nothing to do")
 
 
 def _run(

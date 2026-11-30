@@ -1,5 +1,6 @@
 """Run a program the way the Rust runner does: allow-listed environment, no stdin, output captured."""
 
+import logging
 import os
 import re
 import subprocess
@@ -9,6 +10,8 @@ from typing import Any, Literal
 
 from .paths import display_path
 from .snapshot import _ALLOWED_ENV, _which
+
+_LOG = logging.getLogger(__name__)
 
 
 class ProcError(OSError):
@@ -84,6 +87,7 @@ def run(
     }
     child_env.update(env or {})
     shown = display(["sudo", *argv] if privileged else argv)
+    _LOG.debug("run: %s", shown)
     try:
         done = subprocess.run(
             command,

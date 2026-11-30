@@ -8,6 +8,7 @@ import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 
+from . import _proc
 from . import _theme_files as files
 from ._txn_fs import Loc
 from .paths import Paths, display_path
@@ -53,6 +54,7 @@ def _run(program: str, *args: str) -> bool:
         for key, value in os.environ.items()
         if key in _ALLOWED_ENV or key.startswith(("LC_", "XDG_", "OTHALA_"))
     }
+    _LOG.debug("run: %s", _proc.display([program, *args]))
     try:
         result = subprocess.run(
             [exe, *args],

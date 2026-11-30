@@ -15,7 +15,7 @@ from othala import catalogue, modules
 from othala._theme_files import ThemeError
 from othala._txn_fs import Loc, TxnFs
 from othala.cmd_theme import emit_stdout, preset_use
-from othala.cmd_txn import Options
+from othala.cmd_txn import Options, forward_logs
 from othala.paths import Paths
 from othala.theme_apply import plan_preset_use
 from othala.txn import JournalStore, TxnError
@@ -114,14 +114,15 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         self.assertEqual(self.snapshot(), before)
         lines = []
 
-        def log(mark, message):
+        def log(mark, message, scope=None):
             if mark not in ("skip", "debug"):
                 lines.append(f"{mark}: {message}\n")
 
         options = Options(
             dry_run=True, yes=False, no_input=True, color="never", log=log
         )
-        preset_use(self.paths, preset, f"othala preset use {preset}", options)
+        with forward_logs(log):
+            preset_use(self.paths, preset, f"othala preset use {preset}", options)
         self.assertEqual("".join(lines).encode(), rust.stderr)
         self.assertEqual(self.snapshot(), before)
 

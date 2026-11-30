@@ -1,5 +1,6 @@
 """Check whether the CLI can read the config checkout."""
 
+import logging
 import os
 import tomllib
 from contextlib import ExitStack
@@ -13,6 +14,7 @@ from ._version_req import VersionRequirement
 from .paths import PathError, Paths, display_path
 
 CONFIG_SCHEMA = 8
+_LOG = logging.getLogger(__name__)
 _FILENAME = "othala.toml"
 
 
@@ -160,5 +162,7 @@ def check_manifest(manifest: Manifest) -> CompatError | None:
 def require(paths: Paths) -> None:
     """Raise if the config checkout cannot be read by this CLI."""
     manifest = read(paths)
-    if manifest is not None and (mismatch := check_manifest(manifest)) is not None:
+    if manifest is None:
+        _LOG.debug("no othala.toml in the config checkout; not checking compatibility")
+    elif (mismatch := check_manifest(manifest)) is not None:
         raise mismatch

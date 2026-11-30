@@ -45,15 +45,14 @@ def run(
                     all_modules,
                 ).ops()
             )
-        summary = txn.run(
+        txn.run(
             paths,
             scope,
             command,
             ops,
             dry_run=options.dry_run,
             locked=not options.dry_run,
+            report=True,
         )
-    for what in summary.plan:
-        options.log("plan", what, scope=scope)
     if not options.dry_run:
         options.log("info", f"{verb}: {' '.join(packages)}", scope="link")
