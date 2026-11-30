@@ -8,8 +8,9 @@ from collections.abc import Sequence
 from functools import partial
 from typing import NoReturn
 
-from . import __version__, compat, completions, snapshot, theme
+from . import __version__, cmd_txn, compat, completions, snapshot, theme
 from .paths import PathError, Paths, display_path
+from .txn import TxnError
 
 _COLORS = ("auto", "always", "never")
 _THEME_COMMANDS = {
@@ -157,6 +158,43 @@ def _parser() -> argparse.ArgumentParser:
     own_help = own_commands.add_parser("help", help=help_text, allow_abbrev=False)
     own_help.add_argument("topic", nargs="*")
     own_help.set_defaults(topic_prefix=["self"])
+
+    transactions = commands.add_parser(
+        "txn", help="Transactions: what othala changed, and undoing it."
+    )
+    txn_commands = transactions.add_subparsers(required=True, metavar="COMMAND")
+    txn_list = txn_commands.add_parser(
+        "list", help="The latest transactions, newest last."
+    )
+    txn_list.add_argument("--json", action="store_true", help="Print JSON.")
+    txn_show = txn_commands.add_parser("show", help="Every change a transaction made.")
+    txn_show.add_argument("id", metavar="ID")
+    txn_show.add_argument("--json", action="store_true", help="Print JSON.")
+    txn_rollback = txn_commands.add_parser(
+        "rollback", help="Undo a transaction: an unfinished one, or the latest."
+    )
+    txn_rollback.add_argument("id", metavar="ID")
+    txn_help = txn_commands.add_parser("help", help=help_text, allow_abbrev=False)
+    txn_help.add_argument("topic", nargs="*")
+    txn_help.set_defaults(topic_prefix=["txn"])
+    for name, command in (
+        ("list", txn_list),
+        ("show", txn_show),
+        ("rollback", txn_rollback),
+    ):
+        command.set_defaults(command="txn", txn_command=name)
+        _global_options(command)
+    _global_options(transactions)
+    heal = commands.add_parser(
+        "heal", help="Roll back every unfinished transaction, without asking."
+    )
+    heal.set_defaults(command="heal")
+    _global_options(heal)
+    history = commands.add_parser("history", help="The latest transactions (txn list).")
+    history.add_argument("--json", action="store_true", help="Print JSON.")
+    history.set_defaults(command="txn", txn_command="list")
+    _global_options(history)
+
     for name, description, default, read_help in (
         (
             "theme",
@@ -203,8 +241,10 @@ def _log(
 ) -> None:
     env = os.environ
     levels = {"off": 0, "error": 1, "warn": 2, "info": 3, "debug": 4, "trace": 5}
+    # Marks that are more than a level: a hint and a plan are info, a revert warns.
+    mark_levels = {"hint": "info", "plan": "info", "reverted": "warn"}
     default_level = 2 if quiet else 3 + min(verbose, 2)
-    if levels["info" if mark == "hint" else mark] > levels.get(
+    if levels[mark_levels.get(mark, mark)] > levels.get(
         env.get("OTHALA_LOG", "").lower(), default_level
     ):
         return
@@ -218,7 +258,7 @@ def _log(
         color == "always" or (color == "auto" and (forced or terminal))
     )
     if not use_color:
-        print(f"{mark}: {message}", file=sys.stderr)
+        print(f"{'info' if mark == 'reverted' else mark}: {message}", file=sys.stderr)
         return
 
     locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
@@ -229,6 +269,8 @@ def _log(
         "info": (("•" if utf8 else "*"), "\x1b[34m"),
         "debug": (("·" if utf8 else "."), "\x1b[2m"),
         "hint": (("→" if utf8 else ">"), "\x1b[2m"),
+        "plan": (("◌" if utf8 else "o"), "\x1b[2m"),
+        "reverted": (("↺" if utf8 else "<"), "\x1b[33m"),
     }[mark]
     if mark == "hint":
         message = re.sub(r"(\()(othala [^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m", message)
@@ -318,4 +360,45 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _fail(str(error), error.hint, color, quiet=quiet)
         except KeyboardInterrupt:
             return 130
+    elif args.command in ("txn", "heal"):
+        return _transactions(args, paths, color)
+    return 0
+
+
+def _transactions(args: argparse.Namespace, paths: Paths, color: str) -> int:
+    quiet = getattr(args, "quiet", False)
+    if os.getuid() == 0:
+        return _fail(
+            "othala does not run as root; it asks for sudo when it needs it",
+            "run it as your own user",
+            color,
+            quiet=quiet,
+        )
+    log = partial(_log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0))
+    options = cmd_txn.Options(
+        dry_run=getattr(args, "dry_run", False),
+        yes=getattr(args, "yes", False),
+        no_input=args.no_input,
+        color=color,
+        log=log,
+    )
+    try:
+        with cmd_txn.forward_logs(log):
+            if args.command == "heal":
+                return cmd_txn.heal(paths, options)
+            if args.txn_command == "rollback":
+                return cmd_txn.undo(paths, args.id, options)
+            if args.txn_command == "show":
+                text = cmd_txn.show_transaction(
+                    paths, args.id, as_json=args.json, color=color
+                )
+            else:
+                text = cmd_txn.list_transactions(paths, as_json=args.json, color=color)
+                if not text:
+                    log("info", "no transactions yet")
+        sys.stdout.buffer.write(text.encode())
+    except (OSError, TxnError) as error:
+        return _fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
+    except KeyboardInterrupt:
+        return 130
     return 0
