@@ -10,6 +10,7 @@ from typing import NoReturn
 
 from . import (
     __version__,
+    cmd_diff,
     cmd_link,
     cmd_module,
     cmd_selfupdate,
@@ -212,6 +213,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     emit.set_defaults(command="emit")
     _global_options(emit)
+
+    diff = commands.add_parser(
+        "diff", help="What othala would change: links and the theme's generated files."
+    )
+    diff.add_argument("--json", action="store_true", help="Print JSON.")
+    diff.set_defaults(command="diff")
+    _global_options(diff)
 
     for name, description in (
         ("link", "Link modules' home/ into $HOME. Default: every enabled module."),
@@ -485,6 +493,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "self_update",
         "emit",
         "preset_use",
+        "diff",
     ):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
     return 0
@@ -540,7 +549,11 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                     all_enabled=args.all_enabled,
                 )
                 return 0
-            if args.command == "self_update":
+            if args.command == "diff":
+                text = cmd_diff.run(
+                    paths, as_json=args.json, color=cmd_txn._colors(color)[0], log=log
+                )
+            elif args.command == "self_update":
                 if not args.check:
                     cmd_selfupdate.update(paths, args.to, options)
                     return 0
