@@ -8,10 +8,15 @@ from collections.abc import Sequence
 from functools import partial
 from typing import NoReturn
 
-from . import __version__, completions, snapshot
+from . import __version__, compat, completions, snapshot, theme
 from .paths import PathError, Paths, display_path
 
 _COLORS = ("auto", "always", "never")
+_THEME_COMMANDS = {
+    "theme": theme.show,
+    "preset": theme.list_presets,
+    "scheme": theme.list_schemes,
+}
 
 
 class _Parser(argparse.ArgumentParser):
@@ -152,6 +157,36 @@ def _parser() -> argparse.ArgumentParser:
     own_help = own_commands.add_parser("help", help=help_text, allow_abbrev=False)
     own_help.add_argument("topic", nargs="*")
     own_help.set_defaults(topic_prefix=["self"])
+    for name, description, default, read_help in (
+        (
+            "theme",
+            "The current look (default: show).",
+            "show",
+            "The current look, resolved.",
+        ),
+        (
+            "preset",
+            "Presets: the looks that ship, and yours saved under a name (default: list).",
+            "list",
+            "Every preset, shipped and yours; the active one is starred.",
+        ),
+        (
+            "scheme",
+            "Colour schemes: the ones that ship, and your copies of them (default: list).",
+            "list",
+            "Every scheme, shipped and yours; the one in use is starred.",
+        ),
+    ):
+        group = commands.add_parser(name, help=description)
+        group.set_defaults(command=name, json=False)
+        children = group.add_subparsers(metavar="COMMAND")
+        read = children.add_parser(default, help=read_help, description=read_help)
+        read.add_argument("--json", action="store_true", help="Print JSON.")
+        child_help = children.add_parser("help", help=help_text, allow_abbrev=False)
+        child_help.add_argument("topic", nargs="*")
+        child_help.set_defaults(topic_prefix=[name])
+        for command in (group, read):
+            _global_options(command)
     for command in (root, cd, snap, complete, own, version):
         _global_options(command)
     return parser
@@ -244,6 +279,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"othala {__version__}")
     elif args.command == "completions":
         sys.stdout.write(completions.render(args.shell, parser))
+    elif args.command in _THEME_COMMANDS:
+        quiet = getattr(args, "quiet", False)
+        if os.getuid() == 0:
+            return _fail(
+                "othala does not run as root; it asks for sudo when it needs it",
+                "run it as your own user",
+                color,
+                quiet=quiet,
+            )
+        try:
+            compat.require(paths)
+            text = _THEME_COMMANDS[args.command](paths, as_json=args.json)
+        except PathError as error:
+            return _fail(str(error), error.hint, color, quiet=quiet)
+        sys.stdout.buffer.write(text.encode())
     elif args.command == "cd":
         return _fail(
             "othala cd changes directory through a zsh function this shell does not have",
