@@ -306,12 +306,29 @@ class MigrationTests(unittest.TestCase):
                 self.git(self.agents_seed, "branch", "--force", "main", "HEAD")
                 self.git(self.agents_seed, "switch", "--quiet", "main")
 
-    def test_unapproved_staged_commit_refuses_even_when_legacy_paths_are_missing(self):
-        (self.checkout / "config/othala.toml").write_text("custom\n")
+    def test_staged_payload_may_move_past_the_import(self):
+        self.clone(self.config_seed, CONFIG_URL, self.config)
+        (self.checkout / "config/othala.toml").write_text("schema = 8\n# later\n")
         self.commit(self.checkout)
 
-        with self.assertRaisesRegex(MigrationError, "staged payload differs"):
+        plan = self.plan()
+
+        self.assertEqual(plan.steps[0].action, "archive-and-link")
+        self.assertNotEqual(plan.checkout_head, self.import_commit)
+
+    def test_keep_customized_turns_a_refusal_into_a_kept_path(self):
+        self.clone(self.config_seed, CONFIG_URL, self.config)
+        (self.config / "othala.toml").write_text("custom\n")
+
+        with self.assertRaisesRegex(MigrationError, "differs from HEAD"):
             self.plan()
+        config, agents = plan_migration(
+            self.paths, import_commit=self.import_commit, keep_customized=True
+        ).steps
+
+        self.assertEqual(config.action, "keep-legacy")
+        self.assertIn("differs from HEAD", config.reason or "")
+        self.assertEqual(agents.action, "leave-missing")
 
     def test_staged_payload_on_disk_must_match_commit(self):
         (self.checkout / "agents/script").chmod(0o644)

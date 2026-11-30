@@ -6,13 +6,11 @@ import stat
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from .paths import PathError, Paths
 
 _IMPORT = "d2e231d824b8b50ac36fc1711cf0bfe80a8d6cb17fdf9201feaf0900590c5b46"
-# b3cf1ed rewired only the imported Config CI files for the monorepo.
-_RELOCATED_CONFIG = b"65a12dee7a368b1279589c9426ed8a84460dc970748058dc568abe56258a0aa9"
 _CONFIG_ORIGIN = b"https://gitlab.com/futharkd/othala/config"
 _AGENTS_ORIGIN = b"https://github.com/brewcoua/agents"
 
@@ -37,12 +35,14 @@ class CarryOver:
 
 @dataclass(frozen=True)
 class MigrationStep:
-    action: Literal["archive-and-link", "keep-alias", "leave-missing"]
+    action: Literal["archive-and-link", "keep-alias", "keep-legacy", "leave-missing"]
     path: Path
     target: Path
     archive: Path | None = None
     legacy_head: str | None = None
     carry_over: CarryOver | None = None
+    # Why a `keep-legacy` path was not touched.
+    reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -314,32 +314,39 @@ def _step(
 
 
 def _staged_payload(
-    checkout: Path,
-    head: str,
-    anchor: str,
-    name: str,
-    *,
-    alternative: bytes | None = None,
-    local: Path | None = None,
+    checkout: Path, head: str, name: str, *, local: Path | None = None
 ) -> _Tree:
-    imported = _git(checkout, "rev-parse", "--verify", f"{anchor}:{name}").strip()
-    staged = _git(checkout, "rev-parse", "--verify", f"{head}:{name}").strip()
-    if staged not in (imported, alternative):
-        raise MigrationError(
-            f"{checkout / name}: staged payload differs from the import"
-        )
+    """Check the staged payload on disk against HEAD.
+
+    HEAD descends from the import anchor, so the payload may have moved on; only
+    the legacy clones are compared with what was imported.
+    """
     return _verify_files(
         checkout / name, _tree(checkout, f"{head}:{name}"), local=local
     )
 
 
-def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPlan:
+def plan_migration(
+    paths: Paths, *, import_commit: str = _IMPORT, keep_customized: bool = False
+) -> MigrationPlan:
     """Plan against the installer staging path, even while legacy discovery wins.
 
     The default import anchor is pinned. Any explicit anchor must be trusted by
     the caller. This is a snapshot; a cutover must revalidate it under its
     mutation lock and use a no-overwrite rename for each archive.
+
+    A legacy path that cannot be proven identical to the import raises, unless
+    `keep_customized` turns it into a `keep-legacy` step that is left alone.
     """
+
+    def step(*args: Any, **kwargs: Any) -> MigrationStep:
+        try:
+            return _step(*args, **kwargs)
+        except MigrationError as error:
+            if not keep_customized:
+                raise
+            return MigrationStep("keep-legacy", args[0], args[1], reason=str(error))
+
     data = Path(paths.data)
     checkout = data / "checkout"
     try:
@@ -370,17 +377,13 @@ def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPl
             raise MigrationError(f"{entry}: staged CLI entry point is missing")
 
         _verify_index(checkout, head, "config", "agents")
-        config_files = _staged_payload(
-            checkout, head, anchor, "config", alternative=_RELOCATED_CONFIG
-        )
+        config_files = _staged_payload(checkout, head, "config")
         manifest = config_files.get(Path("othala.toml"))
         if manifest is None or manifest[0] not in (b"100644", b"100755"):
             raise MigrationError(
                 f"{checkout / 'config'}: expected a tracked othala.toml"
             )
-        agents_files = _staged_payload(
-            checkout, head, anchor, "agents", local=_PASEO_BRIDGE
-        )
+        agents_files = _staged_payload(checkout, head, "agents", local=_PASEO_BRIDGE)
         agents = Path(paths.home) / ".local/share/othala/agents"
         config_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^2").strip()
         agents_parent = _git(checkout, "rev-parse", "--verify", f"{anchor}^3").strip()
@@ -388,10 +391,10 @@ def plan_migration(paths: Paths, *, import_commit: str = _IMPORT) -> MigrationPl
             checkout,
             head,
             (
-                _step(
+                step(
                     data / "config", checkout / "config", _CONFIG_ORIGIN, config_parent
                 ),
-                _step(
+                step(
                     agents,
                     checkout / "agents",
                     _AGENTS_ORIGIN,
