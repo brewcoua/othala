@@ -233,6 +233,23 @@ run_install "$install_log.3" || {
 }
 check "installing again after the rollback works" test "$(othala self version)" = 'othala 0.23.0'
 
+# --- a kept clone, once dealt with, lets the installer finish ---------------------
+
+if [ "$RUST" = 1 ] && { [ "$CONFIG" = custom ] || [ "$AGENTS" = custom ]; }; then
+    check "self update refuses while a clone is kept" bash -c "! othala self update >/dev/null 2>&1"
+    [ "$CONFIG" != custom ] || git -C "$data/config" checkout -q -- .
+    [ "$AGENTS" != custom ] || git -C "$data/agents" checkout -q -- .
+    run_install "$install_log.4" || {
+        cat "$install_log.4" >&2
+        fail "installing again after the customization was undone failed"
+    }
+    [ "$CONFIG" = none ] || check "config is linked once it is clean" links_to "$data/config" "$checkout/config"
+    [ "$AGENTS" = none ] || check "agents is linked once it is clean" links_to "$data/agents" "$checkout/agents"
+    if [ "$AGENTS" = bridge ]; then
+        check "the bridge came along" test -e "$checkout/agents/plugins/paseo-managed-bridge/state.json"
+    fi
+fi
+
 # --- self update moves the app, the payload and the venv together ---------------
 
 work=$(mktemp -d)/work
