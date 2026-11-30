@@ -113,6 +113,30 @@ class HardwareParity(unittest.TestCase):
             Path(twins.python.home, ".cache/othala/hardware", _MKINITCPIO).is_file()
         )
 
+    def test_arch_stub_installs_packages_then_rolls_back_a_failed_dropin(self):
+        groups = {"gpu": {"amd": {"pacman": ["mesa", "mesa"]}}}
+        twins = Twins(
+            self,
+            Machine(
+                files={
+                    f"repo/{hardware.HARDWARE_SETS}": json.dumps(groups),
+                    f"etc/{_GRUB}": "machine config\n",
+                },
+            ),
+        )
+        rust = twins.rust.run("--yes", "hardware", code=1)
+        py = twins.python.platform("hardware", _RUN, "--yes", "hardware", code=1)
+        self.assertEqual((rust.stdout, rust.calls), (py.stdout, py.calls))
+        self.assertIn("not a root-owned 0644 file", py.stderr)
+        by_status = []
+        for side in twins.sides:
+            self.assertEqual(side.stubs.installed(), ["mesa"])
+            self.assertEqual((side.etc / _GRUB).read_text(), "machine config\n")
+            self.assertFalse((side.home / _ENV).exists())
+            by_status.append({journal["status"]: journal for journal in side.journals()})
+        self.assertEqual(by_status[0], by_status[1])
+        self.assertEqual(set(by_status[0]), {"committed", "rolled-back"})
+
     def test_fedora_with_current_grub_commits_fragment_and_rolls_it_back(self):
         hw = hardware.Hardware("intel", ())
         twins = Twins(
