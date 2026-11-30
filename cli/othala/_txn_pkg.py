@@ -413,7 +413,19 @@ def clone_into_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     git = ["git", "-c", "core.hooksPath=/dev/null"]
     hint = "move it aside, or change dest in the module"
 
+    def in_managed_checkout() -> bool:
+        # After the cutover the agents clone's path links into the managed
+        # checkout, which `self update` moves: there is nothing to clone.
+        checkout = fs.paths.managed_checkout
+        if checkout is None:
+            return False
+        real = os.path.realpath(fs.abs(dest))
+        root = os.path.realpath(checkout)
+        return real == root or real.startswith(root + os.sep)
+
     def already_done() -> bool:
+        if in_managed_checkout():
+            return True
         meta = fs.lstat(dest)
         if meta is None:
             return False

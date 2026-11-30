@@ -192,6 +192,26 @@ repo_issues=$(awk '/^[a-z]/ { section = $1 } section == "repo" && /^  warn/' "$d
 }
 ok "othala doctor is clean ($(grep -c '^  warn' "$doctor") warnings about links and settings, as before setup)"
 
+# `sync pkg --dry-run` with the agents module enabled: its git recipe's dest is
+# the legacy agents path, now a link into the checkout, and must read as
+# already cloned. Release recipes download, so a stub on PYTHONPATH makes them
+# plan nothing; the git recipe applies on Arch only.
+if [ "$RUST" = 1 ] && [ "$AGENTS" != none ] && grep -q '^ID=arch' /etc/os-release 2>/dev/null &&
+    [ -L "$data/agents" ]; then
+    stub=$(mktemp -d)
+    printf 'import othala.recipe as r\nr.release_ops = lambda *a, **k: []\n' >"$stub/sitecustomize.py"
+    mkdir -p "$HOME/.config/othala"
+    printf '[modules]\nenabled = ["agents"]\n' >"$HOME/.config/othala/local.toml"
+    sync_log=$(mktemp)
+    PYTHONPATH=$stub othala sync pkg agents --dry-run >"$sync_log" 2>&1 || {
+        cat "$sync_log" >&2
+        fail "othala sync pkg --dry-run failed after the cutover"
+    }
+    ! grep -q 'is not a directory' "$sync_log" || fail "sync pkg still refuses the linked agents clone"
+    rm -f "$HOME/.config/othala/local.toml"
+    ok "othala sync pkg --dry-run accepts the linked agents clone (release recipes stubbed)"
+fi
+
 txn_id=$(othala txn list --json | "$python" -c 'import json,sys; print(next((t["id"] for t in json.load(sys.stdin) if t["command"] == "othala cutover"), ""))')
 if [ "$RUST" = 1 ] || [ -n "$txn_id" ]; then
     check "a committed cutover journal exists" test -n "$txn_id"
