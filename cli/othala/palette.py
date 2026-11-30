@@ -1,10 +1,9 @@
 """A wallpaper's colours, so wallpapers can be searched by feel (docs/cli.md#the-catalogue).
 
-Every pixel of the thumbnail falls into one of a dozen named families, by hue
+Every pixel of the image falls into one of a dozen named families, by hue
 for a colourful pixel and by lightness for a neutral one. The families that
 cover enough of the picture are its names; the average of each of the biggest
-is a swatch. The arithmetic is f64 in the order Rust does it, so the colours
-come out the same.
+is a swatch.
 """
 
 import io
@@ -19,6 +18,10 @@ NAMED = 0.08
 # The share a family needs to be a swatch at all, and how many are kept.
 SWATCH = 0.02
 SWATCHES = 5
+_FORMATS = ("PNG", "JPEG", "WEBP", "GIF")
+# Bound the size of the working arrays when classifying a full-size wallpaper.
+_PIXELS_PER_BATCH = 128 * 1024
+_MAX_DECODED_BYTES = 512 << 20
 
 FAMILIES = (
     "red",
@@ -92,21 +95,30 @@ def _round(value: float) -> int:
 
 
 def of(data: bytes) -> Palette:
-    """The palette of an encoded image, a thumbnail in practice."""
-    image = Image.open(io.BytesIO(data)).convert("RGB")
-    pixels = np.asarray(image, dtype=np.uint8).reshape(-1, 3)
-    red, green, blue = (pixels[:, i].astype(np.float64) / 255.0 for i in range(3))
-    family, light = _families(red, green, blue)
-    counts = np.bincount(family, minlength=len(FAMILIES))
-    total = int(counts.sum())
-    if total == 0:
-        return Palette()
-    sums = [
-        np.bincount(family, weights=pixels[:, i].astype(np.float64), minlength=12)
-        for i in range(3)
-    ]
-    # The mean is summed pixel by pixel, in order, as the loop does.
-    lightness = float(np.cumsum(light)[-1])
+    """The palette of the original image's first frame."""
+    try:
+        with Image.open(io.BytesIO(data), formats=_FORMATS) as image:
+            if (
+                image.width * image.height * max(len(image.getbands()), 4)
+                > _MAX_DECODED_BYTES
+            ):
+                raise ValueError("image is too large to extract a palette")
+            pixels = np.asarray(image.convert("RGB"), dtype=np.uint8).reshape(-1, 3)
+    except (Image.DecompressionBombError, SyntaxError) as error:
+        raise ValueError(f"could not decode the image: {error}") from error
+
+    counts = np.zeros(len(FAMILIES), dtype=np.int64)
+    sums = np.zeros((3, len(FAMILIES)))
+    lightness = 0.0
+    total = len(pixels)
+    for start in range(0, total, _PIXELS_PER_BATCH):
+        batch = pixels[start : start + _PIXELS_PER_BATCH]
+        red, green, blue = (batch[:, i].astype(np.float64) / 255.0 for i in range(3))
+        family, light = _families(red, green, blue)
+        counts += np.bincount(family, minlength=len(FAMILIES))
+        for i in range(3):
+            sums[i] += np.bincount(family, weights=batch[:, i], minlength=len(FAMILIES))
+        lightness += float(light.sum())
 
     def share(f: int) -> float:
         return int(counts[f]) / total

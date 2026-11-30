@@ -250,9 +250,7 @@ def plan_apply(paths: Paths, request: Request) -> PresetPlan:
             raise ThemeError(
                 f"could not build the catalogue: {error}", error.hint
             ) from error
-        writes.extend(
-            (write, already_done(write)) for write in [*index.cache, index.file]
-        )
+        writes.append((index, already_done(index)))
     return PresetPlan(state, writes, hooks, resolved.warnings)
 
 

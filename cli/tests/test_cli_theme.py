@@ -10,7 +10,7 @@ from pathlib import Path
 
 import cli_parity
 from PIL import Image
-from test_render_parity import RUST, STUBS
+from test_render_parity import RUST, STUBS, catalogue_without_thumbnails
 
 
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
@@ -113,8 +113,43 @@ class CliThemeTests(unittest.TestCase):
         )
         catalogue = json.loads((self.state / "themes.json").read_text())
         (found,) = [w for w in catalogue["wallpapers"] if w["id"] == spec["wallpaper"]]
-        self.assertTrue(Path(found["thumb"]).is_file())
+        self.assertEqual(found["path"], str(image))
+        self.assertNotIn("thumb", found)
+        self.assertNotIn("thumb", catalogue["presets"][0]["wallpaper"])
+        self.assertEqual(found["colors"], ["#c81e1e"])
         self.assertEqual(found["color_names"], ["red"])
+        self.assertFalse((self.home / ".cache/othala/thumbs").exists())
+
+    def test_index_replaces_an_old_catalogue_without_touching_its_thumbnail(self):
+        wallpaper = "wallhaven-ml96zk"
+        image = (
+            self.home / f".local/share/wallpapers/{wallpaper}/contents/images/4x8.png"
+        )
+        image.parent.mkdir(parents=True)
+        original = Image.new("RGB", (4, 8), (200, 30, 30))
+        original.paste((30, 80, 220), (0, 2, 4, 6))
+        original.save(image)
+        thumb = self.home / f".cache/othala/thumbs/{wallpaper}.png"
+        thumb.parent.mkdir(parents=True)
+        Image.new("RGB", (4, 4), (40, 170, 60)).save(thumb)
+        os.utime(thumb, ns=(1, 1))
+        previous = thumb.read_bytes()
+        self.state.mkdir(parents=True)
+        index = self.state / "themes.json"
+        index.write_text(
+            json.dumps(
+                {"schema": 2, "wallpapers": [{"id": wallpaper, "thumb": str(thumb)}]}
+            )
+        )
+        self.case.cli("theme", "index")
+        (listed,) = json.loads(index.read_text())["wallpapers"]
+        self.assertNotIn("thumb", listed)
+        self.assertEqual(listed["path"], str(image))
+        self.assertEqual(listed["colors"], ["#c81e1e", "#1e50dc"])
+        self.assertEqual(listed["color_names"], ["red", "blue"])
+        self.assertEqual(list(thumb.parent.iterdir()), [thumb])
+        self.assertEqual(thumb.stat().st_mtime_ns, 1)
+        self.assertEqual(thumb.read_bytes(), previous)
 
     @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
     def test_new_preset_key_lands_where_rust_puts_it(self):
@@ -285,7 +320,12 @@ sys.exit(1 if name == "tmux" and sys.argv[2].endswith("/z") else 0)
                 )
                 for e in entries
             ]
-            results.append((self.home_tree(ignore_stamps=True), ops))
+            tree = self.home_tree(ignore_stamps=True)
+            key = (self.state / "themes.json").relative_to(self.home)
+            mode, contents = tree[key]
+            assert isinstance(contents, bytes)
+            tree[key] = (mode, catalogue_without_thumbnails(contents))
+            results.append((tree, ops))
             after = self.home_tree()
             self.case.cli("preset", "use", "weekend")
             self.assertEqual(self.home_tree(), after)

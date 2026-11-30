@@ -353,7 +353,9 @@ A preset that does not resolve is listed in `broken` rather than aborting the bu
 
 ### Thumbnails
 
-`~/.cache/othala/thumbs/<wallpaper id>.png`, 480×270, cropped from the centre, written by the CLI itself (the `image` crate), so there is no ImageMagick dependency. The collection runs to hundreds of megabytes, so the catalogue's colours are worked out from thumbnails rather than the originals. Thumbnails are built as the catalogue is built, and only when the source is newer than the thumbnail. A thumbnail that cannot be made is not an error.
+The Rust CLI writes `~/.cache/othala/thumbs/<wallpaper id>.png`, a 480×270 centre crop, using the `image` crate without ImageMagick. It uses the thumbnail to work out the colours without processing the original each time, and rebuilds it only when the source is newer. A thumbnail that cannot be made is not an error.
+
+Choose wallpapers in KDE System Settings. The Python CLI therefore does not generate thumbnails or write `thumb` fields in `themes.json`. It extracts `colors` and `color_names` from the original wallpaper, so they can differ from Rust's. The catalogue still records the original image `path`. Older catalogues may contain `thumb` fields; the next Python rebuild omits them and leaves existing thumbnail cache files alone.
 
 ## Assets
 

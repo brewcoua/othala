@@ -203,7 +203,7 @@ def _write_index(paths: Paths, command: str, options: Options) -> None:
         index = catalogue.build(paths, _current_overrides(paths))
     except ThemeError as error:
         raise ThemeError(f"could not build {shown}: {error}", error.hint) from error
-    _run(paths, "theme", command, [*index.cache, index.file], [], options)
+    _run(paths, "theme", command, [index], [], options)
     if not options.dry_run:
         options.log("info", f"wrote {shown}")
 

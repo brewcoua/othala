@@ -761,8 +761,8 @@ class FallbackTests(unittest.TestCase):
 class CatalogueTests(unittest.TestCase):
     def build(self, box: Sandbox, overrides=None) -> dict:
         index = catalogue.build(box.paths, overrides or {}, generated_at=STAMP)
-        self.assertEqual(index.file.loc.wire(), {"root": "state", "rel": "themes.json"})
-        return json.loads(index.file.content)
+        self.assertEqual(index.loc.wire(), {"root": "state", "rel": "themes.json"})
+        return json.loads(index.content)
 
     def test_the_fixture_is_listed_whole(self):
         box = Sandbox(self)
@@ -788,7 +788,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertNotIn("schema", first)
         self.assertNotIn("applied_at", first)
         self.assertEqual(first["shipped"], True)
-        self.assertIn("thumb", first["wallpaper"])
+        self.assertNotIn("thumb", first["wallpaper"])
         self.assertEqual(
             [s["scheme"] for s in doc["schemes"]],
             ["daybreak-light", "ember-dark", "nocturne-dark"],
@@ -869,6 +869,8 @@ class CatalogueTests(unittest.TestCase):
         )
         self.assertEqual(wallpaper["themes"], ["ember"])
         self.assertEqual(wallpaper["attribution"], "wallhaven.cc/w/ml96zk")
+        self.assertEqual(wallpaper["colors"], [])
+        self.assertEqual(wallpaper["color_names"], [])
 
     def test_the_catalogue_is_stale_until_it_is_newer_than_what_it_derives_from(self):
         box = Sandbox(self, fixture=False)

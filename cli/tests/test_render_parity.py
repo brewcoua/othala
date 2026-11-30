@@ -47,6 +47,16 @@ KDEGLOBALS = (
 KCMINPUTRC = "[Mouse]\ncursorTheme=Mine\n"
 
 
+def catalogue_without_thumbnails(contents: bytes) -> dict:
+    """Compare all catalogue fields shared by Rust and Python."""
+    document = json.loads(contents)
+    for wallpaper in document["wallpapers"]:
+        wallpaper.pop("thumb", None)
+    for preset in document["presets"]:
+        preset["wallpaper"].pop("thumb", None)
+    return document
+
+
 @unittest.skipUnless(RUST.is_file() and CONFIG.is_dir(), "needs the Rust binary")
 class ParityTests(unittest.TestCase):
     def setUp(self):

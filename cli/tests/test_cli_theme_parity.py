@@ -1,12 +1,12 @@
 """The theme commands that change the look, run by Rust and by Python in twin sandboxes.
 
 Each command runs once on each side from the same state. What must match: the
-exit code, the messages, every file under HOME (the thumbnails by their
-pixels: the two PNG encoders write different bytes), and the transaction each
-one journals, which the other implementation must be able to roll back.
+exit code, the messages, every file under HOME, and the transaction each one
+journals, which the other implementation must be able to roll back. Rust
+seeds both sides' legacy thumbnail cache; only catalogue thumbnail fields are
+ignored when comparing the two.
 """
 
-import hashlib
 import io
 import json
 import os
@@ -18,9 +18,8 @@ import unittest
 from pathlib import Path
 
 import cli_parity
-import numpy as np
 from PIL import Image
-from test_render_parity import RUST, STUBS
+from test_render_parity import RUST, STUBS, catalogue_without_thumbnails
 
 from othala.resolve import now_utc
 
@@ -30,15 +29,9 @@ TXN = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 EMBER = "wallhaven-ml96zk"
 
 
-def picture(width: int, height: int, seed: int = 0) -> bytes:
-    x = np.arange(width)[None, :, None] * 255 // width
-    y = np.arange(height)[:, None, None] * 255 // height
-    channels = [(x + seed) % 256, (y * 2 + seed) % 256, ((x + y) // 2 + seed * 3) % 256]
-    pixels = np.concatenate(
-        [np.broadcast_to(c, (height, width, 1)) for c in channels], axis=2
-    )
+def picture(width: int, height: int, color: str) -> bytes:
     out = io.BytesIO()
-    Image.fromarray(pixels.astype(np.uint8)).save(out, "PNG")
+    Image.new("RGB", (width, height), color).save(out, "PNG")
     return out.getvalue()
 
 
@@ -62,9 +55,10 @@ class Side:
             stub.chmod(0o755)
         package = self.home / f".local/share/wallpapers/{EMBER}/contents/images"
         package.mkdir(parents=True)
-        (package / "640x360.png").write_bytes(picture(640, 360))
-        (self.sandbox / "mine.png").write_bytes(picture(300, 200, seed=40))
-        (self.sandbox / "other.png").write_bytes(picture(500, 300, seed=90))
+        # A solid picture has the same palette before and after Rust's resize.
+        (package / "640x360.png").write_bytes(picture(640, 360, "#c81e1e"))
+        (self.sandbox / "mine.png").write_bytes(picture(300, 200, "#1e50dc"))
+        (self.sandbox / "other.png").write_bytes(picture(500, 300, "#28aa3c"))
 
     def cli(self, *args: str, code: int = 0, using: list[str] | None = None):
         self.case.launcher = using or self.launcher
@@ -100,7 +94,9 @@ class Side:
     def messages(self, stderr: str) -> str:
         return self.text(stderr)
 
-    def tree(self) -> dict[str, tuple[int, object]]:
+    def tree(
+        self, *, compare_catalogues: bool = False
+    ) -> dict[str, tuple[int, object]]:
         tree: dict[str, tuple[int, object]] = {}
         for path in sorted(self.home.rglob("*")):
             relative = path.relative_to(self.home)
@@ -113,14 +109,8 @@ class Side:
                 content: object = os.readlink(path)
             elif path.is_dir():
                 content = None
-            elif path.parent.name == "thumbs":
-                image = Image.open(path)
-                pixels = np.asarray(image)
-                content = (
-                    image.mode,
-                    pixels.shape,
-                    hashlib.sha256(pixels.tobytes()).hexdigest(),
-                )
+            elif compare_catalogues and path == self.state / "themes.json":
+                content = catalogue_without_thumbnails(self.scrub(path.read_bytes()))
             else:
                 content = self.scrub(path.read_bytes())
             tree[str(relative)] = (stat.S_IMODE(mode), content)
@@ -204,8 +194,8 @@ class ThemeParityTests(unittest.TestCase):
         whose `generated_at` moves with the clock.
         """
         self.settle()
-        before = self.python.tree()
-        self.assertEqual(before, self.rust.tree())
+        before = self.python.tree(compare_catalogues=True)
+        self.assertEqual(before, self.rust.tree(compare_catalogues=True))
         rust, python = (side.cli(*args, code=code) for side in self.both_sides)
         self.assertEqual(rust.stdout, python.stdout)
         if words:
@@ -214,15 +204,19 @@ class ThemeParityTests(unittest.TestCase):
                 self.python.messages(python.stderr),
                 args,
             )
-        self.assertEqual(self.rust.tree(), self.python.tree(), args)
+        self.assertEqual(
+            self.rust.tree(compare_catalogues=True),
+            self.python.tree(compare_catalogues=True),
+            args,
+        )
         self.assertEqual(self.rust.transactions(), self.python.transactions(), args)
-        after = self.python.tree()
+        after = self.python.tree(compare_catalogues=True)
         if repeat and code == 0 and after != before:
             # The same command again changes nothing: not a file, not a journal.
             counted = [len(side.transaction_ids()) for side in self.both_sides]
             for side in self.both_sides:
                 side.cli(*args)
-                self.assertEqual(side.tree(), after, args)
+                self.assertEqual(side.tree(compare_catalogues=True), after, args)
             if not catalogue:
                 self.assertEqual(
                     [len(side.transaction_ids()) for side in self.both_sides],
@@ -288,16 +282,16 @@ class ThemeParityTests(unittest.TestCase):
         self.same("theme", "reapply")
         self.rolled_back_by_the_other("theme", "wallpaper", "mine.png")
 
-    def test_index_builds_the_catalogue_with_thumbnails_and_palettes(self):
+    def test_index_keeps_the_palette_without_thumbnail_fields(self):
         self.setup_both("preset", "use", "ember")
         for side in self.both_sides:
             (side.state / "themes.json").unlink()
         self.same("theme", "index", repeat=False)
         index = json.loads((self.python.state / "themes.json").read_text())
         (ember,) = [w for w in index["wallpapers"] if w["id"] == EMBER]
-        self.assertTrue(Path(ember["thumb"]).is_file())
-        self.assertTrue(ember["colors"])
-        self.assertTrue(ember["color_names"])
+        self.assertNotIn("thumb", ember)
+        self.assertEqual(ember["colors"], ["#c81e1e"])
+        self.assertEqual(ember["color_names"], ["red"])
         self.same("--dry-run", "theme", "index", repeat=False)
         self.rolled_back_by_the_other("theme", "index")
 
@@ -371,6 +365,7 @@ class ThemeParityTests(unittest.TestCase):
         self.same("theme", "reapply")
 
     def test_preset_use_applies_a_split_preset_that_ships_it(self):
+        self.setup_both("theme", "index")
         for side in self.both_sides:
             path = side.sandbox / "repo/presets/ember/preset.json"
             spec = json.loads(path.read_text())
@@ -402,16 +397,6 @@ class ThemeParityTests(unittest.TestCase):
         self.same("--dry-run", "theme", "wallpaper", "mine.png", repeat=False)
         self.same("--dry-run", "preset", "save", "x", repeat=False)
         self.same("--dry-run", "scheme", "copy", "ember-dark", "x", repeat=False)
-
-    def test_a_thumbnail_older_than_its_source_is_made_again(self):
-        self.setup_both("preset", "use", "ember")
-        for side in self.both_sides:
-            package = side.home / f".local/share/wallpapers/{EMBER}/contents/images"
-            (package / "640x360.png").write_bytes(picture(640, 360, seed=7))
-            thumb = side.home / f".cache/othala/thumbs/{EMBER}.png"
-            old = thumb.stat().st_mtime_ns
-            os.utime(thumb, ns=(old - 10**10, old - 10**10))
-        self.same("theme", "index", repeat=False)
 
 
 if __name__ == "__main__":

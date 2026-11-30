@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from test_render_parity import CONFIG, RUST, STUBS
+from test_render_parity import CONFIG, RUST, STUBS, catalogue_without_thumbnails
 
 from othala import catalogue, modules
 from othala._theme_files import ThemeError
@@ -156,8 +156,11 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         applied = self.rust("preset", "use", "ember")
         self.assertEqual(applied.returncode, 0, applied.stderr.decode())
         index = Path(self.paths.state, "themes.json")
-        applied_bytes = index.read_bytes()
-        saved_stamp = json.loads(applied_bytes)["generated_at"]
+        saved_stamp = json.loads(index.read_bytes())["generated_at"]
+        applied_bytes = catalogue.build(
+            self.paths, {}, generated_at=saved_stamp
+        ).content
+        index.write_bytes(applied_bytes)
         next_second = (
             datetime.fromisoformat(saved_stamp) + timedelta(seconds=1)
         ).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -254,7 +257,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                 self.assertEqual(path.stat().st_mode & 0o777, write.mode)
                 contents = path.read_bytes()
                 if write.loc.rel == "themes.json":
-                    actual = json.loads(contents)
+                    actual = catalogue_without_thumbnails(contents)
                     planned = json.loads(write.content)
                     del actual["generated_at"], planned["generated_at"]
                     self.assertEqual(actual, planned)
