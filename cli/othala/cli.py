@@ -13,6 +13,7 @@ from . import (
     cmd_link,
     cmd_module,
     cmd_selfupdate,
+    cmd_theme,
     cmd_txn,
     compat,
     completions,
@@ -137,6 +138,14 @@ def _module_name(value: str) -> str:
     return value
 
 
+def _theme_name(value: str, *, kind: str) -> str:
+    try:
+        theme._check_name(value, kind)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+    return value
+
+
 def _module_parser(group: _Parser, help_text: str) -> None:
     group.set_defaults(command="module", module_command="list", json=False)
     children = group.add_subparsers(metavar="COMMAND")
@@ -191,6 +200,18 @@ def _parser() -> argparse.ArgumentParser:
     complete = commands.add_parser("completions", help="Print shell completions.")
     complete.add_argument("shell", choices=completions.SHELLS)
     complete.set_defaults(command="completions")
+
+    emit = commands.add_parser(
+        "emit", help="Render one emitter against the current look."
+    )
+    emit.add_argument("app", type=partial(_theme_name, kind="emitter"), metavar="APP")
+    emit.add_argument(
+        "--stdout",
+        action="store_true",
+        help="Print what it would write, and write nothing.",
+    )
+    emit.set_defaults(command="emit")
+    _global_options(emit)
 
     for name, description in (
         ("link", "Link modules' home/ into $HOME. Default: every enabled module."),
@@ -299,6 +320,16 @@ def _parser() -> argparse.ArgumentParser:
         children = group.add_subparsers(metavar="COMMAND")
         read = children.add_parser(default, help=read_help, description=read_help)
         read.add_argument("--json", action="store_true", help="Print JSON.")
+        if name == "preset":
+            use = children.add_parser(
+                "use",
+                help="Apply a preset: a shipped one clears the overrides, one of yours brings back its own.",
+            )
+            use.add_argument(
+                "name", type=partial(_theme_name, kind="preset"), metavar="NAME"
+            )
+            use.set_defaults(command="preset_use")
+            _global_options(use)
         child_help = children.add_parser("help", help=help_text, allow_abbrev=False)
         child_help.add_argument("topic", nargs="*")
         child_help.set_defaults(topic_prefix=[name])
@@ -321,7 +352,7 @@ def _log(
     env = os.environ
     levels = {"off": 0, "error": 1, "warn": 2, "info": 3, "debug": 4, "trace": 5}
     # Marks that are more than a level: a hint and a plan are info, a revert warns.
-    mark_levels = {"hint": "info", "plan": "info", "reverted": "warn"}
+    mark_levels = {"hint": "info", "plan": "info", "reverted": "warn", "skip": "debug"}
     default_level = 2 if quiet else 3 + min(verbose, 2)
     if levels[mark_levels.get(mark, mark)] > levels.get(
         env.get("OTHALA_LOG", "").lower(), default_level
@@ -347,6 +378,7 @@ def _log(
         "warn": ("!", "\x1b[1m\x1b[33m"),
         "info": (("•" if utf8 else "*"), "\x1b[34m"),
         "debug": (("·" if utf8 else "."), "\x1b[2m"),
+        "skip": (("·" if utf8 else "."), "\x1b[2m"),
         "hint": (("→" if utf8 else ">"), "\x1b[2m"),
         "plan": (("◌" if utf8 else "o"), "\x1b[2m"),
         "reverted": (("↺" if utf8 else "<"), "\x1b[33m"),
@@ -446,7 +478,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 130
     elif args.command in ("txn", "heal"):
         return _transactions(args, paths, color)
-    elif args.command in ("module", "link", "unlink", "self_update"):
+    elif args.command in (
+        "module",
+        "link",
+        "unlink",
+        "self_update",
+        "emit",
+        "preset_use",
+    ):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
     return 0
 
@@ -472,6 +511,25 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
         if args.command != "self_update":
             compat.require(paths)
         with cmd_txn.forward_logs(log):
+            if args.command == "emit":
+                if not args.stdout:
+                    return _fail(
+                        "emit without --stdout is not yet ported",
+                        "use othala emit <app> --stdout",
+                        color,
+                        quiet=quiet,
+                    )
+                sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))
+                return 0
+            if args.command == "preset_use":
+                if options.dry_run:
+                    return cmd_theme.dry_run_preset_use(paths, args.name, log=log)
+                return _fail(
+                    "applying a preset is not yet ported",
+                    "use othala preset use <name> --dry-run",
+                    color,
+                    quiet=quiet,
+                )
             if args.command in ("link", "unlink"):
                 cmd_link.run(
                     paths,
