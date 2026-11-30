@@ -5,12 +5,13 @@ import os
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from test_render_parity import CONFIG, RUST, STUBS
 
-from othala import modules
+from othala import catalogue, modules
 from othala._theme_files import ThemeError
 from othala.cmd_theme import dry_run_preset_use, emit_stdout
 from othala.paths import Paths
@@ -126,7 +127,50 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                 self.compare_dry_run(preset.name)
                 rust = self.rust("preset", "use", preset.name)
                 self.assertEqual(rust.returncode, 0, rust.stderr.decode())
+                # A same-second apply can skip rewriting identical catalogue
+                # bytes while still updating local.toml. Compare a fresh index.
+                index = Path(self.paths.state, "themes.json")
+                fresh = max(index.stat().st_mtime_ns, self.local.stat().st_mtime_ns)
+                os.utime(index, ns=(fresh, fresh))
+                self.assertFalse(catalogue.stale(self.paths))
                 self.compare_dry_run(preset.name)
+
+    def test_stale_catalogue_plan_across_a_clock_tick(self):
+        applied = self.rust("preset", "use", "ember")
+        self.assertEqual(applied.returncode, 0, applied.stderr.decode())
+        index = Path(self.paths.state, "themes.json")
+        applied_bytes = index.read_bytes()
+        saved_stamp = json.loads(applied_bytes)["generated_at"]
+        next_second = (
+            datetime.fromisoformat(saved_stamp) + timedelta(seconds=1)
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        os.utime(index, ns=(0, 0))
+        self.assertTrue(catalogue.stale(self.paths))
+
+        def check(stamp, *, done):
+            with patch("othala.catalogue.now_utc", return_value=stamp):
+                plan = plan_preset_use(self.paths, "ember")
+            ((write, already_done),) = [
+                op for op in plan.writes if op[0].path == str(index)
+            ]
+            self.assertEqual(already_done, done)
+            self.assertEqual(json.loads(write.content)["generated_at"], stamp)
+            self.assertEqual(
+                write.content.replace(stamp.encode(), saved_stamp.encode(), 1),
+                applied_bytes,
+            )
+
+        check(saved_stamp, done=True)
+        check(next_second, done=False)
+
+        # A stale index whose generated_at differs from both planners' clocks
+        # must be scheduled by both; compare every log line, including its write.
+        index.write_bytes(
+            applied_bytes.replace(saved_stamp.encode(), b"1970-01-01T00:00:00Z", 1)
+        )
+        os.utime(index, ns=(0, 0))
+        with patch("othala.catalogue.now_utc", return_value=next_second):
+            self.compare_dry_run("ember")
 
     def test_dry_run_with_no_local_config_does_not_create_it(self):
         self.local.unlink()
