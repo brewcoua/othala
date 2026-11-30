@@ -29,6 +29,8 @@ from ._txn_fs import (
     show_path,
     write_atomic,
 )
+from ._txn_login import BUILDERS as _LOGIN_BUILDERS
+from ._txn_login import REVERTERS as _LOGIN_REVERTERS
 from ._txn_op import (
     Action,
     OldLink,
@@ -59,6 +61,7 @@ _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
 # failed apply is a warning, and rollback only marks them reverted.
 _BUILDERS = {
     **_txn_checkout.BUILDERS,
+    **_LOGIN_BUILDERS,
     **_txn_pkg.BUILDERS,
     **_txn_release.BUILDERS,
     **_txn_guard.BUILDERS,
@@ -66,6 +69,7 @@ _BUILDERS = {
 _REVERTERS = {
     **_txn_checkout.REVERTERS,
     **_txn_pkg.REVERTERS,
+    **_LOGIN_REVERTERS,
     **_txn_release.REVERTERS,
     **_txn_guard.REVERTERS,
 }

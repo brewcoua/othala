@@ -221,7 +221,54 @@ def package_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     )
 
 
-# --- npm_install ------------------------------------------------------------
+def system_upgrade_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    tool, name = _tool(spec)
+    noconfirm = _flag(spec, "noconfirm")
+    fedora = tool["tool"] == "dnf"
+    database = "rpm" if fedora else "pacman"
+    privileged = tool["tool"] != "helper"
+    command = [name, "upgrade" if fedora else "-Syu"]
+    if noconfirm:
+        command.append("--assumeyes" if fedora else "--noconfirm")
+
+    def already_done() -> bool:
+        if _proc.which(database) is None:
+            raise TxnError(
+                f"{database} is missing; this system upgrade is for a different distribution"
+            )
+        if _proc.which(name) is None:
+            raise TxnError(f"{name} is not installed")
+        return False
+
+    def apply(_: dict[str, Any]) -> None:
+        _check(command, privileged=privileged, stdin="inherit", output="inherit")
+
+    def verify() -> None:
+        if fedora:
+            out = _run(["dnf", "check-update", "--quiet"])
+            left = out.lines() if out.code == 100 else []
+        else:
+            left = [
+                line
+                for line in _run(["pacman", "-Qu"]).lines()
+                if line.strip() and "[ignored]" not in line
+            ]
+        if left:
+            raise TxnError(
+                f"{name} reported success, but {len(left)} package(s) are still out of date"
+            )
+
+    return Action(
+        {"op": "system_upgrade", "tool": tool, "noconfirm": noconfirm},
+        lambda: f"upgrade every package with {_show(command, privileged)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        verify,
+    )
+
+
+# --- npm_install and npm_update ---------------------------------------------
 
 
 def _prefix(prefix: Loc | None) -> Loc:
@@ -303,6 +350,52 @@ def npm_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     )
 
 
+def npm_update_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    packages = _strings(spec, "packages")
+    prefix = _opt_loc(spec, "prefix")
+    manager = _manager(spec)
+
+    def installed() -> list[str]:
+        return [
+            p
+            for p in packages
+            if fs.lstat(_package_dir(manager, prefix, p)) is not None
+        ]
+
+    def already_done() -> bool:
+        if not installed():
+            return True
+        if _proc.which(manager) is None:
+            raise TxnError(f"{manager} is missing")
+        return False
+
+    def apply(_: dict[str, Any]) -> None:
+        where = fs.abs(_prefix(prefix))
+        args = (
+            ["--config.strict-dep-builds=false", "--dir", where, "--latest"]
+            if manager == "pnpm"
+            else ["--global", "--prefix", where]
+        )
+        if present := installed():
+            _check([manager, "update", *args, *present], output="inherit")
+
+    return Action(
+        {
+            "op": "npm_update",
+            "packages": packages,
+            "prefix": prefix.wire() if prefix else None,
+            "manager": manager,
+        },
+        lambda: (
+            f"update with {manager} in {_prefix_text(prefix)}: {' '.join(packages)}"
+        ),
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        lambda: None,
+    )
+
+
 # --- clone_into -------------------------------------------------------------
 
 
@@ -381,6 +474,42 @@ def revert_clone_into(
         fs.remove_made(made)
 
     return revert
+
+
+def pull_in_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    dest = Loc.parse(spec["dest"])
+    meta = Loc(dest.root, f"{dest.rel}/.git")
+
+    def already_done() -> bool:
+        if not fs.exists(meta):
+            return True
+        if _proc.which("git") is None:
+            raise TxnError("git is missing")
+        return False
+
+    def apply(_: dict[str, Any]) -> None:
+        _check(
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-C",
+                fs.abs(dest),
+                "pull",
+                "--ff-only",
+                "--quiet",
+            ],
+            output="inherit",
+        )
+
+    return Action(
+        {"op": "pull_in", "dest": dest.wire()},
+        lambda: f"fast-forward the clone at {fs.show(dest)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        lambda: None,
+    )
 
 
 # --- add_repo ---------------------------------------------------------------
@@ -493,8 +622,11 @@ def add_repo_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
 BUILDERS: dict[str, Builder] = {
     "exec": exec_action,
     "package_install": package_install_action,
+    "system_upgrade": system_upgrade_action,
     "npm_install": npm_install_action,
+    "npm_update": npm_update_action,
     "clone_into": clone_into_action,
+    "pull_in": pull_in_action,
     "add_repo": add_repo_action,
 }
 REVERTERS: dict[str, Reverter] = {

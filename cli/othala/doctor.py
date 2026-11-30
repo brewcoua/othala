@@ -8,9 +8,10 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NotRequired, TextIO, TypedDict
 
 from . import (
     __version__,
@@ -532,7 +533,12 @@ def run(paths: Paths, *, executable: Path | None = None) -> Report:
 
 
 def command(
-    paths: Paths, *, as_json: bool, color: str = "auto", executable: Path | None = None
+    paths: Paths,
+    *,
+    as_json: bool,
+    color: str = "auto",
+    executable: Path | None = None,
+    tee: TextIO | None = None,
 ) -> int:
     """Write the report to its CLI stream and return the process status."""
     report = run(paths, executable=executable)
@@ -550,4 +556,7 @@ def command(
         locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
         utf8 = "utf8" in locale.lower().replace("-", "")
         sys.stderr.write(report.text(color=use_color, utf8=utf8, home=paths.home))
+        if tee is not None:
+            with suppress(OSError):
+                tee.write(report.text())
     return int(report.problems != 0)

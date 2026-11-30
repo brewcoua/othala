@@ -6,6 +6,7 @@ import os
 import sys
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from .paths import Paths
@@ -45,6 +46,7 @@ _LEVELS = {
 }
 
 Log = Callable[..., None]
+_MUTATING: ContextVar[str | None] = ContextVar("mutation_state", default=None)
 
 
 @dataclass(frozen=True)
@@ -289,7 +291,7 @@ def recover(paths: Paths, options: Options) -> None:
 @contextmanager
 def mutating(paths: Paths, options: Options) -> Generator[None, None, None]:
     """Recover under the lock and keep it held through planning and apply."""
-    if options.dry_run:
+    if options.dry_run or _MUTATING.get() == paths.state:
         yield
         return
     store = JournalStore(paths.state, home=paths.home)
@@ -308,4 +310,8 @@ def mutating(paths: Paths, options: Options) -> Generator[None, None, None]:
                     f"transaction {txn_id} did not finish, so its changes may be half made",
                     f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
                 )
-        yield
+        token = _MUTATING.set(paths.state)
+        try:
+            yield
+        finally:
+            _MUTATING.reset(token)

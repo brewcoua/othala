@@ -10,13 +10,17 @@ from typing import Any, NoReturn
 
 from . import (
     __version__,
+    cmd_bootstrap,
     cmd_diff,
     cmd_link,
     cmd_module,
     cmd_repo,
     cmd_selfupdate,
+    cmd_setup,
+    cmd_steps,
     cmd_theme,
     cmd_txn,
+    cmd_update,
     compat,
     completions,
     doctor,
@@ -361,7 +365,7 @@ def _parser() -> argparse.ArgumentParser:
             )
         _global_options(linking)
 
-    own = commands.add_parser("self", help="The othala binary itself.")
+    own = commands.add_parser("self", help="The othala CLI and managed checkout.")
     own_commands = own.add_subparsers(required=True, metavar="COMMAND")
     version = own_commands.add_parser("version", help="Print the version.")
     version.set_defaults(command="version")
@@ -376,6 +380,35 @@ def _parser() -> argparse.ArgumentParser:
     update.set_defaults(command="self_update")
 
     help_text = "Print help for the given command."
+    for name, order, description in (
+        ("bootstrap", cmd_bootstrap.ORDER, "Provision Arch before setup."),
+        ("setup", cmd_setup.ORDER, "Choose modules and set up the desktop."),
+    ):
+        workflow = commands.add_parser(name, help=description)
+        selection = workflow.add_mutually_exclusive_group()
+        selection.add_argument(
+            "--from", dest="start", choices=order, help="Run from this step on."
+        )
+        selection.add_argument("--only", choices=order, help="Run only this step.")
+        if name == "setup":
+            workflow.add_argument(
+                "--modules",
+                metavar="NAME,…",
+                type=lambda v: [_module_name(n) for n in v.split(",")],
+                action="extend",
+                default=[],
+            )
+            workflow.add_argument(
+                "--preset",
+                type=partial(_theme_name, kind="preset"),
+                default=os.environ.get("OTHALA_PRESET"),
+            )
+        workflow.set_defaults(command=name)
+        _global_options(workflow)
+    maintenance = commands.add_parser("update", help="Run the maintenance loop.")
+    maintenance.set_defaults(command="update")
+    _global_options(maintenance)
+
     repo = commands.add_parser("repo", help="Inspect or update the checkout.")
     repo_commands = repo.add_subparsers(required=True, metavar="COMMAND")
     for name, description in (
@@ -522,8 +555,10 @@ def _log(
     use_color = not env.get("NO_COLOR") and (
         color == "always" or (color == "auto" and (forced or terminal))
     )
+    plain = f"{plain_marks.get(mark, mark)}: {message}"
+    cmd_steps.tee(scope, plain)
     if not use_color:
-        print(f"{plain_marks.get(mark, mark)}: {message}", file=sys.stderr)
+        print(plain, file=sys.stderr)
         return
 
     locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
@@ -669,6 +704,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "self_update",
         "repo_pull",
         "repo_status",
+        "bootstrap",
+        "setup",
+        "update",
         "emit",
         "diff",
         *_THEME_CHANGES,
@@ -734,6 +772,24 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 with cmd_txn.mutating(paths, options):
                     cmd_repo.pull(paths, command, options)
                 return 0
+            if args.command == "bootstrap":
+                cmd_bootstrap.run(
+                    paths, command, options, start=args.start, only=args.only
+                )
+                return 0
+            if args.command == "setup":
+                cmd_setup.run(
+                    paths,
+                    command,
+                    options,
+                    names=args.modules,
+                    preset=args.preset,
+                    start=args.start,
+                    only=args.only,
+                )
+                return 0
+            if args.command == "update":
+                return cmd_update.run(paths, command, options)
             if args.command != "self_update":
                 compat.require(paths)
             if args.command == "emit":

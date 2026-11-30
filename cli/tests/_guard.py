@@ -46,9 +46,15 @@ DANGEROUS = (
     "systemctl",
     "gpg",
     "snapper",
+    "chsh",
+    "makepkg",
+    "nvim",
+    "tmux",
+    "kpackagetool6",
+    "plasma-apply-lookandfeel",
 )
 # The commands that install software; `module add|rm` is the one with a subcommand.
-INSTALLING = frozenset({"sync", "setup", "bootstrap"})
+INSTALLING = frozenset({"sync", "setup", "bootstrap", "update", "repo"})
 
 
 class RealMachine(AssertionError):

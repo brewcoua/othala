@@ -318,11 +318,28 @@ def _enable(
         options.log("info", f"enabled {module.name}", scope="module")
 
 
-def _add(paths: Paths, names: Sequence[str], command: str, options: Options) -> None:
+def enabled_op(paths: Paths, names: list[str]) -> dict[str, object]:
+    document, exists = local_toml.read(paths)
+    local_toml.put(document, ["modules", "enabled"], names)
+    return {
+        "op": "write_file",
+        "loc": {"root": "config", "rel": "local.toml"},
+        "content": local_toml.render(document, exists).encode(),
+        "mode": 0o644,
+    }
+
+
+def _add(
+    paths: Paths,
+    names: Sequence[str],
+    command: str,
+    options: Options,
+    *,
+    initial: list[str] | None = None,
+) -> None:
     all_modules = modules.load_all(paths)
     machine = modules.distro()
-    document, _ = local_toml.read(paths)
-    on = modules.enabled(all_modules, machine, _listed(document))
+    on = enabled(paths, all_modules, machine) if initial is None else initial
     todo = _newly_enabled(all_modules, names, on, machine, options)
     for name in todo:
         module = modules.find(all_modules, name)
@@ -358,16 +375,9 @@ def _rm(paths: Paths, names: Sequence[str], command: str, options: Options) -> N
                     scope="module",
                 )
         on = [n for n in on if n != name]
-        document, exists = local_toml.read(paths)
-        local_toml.put(document, ["modules", "enabled"], on)
         stow = StowDir.modules(paths, all_modules, [name], modules.distro())
         ops: list[dict[str, object]] = [
-            {
-                "op": "write_file",
-                "loc": {"root": "config", "rel": "local.toml"},
-                "content": local_toml.render(document, exists).encode(),
-                "mode": 0o644,
-            },
+            enabled_op(paths, on),
             *link.unlink(paths, stow, stow.packages()).ops(),
         ]
         _run_txn(paths, command, ops, options)
