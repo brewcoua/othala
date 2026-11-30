@@ -10,12 +10,20 @@ The txn API has no git operation yet, so the move is done here with Rust's
 rollback: `git reset --keep` back to the old commit. Links left dangling by
 payload files the update deletes go through `txn.run`; if that fails, the
 move is reverted too.
+
+The app, the payload and the venv move together. When the lock or the project
+file changed, the new commit's locked runtime venv is built beside the live one
+(`cli/.venv.new`) and must run the new code before anything is committed to;
+the live venv is only swapped for it after the links are done, so a failure
+anywhere leaves the old commit with its untouched venv.
 """
 
 import logging
 import os
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 from collections.abc import Callable
@@ -86,7 +94,8 @@ def tag_version(version: str) -> str:
 class Updater:
     """Git operations on the managed checkout.
 
-    `git` is the command seam; tests wrap it to record calls.
+    `git` and `tool` (uv and the staged venv's Python) are the command seams;
+    tests wrap them to record calls.
     """
 
     def __init__(
@@ -94,6 +103,7 @@ class Updater:
         paths: Paths,
         *,
         git: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+        tool: Callable[..., subprocess.CompletedProcess[str]] | None = None,
     ):
         if paths.managed_checkout is None:
             raise SelfUpdateError(
@@ -103,6 +113,7 @@ class Updater:
         self.paths = paths
         self.dir: str = paths.managed_checkout
         self._git = git or self._run
+        self._tool = tool or self._run_tool
 
     # --- git -----------------------------------------------------------
 
@@ -117,6 +128,22 @@ class Updater:
             stdin=None if interactive else subprocess.DEVNULL,
             stdout=None if interactive else subprocess.PIPE,
             stderr=None if interactive else subprocess.PIPE,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+
+    @staticmethod
+    def _run_tool(
+        argv: list[str], *, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        _LOG.debug("run: %s", _proc.display(argv))
+        return subprocess.run(
+            argv,
+            cwd="/",
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
             text=True,
             errors="replace",
             check=False,
@@ -364,6 +391,83 @@ class Updater:
                 )
         return ops
 
+    # --- venv ----------------------------------------------------------
+
+    @property
+    def venv(self) -> Path:
+        return Path(self.dir, "cli/.venv")
+
+    def venv_changes(self, source: str, target: str) -> bool:
+        """Whether the move changes the locked environment of a venv we manage."""
+        if not self.venv.is_dir():
+            return False
+        done = self.git(
+            "diff", "--quiet", source, target, "--", "cli/uv.lock", "cli/pyproject.toml"
+        )
+        return done.returncode != 0
+
+    def stage_venv(self, expected: str) -> Path:
+        """Build the locked runtime venv of the checked-out tree and run it once.
+
+        `expected` is the version string the new code must report.
+        """
+        new = self.venv.with_name(".venv.new")
+        shutil.rmtree(new, ignore_errors=True)  # an interrupted update's leftover
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in ("VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME")
+        }
+        env["UV_PROJECT_ENVIRONMENT"] = str(new)
+        project = join(self.dir, "cli")
+        python = f"{sys.version_info.major}.{sys.version_info.minor}"
+        try:
+            done = self._tool(
+                ["uv", "sync", "--project", project, "--locked", "--no-dev"]
+                + ["--python", python],
+                env=env,
+            )
+            if done.returncode:
+                lines = (done.stderr or "").strip().splitlines()
+                raise SelfUpdateError(
+                    f"building the new environment failed: {lines[-1] if lines else done.returncode}",
+                    "the checkout is unchanged; check the network and uv, then update again",
+                )
+            interpreter = str(new / "bin/python")
+            purelib = self._tool(
+                [interpreter, "-I", "-B", "-c"]
+                + ["import sysconfig; print(sysconfig.get_path('purelib'))"]
+            )
+            if purelib.returncode or not (purelib.stdout or "").strip():
+                raise SelfUpdateError("the new environment has no site-packages")
+            Path((purelib.stdout or "").strip(), "othala.pth").write_text(
+                f"{project}\n", "utf-8"
+            )
+            said = self._tool(
+                [interpreter, "-E", "-s", "-B", "-m", "othala"] + ["self", "version"]
+            )
+            if said.returncode or (said.stdout or "").strip() != expected:
+                raise SelfUpdateError(
+                    f"the new environment runs {(said.stdout or said.stderr or '').strip()!r}, "
+                    f"not {expected!r}"
+                )
+        except (OSError, SelfUpdateError):
+            shutil.rmtree(new, ignore_errors=True)
+            raise
+        return new
+
+    def swap_venv(self, new: Path) -> None:
+        """Rename the staged venv into place; the old one goes only afterwards."""
+        old = self.venv.with_name(".venv.old")
+        shutil.rmtree(old, ignore_errors=True)
+        os.rename(self.venv, old)
+        try:
+            os.rename(new, self.venv)
+        except OSError:
+            os.rename(old, self.venv)
+            raise
+        shutil.rmtree(old, ignore_errors=True)
+
     def update(self, *, pin: str | None = None, dry_run: bool = False) -> Outcome:
         """Fetch and fast-forward the checkout, or to the tag `pin`."""
         tag = tag_version(pin) if pin is not None else None
@@ -378,6 +482,12 @@ class Updater:
         if dry_run:
             return Outcome("available", source, target)
         removals = self.deleted_links(source, target)
+        resync = self.venv_changes(source, target)
+        if resync and shutil.which("uv") is None:
+            raise SelfUpdateError(
+                "this update changes the locked environment, and uv is not on PATH",
+                "install uv (pacman -S uv, dnf install uv), then update again",
+            )
         # --ff-only refuses a downgrade pin; `--keep` moves a clean tree
         # either way and refuses rather than lose a change made since.
         move = (
@@ -392,12 +502,28 @@ class Updater:
                 f"moving the managed checkout to {_short(target)} failed: "
                 f"{(done.stderr or '').strip()}"
             )
+        staged = None
         try:
+            if resync:
+                staged = self.stage_venv(f"othala {self._version_at(target)}")
             txn.run(self.paths, "self", "self update", removals)
-        except txn.TxnError as error:
+            if staged is not None:
+                self.swap_venv(staged)
+        except (txn.TxnError, SelfUpdateError, OSError) as error:
+            if staged is not None:
+                shutil.rmtree(staged, ignore_errors=True)
             self.revert(source)
-            raise SelfUpdateError(str(error), error.hint) from error
+            if isinstance(error, SelfUpdateError):
+                raise
+            hint = error.hint if isinstance(error, txn.TxnError) else None
+            raise SelfUpdateError(str(error), hint) from error
         return Outcome("updated", source, target)
+
+    def _version_at(self, commit: str) -> str:
+        found = _VERSION.search(self._blob(commit, "cli/othala/__init__.py") or b"")
+        if found is None:
+            raise SelfUpdateError(f"{_short(commit)} carries no readable CLI version")
+        return found[1].decode()
 
     def revert(self, source: str) -> None:
         """Back to `source`; `--keep` refuses rather than lose a newer change."""
