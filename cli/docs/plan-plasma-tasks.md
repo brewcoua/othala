@@ -119,7 +119,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   `system/etc/greetd/config.toml`'s.
 - Verify: the config gate. `firewall-cmd --check-config` needs root and runs on this machine at
   1.7.
-- Status: done in config `4868a11`.
+- Status: done in config `dab1334`.
 
 ### Wave 1b, after wave 1a.
 
@@ -143,7 +143,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   package directory. Hyprland's hyprpaper hook gets the image inside the package until phase 4.
 - Verify: the CLI gate; tests: package layout and `metadata.json` from a manifest entry, the
   one-time move, a sha256 mismatch still fails.
-- Status: done (cli `5f45fc7`, config `f24afce`). `plasma-wallpaper` lost its `path`: it takes the
+- Status: done (cli `8e9a451`, config `1da1637`). `plasma-wallpaper` lost its `path`: it takes the
   theme's wallpaper (its package, else the image), and the `kde` emitter runs it. `assets prune`
   no longer touches `~/.local/share/wallpapers/`, which is shared with System Settings.
 
@@ -173,7 +173,7 @@ Additive: Hyprland keeps working, and every new path is taken only under Plasma.
   machine after `othala update`.
 - Moved 2026-11-25, at the user's call: released once phases 1 and 2 are merged, right before 3.1,
   with the firewall rollout in the same sitting. Until then the gates run against a debug build.
-- Status: released 2026-11-25 (`v0.19.0`, cli `3942cfd`; config `aa39ecf` requires it). The firewall
+- Status: released 2026-11-25 (`v0.19.0`, cli `321806d`; config `8b4e135` requires it). The firewall
   rollout happens in the 3.1 sitting.
 
 ## Phase 2: the plasma module
@@ -189,7 +189,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   `emit: ["kde"]`.
 - Verify: the config gate; `othala module show plasma` lists the packages, all from extra
   (`pacman -Si` each; a package missing from the official repositories fails the task).
-- Status: done in config `ffc3d0e` (57 packages, all core or extra), with `emit: []` until 2.2 and a
+- Status: done in config `55bc6ec` (57 packages, all core or extra), with `emit: []` until 2.2 and a
   README for the readme check. The `othala.toml` bump moves to 1.7, since the gate runs against a
   0.18 build until then. Found: `kwallet-pam` needs a `pam_kwallet5` line in `/etc/pam.d/greetd`,
   which `system/etc/` does not ship yet; 2.7 adds it.
@@ -203,7 +203,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   `plasma-colorscheme` then `kwin-reconfigure`.
 - Verify: the config gate renders every shipped preset; in the tty2 session, `othala preset use`
   of a light and a dark preset repaints Dolphin and a GTK app (V2, V8).
-- Status: done in config `0a93b8b`; the repaint check (V2, V8) waits for the user. Colours go
+- Status: done in config `092c033`; the repaint check (V2, V8) waits for the user. Colours go
   through a new `rgb` template filter (cli `rgb` commit), so the config needs 0.19.0. Choices to
   revisit: the cursor is fixed at `breeze_cursors` 24 (no theme field for it), the smallest
   readable font is the UI size less 2, Selection is `primary` on `on_primary`.
@@ -216,7 +216,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   with an empty session. `kwinrc`: virtual desktops, night light, effects kept to the stock set,
   animation speed. Q3 decides how `kwinrulesrc` is owned.
 - Verify: the config gate; in a throwaway HOME, `othala link` twice writes once.
-- Status: done in config `21de7a4` (two links: 7 writes, then nothing). `kwinrulesrc` follows the
+- Status: done in config `ff6b52e` (two links: 7 writes, then nothing). `kwinrulesrc` follows the
   Q3 recommendation, pending the user. `placement=5` (Centered) was corrected at merge from the
   name; KWin stores that rule as an integer. Not carried, with no stock way to bind an
   application without a service group: `Meta+Return` for KRunner (stays `Alt+Space`) and
@@ -232,7 +232,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
 - Verify: `kpackagetool6 -t Plasma/LookAndFeel --show dev.othala.desktop` finds it after `link`;
   in the tty2 session `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout` builds the
   panels (main checks this at merge).
-- Status: done in config `1be26f1`. Checked live: one panel, `top`, on screen 0 = 1920,0 1920x1080
+- Status: done in config `bc91a3c`. Checked live: one panel, `top`, on screen 0 = 1920,0 1920x1080
   (DP-2, the primary); a new `Panel` with no `.screen` lands on the primary. `contents/defaults`
   names BreezeDark; setup applies the theme after it. SPECS.md 2.2 classifies `plasma` as stowed.
 
@@ -256,7 +256,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   per shipped preset from the theme index, plus `othala-update.desktop`), `module.json` emit list.
 - What: plan-plasma.md section 7. `Exec=` argv only, `Terminal=true` for `update`.
 - Verify: the config gate; KRunner in the tty2 session finds "othala nord" (main checks at merge).
-- Status: done in config `8f5ec90` by the main session, on a new `each = "preset"` in the CLI
+- Status: done in config `538895c` by the main session, on a new `each = "preset"` in the CLI
   (the spec could not iterate presets). Written on theme apply like every output, so the entries
   appear at the first `preset use` or `theme reapply` with 0.19.0. The KRunner check waits for that.
 
@@ -270,7 +270,7 @@ work is checked in a throwaway HOME and in the tty2 Plasma session.
   floating and tiling, how to re-apply the layout, what to do when a merged key reverts.
 - Verify: the config gate (link and readme checks).
 - Note: the greeter file only reaches `/etc` through `othala system`, run in phase 3.
-- Status: done in config `70e5978`, with SPECS.md section 2.4's file list brought up to date and
+- Status: done in config `e93ef14`, with SPECS.md section 2.4's file list brought up to date and
   the troubleshooting greeter entry rewritten.
 
 ### Wave 2c
