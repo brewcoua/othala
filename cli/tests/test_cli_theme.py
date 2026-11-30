@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 import cli_parity
+from PIL import Image
 from test_render_parity import RUST, STUBS
 
 
@@ -70,14 +71,50 @@ class CliThemeTests(unittest.TestCase):
         self.case.cli("emit", "foot")
         self.assertEqual(self.case.sandbox_contents(), after)
 
-    def test_preset_use_refuses_unported_split_wallpapers(self):
+    def test_preset_use_lays_the_wallpaper_out_on_each_monitor(self):
         preset = self.case.checkout / "presets/ember/preset.json"
         spec = json.loads(preset.read_bytes())
         spec["wallpaper_mode"] = "split"
         preset.write_text(json.dumps(spec))
-        error = self.case.cli("preset", "use", "ember", code=1)
-        self.assertIn("split wallpapers", error.stderr)
-        self.assertFalse((self.state / "theme.json").exists())
+        monitors = [
+            {
+                "name": name,
+                "connected": True,
+                "enabled": True,
+                "priority": i + 1,
+                "pos": {"x": 1920 * i, "y": 0},
+                "scale": 1,
+                "rotation": 1,
+                "currentModeId": "",
+                "size": {"width": 1920, "height": 1080},
+                "modes": [],
+            }
+            for i, name in enumerate(("DP-1", "DP-2"))
+        ]
+        doctor = self.bin / "kscreen-doctor"
+        doctor.write_text(
+            f"#!/bin/sh\nprintf '%s\\n' '{json.dumps({'outputs': monitors})}'\n"
+        )
+        doctor.chmod(0o755)
+        asset = self.home / ".local/share/wallpapers" / spec["wallpaper"]
+        (asset / "contents/images").mkdir(parents=True)
+        image = asset / "contents/images/1x1.png"
+        Image.new("RGB", (4, 4), (200, 30, 30)).save(image)
+        self.case.cli("preset", "use", "ember")
+        state = json.loads((self.state / "theme.json").read_text())
+        self.assertEqual(state["wallpaper"]["mode"], "split")
+        self.assertEqual(state["wallpaper"]["path"], str(image))
+        # Under the preset's own split nothing is laid out until the override asks.
+        self.assertEqual(state["wallpaper"]["screens"], {})
+        self.case.cli("theme", "set", "wallpaper_mode", "split")
+        state = json.loads((self.state / "theme.json").read_text())
+        self.assertEqual(
+            state["wallpaper"]["screens"], {"DP-1": str(image), "DP-2": str(image)}
+        )
+        catalogue = json.loads((self.state / "themes.json").read_text())
+        (found,) = [w for w in catalogue["wallpapers"] if w["id"] == spec["wallpaper"]]
+        self.assertTrue(Path(found["thumb"]).is_file())
+        self.assertEqual(found["color_names"], ["red"])
 
     @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
     def test_new_preset_key_lands_where_rust_puts_it(self):
