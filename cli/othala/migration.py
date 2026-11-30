@@ -323,7 +323,9 @@ def _imported(checkout: Path, anchor: str, name: str) -> _Tree:
     """
     tree = _tree(checkout, f"{anchor}:{name}")
     blobs = [oid for mode, oid in tree.values() if mode != b"040000"]
-    out = _git(checkout, "cat-file", "--batch", stdin=b"".join(o + b"\n" for o in blobs))
+    out = _git(
+        checkout, "cat-file", "--batch", stdin=b"".join(o + b"\n" for o in blobs)
+    )
     digests = {}
     pos = 0
     for oid in blobs:
