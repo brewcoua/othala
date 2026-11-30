@@ -38,7 +38,7 @@ A finished cutover changes nothing: the checkout is reused, every op is already 
 
 ## Self update
 
-`othala self update` fast-forwards the checkout, so the app, the config and agents payloads move together. When `cli/uv.lock` or `cli/pyproject.toml` differs, the target's venv is built at `cli/.venv.new` with `uv sync --locked --no-dev`, started once to check it reports the target's version, and renamed over `cli/.venv` only after the link transaction. Any failure resets the checkout to the old commit and discards `.venv.new`. Without `uv` on `PATH` such an update is refused before it moves anything.
+`othala self update` fast-forwards the checkout, so the app, the config and agents payloads move together. When `cli/uv.lock` or `cli/pyproject.toml` differs, the target's venv is built at `cli/.venv.new` with `uv sync --locked --no-dev`, started once to check it reports the target's version, and renamed over `cli/.venv` only after the link transaction. Any failure resets the checkout to the old commit and discards `.venv.new`. After the swap the command execs the new venv's `python -m othala self version`, so no more imports happen on the replaced packages. Without `uv` on `PATH` such an update is refused before it moves anything.
 
 ## Upgrade gate
 

@@ -15,7 +15,9 @@ The app, the payload and the venv move together. When the lock or the project
 file changed, the new commit's locked runtime venv is built beside the live one
 (`cli/.venv.new`) and must run the new code before anything is committed to;
 the live venv is only swapped for it after the links are done, so a failure
-anywhere leaves the old commit with its untouched venv.
+anywhere leaves the old commit with its untouched venv. After the swap the
+command re-executes the new venv's Python (`reexec`) rather than keep running
+on a sys.path that now names other packages.
 """
 
 import logging
@@ -30,6 +32,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from os.path import isfile, join
 from pathlib import Path
+from typing import NoReturn
 
 from . import __version__ as VERSION
 from . import _proc, compat, txn
@@ -74,6 +77,8 @@ class Outcome:
     kind: str
     from_commit: str
     to_commit: str
+    # The live venv was replaced: this process must not import anything more.
+    venv_swapped: bool = False
 
 
 def _version(text: str) -> tuple[int, int, int]:
@@ -517,7 +522,17 @@ class Updater:
                 raise
             hint = error.hint if isinstance(error, txn.TxnError) else None
             raise SelfUpdateError(str(error), hint) from error
-        return Outcome("updated", source, target)
+        return Outcome("updated", source, target, venv_swapped=staged is not None)
+
+    def reexec(self) -> NoReturn:
+        """Replace this process with the swapped venv's `self version`.
+
+        The running interpreter's sys.path still names the venv that was just
+        renamed over, so a lazy import here could mix old and new packages.
+        Nothing is imported after this; the new process says what it is.
+        """
+        python = str(self.venv / "bin/python")
+        os.execv(python, [python, "-s", "-B", "-m", "othala", "self", "version"])
 
     def _version_at(self, commit: str) -> str:
         found = _VERSION.search(self._blob(commit, "cli/othala/__init__.py") or b"")

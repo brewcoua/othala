@@ -1,9 +1,11 @@
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from unittest import mock
 
-from othala import selfupdate
+from othala import cmd_selfupdate, selfupdate
 from othala.selfupdate import SelfUpdateError, Updater
 from tests.test_selfupdate import Base
 
@@ -151,3 +153,77 @@ class VenvTests(Base):
 
         self.assertEqual(out.kind, "available")
         self.assertEqual(self.tool.calls, [])
+
+
+class ReexecTests(Base):
+    """After a venv swap the old process must not import anything more."""
+
+    def setUp(self):
+        super().setUp()
+        self.venv = self.checkout / "cli/.venv"
+        self.site = self.venv / "lib/site"
+        self.site.mkdir(parents=True)
+        (self.site / "lazydep.py").write_text('VALUE = "OLD"\n')
+        (self.venv / "bin").mkdir()
+        self.new = self.checkout / "cli/.venv.new"
+        (self.new / "lib/site").mkdir(parents=True)
+        (self.new / "lib/site/lazydep.py").write_text('VALUE = "NEW"\n')
+        (self.new / "bin").mkdir()
+        # Stands in for the new venv's `python -m othala self version`: a fresh
+        # interpreter that imports a module lazily, from the swapped path.
+        script = self.new / "bin/python"
+        script.write_text(
+            f'#!/bin/sh\nPYTHONPATH="{self.site}" exec "{sys.executable}" '
+            '-c "import lazydep; print(lazydep.VALUE)"\n'
+        )
+        script.chmod(0o755)
+        self.updater = Updater(self.paths, git=self.git)
+
+    def test_the_process_after_the_swap_loads_the_new_packages(self):
+        self.updater.swap_venv(self.new)
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[2]); import lazydep; "
+            "assert lazydep.VALUE == 'NEW'; "
+            "from othala.selfupdate import Updater; import othala.paths as p; "
+            "Updater.reexec(type('U', (), {'venv': __import__('pathlib').Path(sys.argv[1])})())"
+        )
+        done = subprocess.run(
+            [sys.executable, "-c", code, str(self.venv), str(self.site)],
+            capture_output=True,
+            text=True,
+            env={
+                **os.environ,
+                "PYTHONPATH": str(Path(selfupdate.__file__).parent.parent),
+            },
+            check=False,
+        )
+
+        self.assertEqual(
+            (done.returncode, done.stdout.strip()), (0, "NEW"), done.stderr
+        )
+
+    def test_the_command_replaces_the_process_after_it_has_said_what_it_did(self):
+        self.commit("0.2.0", files={"cli/uv.lock": "locked\n"})
+        self.publish()
+        (self.venv / "marker").write_text("old")
+        updater = Updater(self.paths, git=self.git, tool=FakeTool(self.checkout))
+        options = mock.Mock(dry_run=False)
+        order = []
+        options.log = lambda *a, **k: order.append("log")
+        with (
+            mock.patch.object(shutil, "which", return_value="/usr/bin/uv"),
+            mock.patch.object(cmd_selfupdate, "Updater", return_value=updater),
+            mock.patch.object(cmd_selfupdate, "recover"),
+            mock.patch.object(
+                os, "execv", side_effect=lambda *a: order.append(("exec", a))
+            ),
+        ):
+            cmd_selfupdate.update(self.paths, None, options)
+
+        self.assertEqual(order[0], "log")
+        python = str(self.venv / "bin/python")
+        self.assertEqual(
+            order[1],
+            ("exec", (python, [python, "-s", "-B", "-m", "othala", "self", "version"])),
+        )
+        self.assertEqual((self.venv / "marker").read_text(), "new")

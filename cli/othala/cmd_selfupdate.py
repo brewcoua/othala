@@ -1,6 +1,7 @@
 """Report releases or update the managed checkout from the CLI."""
 
 import json
+import sys
 
 from .cmd_txn import Options, recover
 from .paths import Paths
@@ -38,3 +39,7 @@ def update(paths: Paths, pin: str | None, options: Options) -> None:
         case _:
             message = f"updated the managed checkout from {source} to {target}"
     options.log("info", message, scope="self")
+    if outcome.venv_swapped:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        updater.reexec()
