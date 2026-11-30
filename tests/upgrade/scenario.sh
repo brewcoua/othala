@@ -210,15 +210,20 @@ ok "othala doctor is clean ($(grep -c '^  warn' "$doctor") warnings about links 
 # `sync pkg --dry-run` with the agents module enabled: its git recipe's dest is
 # the legacy agents path, now a link into the checkout, and must read as
 # already cloned. Release recipes download, so a stub on PYTHONPATH makes them
-# plan nothing; the git recipe applies on Arch only.
+# plan nothing, and a pnpm stub lets the npm recipe plan. The git recipe applies
+# on Arch only.
 if [ "$RUST" = 1 ] && [ "$AGENTS" != none ] && grep -q '^ID=arch' /etc/os-release 2>/dev/null &&
     [ -L "$data/agents" ]; then
     stub=$(mktemp -d)
     printf 'import othala.recipe as r\nr.release_ops = lambda *a, **k: []\n' >"$stub/sitecustomize.py"
+    # Nor can a dry run plan npm installs without pnpm; the module needs it.
+    mkdir -p "$stub/bin"
+    printf '#!/bin/sh\nexit 0\n' >"$stub/bin/pnpm"
+    chmod +x "$stub/bin/pnpm"
     mkdir -p "$HOME/.config/othala"
     printf '[modules]\nenabled = ["agents"]\n' >"$HOME/.config/othala/local.toml"
     sync_log=$(mktemp)
-    PYTHONPATH=$stub othala sync pkg agents --dry-run >"$sync_log" 2>&1 || {
+    PATH="$stub/bin:$PATH" PYTHONPATH=$stub othala sync pkg agents --dry-run >"$sync_log" 2>&1 || {
         cat "$sync_log" >&2
         fail "othala sync pkg --dry-run failed after the cutover"
     }
