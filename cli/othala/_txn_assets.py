@@ -64,9 +64,16 @@ def corrupt(id_: str) -> str:
     )
 
 
-def image_name(id_: str, data: bytes, ext: str) -> str:
+def image_name(id_: str, data: bytes, ext: str, *, decode: bool = False) -> str:
     try:
         with Image.open(io.BytesIO(data), formats=_FORMATS) as image:
+            if decode:
+                if (
+                    image.width * image.height * max(len(image.getbands()), 4)
+                    > 512 << 20
+                ):
+                    raise ValueError("image is too large to decode")
+                image.load()
             return f"{image.width}x{image.height}.{ext}"
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise TxnError(f"{id_}: not an image: {error}") from error
