@@ -26,7 +26,6 @@ from othala.paths import Paths
 _MKINITCPIO = "mkinitcpio.conf.d/00-othala-hardware.conf"
 _GRUB = "default/grub.hardware"
 _ENV = ".config/environment.d/90-othala-hardware.conf"
-_RUN = "hardware.run(paths, command, options)"
 
 
 class HardwareFixtures(unittest.TestCase):
@@ -101,7 +100,7 @@ class HardwareParity(unittest.TestCase):
             ),
         )
         rust = twins.rust.run("--dry-run", "--yes", "hardware")
-        py = twins.python.platform("hardware", _RUN, "--dry-run", "--yes", "hardware")
+        py = twins.python.run("--dry-run", "--yes", "hardware")
         self.assertEqual(
             (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
         )
@@ -125,7 +124,7 @@ class HardwareParity(unittest.TestCase):
             ),
         )
         rust = twins.rust.run("--yes", "hardware", code=1)
-        py = twins.python.platform("hardware", _RUN, "--yes", "hardware", code=1)
+        py = twins.python.run("--yes", "hardware", code=1)
         self.assertEqual((rust.stdout, rust.calls), (py.stdout, py.calls))
         self.assertIn("not a root-owned 0644 file", py.stderr)
         by_status = []
@@ -133,7 +132,9 @@ class HardwareParity(unittest.TestCase):
             self.assertEqual(side.stubs.installed(), ["mesa"])
             self.assertEqual((side.etc / _GRUB).read_text(), "machine config\n")
             self.assertFalse((side.home / _ENV).exists())
-            by_status.append({journal["status"]: journal for journal in side.journals()})
+            by_status.append(
+                {journal["status"]: journal for journal in side.journals()}
+            )
         self.assertEqual(by_status[0], by_status[1])
         self.assertEqual(set(by_status[0]), {"committed", "rolled-back"})
 
@@ -154,7 +155,7 @@ class HardwareParity(unittest.TestCase):
         for side in twins.sides:
             (side.stubs.bin / "pacman").unlink()
         rust = twins.rust.run("hardware")
-        py = twins.python.platform("hardware", _RUN, "hardware")
+        py = twins.python.run("hardware")
         self.assertEqual(
             (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
         )

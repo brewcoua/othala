@@ -10,6 +10,7 @@ from typing import Any, NoReturn
 
 from . import (
     __version__,
+    assets,
     cmd_bootstrap,
     cmd_diff,
     cmd_link,
@@ -21,11 +22,16 @@ from . import (
     cmd_theme,
     cmd_txn,
     cmd_update,
+    cmd_wallpaper,
     compat,
     completions,
+    display,
     doctor,
+    hardware,
+    kde,
     modules,
     snapshot,
+    system,
     theme,
 )
 from ._theme_files import UsageError
@@ -166,6 +172,71 @@ def _theme_name(value: str, *, kind: str) -> str:
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
     return value
+
+
+def _wallpaper_id(value: str) -> str:
+    return _theme_name(value, kind="wallpaper")
+
+
+def _assets_parser(group: _Parser, help_text: str) -> None:
+    group.set_defaults(command="assets", assets_command="verify", ids=[])
+    children = group.add_subparsers(metavar="COMMAND")
+    for verb, description in (
+        ("fetch", "Download the wallpapers that are missing (default: every one)."),
+        ("verify", "Check the wallpapers against their checksums, and the fonts."),
+    ):
+        child = children.add_parser(verb, help=description)
+        child.intermixed = True
+        child.add_argument("ids", type=_wallpaper_id, nargs="*", metavar="IDS")
+        child.set_defaults(assets_command=verb)
+        _global_options(child)
+    prune = children.add_parser(
+        "prune", help="Delete wallpapers and thumbnails the manifest no longer lists."
+    )
+    prune.set_defaults(assets_command="prune")
+    _global_options(prune)
+    topics = children.add_parser("help", help=help_text, allow_abbrev=False)
+    topics.add_argument("topic", nargs="*")
+    topics.set_defaults(topic_prefix=["assets"])
+    _global_options(group)
+
+
+def _wallpaper_parser(group: _Parser, help_text: str) -> None:
+    group.set_defaults(
+        command="wallpaper", wallpaper_command="list", words=[], json=False
+    )
+    children = group.add_subparsers(metavar="COMMAND")
+    listing = children.add_parser(
+        "list", help="Every wallpaper on this machine, with its colours and tags."
+    )
+    listing.intermixed = True
+    listing.add_argument("words", nargs="*")
+    listing.add_argument("--json", action="store_true", help="Print JSON.")
+    add = children.add_parser(
+        "add",
+        help="Download an image, record it in assets/wallpapers.json and install it.",
+    )
+    add.add_argument("url")
+    add.add_argument("--id", type=_wallpaper_id, help="The id to record it under.")
+    remove = children.add_parser(
+        "rm",
+        aliases=["remove"],
+        help="Remove wallpapers from assets/wallpapers.json and from this machine.",
+    )
+    remove.add_argument("ids", type=_wallpaper_id, nargs="+", metavar="IDS")
+    tag = children.add_parser(
+        "tag",
+        help="Fetch wallhaven's tags for wallpapers (default: every wallhaven one).",
+    )
+    tag.add_argument("ids", type=_wallpaper_id, nargs="*", metavar="IDS")
+    for verb, child in (("list", listing), ("add", add), ("rm", remove), ("tag", tag)):
+        child.set_defaults(wallpaper_command=verb)
+        child.intermixed = True
+        _global_options(child)
+    topics = children.add_parser("help", help=help_text, allow_abbrev=False)
+    topics.add_argument("topic", nargs="*")
+    topics.set_defaults(topic_prefix=["wallpaper"])
+    _global_options(group)
 
 
 def _module_parser(group: _Parser, help_text: str) -> None:
@@ -422,6 +493,55 @@ def _parser() -> argparse.ArgumentParser:
     repo_help.add_argument("topic", nargs="*")
     repo_help.set_defaults(topic_prefix=["repo"])
     _global_options(repo)
+
+    _assets_parser(
+        commands.add_parser("assets", help="Wallpapers and fonts (default: verify)."),
+        help_text,
+    )
+    _wallpaper_parser(
+        commands.add_parser(
+            "wallpaper",
+            help="Wallpapers: add one from a URL, remove one, search them (default: list).",
+        ),
+        help_text,
+    )
+    for name, description in (
+        (
+            "system",
+            "Copy the root-owned files under system/ into /etc and enable the system units.",
+        ),
+        ("hardware", "Detect this machine's CPU and GPU, and install what they need."),
+    ):
+        platform = commands.add_parser(name, help=description)
+        platform.set_defaults(command=name)
+        _global_options(platform)
+    for name, description, verb, verb_help, argument in (
+        (
+            "display",
+            "Monitors: keep the layout Plasma is running now.",
+            "primary",
+            "Make one output the primary: under `split`, the wallpaper colours come from it.",
+            "output",
+        ),
+        (
+            "kde",
+            "Plasma settings: what System Settings changed in the files othala merges.",
+            "capture",
+            "Print, as a fragment to paste, the keys of the merged rc files that differ.",
+            None,
+        ),
+    ):
+        group = commands.add_parser(name, help=description)
+        children = group.add_subparsers(required=True, metavar="COMMAND")
+        child = children.add_parser(verb, help=verb_help)
+        if argument:
+            child.add_argument(argument)
+        child.set_defaults(command=f"{name}_{verb}")
+        topics = children.add_parser("help", help=help_text, allow_abbrev=False)
+        topics.add_argument("topic", nargs="*")
+        topics.set_defaults(topic_prefix=[name])
+        _global_options(child)
+        _global_options(group)
 
     _module_parser(
         commands.add_parser(
@@ -709,6 +829,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "update",
         "emit",
         "diff",
+        "assets",
+        "wallpaper",
+        "system",
+        "hardware",
+        "display_primary",
+        "kde_capture",
         *_THEME_CHANGES,
     ):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
@@ -790,8 +916,39 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 return 0
             if args.command == "update":
                 return cmd_update.run(paths, command, options)
+            if args.command == "display_primary":
+                return display.primary(paths, args.output, command, options)
             if args.command != "self_update":
                 compat.require(paths)
+            if args.command == "hardware":
+                return hardware.run(paths, command, options)
+            if args.command == "system":
+                return system.run(paths, command, options)
+            if args.command == "kde_capture":
+                sys.stdout.buffer.write(kde.capture(paths).encode())
+                return 0
+            if args.command == "assets":
+                match args.assets_command:
+                    case "fetch":
+                        return assets.fetch(paths, args.ids, command, options)
+                    case "verify":
+                        return assets.verify(paths, args.ids, options)
+                    case _:
+                        return assets.prune(paths, command, options)
+            if args.command == "wallpaper":
+                match args.wallpaper_command:
+                    case "list":
+                        return cmd_wallpaper.listing(
+                            paths, args.words, command, options, as_json=args.json
+                        )
+                    case "add":
+                        return cmd_wallpaper.add(
+                            paths, args.url, args.id, command, options
+                        )
+                    case "rm":
+                        return cmd_wallpaper.rm(paths, args.ids, command, options)
+                    case _:
+                        return cmd_wallpaper.tag(paths, args.ids, command, options)
             if args.command == "emit":
                 if args.stdout:
                     sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))

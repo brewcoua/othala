@@ -88,26 +88,6 @@ _FC_LIST = """
 [ "$1" = -q ] && grep -qx -- "$2" "$S/fonts" 2>/dev/null
 """
 
-# Run the Python platform APIs while CLI dispatch is being ported separately.
-_PLATFORM = """
-import sys
-from functools import partial
-from othala import cli, txn, {module}
-from othala.cmd_txn import Options, forward_logs
-from othala.paths import PathError, Paths
-
-args = sys.argv[1:]
-paths = Paths.from_env()
-log = partial(cli._log, color="never")
-options = Options("--dry-run" in args, "--yes" in args, True, "never", log)
-command = " ".join(["othala", *args])
-try:
-    with forward_logs(log):
-        sys.exit({entry})
-except (OSError, PathError, txn.TxnError) as error:
-    sys.exit(cli._fail(str(error), getattr(error, "hint", None), "never"))
-"""
-
 PCI_AMD, PCI_INTEL, PCI_NVIDIA = "0x1002", "0x8086", "0x10de"
 VGA, DISPLAY_3D, BRIDGE = "0x030000", "0x038000", "0x060000"
 
@@ -280,12 +260,6 @@ class Side:
         return STAMP.sub(
             "<stamp>", TXN.sub("<txn>", text.replace(str(self.root), "<sb>"))
         )
-
-    def platform(
-        self, module: str, entry: str, *args: str, code: int | None = 0
-    ) -> "Result":
-        script = _PLATFORM.format(module=module, entry=entry)
-        return self.run(*args, code=code, launcher=[sys.executable, "-c", script])
 
     def calls(self) -> list[str]:
         return [

@@ -282,38 +282,23 @@ class WallpaperParity(unittest.TestCase):
         for words, code in ((["Night", "Re"], 0), (["red", "stars"], 1), ([], 0)):
             args = ("--dry-run", "wallpaper", "list", *words)
             rust = twins.rust.run(*args, code=code)
-            py = twins.python.platform(
-                "cmd_wallpaper",
-                "cmd_wallpaper.listing(paths, args[3:], command, options, as_json=False)",
-                *args,
-                code=code,
-            )
+            py = twins.python.run(*args, code=code)
             self.assertEqual((rust.stdout, rust.stderr), (py.stdout, py.stderr))
         args = ("--dry-run", "wallpaper", "list", "--json", "wallhav")
         rust = twins.rust.run(*args)
-        py = twins.python.platform(
-            "cmd_wallpaper",
-            "cmd_wallpaper.listing(paths, args[4:], command, options, as_json=True)",
-            *args,
-        )
+        py = twins.python.run(*args)
         rows = json.loads(rust.stdout)
         rows[0].pop("thumb")
         self.assertEqual(json.loads(py.stdout), rows)
 
     def test_add_direct_dry_run_and_tag_direct_without_network(self):
         twins = Twins(self, manifest({"direct": meta()}))
-        for entry, args in (
-            (
-                "cmd_wallpaper.add(paths, args[-1], None, command, options)",
-                ("--dry-run", "wallpaper", "add", _DIRECT),
-            ),
-            (
-                "cmd_wallpaper.tag(paths, args[2:], command, options)",
-                ("wallpaper", "tag", "direct"),
-            ),
+        for args in (
+            ("--dry-run", "wallpaper", "add", _DIRECT),
+            ("wallpaper", "tag", "direct"),
         ):
             rust = twins.rust.run(*args)
-            py = twins.python.platform("cmd_wallpaper", entry, *args)
+            py = twins.python.run(*args)
             self.assertEqual(
                 (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
             )
@@ -326,11 +311,10 @@ class WallpaperParity(unittest.TestCase):
         for side in twins.sides:
             side.put(f"home/{_PACKAGES}/spare/metadata.json", "{}")
             side.put(f"home/{_PACKAGES}/spare/contents/images/1x1.png", "x")
-        entry = "cmd_wallpaper.rm(paths, args[2:], command, options)"
         for id_, code in (("used", 1), ("spare", 0)):
             args = ("wallpaper", "rm", id_)
             rust = twins.rust.run(*args, code=code)
-            py = twins.python.platform("cmd_wallpaper", entry, *args, code=code)
+            py = twins.python.run(*args, code=code)
             self.assertEqual((rust.stdout, rust.calls), (py.stdout, py.calls))
             if code:
                 self.assertEqual(rust.stderr, py.stderr)

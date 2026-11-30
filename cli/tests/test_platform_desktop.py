@@ -9,9 +9,6 @@ from othala import display
 from othala.cmd_txn import Options
 from othala.paths import Paths
 
-_DISPLAY = "display.primary(paths, args[-1], command, options)"
-_CAPTURE = "print(kde.capture(paths), end='')"
-
 
 @needs_twin
 class DesktopParity(unittest.TestCase):
@@ -26,7 +23,7 @@ class DesktopParity(unittest.TestCase):
         ):
             with self.subTest(args=args):
                 rust = twins.rust.run(*args, code=code)
-                py = twins.python.platform("display", _DISPLAY, *args, code=code)
+                py = twins.python.run(*args, code=code)
                 self.assertEqual(
                     (rust.stdout, rust.stderr, rust.calls),
                     (py.stdout, py.stderr, py.calls),
@@ -60,7 +57,7 @@ class DesktopParity(unittest.TestCase):
         )
         before = twins.rust.tree()
         rust = twins.rust.run("kde", "capture")
-        py = twins.python.platform("kde", _CAPTURE, "kde", "capture")
+        py = twins.python.run("kde", "capture")
         self.assertEqual(
             py.stdout,
             (

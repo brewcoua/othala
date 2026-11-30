@@ -51,12 +51,12 @@ class Apply(unittest.TestCase):
         self.assertEqual(len(self.store.all()), 1)
 
     def test_unsupported_op_rejects_entire_plan_before_creating_lock(self):
-        with self.assertRaisesRegex(TxnError, "unsupported.*install_system_file"):
+        with self.assertRaisesRegex(TxnError, "unsupported.*fault"):
             run(
                 self.paths,
                 "link",
                 "othala link",
-                [self.write, {"op": "install_system_file"}],
+                [self.write, {"op": "fault"}],
             )
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -448,7 +448,7 @@ class Recovery(unittest.TestCase):
         journal["entries"].insert(
             0,
             {
-                "op": {"op": "install_system_file"},
+                "op": {"op": "fault"},
                 "what": "guard the shell rc files",
                 "status": "reverting",
                 "undo": {"undo": "nothing"},
@@ -456,7 +456,7 @@ class Recovery(unittest.TestCase):
         )
         self.store.save(journal)
         before = self.journal_file.read_bytes()
-        with self.assertRaisesRegex(TxnError, "unsupported.*install_system_file"):
+        with self.assertRaisesRegex(TxnError, "unsupported.*fault"):
             rollback(self.paths, self.txn_id)
         self.assertEqual((self.home / "link").readlink(), Path("new"))
         self.assertEqual(self.journal_file.read_bytes(), before)

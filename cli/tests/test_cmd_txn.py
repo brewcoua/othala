@@ -211,7 +211,7 @@ class Rollback(Sandboxed):
         journal = json.loads(path.read_text(encoding="utf-8"))
         journal["entries"].append(
             {
-                "op": {"op": "install_system_file"},
+                "op": {"op": "fault"},
                 "what": "run x",
                 "status": "applied",
                 "undo": {"undo": "nothing"},
@@ -220,9 +220,7 @@ class Rollback(Sandboxed):
         path.write_text(json.dumps(journal, indent=2), encoding="utf-8")
         before = path.read_bytes()
         result = self.cli("txn", "rollback", txn_id, code=1)
-        self.assertIn(
-            "unsupported rollback operation 'install_system_file'", result.stderr
-        )
+        self.assertIn("unsupported rollback operation 'fault'", result.stderr)
         self.assertIn("hint: ", result.stderr)
         self.assertTrue((self.home / "a/new").exists())
         self.assertEqual(path.read_bytes(), before)

@@ -19,7 +19,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict, cast, get_args
 
-from . import _txn_checkout, _txn_guard, _txn_pkg, _txn_release
+from . import (
+    _txn_assets,
+    _txn_checkout,
+    _txn_guard,
+    _txn_pkg,
+    _txn_release,
+    _txn_system,
+)
 from ._txn_fs import (
     Loc,
     TxnFs,
@@ -65,6 +72,8 @@ _BUILDERS = {
     **_txn_pkg.BUILDERS,
     **_txn_release.BUILDERS,
     **_txn_guard.BUILDERS,
+    **_txn_system.BUILDERS,
+    **_txn_assets.BUILDERS,
 }
 _REVERTERS = {
     **_txn_checkout.REVERTERS,
@@ -72,6 +81,8 @@ _REVERTERS = {
     **_LOGIN_REVERTERS,
     **_txn_release.REVERTERS,
     **_txn_guard.REVERTERS,
+    **_txn_system.REVERTERS,
+    **_txn_assets.REVERTERS,
 }
 
 TxnStatus = Literal["in-progress", "committed", "rolled-back", "revert-failed"]

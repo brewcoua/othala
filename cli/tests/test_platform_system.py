@@ -9,12 +9,6 @@ from othala import _txn_fs, txn
 from othala.paths import Paths
 
 
-def python_run(side: Side, *args: str, code: int = 0):
-    return side.platform(
-        "system", "system.run(paths, command, options)", *args, code=code
-    )
-
-
 @needs_twin
 class SystemParity(unittest.TestCase):
     def test_install_verify_failure_takes_back_new_files_and_backups(self):
@@ -26,7 +20,7 @@ class SystemParity(unittest.TestCase):
                 twins = Twins(self, Machine(os_id=distro, files=entries))
                 before = twins.rust.tree(under="etc")
                 rust = twins.rust.run("system", code=1)
-                py = python_run(twins.python, "system", code=1)
+                py = twins.python.run("system", code=1)
                 self.assertEqual(rust.stdout, py.stdout)
                 self.assertEqual(rust.calls, py.calls)
                 self.assertIn("is not a root-owned 0644 file", py.stderr)
@@ -50,7 +44,7 @@ class SystemParity(unittest.TestCase):
                     side.unit("greetd.service", "masked")
                     side.unit("bluetooth.service", "static")
                 rust = twins.rust.run("system")
-                py = python_run(twins.python, "system")
+                py = twins.python.run("system")
                 self.assertEqual(rust.stdout, py.stdout)
                 self.assertEqual(rust.stderr, py.stderr)
                 self.assertEqual(rust.calls, py.calls)

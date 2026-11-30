@@ -16,6 +16,9 @@ from typing import IO
 
 from .paths import Paths, display_path
 
+# The one root outside the user's own directories; tests point it at a temporary tree.
+ETC = "/etc"
+
 
 def show_path(path: Path, home: str | None = None) -> str:
     if home is not None and path.is_relative_to(home):
@@ -55,7 +58,7 @@ class Loc:
     def parse(cls, value: object, *, allow_root: bool = False) -> "Loc":
         match value:
             case {"root": str(root), "rel": str(rel)} if (
-                root in ("home", "repo", "state", "config", "data", "cache")
+                root in ("home", "repo", "state", "config", "data", "cache", "etc")
                 and "\0" not in rel
                 and (
                     (not rel and allow_root)
@@ -131,10 +134,16 @@ class TxnFs:
     def __init__(self, paths: Paths):
         self.paths = paths
 
-    def _path(self, loc: Loc) -> Path:
+    def _base(self, loc: Loc) -> Path:
         # The checkout is `paths.root`; every other root is a field of the same name.
-        base = self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
-        return Path(base) / loc.rel
+        if loc.root == "etc":
+            return Path(ETC)
+        return Path(
+            self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
+        )
+
+    def _path(self, loc: Loc) -> Path:
+        return self._base(loc) / loc.rel
 
     def abs(self, loc: Loc) -> str:
         return str(self._path(loc))
@@ -145,7 +154,7 @@ class TxnFs:
         target = Path(os.path.normpath(path)) if path.startswith("/") else None
         if target is None:
             return None
-        for root in ("home", "repo", "state", "cache", "config", "data"):
+        for root in ("home", "repo", "state", "cache", "config", "data", "etc"):
             base = Path(self.abs(Loc(root, "")))
             if target == base or base in target.parents:
                 depth = len(base.parts)
@@ -249,10 +258,8 @@ class TxnFs:
     def _parent(
         self, loc: Loc, *, create: int | None = None
     ) -> Generator[tuple[int, str], None, None]:
-        root = Path(
-            self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
-        )
-        if create is not None and loc.root not in ("home", "repo"):
+        root = self._base(loc)
+        if create is not None and loc.root not in ("home", "repo", "etc"):
             mkdirs(root, 0o700 if loc.root == "state" else 0o755)
 
         *parents, name = loc.rel.split("/")
