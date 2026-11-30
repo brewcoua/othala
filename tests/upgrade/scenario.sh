@@ -173,8 +173,9 @@ elif [ "$RUST" = 1 ]; then
 fi
 
 # Clean: it succeeds, reports no problem, and the repo section (the checkout and
-# the CLI's own compatibility) has no warning other than the one for a CLI that
-# does not run from ~/.local/bin, which doctor.py words for the Rust binary.
+# the CLI's own compatibility) has no warning at all. The one exception is a kept
+# clone: the install is then not managed, and doctor says so by warning that the
+# CLI runs from the checkout and not from ~/.local/bin.
 doctor=$(mktemp)
 othala doctor >"$doctor" 2>&1 || {
     cat "$doctor" >&2
@@ -184,8 +185,10 @@ othala doctor >"$doctor" 2>&1 || {
     cat "$doctor" >&2
     fail "othala doctor reported a problem"
 }
-repo_issues=$(awk '/^[a-z]/ { section = $1 } section == "repo" && /^  warn/' "$doctor" |
-    grep -v 'othala runs from' || true)
+repo_issues=$(awk '/^[a-z]/ { section = $1 } section == "repo" && /^  warn/' "$doctor")
+if [ "$RUST" = 1 ] && { [ "$CONFIG" = custom ] || [ "$AGENTS" = custom ]; }; then
+    repo_issues=$(printf '%s\n' "$repo_issues" | grep -v 'othala runs from' || true)
+fi
 [ -z "$repo_issues" ] || {
     printf '%s\n' "$repo_issues" >&2
     fail "othala doctor warned about the checkout"
@@ -208,7 +211,7 @@ if [ "$RUST" = 1 ] && [ "$AGENTS" != none ] && grep -q '^ID=arch' /etc/os-releas
         fail "othala sync pkg --dry-run failed after the cutover"
     }
     ! grep -q 'is not a directory' "$sync_log" || fail "sync pkg still refuses the linked agents clone"
-    rm -f "$HOME/.config/othala/local.toml"
+    rm -rf "$HOME/.config"
     ok "othala sync pkg --dry-run accepts the linked agents clone (release recipes stubbed)"
 fi
 

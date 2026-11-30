@@ -207,6 +207,16 @@ def _repo(paths: Paths, section: Section, executable: Path | None) -> None:
         shown = show_path(exe, paths.home)
         if exe.parent == Path(paths.bin_dir):
             section.add("ok", f"othala {__version__} at {shown}")
+        elif paths.managed_checkout and exe.is_relative_to(
+            Path(paths.managed_checkout).resolve()
+        ):
+            # The launcher in bin_dir execs the checkout's Python; self update
+            # moves the checkout, not a binary.
+            section.add(
+                "ok",
+                f"othala {__version__} runs from the managed checkout "
+                f"{show_path(Path(paths.managed_checkout), paths.home)}",
+            )
         else:
             bindir = show_path(Path(paths.bin_dir), paths.home)
             section.add(
