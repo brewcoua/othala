@@ -67,7 +67,8 @@ run() { # run <distro> <name> <env...>
 failed=0
 for distro in $([ "${1:-all}" = all ] && echo "arch fedora" || echo "$1"); do
     run "$distro" "clean config and agents, piped like curl | sh" CONFIG=clean AGENTS=clean PIPE=1 || failed=1
-    run "$distro" "customized config, agents with the Paseo bridge" CONFIG=custom AGENTS=bridge PIPE=0 || failed=1
+    run "$distro" "agents with the Paseo bridge, config clean" CONFIG=clean AGENTS=bridge PIPE=0 || failed=1
+    run "$distro" "customized config, clean agents with the bridge" CONFIG=custom AGENTS=bridge PIPE=0 || failed=1
     run "$distro" "clean config, customized agents" CONFIG=clean AGENTS=custom PIPE=0 || failed=1
     run "$distro" "fresh install, no prior othala" RUST=0 CONFIG=none AGENTS=none PIPE=1 || failed=1
 done

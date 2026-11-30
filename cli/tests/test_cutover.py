@@ -91,7 +91,7 @@ class CutoverTests(unittest.TestCase):
         store = txn.JournalStore(self.paths.state, home=self.paths.home)
         self.assertEqual(len(store.all()), journals)
 
-    def test_customized_clone_is_kept_and_reported(self):
+    def test_customized_clone_keeps_both_clones_and_reports(self):
         (self.fx.config / "othala.toml").write_text("custom\n")
 
         with self.assertLogs("othala.cutover", "WARNING") as logs:
@@ -101,7 +101,10 @@ class CutoverTests(unittest.TestCase):
         self.assertIn("kept", logs.output[0])
         self.assertTrue((self.fx.config / ".git").is_dir())
         self.assertEqual((self.fx.config / "othala.toml").read_text(), "custom\n")
-        self.assertEqual(self.fx.agents.readlink(), self.fx.checkout / "agents")
+        # Linking agents beside a kept config would leave discovery half-moved.
+        self.assertTrue((self.fx.agents / ".git").is_dir())
+        self.assertTrue((self.bridge / "state.json").exists())
+        self.assertFalse(self.fx.agents.with_suffix(".pre-monorepo").exists())
         self.assertIn(b"exec ", (self.bin / "othala").read_bytes())
 
     def test_failed_launcher_check_rolls_everything_back(self):

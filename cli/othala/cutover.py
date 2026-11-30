@@ -9,7 +9,11 @@ from their archives and the Rust launcher from the journal's stash.
 Per legacy clone: an optional carry-over `move`, then one `symlink` whose
 `backup` is the no-overwrite archive path (the op renames the clone there and
 links in its place). A clone that is not provably the imported one stays where
-it is and is reported.
+it is and is reported, and so does the other: discovery takes the managed
+checkout only when both legacy paths are absent or linked, so linking one
+beside a kept other would leave a config link with no clone behind it. The
+launcher is swapped either way and the Python CLI reads the legacy clones; run
+the installer again once the kept clone is dealt with.
 """
 
 import argparse
@@ -64,8 +68,9 @@ def _loc(paths: Paths, path: Path) -> dict[str, str]:
 
 def operations(paths: Paths, plan: MigrationPlan) -> list[dict[str, Any]]:
     ops: list[dict[str, Any]] = []
+    kept = any(step.action == "keep-legacy" for step in plan.steps)
     for step in plan.steps:
-        if step.action != "archive-and-link":
+        if kept or step.action != "archive-and-link":
             continue
         assert step.archive is not None
         if step.carry_over is not None:
@@ -160,6 +165,11 @@ def cutover(
             kept = tuple(s for s in plan.steps if s.action == "keep-legacy")
             for step in kept:
                 _LOG.warning("kept %s: %s", step.path, step.reason)
+            if kept:
+                _LOG.warning(
+                    "left the legacy clones as they are; once the kept one is "
+                    "committed, reset or moved aside, run the installer again"
+                )
             summary = txn.run(
                 paths,
                 _SCOPE,

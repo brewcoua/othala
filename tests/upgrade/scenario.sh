@@ -132,29 +132,35 @@ check "othala self version says 0.23.0" test "$(othala self version)" = 'othala 
 check "the launcher runs the checkout's Python code" bash -c \
     "PYTHONVERBOSE=1 othala self version 2>&1 | grep -q 'code object from $checkout/cli/othala/__init__.py'"
 
-if [ "$RUST" = 1 ]; then
-    [ "$CONFIG" = none ] || case "$CONFIG" in
-    clean)
+if [ "$RUST" = 1 ] && { [ "$CONFIG" = custom ] || [ "$AGENTS" = custom ]; }; then
+    # One customized clone keeps both where they are: the pair moves together.
+    for pair in "config:$CONFIG" "agents:$AGENTS"; do
+        name=${pair%%:*}
+        [ "${pair#*:}" != none ] || continue
+        check "$name stays a real clone" is_dir "$data/$name/.git"
+        check "$name was not archived" test ! -e "$data/$name.pre-monorepo"
+    done
+    if [ "$CONFIG" = custom ]; then
+        check "the customized config edit survives" grep -Fq '# local change' "$data/config/othala.toml"
+        check "the kept config is reported" grep -Fq "kept $data/config" "$install_log"
+    fi
+    if [ "$AGENTS" = custom ]; then
+        check "the customized agents edit survives" grep -Fq '# local change' "$data/agents/AGENTS.md"
+        check "the kept agents is reported" grep -Fq "kept $data/agents" "$install_log"
+    fi
+    if [ "$AGENTS" = bridge ]; then
+        check "the Paseo bridge stays in the kept clone" test -e "$data/agents/plugins/paseo-managed-bridge/state.json"
+    fi
+elif [ "$RUST" = 1 ]; then
+    if [ "$CONFIG" != none ]; then
         check "config is linked to the checkout" links_to "$data/config" "$checkout/config"
         check "config was archived with its clone" is_dir "$data/config.pre-monorepo/.git"
-        ;;
-    custom)
-        check "customized config is kept as it was" is_dir "$data/config/.git"
-        check "customized config edit survives" grep -Fq '# local change' "$data/config/othala.toml"
-        check "the kept config is reported" grep -Fq "kept $data/config" "$install_log"
-        ;;
-    esac
-    [ "$AGENTS" = none ] || case "$AGENTS" in
-    clean | bridge)
+    fi
+    if [ "$AGENTS" != none ]; then
         check "agents is linked to the checkout" links_to "$data/agents" "$checkout/agents"
         check "agents was archived with its clone" is_dir "$data/agents.pre-monorepo/.git"
         check "the home link through the legacy path still resolves" test -d "$HOME/.agents/skills/grill"
-        ;;
-    custom)
-        check "customized agents is kept as it was" is_dir "$data/agents/.git"
-        check "the kept agents is reported" grep -Fq "kept $data/agents" "$install_log"
-        ;;
-    esac
+    fi
     if [ "$AGENTS" = bridge ]; then
         check "the Paseo bridge was carried into the checkout" \
             test "$(cat "$checkout/agents/plugins/paseo-managed-bridge/state.json")" = '{"paired":true}'
