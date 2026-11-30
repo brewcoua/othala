@@ -19,6 +19,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from typing import cast
 from unittest import mock
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
@@ -429,7 +430,11 @@ class Other(Machine):
         ]
         paths = Paths.from_env(self.env)
         store = txn_module.JournalStore(paths.state, home=paths.home)
-        journal = txn_module.new_journal("update", "othala update", entries)
+        journal = txn_module.new_journal(
+            "update",
+            "othala update",
+            cast("list[txn_module.Entry]", entries),
+        )
         store.save(journal, new=True)
         err = self.run_cli("-y", "txn", "rollback", journal["id"])
         for kind in ("system_upgrade", "npm_update", "pull_in"):
