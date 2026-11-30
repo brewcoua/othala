@@ -761,6 +761,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         if not args.own and args.path is None:
             parser.error("the following required arguments were not provided: <PATH>")
+    if args.command == "scheme_set" and len(args.pairs) < 2:
+        parser.error(
+            f"2 values required by '<ROLE VALUE> <ROLE VALUE>...'; only {len(args.pairs)} was provided"
+        )
     if args.command == "theme_unset":
         if args.all and args.keys:
             parser.error("the argument '--all' cannot be used with keys")
