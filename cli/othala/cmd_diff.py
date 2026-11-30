@@ -7,25 +7,21 @@ import subprocess
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
 from pathlib import PurePath
-from typing import Any
 
 from . import (
-    _fsread,
     catalogue,
     cmd_module,
-    kconfig,
     link,
+    merge,
     modules,
     render,
     resolve,
     snapshot,
     theme,
 )
-from . import _theme_files as files
 from ._txn_fs import Loc, TxnFs
-from .paths import PathError, Paths, display_path
+from .paths import Paths, display_path
 from .txn import _write_action
 
 _STYLES = {"+": "\x1b[32m", "!": "\x1b[1m\x1b[31m"}
@@ -67,185 +63,33 @@ def _link_rows(fs: TxnFs, plan: link.Plan) -> Iterator[_Row]:
         yield _Row(sign, f"link {fs.show(loc)} {rest}", data)
 
 
-def _compact(value: Any, *, sort_keys: bool = False) -> str:
-    # These strings are also compared to the values already in Rust's merge record.
-    if isinstance(value, dict):
-        keys = sorted(value) if sort_keys else value
-        entries = (
-            f"{_compact(key)}:{_compact(value[key], sort_keys=sort_keys)}"
-            for key in keys
-        )
-        return "{" + ",".join(entries) + "}"
-    if isinstance(value, list):
-        return "[" + ",".join(_compact(v, sort_keys=sort_keys) for v in value) + "]"
-    if isinstance(value, float):
-        text = repr(value)
-        mantissa, sep, exponent = text.partition("e")
-        if sep:
-            power = int(exponent)
-            return (
-                format(Decimal(text), "f") if power == -5 else f"{mantissa}e{power:+d}"
-            )
-        return text
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _merge_object(shown: str, text: str) -> dict:
-    value = theme._parse_json(text, f"{shown} is not JSON")
-    if not isinstance(value, dict):
-        raise PathError(
-            f"{shown} is not a JSON object",
-            "othala merges top-level keys only; fix or remove the file",
-        )
-    return value
-
-
-def _merge_target(fs: TxnFs, loc: Loc, is_json: bool) -> str | dict:
-    meta = fs.lstat(loc)
-    if meta is None:
-        return {} if is_json else ""
-    shown = fs.show(loc)
-    if stat.S_ISLNK(meta.st_mode):
-        raise PathError(
-            f"{shown} is a link, and the program that owns it would write through it into the checkout",
-            "move the link aside (rm it, or copy its content over it) and run othala link again",
-        )
-    if not stat.S_ISREG(meta.st_mode):
-        raise PathError(f"{shown} is not a file")
-    try:
-        text = fs.read_file(loc).decode()
-    except UnicodeDecodeError as error:
-        raise PathError(
-            f"reading {shown}: stream did not contain valid UTF-8"
-        ) from error
-    return _merge_object(shown, text) if is_json else text
-
-
-def _current_kconfig(lines: list[str], entry: kconfig.Entry) -> str | None:
-    try:
-        key, _ = kconfig._locate("", lines, entry)
-    except kconfig.KconfigError:
-        return None
-    if key is not None and (parsed := kconfig._key_line(lines[key])) is not None:
-        return lines[key][parsed.eq + 1 :].lstrip()
-    return None
-
-
-@dataclass
-class _MergeTarget:
-    now: str | dict
-    merged: str | dict
-
-    def changed(self) -> bool:
-        return _compact(self.now, sort_keys=True) != _compact(
-            self.merged, sort_keys=True
-        )
-
-
-def _merge_rows(fs: TxnFs, selected: Sequence[modules.Module]) -> Iterator[_Row]:
+def _merge_rows(fs: TxnFs, selected: Sequence[str]) -> Iterator[_Row]:
     paths = fs.paths
-    text = files.read(paths.state, "merged.json")
-    record = (
-        {}
-        if text is None
-        else theme._parse_json(
-            text, f"{files.shown(paths.state, 'merged.json')} is not valid JSON"
+    plan = merge.plan(paths, selected, lambda _: "keep")
+    for loc, _, _ in plan.files:
+        yield _Row(
+            "~",
+            f"merge {fs.show(loc)} (keys from a module)",
+            {
+                "area": "merge",
+                "change": "update",
+                "path": display_path(os.path.join(paths.home, loc.rel)),
+            },
         )
-    )
-    if not isinstance(record, dict) or any(
-        not isinstance(keys, dict) or any(not isinstance(v, str) for v in keys.values())
-        for keys in record.values()
-    ):
-        raise PathError("merged.json must map target paths to string-valued keys")
-
-    targets: dict[str, _MergeTarget] = {}
-    edits: list[_Row] = []
-    for module in selected:
-        top = os.path.join(module.dir, "merge")
-        for rel, kind in _fsread.walk(top):
-            if kind == "dir":
-                continue
-            fragment = os.path.join(top, rel)
-            source = display_path(_fsread.show(fragment, paths.home))
-            if kind != "file":
-                raise PathError(f"{source} is not a file; merge/ holds files")
-            content = (
-                files.read(
-                    paths.root, os.path.relpath(fragment, paths.root), required=True
-                )
-                or ""
-            )
-            loc = Loc("home", rel)
-            shown = fs.show(loc)
-            path = display_path(os.path.join(paths.home, rel))
-            is_json = PurePath(rel).suffix == ".json"
-            if rel not in targets:
-                now = _merge_target(fs, loc, is_json)
-                targets[rel] = _MergeTarget(
-                    now, dict(now) if isinstance(now, dict) else now
-                )
-            target = targets[rel]
-            kept = render._kept(paths, rel)
-            written = record.setdefault(rel, {})
-
-            def take(
-                key: str,
-                ours: str,
-                yours: str | None,
-                *,
-                kept: set[str] = kept,
-                written: dict[str, str] = written,
-                path: str = path,
-                shown: str = shown,
-            ) -> bool:
-                if key in kept:
-                    return False
-                if yours == ours or key not in written or yours == written[key]:
-                    written[key] = ours
-                    return True
-                value = "(removed)" if yours is None else yours
-                edits.append(
-                    _Row(
-                        "?",
-                        f"merge {shown} {key} (changed by hand: yours {value}, ours {ours})",
-                        {
-                            "area": "merge",
-                            "change": "edited",
-                            "path": path,
-                            "key": key,
-                            "yours": yours,
-                            "ours": ours,
-                        },
-                    )
-                )
-                return False
-
-            if isinstance(target.now, dict) and isinstance(target.merged, dict):
-                for key, value in _merge_object(source, content).items():
-                    yours = _compact(target.now[key]) if key in target.now else None
-                    if take(key, _compact(value), yours):
-                        target.merged[key] = value
-            elif isinstance(target.now, str) and isinstance(target.merged, str):
-                lines = kconfig.rust_lines(target.now)
-                picks = [
-                    entry
-                    for entry in kconfig.parse(source, content)
-                    if take(entry.id, entry.value, _current_kconfig(lines, entry))
-                ]
-                target.merged = kconfig.merge(shown, target.merged, picks)
-
-    for rel, target in targets.items():
-        if target.changed():
-            yield _Row(
-                "~",
-                f"merge {fs.show(Loc('home', rel))} (keys from a module)",
-                {
-                    "area": "merge",
-                    "change": "update",
-                    "path": display_path(os.path.join(paths.home, rel)),
-                },
-            )
-    yield from edits
+    for edit in plan.edits:
+        value = "(removed)" if edit.yours is None else edit.yours
+        yield _Row(
+            "?",
+            f"merge {fs.show(edit.target)} {edit.key} (changed by hand: yours {value}, ours {edit.ours})",
+            {
+                "area": "merge",
+                "change": "edited",
+                "path": display_path(os.path.join(paths.home, edit.target.rel)),
+                "key": edit.key,
+                "yours": edit.yours,
+                "ours": edit.ours,
+            },
+        )
 
 
 def _monitors() -> list[str]:
@@ -373,7 +217,7 @@ def run(
         paths, stow, stow.packages(), datetime.now().strftime("%Y%m%d-%H%M%S")
     )
     rows = list(_link_rows(fs, plan))
-    rows.extend(_merge_rows(fs, [modules.find(all_modules, name) for name in selected]))
+    rows.extend(_merge_rows(fs, selected))
     rows.extend(_theme_rows(fs, selected, log))
     if as_json:
         return (

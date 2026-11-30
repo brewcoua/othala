@@ -279,9 +279,7 @@ def _links(paths: Paths, section: Section) -> None:
             section.add("ok", f"{pkg}: linked")
     fs = TxnFs(paths)
     try:
-        rows = list(
-            _merge_rows(fs, [modules.find(installed, name) for name in enabled])
-        )
+        rows = list(_merge_rows(fs, enabled))
     except (PathError, OSError, ValueError) as error:
         section.add("problem", f"merge: {error}")
     else:
