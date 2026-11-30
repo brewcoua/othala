@@ -6,7 +6,7 @@
 OTHALA_SOURCE=<https Git URL | absolute local seed> OTHALA_REF=<branch | tag | commit> sh install.sh
 ```
 
-The ref is always explicit. Both default to `DEFAULT_SOURCE` and `DEFAULT_REF` in the marked block at the top of the script, which stays empty until the monorepo is published. A local seed is a Git repository on disk; it is what the upgrade gate uses.
+The one-line install is `curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh`. Both variables default to `DEFAULT_SOURCE` (`https://github.com/brewcoua/othala.git`, HTTPS so a machine without GitHub SSH keys can install) and `DEFAULT_REF` (`master`) in the marked block at the top of the script, the one place that names the published location. When the installer is piped it fetches `install-source.sh` from `raw.githubusercontent.com/brewcoua/othala/<ref>/` for a GitHub source (GitLab's `/-/raw/<ref>/` form otherwise). A local seed is a Git repository on disk; it is what the upgrade gate uses.
 
 ## Steps
 

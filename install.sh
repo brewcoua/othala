@@ -2,7 +2,11 @@
 #
 # othala installer (docs/01-bootstrap.md in the config payload).
 #
-#   OTHALA_SOURCE=<https Git URL or absolute local seed> OTHALA_REF=<ref> sh install.sh
+#   curl --proto '=https' --tlsv1.2 -fsSL \
+#     https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
+#
+# OTHALA_SOURCE (an https Git URL or an absolute local seed) and OTHALA_REF (a
+# branch, tag or full commit ID) override the published defaults below.
 #
 # It takes a machine from nothing, or from the Rust othala with its separate
 # config and agents clones, to the Python othala in a managed checkout:
@@ -28,12 +32,13 @@
 # dnf on Fedora when missing.
 
 # --- the published location ------------------------------------------------
-# The one place to set when the monorepo is published. Until then the source
-# and the ref come from OTHALA_SOURCE and OTHALA_REF, which also select a local
-# seed: an absolute path to a Git repository. The ref is always explicit: a
-# branch, a tag or a full commit ID.
-DEFAULT_SOURCE=""
-DEFAULT_REF=""
+# The one place that names where othala is published. HTTPS, so a fresh machine
+# without GitHub SSH keys can install; a developer's own remote is
+# git@github.com:brewcoua/othala.git. OTHALA_SOURCE and OTHALA_REF override
+# both, and select a local seed (an absolute path to a Git repository). The ref
+# is a branch, a tag or a full commit ID.
+DEFAULT_SOURCE="https://github.com/brewcoua/othala.git"
+DEFAULT_REF="master"
 # ---------------------------------------------------------------------------
 
 set -eu
@@ -131,7 +136,7 @@ case "${HOME:-}" in
 esac
 
 [ -n "$OTHALA_SOURCE" ] && [ -n "$OTHALA_REF" ] ||
-    die "the monorepo is not published yet: set OTHALA_SOURCE (an https Git URL or an absolute local seed) and OTHALA_REF (a branch, tag or full commit ID)"
+    die "set OTHALA_SOURCE (an https Git URL or an absolute local seed) and OTHALA_REF (a branch, tag or full commit ID)"
 case "$OTHALA_SOURCE" in
 https://*/* | /*) ;;
 *) die "OTHALA_SOURCE must be an https Git URL or an absolute local seed path (got $OTHALA_SOURCE)" ;;
@@ -203,7 +208,12 @@ else
             ;;
         *)
             command -v curl >/dev/null 2>&1 || die "curl is required"
-            fetch "${OTHALA_SOURCE%.git}/-/raw/$OTHALA_REF/install-source.sh" "$stager" ||
+            repo="${OTHALA_SOURCE%.git}"
+            case "$repo" in
+            https://github.com/*) raw="https://raw.githubusercontent.com/${repo#https://github.com/}/$OTHALA_REF" ;;
+            *) raw="$repo/-/raw/$OTHALA_REF" ;; # GitLab's form
+            esac
+            fetch "$raw/install-source.sh" "$stager" ||
                 die "could not download install-source.sh for $OTHALA_REF"
             ;;
         esac

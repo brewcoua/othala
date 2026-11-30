@@ -7,7 +7,7 @@ Install the latest release to `~/.local/bin/othala`:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
 Then `othala bootstrap` on Arch, which prepares the system layer, and `othala setup`, which clones the
