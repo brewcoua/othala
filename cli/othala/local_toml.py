@@ -27,6 +27,10 @@ def read(paths: Paths) -> tuple[TOMLDocument, bool]:
         ) from error
 
 
+def parse(text: str) -> TOMLDocument:
+    return tomlkit.parse(text)
+
+
 def render(document: TOMLDocument, exists: bool) -> str:
     return ("" if exists else HEADER) + document.as_string()
 

@@ -1,25 +1,27 @@
 """List modules and change this machine's enabled list."""
 
 import json
+import sys
 from collections.abc import Sequence
-from os.path import join
 
-import tomlkit
-from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import Table
 from tomlkit.toml_document import TOMLDocument
 
-from . import _theme_files, modules, txn
-from ._fsread import show, walk
-from .cmd_txn import Options, recover
+from . import (
+    _proc,
+    emit_ops,
+    link,
+    local_toml,
+    merge,
+    module_install,
+    modules,
+    render,
+    txn,
+)
+from .cmd_txn import Options, mutating
 from .link import StowDir
 from .modules import Distro, Module, ModuleError, Recipe
 from .paths import Paths
-
-_HEADER = (
-    "# othala machine configuration (config repo SPECS.md §9).\n"
-    '# The [overrides] sections below are written by "othala theme set".\n'
-)
+from .resolve import read_state
 
 
 def name_error(name: str) -> str:
@@ -27,17 +29,6 @@ def name_error(name: str) -> str:
         f"invalid module name {json.dumps(name, ensure_ascii=False)}: use lowercase "
         "letters, digits, '-' and '_', starting with a letter or digit"
     )
-
-
-def _read_local(paths: Paths) -> tuple[TOMLDocument, bool]:
-    text = _theme_files.read(paths.config, "local.toml")
-    try:
-        return tomlkit.parse((text or "").removeprefix("\ufeff")), text is not None
-    except TOMLKitError as error:
-        raise ModuleError(
-            f"could not read {paths.local_toml}; "
-            f"see config repo SPECS.md §9 for the supported syntax: {error}"
-        ) from error
 
 
 def _listed(document: TOMLDocument) -> list[str] | None:
@@ -58,7 +49,7 @@ def _listed(document: TOMLDocument) -> list[str] | None:
 def enabled(
     paths: Paths, all_modules: Sequence[Module], machine: Distro | None
 ) -> list[str]:
-    document, _ = _read_local(paths)
+    document, _ = local_toml.read(paths)
     return modules.enabled(all_modules, machine, _listed(document))
 
 
@@ -148,15 +139,7 @@ def show_module(paths: Paths, name: str) -> str:
     ]
     stow = StowDir.modules(paths, all_modules, [name], machine)
     links = sorted(rel for pkg in stow.packages() for rel in stow.tree(pkg).files)
-    merged = []
-    top = join(module.dir, "merge")
-    for rel, kind in walk(top):
-        if kind == "file":
-            merged.append(rel)
-        elif kind != "dir":
-            raise ModuleError(
-                f"{show(join(top, rel), paths.home)} is not a file; merge/ holds files"
-            )
+    merged = merge.targets(paths, module)
     return "\n".join(
         [
             f"{name} ({module.layer}): {module.label}",
@@ -222,6 +205,173 @@ def _newly_disabled(
     return going
 
 
+def _systemctl(options: Options, calls: Sequence[Sequence[str]]) -> None:
+    """`systemctl --user` with each argument list in turn, or what would run under `--dry-run`."""
+    for args in calls:
+        argv = ["systemctl", "--user", *args]
+        if options.dry_run:
+            options.log("info", f"would run {_proc.display(argv)}", scope="module")
+        else:
+            _proc.check(argv)
+
+
+def service(paths: Paths, name: str, verb: str, options: Options) -> int:
+    """`systemctl --user <verb> <the module's service>`; the exit code."""
+    unit = modules.find(modules.load_all(paths), name).service
+    if unit is None:
+        raise ModuleError(f"module {name} has no service")
+    if verb == "status":
+        out = _proc.run(["systemctl", "--user", verb, unit])
+        sys.stdout.buffer.write(out.stdout)
+        return out.code if out.code is not None and 0 <= out.code <= 255 else 1
+    # A unit linked since the last reload, or a quadlet's generated one, is unknown until then.
+    if verb in ("start", "enable"):
+        _systemctl(options, [["daemon-reload"], [verb, unit]])
+    else:
+        _systemctl(options, [[verb, unit]])
+    return 0
+
+
+def _run_txn(
+    paths: Paths, command: str, ops: list[dict[str, object]], options: Options
+) -> None:
+    summary = txn.run(
+        paths,
+        "module",
+        command,
+        ops,
+        dry_run=options.dry_run,
+        locked=not options.dry_run,
+    )
+    for what in summary.plan:
+        options.log("plan", what, scope="module")
+
+
+def _enable(
+    paths: Paths,
+    all_modules: Sequence[Module],
+    module: Module,
+    on: list[str],
+    command: str,
+    options: Options,
+) -> None:
+    """One module, in one transaction: the list in local.toml, its links, merges and emitters."""
+    on.append(module.name)
+    merged = merge.plan(
+        paths,
+        [module.name],
+        merge.asker(paths, options, "module"),
+        all_modules,
+    )
+    # A key kept for good was added to local.toml: build on that text, and write it once.
+    local, exists = local_toml.read(paths)
+    if merged.local is not None:
+        local, exists = local_toml.parse(merged.local), True
+        merged.local = None
+    local_toml.put(local, ["modules", "enabled"], on)
+    ops: list[dict[str, object]] = [
+        {
+            "op": "write_file",
+            "loc": {"root": "config", "rel": "local.toml"},
+            "content": local_toml.render(local, exists).encode(),
+            "mode": 0o644,
+        }
+    ]
+
+    stow = StowDir.modules(paths, all_modules, [module.name], modules.distro())
+    plan = link.link(paths, stow, stow.packages(), link.stamp())
+    for message in plan.conflicts(paths, dry_run=options.dry_run):
+        options.log("warn", message, scope="module")
+    ops.extend(plan.ops())
+    ops.extend(merged.ops())
+
+    if module.emit:
+        state = read_state(paths)
+        if state is not None:
+            ops.extend(
+                emit_ops.render_ops(
+                    paths, state, [render.find(paths, name) for name in module.emit]
+                )
+            )
+        else:
+            ops.extend(emit_ops.fallback_ops(paths, [module.name]))
+            options.log(
+                "info",
+                f"no preset is active, so {module.name} gets its fallback files; run othala preset use <name>",
+                scope="module",
+            )
+    _run_txn(paths, command, ops, options)
+    if not options.dry_run:
+        options.log("info", f"enabled {module.name}", scope="module")
+
+
+def _add(paths: Paths, names: Sequence[str], command: str, options: Options) -> None:
+    all_modules = modules.load_all(paths)
+    machine = modules.distro()
+    document, _ = local_toml.read(paths)
+    on = modules.enabled(all_modules, machine, _listed(document))
+    todo = _newly_enabled(all_modules, names, on, machine, options)
+    for name in todo:
+        assert machine is not None  # `runs_here` refused a machine with no distribution
+        left = module_install.pending(paths, all_modules, name, machine)
+        if left:
+            raise ModuleError(
+                f"module {name} still needs {'; '.join(left)}, and this port does not run install recipes",
+                f"install them with the Rust othala (othala module add {name}), or by hand, then run this again",
+            )
+    for name in todo:
+        module = modules.find(all_modules, name)
+        _enable(paths, all_modules, module, on, command, options)
+        # Linked and installed either way: a service that will not start is a warning, not a rollback.
+        if module.service is not None:
+            try:
+                _systemctl(
+                    options, [["daemon-reload"], ["enable", "--now", module.service]]
+                )
+            except _proc.ProcError as error:
+                options.log(
+                    "warn",
+                    f"{module.service} did not start: {error.chain()}; othala module start {name} retries",
+                    scope="module",
+                )
+
+
+def _rm(paths: Paths, names: Sequence[str], command: str, options: Options) -> None:
+    all_modules = modules.load_all(paths)
+    document, _ = local_toml.read(paths)
+    on = modules.enabled(all_modules, modules.distro(), _listed(document))
+    for name in _newly_disabled(all_modules, names, on, options):
+        module = modules.find(all_modules, name)
+        # Before its unit files go: a running unit would outlive them.
+        if module.service is not None:
+            try:
+                _systemctl(options, [["disable", "--now", module.service]])
+            except _proc.ProcError as error:
+                options.log(
+                    "warn",
+                    f"{module.service} was not stopped: {error.chain()}",
+                    scope="module",
+                )
+        on = [n for n in on if n != name]
+        document, exists = local_toml.read(paths)
+        local_toml.put(document, ["modules", "enabled"], on)
+        stow = StowDir.modules(paths, all_modules, [name], modules.distro())
+        ops: list[dict[str, object]] = [
+            {
+                "op": "write_file",
+                "loc": {"root": "config", "rel": "local.toml"},
+                "content": local_toml.render(document, exists).encode(),
+                "mode": 0o644,
+            },
+            *link.unlink(paths, stow, stow.packages()).ops(),
+        ]
+        _run_txn(paths, command, ops, options)
+        if not options.dry_run:
+            options.log(
+                "info", f"disabled {name}; its packages stay installed", scope="module"
+            )
+
+
 def change(
     paths: Paths,
     names: Sequence[str],
@@ -230,44 +380,6 @@ def change(
     *,
     add: bool,
 ) -> None:
-    if not options.dry_run:
-        recover(paths, options)
-    all_modules = modules.load_all(paths)
-    machine = modules.distro()
-    document, exists = _read_local(paths)
-    on = modules.enabled(all_modules, machine, _listed(document))
-    if add:
-        changed = _newly_enabled(all_modules, names, on, machine, options)
-        on.extend(changed)
-    else:
-        changed = _newly_disabled(all_modules, names, on, options)
-        on = [name for name in on if name not in changed]
-    if not changed:
-        return
-
-    section = document.get("modules")
-    if not isinstance(section, Table):
-        if "modules" in document:
-            del document["modules"]
-        document.add(tomlkit.nl())
-        section = tomlkit.table()
-        document.add("modules", section)
-    section["enabled"] = on
-    text = ("" if exists else _HEADER) + document.as_string()
-    op = {
-        "op": "write_file",
-        "loc": {"root": "config", "rel": "local.toml"},
-        "content": text.encode(),
-        "mode": 0o644,
-    }
-    summary = txn.run(paths, "module", command, [op], dry_run=options.dry_run)
-    for what in summary.plan:
-        options.log("plan", what, scope="module")
-    if not options.dry_run:
-        for name in changed:
-            message = (
-                f"enabled {name}"
-                if add
-                else f"disabled {name}; its packages stay installed"
-            )
-            options.log("info", message, scope="module")
+    """Enable or disable modules, holding one lock from the first read to the last write."""
+    with mutating(paths, options):
+        (_add if add else _rm)(paths, names, command, options)

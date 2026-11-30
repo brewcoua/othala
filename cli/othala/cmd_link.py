@@ -1,11 +1,8 @@
 """Apply the linker plans for `othala link` and `othala unlink`."""
 
 from collections.abc import Sequence
-from datetime import datetime
-from os.path import join
 
 from . import cmd_module, emit_ops, link, merge, modules, txn
-from ._fsread import show
 from .cmd_txn import Options, mutating
 from .paths import Paths
 
@@ -35,19 +32,9 @@ def run(
             ops = link.unlink(paths, stow, packages).ops()
         else:
             scope, verb = "link", "linked"
-            plan = link.link(
-                paths, stow, packages, datetime.now().strftime("%Y%m%d-%H%M%S")
-            )
-            for change in plan.changes:
-                if change.kind == "conflict" and change.backup is not None:
-                    target = show(join(paths.home, change.link), paths.home)
-                    backup = show(join(paths.state, change.backup), paths.home)
-                    action = "would back it up" if options.dry_run else "backing it up"
-                    options.log(
-                        "warn",
-                        f"conflict: {target} exists and is not ours, {action} to {backup}",
-                        scope="link",
-                    )
+            plan = link.link(paths, stow, packages, link.stamp())
+            for message in plan.conflicts(paths, dry_run=options.dry_run):
+                options.log("warn", message, scope="link")
             ops = plan.ops()
             ops.extend(emit_ops.fallback_ops(paths, selected))
             ops.extend(

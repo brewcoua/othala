@@ -165,6 +165,17 @@ def _module_parser(group: _Parser, help_text: str) -> None:
         change.add_argument("names", type=_module_name, nargs="+", metavar="NAMES")
         change.set_defaults(module_command=verb)
         _global_options(change)
+    for verb, description in (
+        ("start", "Start a module's service."),
+        ("stop", "Stop a module's service."),
+        ("status", "Show a module's service status."),
+        ("enable", "Start a module's service at login."),
+        ("disable", "Do not start a module's service at login."),
+    ):
+        service = children.add_parser(verb, help=description)
+        service.add_argument("name", type=_module_name, metavar="NAME")
+        service.set_defaults(module_command=verb)
+        _global_options(service)
     help_command = children.add_parser("help", help=help_text, allow_abbrev=False)
     help_command.add_argument("topic", nargs="*")
     help_command.set_defaults(topic_prefix=["module"])
@@ -574,7 +585,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 text = cmd_module.list_modules(paths, as_json=args.json)
             elif args.module_command == "show":
                 text = cmd_module.show_module(paths, args.name)
-            else:
+            elif args.module_command in ("add", "rm"):
                 cmd_module.change(
                     paths,
                     args.names,
@@ -583,6 +594,10 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                     add=args.module_command == "add",
                 )
                 return 0
+            else:
+                return cmd_module.service(
+                    paths, args.name, args.module_command, options
+                )
         sys.stdout.buffer.write(text.encode())
     except (OSError, PathError, TxnError, modules.ModuleError, LinkError) as error:
         return _fail(str(error), getattr(error, "hint", None), color, quiet=quiet)

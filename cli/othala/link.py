@@ -18,6 +18,7 @@ import logging
 import os
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -265,6 +266,16 @@ class Change:
 class Plan:
     changes: list[Change] = field(default_factory=list)
 
+    def conflicts(self, paths: Paths, *, dry_run: bool) -> list[str]:
+        """What will be backed up, said before it is, as the bash pre-pass did."""
+        verb = "would back it up" if dry_run else "backing it up"
+        return [
+            f"conflict: {show(os.path.join(paths.home, c.link), paths.home)} exists "
+            f"and is not ours, {verb} to {show(os.path.join(paths.state, c.backup), paths.home)}"
+            for c in self.changes
+            if c.kind == "conflict" and c.backup is not None
+        ]
+
     def pending(self) -> list[Change]:
         """Everything but what is already in place."""
         return [c for c in self.changes if c.kind != "in-place"]
@@ -388,6 +399,10 @@ class _Frame:
                     f"make {shown} a real directory, then run othala link again",
                 )
             current = _parent(current)
+
+
+def stamp() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
 def link(paths: Paths, stow: StowDir, pkgs: Sequence[str], stamp: str) -> Plan:

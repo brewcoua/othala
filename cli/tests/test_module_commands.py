@@ -19,10 +19,15 @@ class ModuleCommands(unittest.TestCase):
             "HOME": str(self.home),
             "OTHALA_ROOT": str(self.repo),
             "OTHALA_OS_ID": "arch",
-            "PATH": os.defpath,
+            "PATH": f"{self.root / 'bin'}{os.pathsep}{os.defpath}",
             "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
             "NO_COLOR": "1",
         }
+        # `module add` asks pacman what is installed; none of these modules declares a package.
+        (self.root / "bin").mkdir()
+        pacman = self.root / "bin/pacman"
+        pacman.write_text("#!/bin/sh\n")
+        pacman.chmod(0o755)
         self.put_module("base")
         self.put_module("editor", requires=["base"])
 
@@ -89,8 +94,11 @@ class ModuleCommands(unittest.TestCase):
         self.cli("mod", "add", "editor")
         enabled = before.replace("[]", '["base", "editor"]')
         self.assertEqual(self.local.read_text(), enabled)
-        (journal,) = json.loads(self.cli("txn", "list", "--json").stdout)
-        self.cli("-y", "txn", "rollback", journal["id"])
+        # One transaction per module, as the Rust othala makes them.
+        journals = json.loads(self.cli("txn", "list", "--json").stdout)
+        self.assertEqual(len(journals), 2)
+        for journal in sorted(journals, key=lambda j: j["id"], reverse=True):
+            self.cli("-y", "txn", "rollback", journal["id"])
         self.assertEqual(self.local.read_text(), before)
 
     def test_remove_checks_dependents_and_preserves_other_settings(self):

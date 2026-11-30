@@ -334,6 +334,18 @@ class JournalStore:
                 raise
         return journals
 
+    def latest_id(self) -> str | None:
+        """The largest id, which is what rollback takes for the latest transaction."""
+        try:
+            with _directory(self.state) as state, _directory("txn", state) as txns:
+                return max(self._ids(txns), default=None)
+        except FileNotFoundError:
+            return None
+        except OSError as error:
+            if error.errno != errno.ENOTDIR or error.filename != "txn":
+                raise
+            return None
+
     def pending(self) -> list[Journal]:
         return [journal for journal in self.all() if journal["status"] == "in-progress"]
 
@@ -1036,6 +1048,17 @@ def run(
             return Summary(skipped=skipped, skips=skips)
 
         journal = new_journal(scope, command, entries)
+        # Ids order by the clock, then a salt. Two transactions in one second
+        # must still sort in the order they ran, or the later one is not "the
+        # latest" and cannot be rolled back first.
+        latest = store.latest_id()
+        if (
+            latest is not None
+            and journal["id"] < latest
+            and journal["id"][:15] == latest[:15]
+            and int(latest[16:], 16) < 0xFFFF
+        ):
+            journal["id"] = f"{latest[:16]}{int(latest[16:], 16) + 1:04x}"
         txn_id = journal["id"]
         hint = f"run othala txn show {txn_id} and othala txn rollback {txn_id}"
         with _interrupts:
