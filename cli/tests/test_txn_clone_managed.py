@@ -54,3 +54,13 @@ class CloneIntoManagedCheckout(unittest.TestCase):
         managed = replace(self.base, managed_checkout=str(self.checkout))
 
         self.assertEqual(self.dry_run(managed).skipped, 0)
+
+    def test_update_does_not_pull_a_link_into_the_managed_checkout(self):
+        # `othala update` fast-forwards the same dest; the checkout moves it instead.
+        (self.home / ".local/share/othala/agents").symlink_to(self.checkout / "agents")
+        managed = replace(self.base, managed_checkout=str(self.checkout))
+        pull = {"op": "pull_in", "dest": self.op["dest"]}
+
+        self.assertEqual(
+            txn.run(managed, "recipe", "test", [pull], dry_run=True).skipped, 1
+        )

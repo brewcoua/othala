@@ -483,6 +483,17 @@ def _same_url(a: str, b: str) -> bool:
     return norm(a) == norm(b)
 
 
+def _in_managed_checkout(fs: TxnFs, dest: Loc) -> bool:
+    # After the cutover the agents clone's path links into the managed
+    # checkout, which `self update` moves: there is nothing to clone or pull.
+    checkout = fs.paths.managed_checkout
+    if checkout is None:
+        return False
+    real = os.path.realpath(fs.abs(dest))
+    root = os.path.realpath(checkout)
+    return real == root or real.startswith(root + os.sep)
+
+
 def clone_into_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     url = _text(spec, "url")
     dest = Loc.parse(spec["dest"])
@@ -490,18 +501,8 @@ def clone_into_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     git = ["git", "-c", "core.hooksPath=/dev/null"]
     hint = "move it aside, or change dest in the module"
 
-    def in_managed_checkout() -> bool:
-        # After the cutover the agents clone's path links into the managed
-        # checkout, which `self update` moves: there is nothing to clone.
-        checkout = fs.paths.managed_checkout
-        if checkout is None:
-            return False
-        real = os.path.realpath(fs.abs(dest))
-        root = os.path.realpath(checkout)
-        return real == root or real.startswith(root + os.sep)
-
     def already_done() -> bool:
-        if in_managed_checkout():
+        if _in_managed_checkout(fs, dest):
             return True
         meta = fs.lstat(dest)
         if meta is None:
@@ -570,7 +571,7 @@ def pull_in_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     meta = Loc(dest.root, f"{dest.rel}/.git")
 
     def already_done() -> bool:
-        if not fs.exists(meta):
+        if _in_managed_checkout(fs, dest) or not fs.exists(meta):
             return True
         if _proc.which("git") is None:
             raise TxnError("git is missing")
