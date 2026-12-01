@@ -1,26 +1,35 @@
 # agents
 
-Rules, skills, agents, commands and plugins for coding agents, for [OpenCode](https://opencode.ai)
-used through OpenChamber.
+Rules, skills, subagents, prompts and Pi extensions for the coding agents othala installs: Claude
+Code, Codex, Pi, Mistral Vibe and Antigravity, orchestrated by [Paseo](https://paseo.sh).
 
 ```text
-AGENTS.md   # the working rules
-skills/     # one directory per skill; docs/skills.md lists them
-agents/     # OpenCode agent files: explore, review, implement, precedent, verify-claims
-commands/   # OpenCode commands, one markdown file each
-plugins/    # OpenCode plugins
-docs/       # skills.md
+AGENTS.md          # the working rules, shared by every harness
+skills/            # one directory per skill, shared; docs/skills.md lists them
+claude/agents/     # Claude Code subagents: review, implement, precedent, verify-claims
+claude/commands/   # Claude Code commands: /simplify, /writing-skills
+pi/extensions/     # guardrails (auto mode) and failover (provider switching)
+pi/prompts/        # Pi prompt templates: /simplify, /writing-skills
+docs/              # skills.md, harnesses.md
 ```
 
-[othala config](https://gitlab.com/futharkd/othala/config) clones this repository to
-`~/.local/share/othala/agents` and links:
+[othala config](https://github.com/brewcoua/othala/tree/master/config) clones this repository to
+`~/.local/share/othala/agents`. Its `agents` module links each skill into `~/.agents/skills/<id>`,
+and each harness module links what that harness reads:
 
 | Here | Linked to |
 |---|---|
-| `skills/<id>/` | `~/.agents/skills/<id>` |
-| `AGENTS.md` | `~/.config/opencode/AGENTS.md` |
-| `agents/*.md` | `~/.config/opencode/agents` |
-| `commands/*.md` | `~/.config/opencode/commands` |
-| `plugins/` | `~/.config/opencode/plugins` |
+| `skills/<id>/` | `~/.agents/skills/<id>` (Codex, Pi, Vibe) |
+| `AGENTS.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md` |
+| `skills/` | `~/.claude/skills`, `~/.gemini/config/skills` |
+| `claude/agents/`, `claude/commands/` | `~/.claude/agents`, `~/.claude/commands` |
+| `pi/prompts/` | `~/.pi/agent/prompts` |
+| `pi/extensions/*` | listed by path under `extensions` in `~/.pi/agent/settings.json` |
 
-`commands/`: `/simplify [git diff args]`, `/writing-skills <task>`.
+Each harness's settings are not here: the config modules merge them into the harness's own settings
+file, which the harness also writes. [`docs/harnesses.md`](docs/harnesses.md) says what each one is
+set to and why.
+
+```bash
+node --test pi/extensions/*/*.test.ts
+```

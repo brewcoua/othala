@@ -5,9 +5,8 @@ License: MIT (LICENSE in this directory, copied from the same commit)
 
 Local edits:
 - Renamed to dispatch; description rewritten to its trigger conditions.
-- Rewritten for OpenCode's subagent tool: background results, sessionID resume, depth limit, model
-  choice, Claude bridge behaviour.
-- Added the mechanism table (inline, skill, subagent, OpenChamber ownWork session, Code Mode
-  workflow, llm()).
+- Rewritten for Paseo: profiles named by role and provider, cross-provider agents, quota checks
+  with `paseo usage`, failover to the role's next profile or a handoff.
+- Added the mechanism table (inline, skill, harness subagent, Paseo agent, Pi code mode).
 - Replaced the agent prompt section with a six-part prompt contract and an example.
 - Removed the Graphviz flowchart, the parallel-dispatch example session and the emoji markers.

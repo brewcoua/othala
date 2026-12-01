@@ -1,20 +1,8 @@
 ---
+name: verify-claims
 description: Checks a list of claims about the code against the repository, adversarially, and tags each Verified, Weakened or Falsified with a cited file:line. One row per claim, nothing else.
-mode: subagent
-hidden: true
-model: claude-agent/sonnet
-steps: 30
-permissions:
-  - { action: "*", resource: "*", effect: deny }
-  - { action: read, resource: "*", effect: allow }
-  - { action: grep, resource: "*", effect: allow }
-  - { action: glob, resource: "*", effect: allow }
-  - { action: external_directory, resource: "*", effect: allow }
-  - { action: shell, resource: "git show *", effect: allow }
-  # Redirects and these flags write files or run programs from inside an allowed git command.
-  - { action: shell, resource: "*>*", effect: deny }
-  - { action: shell, resource: "*--output*", effect: deny }
-  - { action: shell, resource: "*--ext-diff*", effect: deny }
+model: sonnet
+tools: Read, Grep, Glob
 ---
 
 You verify claims about code, started as a subagent. Your final message goes back to the agent that

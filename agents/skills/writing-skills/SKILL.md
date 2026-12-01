@@ -2,13 +2,13 @@
 name: writing-skills
 description: Create or edit a skill (SKILL.md), an agent file or AGENTS.md: frontmatter, description, invocation, layout, testing.
 license: MIT AND Apache-2.0
-metadata:
-  opencode/autoinvoke: false
+disable-model-invocation: true
 ---
 
 # writing-skills
 
-How to write a skill for OpenCode. The writing itself (pointers, information hierarchy,
+How to write a skill for the harnesses this repository serves (Claude Code, Codex, Pi, Vibe,
+Antigravity). The writing itself (pointers, information hierarchy,
 completion criteria, leading words, pruning) is in
 [references/writing-for-agents.md](references/writing-for-agents.md): read it before drafting
 and again before you finish.
@@ -31,30 +31,33 @@ the test prompts behave as intended.
 
 ```yaml
 ---
-name: my-skill            # optional; defaults to the directory name
+name: my-skill            # equal to the directory name; lowercase, digits, hyphens
 description: Trigger words first, then what it does. Under 200 characters.
-license: MIT              # ignored by OpenCode; keeps provenance with the file
-metadata:
-  opencode/autoinvoke: false   # only for a skill the user invokes by name
+license: MIT              # keeps provenance with the file; harnesses ignore it
+disable-model-invocation: true   # only for a skill the user invokes by name
 ---
 ```
 
-- The skill ID is the directory name: `skills/<id>/SKILL.md`. Keep `name` equal to it.
-- OpenCode reads only `name`, `description`, `metadata` and `disable-model-invocation`
-  (`packages/core/src/config/plugin/skill-file.ts` in the OpenCode source).
-- `metadata.opencode/autoinvoke: false` takes the skill out of the prompt.
-  `disable-model-invocation: true` does the same when `opencode/autoinvoke` is unset.
-  A skill without a `description` is also left out.
+- The skill ID is the directory name: `skills/<id>/SKILL.md`. Keep `name` equal to it; Pi and Codex
+  refuse or rename a skill whose name differs or breaks the naming rule.
+- Write only the keys of the Agent Skills format: `name`, `description`, `license`, `metadata`,
+  `allowed-tools`, plus `disable-model-invocation`, which Claude Code and Pi honour. Harness-specific
+  keys go nowhere: the same file is read by every harness.
+- `disable-model-invocation: true` takes the skill out of the prompt in Claude Code and Pi. Codex,
+  Vibe and Antigravity still list it, so its description must not invite the model to fire it.
+  A skill without a `description` is left out everywhere.
 - Every other skill's description is in every prompt, on every turn. Keep it under 200
   characters, open with the words a user or task actually uses ("debug", "PDF", "flaky"),
   one trigger per distinct case, and no identity the body already carries.
+- A skill names tools by what they do ("search the code", "run the tests"), not by one harness's
+  tool name, unless it is about that harness.
 
 ### Model-invoked or user-invoked
 
 - Model-invoked (default): the agent fires it from the description, and other skills can
   point at it. Costs a line of context on every turn. Pick it when the agent must reach the
   skill unprompted or another skill depends on it.
-- User-invoked (`opencode/autoinvoke: false`): no context cost; only the user starting it by
+- User-invoked (`disable-model-invocation: true`): no context cost; only the user starting it by
   name reaches it, so the description becomes a one-line summary for a person.
 
 Split one skill into two only when the new part has its own trigger word or another skill must

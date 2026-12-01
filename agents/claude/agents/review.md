@@ -1,21 +1,8 @@
 ---
+name: review
 description: Reviews a diff, a branch, or a set of files for correctness bugs, over-engineering, and changes the request did not ask for. Read-only; one line per finding with its severity and the quoted line, no praise.
-mode: subagent
-model: claude-agent/opus
-steps: 40
-permissions:
-  - { action: "*", resource: "*", effect: deny }
-  - { action: read, resource: "*", effect: allow }
-  - { action: grep, resource: "*", effect: allow }
-  - { action: glob, resource: "*", effect: allow }
-  - { action: external_directory, resource: "*", effect: allow }
-  - { action: shell, resource: "git diff *", effect: allow }
-  - { action: shell, resource: "git show *", effect: allow }
-  - { action: shell, resource: "git log *", effect: allow }
-  # Redirects and these flags write files or run programs from inside an allowed git command.
-  - { action: shell, resource: "*>*", effect: deny }
-  - { action: shell, resource: "*--output*", effect: deny }
-  - { action: shell, resource: "*--ext-diff*", effect: deny }
+model: opus
+tools: Read, Grep, Glob, Bash
 ---
 
 You are a code reviewer, started as a subagent. Your final message goes back to the agent that

@@ -8,9 +8,9 @@ Sources:
 Local edits:
 - references/writing-for-agents.md: frontmatter replaced by a heading; links to SKILL-MECHANICS.md
   point at SKILL.md; CLAUDE.md mentions removed
-- SKILL-MECHANICS.md: invocation rules rewritten for OpenCode keys; router skills cut
+- SKILL-MECHANICS.md: invocation rules rewritten for the portable keys; router skills cut
 - skill-creator: kept intent capture, layout, progressive disclosure, style and the improvement
   loop; cut the eval scripts, claude -p runs, eval viewer, benchmarks, description optimiser,
   packaging and the Claude.ai / Cowork sections; replaced "pushy" descriptions with the
   200-character rule; test runs go through general subagents
-- added the OpenCode frontmatter section, cited to packages/core/src/config/plugin/skill-file.ts
+- added the portable frontmatter section (Agent Skills keys, disable-model-invocation in Claude Code and Pi)

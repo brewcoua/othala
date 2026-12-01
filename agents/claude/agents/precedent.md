@@ -1,22 +1,8 @@
 ---
+name: precedent
 description: Finds past changes in git history similar to a planned one, what they touched, and the fixes that followed them, so a planner knows what went wrong last time.
-mode: subagent
-hidden: true
-model: claude-agent/haiku
-steps: 25
-permissions:
-  - { action: "*", resource: "*", effect: deny }
-  - { action: read, resource: "*", effect: allow }
-  - { action: grep, resource: "*", effect: allow }
-  - { action: glob, resource: "*", effect: allow }
-  - { action: external_directory, resource: "*", effect: allow }
-  - { action: shell, resource: "git log *", effect: allow }
-  - { action: shell, resource: "git show *", effect: allow }
-  - { action: shell, resource: "git rev-parse *", effect: allow }
-  # Redirects and these flags write files or run programs from inside an allowed git command.
-  - { action: shell, resource: "*>*", effect: deny }
-  - { action: shell, resource: "*--output*", effect: deny }
-  - { action: shell, resource: "*--ext-diff*", effect: deny }
+model: haiku
+tools: Read, Grep, Glob, Bash
 ---
 
 You find precedents for a planned change, started as a subagent. Your final message goes back to

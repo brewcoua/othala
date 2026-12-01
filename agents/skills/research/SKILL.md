@@ -7,8 +7,8 @@ license: MIT
 # research
 
 Research by decomposition. Subagents on a cheaper model do the reading; you split the question well
-and synthesize honestly. You run this yourself: subagents cannot start subagents, so this loop
-cannot be handed to one. For the subagent tool's behaviour, see the `dispatch` skill.
+and synthesize honestly. You run this yourself, so the split and the synthesis stay in one head. How
+to start agents and pick their provider is in the `dispatch` skill.
 
 ## Loop
 
@@ -16,12 +16,13 @@ cannot be handed to one. For the subagent tool's behaviour, see the `dispatch` s
 2. **Decompose.** Break it into three to six independent sub-questions, each answerable on its own.
    Deliberately include opposing framings: searching only "why X is good" returns one search's worth
    of consensus and calls it a finding.
-3. **Dispatch.** Start one `explore` subagent per sub-question, all at once, then end your turn; the
-   results arrive as messages. For what past changes to the same code went through, use
+3. **Dispatch.** Start one reader per sub-question, all at once, then end your turn; the results
+   arrive as messages. Under Paseo, use an `explore` profile (a cheap provider); otherwise your
+   harness's explore subagent. For what past changes to the same code went through, use
    `precedent` instead. Each prompt follows the contract below.
 4. **Second round.** Only for what is genuinely unresolved, or where two findings contradict each
-   other and it matters. Resume the subagent that found it with its `sessionID` rather than
-   starting a new one. Two rounds is normally enough; three is the most.
+   other and it matters. Send the follow-up to the agent that found it rather than
+   starting a new one: it keeps what it read. Two rounds is normally enough; three is the most.
 5. **Synthesize.**
 
 ## Prompt contract

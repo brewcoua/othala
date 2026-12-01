@@ -1,6 +1,6 @@
 ---
 name: browser-check
-description: Check a web page or UI change in a browser: does it render, console errors, click through a flow, screenshot. OpenChamber's browser panel first; headless Playwright otherwise.
+description: Check a web page or UI change in a browser: does it render, console errors, click through a flow, screenshot. Paseo's browser tools first; headless Playwright otherwise.
 license: MIT
 ---
 
@@ -9,23 +9,24 @@ license: MIT
 Look at the page after a UI change instead of assuming it renders. Start the dev server as a
 background shell command first, and stop it when done.
 
-## OpenChamber's browser panel (preferred)
+## Paseo's browser tools (preferred)
 
-In OpenChamber, the `openchamber_web` tool drives the browser panel, where the user can watch.
-One action per call:
+Under Paseo with browser automation on, the `browser_*` tools drive a tab in Paseo's browser, where
+the user can watch:
 
-1. `browser.open` with the URL; the result gives a `tabId` for later actions.
-2. `browser.snapshot`: visible text, interactive elements with refs (`e12`), and logged
-   errors. Read it before acting; refs last until the next snapshot.
-3. `browser.click`, `browser.type`, `browser.select`, `browser.press` by ref, then
-   `browser.wait` for the text or element the step should produce, then snapshot again.
-4. `browser.capture` saves a screenshot to cite; `browser.resize` checks a mobile viewport.
-5. `browser.close` the tabs you opened for checking.
+1. `browser_new_tab` with the URL; keep the `browserId` it returns.
+2. `browser_snapshot`: the page as an accessibility tree with refs (`@e3`). Read it before acting;
+   refs expire when the page changes.
+3. `browser_click`, `browser_fill`, `browser_type`, `browser_select`, `browser_keypress` by ref, then
+   `browser_wait` for the text or URL the step should produce, then snapshot again.
+4. `browser_logs` for console errors and failed requests; `browser_screenshot` to cite;
+   `browser_resize` for a phone viewport.
+5. `browser_close_tab` the tabs you opened.
 
-Tabs you open have no user logins. A tab the user opened carries their real session: act in
-it only as asked.
+Tabs you open have no user logins. A tab the user opened carries their real session: act in it only
+as asked.
 
-## Headless Playwright (outside OpenChamber, or for a scripted check)
+## Headless Playwright (outside Paseo, or for a scripted check)
 
 A screenshot, to read as an image:
 

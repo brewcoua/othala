@@ -6,19 +6,19 @@ linked into `~/.agents/skills/<id>`.
 ## Rules
 
 The rules carry the commit rule: no `Co-Authored-By`, no "Generated with", no mention of Claude, Pi
-or AI in a commit message. Section 10 names the subagents (`explore`, `review`, `implement`, and
-the hidden `precedent` and `verify-claims`, defined in `agents/`) and the
-`research` and `dispatch` skills.
+or AI in a commit message. Section 10 names the delegation paths: Paseo profiles, the Claude Code
+subagents in `claude/agents/`, and the `dispatch`, `research` and `paseo-*` skills.
 
-## How OpenCode reads a skill
+## How the harnesses read a skill
 
-OpenCode V2 parses `skills/<id>/SKILL.md` in `packages/core/src/config/plugin/skill-file.ts`:
+Every harness reads the same `skills/<id>/SKILL.md` in the Agent Skills format: Codex, Pi and Vibe
+from `~/.agents/skills`, Claude Code from `~/.claude/skills`, Antigravity from
+`~/.gemini/config/skills`.
 
-- The skill ID is the directory name; `name` defaults to it.
-- Only `name`, `description`, `metadata` and `disable-model-invocation` are read. `license` is kept
-  for provenance and ignored.
-- `metadata.opencode/autoinvoke: false` keeps a skill out of the prompt; only the user starts it by
-  name. `disable-model-invocation: true` does the same when `opencode/autoinvoke` is unset.
+- The skill ID is the directory name; `name` must equal it (lowercase, digits, hyphens).
+- `name`, `description`, `license`, `metadata` and `allowed-tools` are the portable keys.
+- `disable-model-invocation: true` keeps a skill out of the prompt in Claude Code and Pi; only the
+  user starts it by name. The other harnesses still list it.
 - Every other skill's description is in every prompt, so each stays under 200 characters with its
   trigger words first. `writing-skills` holds the full authoring rules.
 
@@ -34,12 +34,12 @@ OpenCode V2 parses `skills/<id>/SKILL.md` in `packages/core/src/config/plugin/sk
 | `documents` | local | Tools for PDF, Office and OpenDocument files, and `rga` to search them; see below |
 | `zotero-cli` | local, moved from `~/.claude/skills` | The user's Zotero library from the shell |
 | `research` | local, formerly the research agent | A broad question split into independent perspectives |
-| `dispatch` | obra/superpowers dispatching-parallel-agents, rewritten | When and how to delegate: inline, subagent, session, Code Mode |
+| `dispatch` | obra/superpowers dispatching-parallel-agents, rewritten | When and how to delegate, to which provider, and what to do when one runs out |
 | `verify` | obra/superpowers verification-before-completion | Evidence before any claim of done; AGENTS.md section 6 with a claim/proof table |
 | `debug` | mattpocock diagnosing-bugs | Feedback loop first, then the root cause; starts as INVESTIGATE and stops at the proposed fix |
 | `tdd` | mattpocock tdd | Red-green at agreed seams; a bug fix starts with a failing test |
 | `review-feedback` | obra/superpowers receiving-code-review | Check review feedback against the code before acting on it |
-| `writing-skills` | mattpocock writing-for-agents and anthropics skill-creator (authoring parts) | Writing a skill for OpenCode; user-invoked |
+| `writing-skills` | mattpocock writing-for-agents and anthropics skill-creator (authoring parts) | Writing a skill for every harness; user-invoked |
 | `gh-fix-ci` | openai/skills gh-fix-ci | Failing GitHub Actions checks: logs, fix plan, approval |
 | `improve` | shadcn/improve | Read-only audit that writes self-contained plans for another agent |
 | `forge` | local | `gh` with `--json`/`--jq`, read-only unless asked |
@@ -50,7 +50,13 @@ OpenCode V2 parses `skills/<id>/SKILL.md` in `packages/core/src/config/plugin/sk
 | `repo-orient` | local | First look at an unfamiliar repo: `tokei`, `tree`, `ctags`, `rg --files` |
 | `run-tests` | local | Quiet runner flags; long suites in the background |
 | `structured-data` | local | `jq`, and kislyuk `yq`, `tomlq`, `xq`, which take jq syntax |
-| `browser-check` | local | OpenChamber's browser panel, headless Playwright otherwise |
+| `browser-check` | local | Paseo's browser tools, headless Playwright otherwise |
+| `paseo` | getpaseo/paseo | Paseo's tools and CLI: workspaces, agents, profiles, schedules |
+| `paseo-handoff` | getpaseo/paseo | Pass the current task to another agent with its context |
+| `paseo-advisor` | getpaseo/paseo | A second opinion from one agent on another provider |
+| `paseo-committee` | getpaseo/paseo | Two high-reasoning agents for root-cause analysis when stuck |
+| `paseo-help` | getpaseo/paseo | Questions about Paseo itself |
+| `paseo-plugin` | getpaseo/paseo | Writing Paseo plugins; user-invoked |
 
 A vendored skill keeps the upstream license file and a `VENDOR` file with the URL, the commit and
 the local edits. The pinned commits:
@@ -62,6 +68,7 @@ the local edits. The pinned commits:
 | https://github.com/anthropics/skills | `e4bb5d960d87126ff3b3a8af1a104b7db67560ba` | Apache-2.0 |
 | https://github.com/openai/skills | `49f948faa9258a0c61caceaf225e179651397431` | Apache-2.0 |
 | https://github.com/shadcn/improve | `cac56e1ebd3c279aa9153616cfeac7b174ab90f9` | MIT |
+| https://github.com/getpaseo/paseo | `5adfd4961c6049c0a4107f38d9e62ff3e4d8b059` | Apache-2.0 |
 
 `forge` is written here rather than vendored from trailofbits' gh-cli skill, which is CC-BY-SA and
 would bind its edits to share-alike.
