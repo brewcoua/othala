@@ -375,10 +375,10 @@ Each wallpaper is a KDE wallpaper package in `~/.local/share/wallpapers/`, the d
 ```text
 ~/.local/share/wallpapers/<id>/
 ├── metadata.json            # KPlugin Id, Name, Authors [{Name: attribution}]
-└── contents/images/image.<ext>
+└── contents/images/<W>x<H>.<ext>
 ```
 
-`Name` is the manifest entry's optional `name`, else its first two tags title-cased and joined with `, `, else the id. The file is named `image.<ext>`; the image is not decoded, only checked for a PNG, JPEG, GIF or WebP signature. The theme's wallpaper path is the image inside the package; the `plasma-wallpaper` reload hook takes no argument and runs `plasma-apply-wallpaperimage` on the package directory of the theme's wallpaper (the image itself when it is a file of the user's own, nothing when there is none).
+`Name` is the manifest entry's optional `name`, else its first two tags title-cased and joined with `, `, else the id. The size in the file name is read from the PNG, JPEG, GIF or WebP header, without decoding; an image whose size cannot be read is refused. The theme's wallpaper path is the image inside the package; the `plasma-wallpaper` reload hook takes no argument and runs `plasma-apply-wallpaperimage` on the package directory of the theme's wallpaper (the image itself when it is a file of the user's own, nothing when there is none).
 
 The manifest format and the fonts file are specified in the config repository's SPECS.md section 5. `add`, `rm` and `tag` change `assets/wallpapers.json` in the config checkout, which is tracked: commit it, or the next `othala repo pull` brings back the old one.
 

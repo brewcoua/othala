@@ -26,7 +26,12 @@ _IMAGE = "https://w.wallhaven.cc/full/ab/wallpaper-abc123.png"
 
 
 def png() -> bytes:
-    return b"\x89PNG\r\n\x1a\nred"
+    return (
+        b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
+        + (8).to_bytes(4)
+        + (4).to_bytes(4)
+        + b"\x08\x02\0\0\0"
+    )
 
 
 def manifest(files: dict) -> Machine:
@@ -98,7 +103,7 @@ class WallpaperOps(unittest.TestCase):
             },
         )
         package = self.side.home / _PACKAGES / "autumn"
-        image = package / "contents/images/image.png"
+        image = package / "contents/images/8x4.png"
         self.assertEqual(image.read_bytes(), data)
         self.assertEqual(
             json.loads((package / "metadata.json").read_text())["KPlugin"]["Name"],
@@ -168,9 +173,7 @@ class WallpaperOps(unittest.TestCase):
         self.assertEqual(len(self.store.all()), count)
 
     def test_stale_list_rebuilds_without_touching_thumb_and_dry_run_reads_old(self):
-        path = (
-            f"{self.side.home}/{_PACKAGES}/wallhaven-abc123/contents/images/image.png"
-        )
+        path = f"{self.side.home}/{_PACKAGES}/wallhaven-abc123/contents/images/8x4.png"
         cached = self.side.put(f"home/{_CACHE}/wallhaven-abc123.png", "sentinel")
         self.side.put(
             f"home/{_STATE}/themes.json",
@@ -189,7 +192,7 @@ class WallpaperOps(unittest.TestCase):
             ),
         )
         self.side.put(
-            f"home/{_PACKAGES}/wallhaven-abc123/contents/images/image.png", ""
+            f"home/{_PACKAGES}/wallhaven-abc123/contents/images/8x4.png", ""
         ).write_bytes(png())
         command = "othala wallpaper list"
         dry = replace(self.options, dry_run=True)
@@ -225,7 +228,7 @@ class WallpaperOps(unittest.TestCase):
 
     def test_rm_leaves_legacy_thumbnail_and_rollback_restores_package(self):
         entry = f"{_PACKAGES}/wallhaven-abc123"
-        image = self.side.put(f"home/{entry}/contents/images/image.png", "")
+        image = self.side.put(f"home/{entry}/contents/images/8x4.png", "")
         image.write_bytes(png())
         metadata = self.side.put(f"home/{entry}/metadata.json", "{}")
         cached = self.side.put(f"home/{_CACHE}/wallhaven-abc123.png", "sentinel")

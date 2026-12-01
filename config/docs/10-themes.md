@@ -277,7 +277,7 @@ othala assets prune          # delete local files no manifest entry describes; a
 
 Each lands as a KDE wallpaper package, so System Settings' wallpaper page lists it:
 `~/.local/share/wallpapers/<id>/metadata.json` (the id, `name` or else the first two tags
-title-cased as the title, `attribution` as the author) and `contents/images/image.<ext>`. An
+title-cased as the title, `attribution` as the author) and `contents/images/<W>x<H>.<ext>`. An
 optional `name` sets the title.
 
 A download lands in a `.part` file and moves into place only once its checksum matches, so an
