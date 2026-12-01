@@ -63,10 +63,10 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 |---|---|
 | `othala bootstrap [--from S\|--only S]` | Arch only: from an installed binary to a machine ready for `setup`, the system layer. Composition only; see Bootstrap below. |
 | `othala setup [--modules M,…] [--preset P] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
-| `othala module [list [--json]]` | Every module by layer; `*` marks the enabled ones, and a layer that does not run on this machine is labelled. Alias `mod`. See Modules. |
+| `othala module [list [--json]]` | Show prerequisites above their dependents. `*` marks enabled modules. `--json` returns one row per module. Alias `mod`. See Modules. |
 | `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
-| `othala module add <name>…` | Enable modules and what they require, one transaction per module: write `[modules] enabled`, run the install recipes, link `home/`, render the emitters, then enable and start its `service`. Refuses a module that does not run here. |
-| `othala module rm <name>…` | Disable modules, stop and disable their `service`, and unlink their `home/`. Packages stay installed. Refuses a module an enabled module still requires. |
+| `othala module add [name…]` | Enable prerequisites first. For each module, write `[modules] enabled`, run the install recipes, link `home/`, render the emitters, then enable and start its `service`. Refuses a module or prerequisite that does not run here. |
+| `othala module rm [name…]` | Report and disable enabled dependents before the named modules. Stop each module's service before unlinking its `home/`. Packages stay installed. |
 | `othala module start\|stop\|status\|enable\|disable <name>` | `systemctl --user` on the module's `service` unit. An error for a module with none. `start` and `enable` run `systemctl --user daemon-reload` first, so a unit linked since the last reload, or a Podman quadlet's generated one, is found. |
 | `othala link [module…]` | Link modules' `home/` into `$HOME`, backing up whatever is in the way. Defaults to the enabled modules. See The linker. |
 | `othala unlink <module…>\|--all` | Remove the modules' links; `--all` is every enabled module. Leaves generated files and state alone. |
@@ -158,7 +158,7 @@ A directory under a layer without a `module.json` is not a module. A module may 
 |---|---|---|
 | `label` | string | Required. A few words, shown by `module list`. |
 | `description` | string | Required. Shown by `module show`. |
-| `requires` | [module name] | Enabling a module enables what it requires, and `module rm` refuses to remove one that an enabled module requires. A cycle or an unknown name is an error. |
+| `requires` | [module name] | Enable prerequisites before a module. Disable enabled dependents before removing a prerequisite. A cycle or an unknown name is an error. |
 | `install` | [recipe] | How the module puts software on the machine. Every recipe that applies here runs, in list order; the kinds are in Recipes below. |
 | `emit` | [emitter name] | The emitters in the module's `emit/`. The list must match the directories there that hold an `emit.toml`, or loading fails. An emitter name in two modules is an error. |
 | `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` enables and starts it after linking (`daemon-reload`, then `enable --now`); a unit that fails to start is a warning, and the module stays added. `module rm` disables and stops it before unlinking. |
@@ -237,7 +237,11 @@ A recipe that names `manifest` or `checksums` has promised a check. When the evi
 enabled = ["zsh", "nvim"]
 ```
 
-Every command that acts on modules uses the enabled list plus what it requires, transitively, each module after the ones it requires. With no `[modules]` table, the enabled list is every module whose layer runs on this machine, so a machine that never chose gets every module that runs on it. An `enabled = []` is an explicit empty list. `module add` and `module rm` rewrite the list in place, leaving the rest of the file and its comments alone; the first `rm` on a machine with no table writes the default list less the module. The commands that read the list are `link`, `unlink`, `sync pkg`, `theme reapply` (through the emitters), `doctor`, `diff` and `update`.
+Every command that acts on modules uses the enabled list plus its transitive prerequisites. With no `[modules]` table, the list defaults to modules that run on this machine and their prerequisites. `enabled = []` is an explicit empty list. `module add` and `module rm` preserve the rest of the file and its comments. The first `rm` without a table writes the default list minus the requested modules and their enabled dependents. Other prerequisites stay enabled. Use `othala module rm agents --dry-run` to list affected modules before disabling them.
+
+`module list` shows every dependency. A module that has several prerequisites appears under each of them, with its own dependents expanded once. The tree marks modules unavailable because of their layer, recipe, or a prerequisite. `module list --json` retains the `runs_here` field for the module's own layer and recipes and lists prerequisites separately in `requires`.
+
+On a terminal, `module add` with no names lists available disabled modules. `module rm` with no names lists enabled modules. Enter with no selection to leave the enabled list alone. Omitted names return exit code 2 with `--no-input`, `--yes`, CI, or without a terminal. Names on the command line skip the picker.
 
 **Migration.** The first `othala update` after the pull that brings schema 5 runs once, right after the checkout compatibility check. A machine with no `[modules]` table gets `enabled` set to the modules it has links for, the modules with no `home/` that run here (they leave no link to find, and their packages and emitters were in use), and what they all require, so nothing it uses is dropped. A module counts as linked when a link at one of its `home/` paths points into that `home/` or, for a pull that has just deleted `stow/<package>/`, into the old stow package of that name . The same transaction relinks those modules from `home/`, and removes links into the old `stow/` whose target no longer exists and which no module replaces. A machine with no such links keeps the default and no table is written. Writing the table is what makes the next run a no-op; a machine that already has one is left alone.
 
@@ -451,7 +455,7 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 
 A step whose module is not enabled is skipped and counts as done. `--only <step>` runs the step whatever is enabled.
 
-The `modules` step is the choice. `--modules a,b` names the modules (what they require comes too). Without it, on a terminal, a multi-select lists the modules that run on this machine as `name  label`, the enabled ones ticked. Without a terminal the enabled ones are kept. Before anything changes, a summary shows what each new module does, then `go ahead?` (default yes):
+`--modules a,b` sets the desired modules and includes their prerequisites. Without it, the terminal picker lists modules that run on this machine with all their prerequisites and ticks the enabled ones. Without a terminal setup keeps the enabled list. Setup keeps prerequisites of checked modules enabled and reports those implied choices. The preview shows what each new module does before asking `go ahead?` (default yes).
 
 ```text
 theme  install   pkg (dnf): google-noto-sans-cjk-fonts …
@@ -460,7 +464,7 @@ nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
        requires  theme
 ```
 
-`install` rows are the same lines as `module show` (shortened here). `requires` names what a module needs that was not chosen; it is added too. A module that was enabled and is not chosen goes through `module rm`: it is unlinked and its packages stay installed. On a machine with no `[modules]` table, the first run writes an empty list so `module add` does every module chosen.
+`install` rows match the ones in `module show`. `requires` lists prerequisites to enable. Setup disables modules outside the desired set and its prerequisites. Their packages stay installed. On a machine with no `[modules]` table, setup writes an empty list first so it installs and links every selected module.
 
 `--preset` (`OTHALA_PRESET`) names the preset for the `theme` step; without it the preset in `local.toml`, else a choice on a terminal, else `nocturne` with a warning.
 

@@ -244,18 +244,18 @@ def _wallpaper_parser(group: _Parser, help_text: str) -> None:
 def _module_parser(group: _Parser, help_text: str) -> None:
     group.set_defaults(command="module", module_command="list", json=False)
     children = group.add_subparsers(metavar="COMMAND")
-    listing = children.add_parser("list", help="Every module by layer.")
+    listing = children.add_parser("list", help="Show modules as a dependency tree.")
     listing.add_argument("--json", action="store_true", help="Print JSON.")
     show = children.add_parser("show", help="What a module holds.")
     show.add_argument("name", type=_module_name, metavar="NAME")
     show.set_defaults(module_command="show")
     for verb, description in (
         ("add", "Enable modules and what they require."),
-        ("rm", "Disable modules."),
+        ("rm", "Disable modules and the modules that require them."),
     ):
         change = children.add_parser(verb, help=description)
         change.intermixed = True
-        change.add_argument("names", type=_module_name, nargs="+", metavar="NAMES")
+        change.add_argument("names", type=_module_name, nargs="*", metavar="NAMES")
         change.set_defaults(module_command=verb)
         _global_options(change)
     for verb, description in (

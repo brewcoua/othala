@@ -142,6 +142,8 @@ othala unlink --all          # every enabled module
 
 ## Removing one
 
-`othala module rm <name>` unlinks it and disables it; its packages stay installed. Then delete
-`modules/<layer>/<name>/` and remove its row from SPECS.md §2.2. The generated files it left in
-`~/.config` are not removed by `unlink`; delete them by hand.
+Use `othala module rm <name> --dry-run` to see which modules are affected. Then run
+`othala module rm <name>` to disable and unlink the named module and its enabled dependents.
+Packages stay installed. If you are deleting the module from the checkout, update the dependents'
+`requires` lists before deleting `modules/<layer>/<name>/` and removing its row from SPECS.md §2.2.
+To remove any generated files it left in `~/.config`, delete them by hand.

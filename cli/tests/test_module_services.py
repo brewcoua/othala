@@ -149,6 +149,36 @@ class ModuleServices(Sandboxed):
         )
         self.assertIn("enabled = []", self.enabled())
 
+    def test_removal_stops_and_unlinks_dependents_before_their_prerequisite(self):
+        unit_dir = self.home / ".config/systemd/user"
+        for name, requires in (("base", []), ("editor", ["base"])):
+            directory = self.module(name, requires=requires, service=f"{name}.service")
+            source = directory / f"home/.config/systemd/user/{name}.service"
+            source.parent.mkdir(parents=True)
+            source.touch()
+        self.cli("module", "add", "editor")
+        self.calls.unlink()
+        self.stub(
+            "systemctl",
+            f'test -L "{unit_dir}/$4" || exit 1\n'
+            f'if [ "$4" = base.service ]; then test ! -L "{unit_dir}/editor.service" || exit 1; fi\n'
+            f'echo "linked $4" >> "{self.calls}"',
+        )
+
+        self.cli("module", "rm", "base")
+        self.assertEqual(
+            self.called(),
+            [
+                "systemctl --user disable --now editor.service",
+                "linked editor.service",
+                "systemctl --user disable --now base.service",
+                "linked base.service",
+            ],
+        )
+        self.assertFalse((unit_dir / "base.service").is_symlink())
+        self.assertFalse((unit_dir / "editor.service").is_symlink())
+        self.assertIn("enabled = []", self.enabled())
+
     def test_add_applies_merges_and_fallbacks_in_the_one_transaction(self):
         directory = self.module("app", emit=["app"])
         merge = directory / "merge/.config/apprc"

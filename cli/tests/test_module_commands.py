@@ -1,9 +1,12 @@
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 import inproc
+from test_merge_prompt import DOWN, ENTER, ESC, in_terminal
+from twin import PYTHON, Side
 
 
 class ModuleCommands(unittest.TestCase):
@@ -73,6 +76,32 @@ class ModuleCommands(unittest.TestCase):
         self.cli("module", "show", "../editor", code=2)
         self.assertFalse(self.state.exists())
 
+    def test_list_shows_each_dependency_across_layers(self):
+        self.put_module("support")
+        self.put_module("desktop", layer="desktop", requires=["editor", "support"])
+        self.put_module("viewer", requires=["desktop"])
+        self.env["OTHALA_OS_ID"] = "fedora"
+        self.local.write_text('[modules]\nenabled = ["editor", "support"]\n')
+
+        self.assertEqual(
+            self.cli("module", "list").stdout,
+            ".\n"
+            "├── * base (tools)  Base\n"
+            "│   └── * editor (tools)  Editor\n"
+            "│       └──   desktop (desktop)  Desktop (does not run on this machine)\n"
+            "│           └──   viewer (tools)  Viewer (requires modules unavailable on this machine)\n"
+            "└── * support (tools)  Support\n"
+            "    └──   desktop (desktop)  Desktop (does not run on this machine) (shown above)\n",
+        )
+
+    def test_list_validates_disabled_modules_in_both_formats(self):
+        self.put_module("cycle", requires=["cycle"])
+        self.local.write_text('[modules]\nenabled = ["base"]\n')
+        for flags in ((), ("--json",)):
+            with self.subTest(flags=flags):
+                result = self.cli("module", "list", *flags, code=1)
+                self.assertIn("modules require each other in a cycle", result.stderr)
+
     def test_dry_run_add_and_rollback_preserve_local_configuration(self):
         before = '# mine\npreset = "ember"\n\n[modules]\nenabled = [] # chosen\n\n[update]\nrequire_signed = true\n'
         self.local.write_text(before)
@@ -91,29 +120,121 @@ class ModuleCommands(unittest.TestCase):
             self.cli("-y", "txn", "rollback", journal["id"])
         self.assertEqual(self.local.read_text(), before)
 
-    def test_remove_checks_dependents_and_preserves_other_settings(self):
-        before = '# mine\npreset = "ember"\n\n[modules]\nenabled = ["base", "editor"] # chosen\n'
+    def test_remove_cascades_to_dependents_and_preserves_other_settings(self):
+        self.put_module("support")
+        self.put_module("viewer", requires=["editor", "support"])
+        before = '# mine\npreset = "ember"\n\n[modules]\nenabled = ["support", "viewer"] # chosen\n'
         self.local.write_text(before)
-        blocked = self.cli("module", "rm", "base", code=1)
-        self.assertIn(
-            "module base is required by editor, which stays enabled", blocked.stderr
-        )
+
+        preview = self.cli("module", "rm", "base", "--dry-run")
+        self.assertIn("also disabling editor, which requires base", preview.stderr)
+        self.assertIn("also disabling viewer, which requires editor", preview.stderr)
         self.assertEqual(self.local.read_text(), before)
-        self.cli("module", "rm", "base", "editor")
+        self.assertFalse(self.state.exists())
+
+        result = self.cli("module", "rm", "base")
+        lines = [line for line in result.stderr.splitlines() if "packages stay" in line]
         self.assertEqual(
-            self.local.read_text(), before.replace('["base", "editor"]', "[]")
+            lines,
+            [
+                f"info: disabled {name}; its packages stay installed"
+                for name in ("viewer", "editor", "base")
+            ],
         )
+        self.assertEqual(
+            self.local.read_text(),
+            before.replace('["support", "viewer"]', '["support"]'),
+        )
+
+    def test_terminal_picks_modules_when_names_are_omitted(self):
+        self.put_module("desktop", layer="desktop")
+        self.put_module("viewer", requires=["desktop"])
+        side = Side(self, "python", PYTHON, os_id="fedora")
+        shutil.copytree(self.repo, side.repo)
+        local = ".config/othala/local.toml"
+        side.write(local, "[modules]\nenabled = []\n")
+
+        code, out = in_terminal(side, [DOWN, b" ", ENTER], ("module", "add"))
+        self.assertEqual(code, 0, out)
+        self.assertIn(b"which modules should be enabled?", out)
+        self.assertNotIn(b"desktop", out)
+        self.assertNotIn(b"viewer", out)
+        self.assertEqual(
+            (side.home / local).read_text(), '[modules]\nenabled = ["base", "editor"]\n'
+        )
+
+        code, out = in_terminal(side, [b" ", ENTER], ("module", "rm"))
+        self.assertEqual(code, 0, out)
+        self.assertIn(b"which modules should be disabled?", out)
+        self.assertEqual((side.home / local).read_text(), "[modules]\nenabled = []\n")
+
+    def test_terminal_module_picker_can_cancel_or_select_nothing(self):
+        side = Side(self, "python", PYTHON, os_id="fedora")
+        shutil.copytree(self.repo, side.repo)
+        local = ".config/othala/local.toml"
+        before = '[modules]\nenabled = ["base"]\n'
+        side.write(local, before)
+        for key, expected_code in ((ESC, 1), (ENTER, 0)):
+            for verb in ("add", "rm"):
+                with self.subTest(key=key, verb=verb):
+                    code, out = in_terminal(side, [key], ("module", verb))
+                    self.assertEqual(code, expected_code, out)
+                    self.assertIn(b"which modules should be", out)
+                    self.assertEqual((side.home / local).read_text(), before)
+                    self.assertFalse(side.state.exists())
+
+    def test_names_and_noninteractive_flags_skip_the_module_picker(self):
+        side = Side(self, "python", PYTHON, os_id="fedora")
+        shutil.copytree(self.repo, side.repo)
+        side.write(".config/othala/local.toml", '[modules]\nenabled = ["base"]\n')
+        for verb, name in (("add", "editor"), ("rm", "base")):
+            for flags, expected_code in (
+                ((name, "--dry-run"), 0),
+                (("--no-input",), 2),
+                (("--yes",), 2),
+            ):
+                with self.subTest(verb=verb, flags=flags):
+                    code, out = in_terminal(side, [], ("module", verb, *flags))
+                    self.assertEqual(code, expected_code, out)
+                    self.assertNotIn(b"which modules should be", out)
+            self.cli("module", verb, code=2)
+        self.assertFalse(side.state.exists())
+        self.assertFalse(self.state.exists())
+
+    def test_setup_shows_required_modules_and_hides_unavailable_dependents(self):
+        self.put_module("desktop", layer="desktop")
+        self.put_module("viewer", requires=["desktop"])
+        side = Side(self, "python", PYTHON, os_id="fedora")
+        shutil.copytree(self.repo, side.repo)
+        local = ".config/othala/local.toml"
+        before = '[modules]\nenabled = ["base", "editor"]\n'
+        side.write(local, before)
+
+        code, out = in_terminal(side, [b" ", ENTER], ("setup", "--only", "modules"))
+        self.assertEqual(code, 0, out)
+        self.assertNotIn(b"desktop", out)
+        self.assertNotIn(b"viewer", out)
+        self.assertIn(b"still needed by the selected modules: base", out)
+        self.assertEqual((side.home / local).read_text(), before)
 
     def test_add_validates_every_module_before_writing(self):
         self.put_module("desktop", layer="desktop")
+        self.put_module("viewer", requires=["desktop"])
         self.env["OTHALA_OS_ID"] = "fedora"
-        self.local.write_text("[modules]\nenabled = []\n")
-        result = self.cli("module", "add", "editor", "desktop", code=1)
-        self.assertIn(
-            "the desktop layer, which does not run on this machine", result.stderr
-        )
-        self.assertEqual(self.local.read_text(), "[modules]\nenabled = []\n")
-        self.assertFalse(list((self.state / "txns").glob("*.json")))
+        for enabled, requested in (
+            ("[]", "desktop"),
+            ('["desktop"]', "viewer"),
+        ):
+            with self.subTest(enabled=enabled, requested=requested):
+                before = f"[modules]\nenabled = {enabled}\n"
+                self.local.write_text(before)
+                result = self.cli("module", "add", "editor", requested, code=1)
+                self.assertIn(
+                    "the desktop layer, which does not run on this machine",
+                    result.stderr,
+                )
+                self.assertEqual(self.local.read_text(), before)
+                self.assertFalse(list((self.state / "txn").glob("*.json")))
 
     def test_first_remove_starts_from_the_default_list(self):
         self.cli("module", "rm", "editor")

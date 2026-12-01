@@ -9,6 +9,7 @@ from tomlkit.toml_document import TOMLDocument
 
 from . import (
     _proc,
+    _prompt,
     emit_ops,
     link,
     local_toml,
@@ -18,7 +19,8 @@ from . import (
     render,
     txn,
 )
-from .cmd_txn import Options, mutating
+from ._theme_files import UsageError
+from .cmd_txn import Options, interactive, mutating
 from .link import StowDir
 from .modules import Distro, Module, ModuleError, Recipe
 from .paths import Paths
@@ -54,10 +56,22 @@ def enabled(
     return modules.enabled(all_modules, machine, _listed(document))
 
 
+def available(all_modules: Sequence[Module], machine: Distro | None) -> set[str]:
+    """Modules that can run here with all their prerequisites."""
+    by_name = {module.name: module for module in all_modules}
+    here: set[str] = set()
+    for name in modules.closure(all_modules, list(by_name)):
+        module = by_name[name]
+        if module.runs_here(machine) and here.issuperset(module.requires):
+            here.add(name)
+    return here
+
+
 def list_modules(paths: Paths, *, as_json: bool) -> str:
     all_modules = modules.load_all(paths)
     machine = modules.distro()
-    on = enabled(paths, all_modules, machine)
+    here = available(all_modules, machine)
+    on = set(enabled(paths, all_modules, machine))
     if as_json:
         rows = [
             {
@@ -73,22 +87,38 @@ def list_modules(paths: Paths, *, as_json: bool) -> str:
         ]
         return json.dumps(rows, ensure_ascii=False, indent=2) + "\n"
 
-    lines = []
-    width = max((len(module.name) for module in all_modules), default=0)
-    for layer in modules.LAYERS:
-        group = [module for module in all_modules if module.layer == layer]
-        if not group:
-            continue
-        note = (
-            ""
-            if modules.layer_runs_here(layer, machine)
-            else " (does not run on this machine)"
-        )
-        lines.append(f"{layer}{note}\n")
-        for module in group:
+    children: dict[str, list[Module]] = {module.name: [] for module in all_modules}
+    roots: list[Module] = []
+    for module in all_modules:
+        if not module.requires:
+            roots.append(module)
+        for required in set(module.requires):
+            children[required].append(module)
+
+    lines = ["."]
+    expanded: set[str] = set()
+
+    def branch(group: list[Module], prefix: str) -> None:
+        for index, module in enumerate(group):
+            last = index == len(group) - 1
+            edge = "└── " if last else "├── "
             mark = "*" if module.name in on else " "
-            lines.append(f"  {mark} {module.name:{width}}  {module.label}\n")
-    return "".join(lines)
+            note = ""
+            if not module.runs_here(machine):
+                note = " (does not run on this machine)"
+            elif module.name not in here:
+                note = " (requires modules unavailable on this machine)"
+            if module.name in expanded:
+                note += " (shown above)"
+            lines.append(
+                f"{prefix}{edge}{mark} {module.name} ({module.layer})  {module.label}{note}"
+            )
+            if children[module.name] and module.name not in expanded:
+                expanded.add(module.name)
+                branch(children[module.name], prefix + ("    " if last else "│   "))
+
+    branch(roots, "")
+    return "\n".join(lines) + "\n"
 
 
 def _recipe_line(recipe: Recipe, machine: Distro) -> str:
@@ -179,14 +209,20 @@ def _newly_enabled(
             options.log("info", f"{name} is already enabled", scope="module")
         else:
             todo.append(name)
-    for name in todo:
+    _validate_available(all_modules, todo, machine)
+    return todo
+
+
+def _validate_available(
+    all_modules: Sequence[Module], names: Sequence[str], machine: Distro | None
+) -> None:
+    for name in modules.closure(all_modules, names):
         module = modules.find(all_modules, name)
         if not module.runs_here(machine):
             raise ModuleError(
                 f"module {name} is in the {module.layer} layer, which does not run on this machine",
                 "othala module list shows which layers do",
             )
-    return todo
 
 
 def _newly_disabled(
@@ -200,16 +236,21 @@ def _newly_disabled(
     for name in names:
         if name not in on:
             options.log("info", f"{name} is not enabled", scope="module")
-    going = [name for name in reversed(on) if name in names]
-    for module in all_modules:
-        if module.name in on and module.name not in going:
-            for required in module.requires:
-                if required in going:
-                    raise ModuleError(
-                        f"module {required} is required by {module.name}, which stays enabled",
-                        f"run othala module rm {module.name} {required} to remove both",
-                    )
-    return going
+    going = set(names)
+    # `on` is prerequisites-first, so each dependent sees the full cascade.
+    for name in on:
+        if name in going:
+            continue
+        for required in modules.find(all_modules, name).requires:
+            if required in going:
+                going.add(name)
+                options.log(
+                    "info",
+                    f"also disabling {name}, which requires {required}",
+                    scope="module",
+                )
+                break
+    return [name for name in reversed(on) if name in going]
 
 
 def _systemctl(options: Options, calls: Sequence[Sequence[str]]) -> None:
@@ -401,6 +442,32 @@ def change(
     *,
     add: bool,
 ) -> None:
-    """Enable or disable modules, holding one lock from the first read to the last write."""
+    """Enable or disable modules, holding one lock through planning and apply."""
+    if not names:
+        verb = "add" if add else "rm"
+        if options.yes or not interactive(options):
+            raise UsageError(f"usage: othala module {verb} <name>…")
+        all_modules = modules.load_all(paths)
+        machine = modules.distro()
+        on = enabled(paths, all_modules, machine)
+        if add:
+            here = available(all_modules, machine)
+            choices = [m for m in all_modules if m.name in here and m.name not in on]
+        else:
+            choices = [m for m in all_modules if m.name in on]
+        action = "enabled" if add else "disabled"
+        if not choices:
+            options.log("info", f"no modules can be {action}", scope="module")
+            return
+        try:
+            picked = _prompt.multi_select(
+                f"which modules should be {action}?",
+                [f"{m.name}  {m.label}" for m in choices],
+            )
+        except _prompt.PromptError as error:
+            raise ModuleError(str(error)) from None
+        if not picked:
+            return
+        names = [choices[i].name for i in picked]
     with mutating(paths, options):
         (_add if add else _rm)(paths, names, command, options)

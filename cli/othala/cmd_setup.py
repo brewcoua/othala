@@ -173,7 +173,8 @@ def _modules(
     on = modules.enabled(all_modules, machine, listed)
     chosen = names or on
     if not names and interactive(options) and not options.yes:
-        here = [module for module in all_modules if module.runs_here(machine)]
+        available = cmd_module.available(all_modules, machine)
+        here = [module for module in all_modules if module.name in available]
         width = max((len(module.name) for module in here), default=0)
         rows = [
             f"{module.name:{width}}  {_dim(options, module.label)}" for module in here
@@ -190,18 +191,19 @@ def _modules(
     had = on if listed is not None else []
     adding = [n for n in want if n not in had]
     leaving = [n for n in had if n not in want]
+    kept = [n for n in want if n in had and n not in chosen]
+    if kept:
+        options.log(
+            "info",
+            f"still needed by the selected modules: {', '.join(kept)}",
+            scope="setup",
+        )
     if not adding and not leaving and (listed is not None or want == on):
         options.log("info", "the modules stay as they are", scope="setup")
         return want
 
     # Check the entire requested addition before writing the first enabled list.
-    for name in adding:
-        module = modules.find(all_modules, name)
-        if not module.runs_here(machine):
-            raise modules.ModuleError(
-                f"module {name} is in the {module.layer} layer, which does not run on this machine",
-                "othala module list shows which layers do",
-            )
+    cmd_module._validate_available(all_modules, adding, machine)
     _summary(paths, all_modules, machine, chosen, adding, leaving, options)
     if interactive(options) and not options.yes and not _confirm("go ahead?", True):
         raise PathError("setup cancelled")
