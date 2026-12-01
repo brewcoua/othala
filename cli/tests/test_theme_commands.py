@@ -1,15 +1,16 @@
-"""Compare the Python theme command bodies with the Rust CLI."""
+"""The theme command bodies against the command line, on the real config payload."""
 
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from test_render_parity import CONFIG, RUST, STUBS, catalogue_without_thumbnails
+from cli_contracts import STUBS
 
 from othala import catalogue, modules
 from othala._theme_files import ThemeError
@@ -20,9 +21,12 @@ from othala.paths import Paths
 from othala.theme_apply import plan_preset_use
 from othala.txn import JournalStore, TxnError
 
+CLI = Path(__file__).resolve().parents[1]
+CONFIG = CLI.parent / "config"
 
-@unittest.skipUnless(RUST.is_file() and CONFIG.is_dir(), "needs the Rust binary")
-class ThemeCommandParityTests(unittest.TestCase):
+
+@unittest.skipUnless(CONFIG.is_dir(), "needs the config payload")
+class ThemeCommandTests(unittest.TestCase):
     def setUp(self):
         sandbox = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.home = sandbox / "home"
@@ -57,9 +61,12 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         listed = ", ".join(f'"{m.name}"' for m in self.names)
         self.local.write_text(f"[modules]\nenabled = [{listed}]\n")
 
-    def rust(self, *args):
+    def cli(self, *args):
         return subprocess.run(
-            [RUST, *args], env=self.env, capture_output=True, check=False
+            [sys.executable, "-m", "othala", *args],
+            env={**self.env, "PYTHONPATH": str(CLI)},
+            capture_output=True,
+            check=False,
         )
 
     def snapshot(self):
@@ -71,46 +78,46 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
             for p in self.home.rglob("*")
         }
 
-    def test_emit_stdout_uses_active_state_and_matches_each_shipped_emitter(self):
+    def test_emit_stdout_uses_active_state_for_each_shipped_emitter(self):
         for preset in sorted((CONFIG / "presets").iterdir()):
             if not (preset / "preset.json").is_file():
                 continue
-            rust = self.rust("preset", "use", preset.name)
-            self.assertEqual(rust.returncode, 0, rust.stderr.decode())
+            done = self.cli("preset", "use", preset.name)
+            self.assertEqual(done.returncode, 0, done.stderr.decode())
             before = self.snapshot()
             for app in sorted({app for m in self.names for app in m.emit}):
                 with self.subTest(preset=preset.name, app=app):
-                    rust = self.rust("emit", app, "--stdout")
-                    self.assertEqual(rust.returncode, 0, rust.stderr.decode())
-                    self.assertEqual(emit_stdout(self.paths, app), rust.stdout)
+                    done = self.cli("emit", app, "--stdout")
+                    self.assertEqual(done.returncode, 0, done.stderr.decode())
+                    self.assertEqual(emit_stdout(self.paths, app), done.stdout)
                     self.assertEqual(self.snapshot(), before)
 
     def test_emit_stdout_reports_an_inactive_theme(self):
-        rust = self.rust("emit", "bat", "--stdout")
-        self.assertEqual(rust.returncode, 1)
+        done = self.cli("emit", "bat", "--stdout")
+        self.assertEqual(done.returncode, 1)
         with self.assertRaises(ThemeError) as caught:
             emit_stdout(self.paths, "bat")
         self.assertEqual(
-            rust.stderr.decode(),
+            done.stderr.decode(),
             f"error: {caught.exception}\nhint: {caught.exception.hint}\n",
         )
 
     def test_emit_stdout_accepts_older_active_state(self):
-        rust = self.rust("preset", "use", "ember")
-        self.assertEqual(rust.returncode, 0, rust.stderr.decode())
+        done = self.cli("preset", "use", "ember")
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
         state_file = Path(self.paths.state) / "theme.json"
         state = json.loads(state_file.read_bytes())
         del state["applied_at"], state["wallpaper"]["screens"]
         state_file.write_text(json.dumps(state))
-        rust = self.rust("emit", "bat", "--stdout")
-        self.assertEqual(rust.returncode, 0, rust.stderr.decode())
-        self.assertEqual(emit_stdout(self.paths, "bat"), rust.stdout)
+        done = self.cli("emit", "bat", "--stdout")
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        self.assertEqual(emit_stdout(self.paths, "bat"), done.stdout)
 
     def compare_dry_run(self, preset):
         before = self.snapshot()
-        rust = self.rust("--dry-run", "preset", "use", preset)
-        self.assertEqual(rust.returncode, 0, rust.stderr.decode())
-        self.assertEqual(rust.stdout, b"")
+        done = self.cli("--dry-run", "preset", "use", preset)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        self.assertEqual(done.stdout, b"")
         self.assertEqual(self.snapshot(), before)
         lines = []
 
@@ -123,10 +130,10 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         )
         with forward_logs(log):
             preset_use(self.paths, preset, f"othala preset use {preset}", options)
-        self.assertEqual("".join(lines).encode(), rust.stderr)
+        self.assertEqual("".join(lines).encode(), done.stderr)
         self.assertEqual(self.snapshot(), before)
 
-    def test_shipped_preset_dry_run_matches_rust_before_and_after_apply(self):
+    def test_shipped_preset_dry_run_matches_the_command_before_and_after_apply(self):
         for preset in sorted((CONFIG / "presets").iterdir()):
             if not (preset / "preset.json").is_file():
                 continue
@@ -143,8 +150,8 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                     )
                     os.utime(index, ns=(mtime, mtime))
                 self.compare_dry_run(preset.name)
-                rust = self.rust("preset", "use", preset.name)
-                self.assertEqual(rust.returncode, 0, rust.stderr.decode())
+                done = self.cli("preset", "use", preset.name)
+                self.assertEqual(done.returncode, 0, done.stderr.decode())
                 # A same-second apply can skip rewriting identical catalogue
                 # bytes while still updating local.toml. Compare a fresh index.
                 fresh = max(index.stat().st_mtime_ns, self.local.stat().st_mtime_ns)
@@ -153,7 +160,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                 self.compare_dry_run(preset.name)
 
     def test_stale_catalogue_plan_across_a_clock_tick(self):
-        applied = self.rust("preset", "use", "ember")
+        applied = self.cli("preset", "use", "ember")
         self.assertEqual(applied.returncode, 0, applied.stderr.decode())
         index = Path(self.paths.state, "themes.json")
         saved_stamp = json.loads(index.read_bytes())["generated_at"]
@@ -183,8 +190,8 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         check(saved_stamp, done=True)
         check(next_second, done=False)
 
-        # A stale index whose generated_at differs from both planners' clocks
-        # must be scheduled by both; compare every log line, including its write.
+        # A stale index whose generated_at differs from the planner's clock
+        # is scheduled; compare every log line, including its write.
         index.write_bytes(
             applied_bytes.replace(saved_stamp.encode(), b"1970-01-01T00:00:00Z", 1)
         )
@@ -232,7 +239,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
             )
         )
 
-    def test_saved_preset_plans_the_same_files_as_rust(self):
+    def test_saved_preset_plans_the_files_it_writes(self):
         self.local.write_text(
             '# mine\ntheme = "nocturne" # old\n\n'
             '[modules]\nenabled = ["bat"]\n\n'
@@ -247,9 +254,9 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         )
         self.compare_dry_run("weekend")
         plan = plan_preset_use(self.paths, "weekend")
-        rust = self.rust("preset", "use", "weekend")
-        self.assertEqual(rust.returncode, 0, rust.stderr.decode())
-        rust_state = json.loads((Path(self.paths.state) / "theme.json").read_bytes())
+        done = self.cli("preset", "use", "weekend")
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        applied_state = json.loads((Path(self.paths.state) / "theme.json").read_bytes())
         for write, done in plan.writes:
             with self.subTest(path=write.path):
                 self.assertFalse(done)
@@ -257,7 +264,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                 self.assertEqual(path.stat().st_mode & 0o777, write.mode)
                 contents = path.read_bytes()
                 if write.loc.rel == "themes.json":
-                    actual = catalogue_without_thumbnails(contents)
+                    actual = json.loads(contents)
                     planned = json.loads(write.content)
                     del actual["generated_at"], planned["generated_at"]
                     self.assertEqual(actual, planned)
@@ -265,7 +272,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                     self.assertEqual(
                         write.content.replace(
                             plan.state["applied_at"].encode(),
-                            rust_state["applied_at"].encode(),
+                            applied_state["applied_at"].encode(),
                         ),
                         contents,
                     )

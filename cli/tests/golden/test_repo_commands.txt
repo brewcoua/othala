@@ -1,0 +1,381 @@
+{'test_repo_commands.FedoraManagedRepo.test_binary_replacement_journal_is_refused:0': {},
+ 'test_repo_commands.FedoraManagedRepo.test_dirty_refusal_and_rollback_of_a_pruned_link:0': {},
+ 'test_repo_commands.FedoraManagedRepo.test_pull_repeats_and_rolls_back:0': {'calls': [['git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'status --porcelain '
+                                                                                        '--untracked-files=no',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        'HEAD^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        '@{upstream}^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'status --porcelain '
+                                                                                        '--untracked-files=no',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'fetch --quiet',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        'HEAD^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        '@{upstream}^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'merge-base --is-ancestor '
+                                                                                        'fe63e30269e321a9bc5496e712acc6fb618a1596 '
+                                                                                        'ffefcddfb06407e7cc3d538ae42f2d615d03688b',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'diff -z --name-only '
+                                                                                        '--no-renames --diff-filter=D '
+                                                                                        'fe63e30269e321a9bc5496e712acc6fb618a1596 '
+                                                                                        'ffefcddfb06407e7cc3d538ae42f2d615d03688b '
+                                                                                        '-- modules',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        'HEAD^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'merge --ff-only --quiet '
+                                                                                        'ffefcddfb06407e7cc3d538ae42f2d615d03688b',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        'HEAD^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'status --porcelain '
+                                                                                        '--untracked-files=no',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'fetch --quiet',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        'HEAD^{commit}',
+                                                                                        'git -c '
+                                                                                        'core.hooksPath=/dev/null -C '
+                                                                                        '<sb>/home/.local/share/othala/checkout '
+                                                                                        'rev-parse --verify --quiet '
+                                                                                        '@{upstream}^{commit}']],
+                                                                             'journals': [[{'command': 'othala repo '
+                                                                                                       'pull',
+                                                                                            'entries': [({'checkout': 'config',
+                                                                                                          'from': 'fe63e30269e321a9bc5496e712acc6fb618a1596',
+                                                                                                          'op': 'fast_forward',
+                                                                                                          'to': 'ffefcddfb06407e7cc3d538ae42f2d615d03688b'},
+                                                                                                         'fast-forward '
+                                                                                                         'the config '
+                                                                                                         'checkout '
+                                                                                                         'fe63e30269e3 '
+                                                                                                         '→ '
+                                                                                                         'ffefcddfb064',
+                                                                                                         'applied',
+                                                                                                         {'prev': 'fe63e30269e321a9bc5496e712acc6fb618a1596',
+                                                                                                          'undo': 'value'},
+                                                                                                         None, None)],
+                                                                                            'scope': 'repo',
+                                                                                            'status': 'committed'}]]},
+ 'test_repo_commands.ManagedRepo.test_binary_replacement_journal_is_refused:0': {},
+ 'test_repo_commands.ManagedRepo.test_dirty_refusal_and_rollback_of_a_pruned_link:0': {},
+ 'test_repo_commands.ManagedRepo.test_pull_repeats_and_rolls_back:0': {'calls': [['git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'status --porcelain '
+                                                                                  '--untracked-files=no',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  'HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  '@{upstream}^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'status --porcelain '
+                                                                                  '--untracked-files=no',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'fetch --quiet',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  'HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  '@{upstream}^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'merge-base --is-ancestor '
+                                                                                  'fe63e30269e321a9bc5496e712acc6fb618a1596 '
+                                                                                  'ffefcddfb06407e7cc3d538ae42f2d615d03688b',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'diff -z --name-only --no-renames '
+                                                                                  '--diff-filter=D '
+                                                                                  'fe63e30269e321a9bc5496e712acc6fb618a1596 '
+                                                                                  'ffefcddfb06407e7cc3d538ae42f2d615d03688b '
+                                                                                  '-- modules',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  'HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'merge --ff-only --quiet '
+                                                                                  'ffefcddfb06407e7cc3d538ae42f2d615d03688b',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  'HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'status --porcelain '
+                                                                                  '--untracked-files=no',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'fetch --quiet',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  'HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/home/.local/share/othala/checkout '
+                                                                                  'rev-parse --verify --quiet '
+                                                                                  '@{upstream}^{commit}']],
+                                                                       'journals': [[{'command': 'othala repo pull',
+                                                                                      'entries': [({'checkout': 'config',
+                                                                                                    'from': 'fe63e30269e321a9bc5496e712acc6fb618a1596',
+                                                                                                    'op': 'fast_forward',
+                                                                                                    'to': 'ffefcddfb06407e7cc3d538ae42f2d615d03688b'},
+                                                                                                   'fast-forward the '
+                                                                                                   'config checkout '
+                                                                                                   'fe63e30269e3 → '
+                                                                                                   'ffefcddfb064',
+                                                                                                   'applied',
+                                                                                                   {'prev': 'fe63e30269e321a9bc5496e712acc6fb618a1596',
+                                                                                                    'undo': 'value'},
+                                                                                                   None, None)],
+                                                                                      'scope': 'repo',
+                                                                                      'status': 'committed'}]]},
+ 'test_repo_commands.RepoStatus.test_status_in_a_config_checkout:0': {'calls': [['git -c core.hooksPath=/dev/null -C '
+                                                                                 '<sb>/repo rev-parse --verify --quiet '
+                                                                                 'HEAD^{commit}',
+                                                                                 'git -c core.hooksPath=/dev/null -C '
+                                                                                 '<sb>/repo symbolic-ref --quiet '
+                                                                                 '--short HEAD',
+                                                                                 'git -c core.hooksPath=/dev/null -C '
+                                                                                 '<sb>/repo rev-parse --verify --quiet '
+                                                                                 '@{upstream}^{commit}',
+                                                                                 'git -c core.hooksPath=/dev/null -C '
+                                                                                 '<sb>/repo rev-list --left-right '
+                                                                                 '--count @{upstream}...HEAD',
+                                                                                 'git -c core.hooksPath=/dev/null -C '
+                                                                                 '<sb>/repo status --porcelain '
+                                                                                 '--untracked-files=no'],
+                                                                                ('list+', 5,
+                                                                                 ['git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/repo rev-parse --verify '
+                                                                                  '--quiet HEAD^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/repo symbolic-ref --quiet '
+                                                                                  '--short HEAD',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/repo rev-parse --verify '
+                                                                                  '--quiet @{upstream}^{commit}',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/repo rev-list --left-right '
+                                                                                  '--count @{upstream}...HEAD',
+                                                                                  'git -c core.hooksPath=/dev/null -C '
+                                                                                  '<sb>/repo status --porcelain '
+                                                                                  '--untracked-files=no'])],
+                                                                      'journals': [[], ('list+', 0, [])],
+                                                                      'run': [(0,
+                                                                               'config    <sb>/repo\n'
+                                                                               'head      8e704c86b693 (master)\n'
+                                                                               'upstream  8e704c86b693: 0 behind, 0 '
+                                                                               'ahead (as of the last fetch)\n'
+                                                                               'changes   none\n'
+                                                                               'compat    no othala.toml\n',
+                                                                               ''),
+                                                                              (0,
+                                                                               'config    <sb>/repo\n'
+                                                                               'head      5b343524c380 (master)\n'
+                                                                               'upstream  8e704c86b693: 0 behind, 1 '
+                                                                               'ahead (as of the last fetch)\n'
+                                                                               'changes   1 uncommitted\n'
+                                                                               '           M docs/tracked\n'
+                                                                               'compat    no othala.toml\n',
+                                                                               '')],
+                                                                      'tree': [{'home': (493, None),
+                                                                                'home/.config': (493, None),
+                                                                                'repo': (493, None),
+                                                                                'repo/assets': (493, None),
+                                                                                'repo/assets/fonts.json': (420,
+                                                                                                           '92282dbdd8'),
+                                                                                'repo/assets/wallpapers.json': (420,
+                                                                                                                '9419c1b0a0'),
+                                                                                'repo/modules': (493, None),
+                                                                                'repo/modules/system': (493, None),
+                                                                                'repo/modules/system/hardware': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/system/hardware/hardware.json': (420,
+                                                                                                                               '9d264893ff'),
+                                                                                'repo/modules/tools': (493, None),
+                                                                                'repo/modules/tools/bat': (493, None),
+                                                                                'repo/modules/tools/bat/emit': (493,
+                                                                                                                None),
+                                                                                'repo/modules/tools/bat/emit/bat': (493,
+                                                                                                                    None),
+                                                                                'repo/modules/tools/bat/emit/bat/emit.toml': (420,
+                                                                                                                              'b4b7a220a6'),
+                                                                                'repo/modules/tools/bat/emit/bat/othala.tmTheme.j2': (420,
+                                                                                                                                      'f31ab4b754'),
+                                                                                'repo/modules/tools/bat/module.json': (420,
+                                                                                                                       '7aee9f728d'),
+                                                                                'repo/modules/tools/btop': (493, None),
+                                                                                'repo/modules/tools/btop/emit': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/btop/emit/btop': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/btop/emit/btop/emit.toml': (420,
+                                                                                                                                '27937059f3'),
+                                                                                'repo/modules/tools/btop/emit/btop/othala.theme.j2': (420,
+                                                                                                                                      '7f2cdc52d1'),
+                                                                                'repo/modules/tools/btop/module.json': (420,
+                                                                                                                        '0be625714a'),
+                                                                                'repo/modules/tools/foot': (493, None),
+                                                                                'repo/modules/tools/foot/emit': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/foot/emit/foot': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/foot/emit/foot/emit.toml': (420,
+                                                                                                                                'd294a294cb'),
+                                                                                'repo/modules/tools/foot/emit/foot/foot.ini.j2': (420,
+                                                                                                                                  'ba2d86dff5'),
+                                                                                'repo/modules/tools/foot/module.json': (420,
+                                                                                                                        '0f1777c055'),
+                                                                                'repo/modules/tools/librewolf': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/librewolf/emit': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/librewolf/emit/librewolf': (493,
+                                                                                                                                None),
+                                                                                'repo/modules/tools/librewolf/emit/librewolf/emit.toml': (420,
+                                                                                                                                          'c7934c695c'),
+                                                                                'repo/modules/tools/librewolf/emit/librewolf/userChrome.css.j2': (420,
+                                                                                                                                                  'a18838b813'),
+                                                                                'repo/modules/tools/librewolf/module.json': (420,
+                                                                                                                             '8f6060c181'),
+                                                                                'repo/modules/tools/mpv': (493, None),
+                                                                                'repo/modules/tools/mpv/emit': (493,
+                                                                                                                None),
+                                                                                'repo/modules/tools/mpv/emit/mpv': (493,
+                                                                                                                    None),
+                                                                                'repo/modules/tools/mpv/emit/mpv/emit.toml': (420,
+                                                                                                                              '7e27f3059f'),
+                                                                                'repo/modules/tools/mpv/emit/mpv/mpv.conf.j2': (420,
+                                                                                                                                '72d63ba0b3'),
+                                                                                'repo/modules/tools/mpv/module.json': (420,
+                                                                                                                       '6ea186efac'),
+                                                                                'repo/modules/tools/nvim': (493, None),
+                                                                                'repo/modules/tools/nvim/emit': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/nvim/emit/nvim': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/nvim/emit/nvim/emit.toml': (420,
+                                                                                                                                'c577b923ee'),
+                                                                                'repo/modules/tools/nvim/emit/nvim/theme.lua.j2': (420,
+                                                                                                                                   '7ae5a14ee4'),
+                                                                                'repo/modules/tools/nvim/module.json': (420,
+                                                                                                                        '41d7f34fe6'),
+                                                                                'repo/modules/tools/starship': (493,
+                                                                                                                None),
+                                                                                'repo/modules/tools/starship/emit': (493,
+                                                                                                                     None),
+                                                                                'repo/modules/tools/starship/emit/starship': (493,
+                                                                                                                              None),
+                                                                                'repo/modules/tools/starship/emit/starship/emit.toml': (420,
+                                                                                                                                        'f267131c11'),
+                                                                                'repo/modules/tools/starship/emit/starship/starship.toml.j2': (420,
+                                                                                                                                               '7882c734a6'),
+                                                                                'repo/modules/tools/starship/home': (493,
+                                                                                                                     None),
+                                                                                'repo/modules/tools/starship/home/.config': (493,
+                                                                                                                             None),
+                                                                                'repo/modules/tools/starship/home/.config/starship.toml': (420,
+                                                                                                                                           'f38f22db1a'),
+                                                                                'repo/modules/tools/starship/module.json': (420,
+                                                                                                                            '7b7bd97528'),
+                                                                                'repo/modules/tools/task': (493, None),
+                                                                                'repo/modules/tools/task/emit': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/task/emit/task': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/task/emit/task/emit.toml': (420,
+                                                                                                                                'f598d42f96'),
+                                                                                'repo/modules/tools/task/emit/task/taskrc.j2': (420,
+                                                                                                                                '0d82dc25d1'),
+                                                                                'repo/modules/tools/task/module.json': (420,
+                                                                                                                        '201c087699'),
+                                                                                'repo/modules/tools/tmux': (493, None),
+                                                                                'repo/modules/tools/tmux/emit': (493,
+                                                                                                                 None),
+                                                                                'repo/modules/tools/tmux/emit/tmux': (493,
+                                                                                                                      None),
+                                                                                'repo/modules/tools/tmux/emit/tmux/emit.toml': (420,
+                                                                                                                                '29c30c4294'),
+                                                                                'repo/modules/tools/tmux/emit/tmux/tmux.conf.j2': (420,
+                                                                                                                                   '07b249d953'),
+                                                                                'repo/modules/tools/tmux/module.json': (420,
+                                                                                                                        'acf84f0098'),
+                                                                                'repo/presets': (493, None),
+                                                                                'repo/presets/daybreak': (493, None),
+                                                                                'repo/presets/daybreak/preset.json': (420,
+                                                                                                                      '0d8977dd4d'),
+                                                                                'repo/presets/ember': (493, None),
+                                                                                'repo/presets/ember/preset.json': (420,
+                                                                                                                   '36f69cdb33'),
+                                                                                'repo/presets/nocturne': (493, None),
+                                                                                'repo/presets/nocturne/preset.json': (420,
+                                                                                                                      'b06a24e8e7'),
+                                                                                'repo/schemes': (493, None),
+                                                                                'repo/schemes/daybreak-light.json': (420,
+                                                                                                                     '12d5b7e56d'),
+                                                                                'repo/schemes/ember-dark.json': (420,
+                                                                                                                 'a9626e6ddb'),
+                                                                                'repo/schemes/nocturne-dark.json': (420,
+                                                                                                                    '0b32835faf'),
+                                                                                'run': (493, None)},
+                                                                               ('tree+',
+                                                                                {'repo/docs': (493, None),
+                                                                                 'repo/docs/tracked': (420,
+                                                                                                       'e2fb5f2139'),
+                                                                                 'repo/docs/untracked': (420,
+                                                                                                         'da39a3ee5e')},
+                                                                                [])]}}

@@ -1,16 +1,12 @@
 """`module add`, `rm` and the service verbs, with systemctl, pacman and friends stubbed on PATH."""
 
 import json
-import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
-
-RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
 
 
 class Sandboxed(unittest.TestCase):
@@ -226,92 +222,6 @@ class ModuleServices(Sandboxed):
             if process.returncode:
                 self.fail(stderr)
         return codes
-
-
-@unittest.skipUnless(RUST_BIN, "set OTHALA_RUST_BIN to the built Rust CLI")
-class RustParity(Sandboxed):
-    """Each implementation adds and removes modules like the other, and rolls back the other's journals."""
-
-    def rust(self, *args):
-        assert RUST_BIN is not None
-        return subprocess.run(
-            [RUST_BIN, *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True,
-        )
-
-    def tree(self):
-        out = {}
-        for path in sorted(self.home.rglob("*")):
-            rel = path.relative_to(self.home)
-            if rel.parts[:4] == (".local", "state", "othala", "txn") or path.is_dir():
-                continue
-            if path.name == "othala.lock":
-                continue
-            out[str(rel)] = (
-                os.readlink(path) if path.is_symlink() else path.read_bytes()
-            )
-        return out
-
-    def machine(self):
-        # No requirement: one module is one transaction, and ids that tie within a second
-        # (Rust's too) sort in no useful order.
-        editor = self.module("editor", service="editor.socket")
-        unit = editor / "home/.config/editorrc"
-        unit.parent.mkdir(parents=True)
-        unit.write_text("editor\n")
-        merge = editor / "merge/.config/editor.conf"
-        merge.parent.mkdir(parents=True)
-        merge.write_text("[General]\nTheme=Dark\n")
-        (self.home / ".config/editor.conf").write_text("[General]\nMine=1\n")
-
-    def rollback_all(self, run):
-        store = sorted(p.name for p in (self.state / "txn").iterdir())
-        for txn_id in reversed(store):
-            run("-y", "txn", "rollback", txn_id)
-
-    def test_python_adds_and_rust_reads_and_rolls_back_the_journals(self):
-        self.machine()
-        before = self.tree()
-        self.cli("module", "add", "editor")
-        added = self.tree()
-        self.assertIn(".config/editorrc", added)
-        listed = self.rust("txn", "list").stdout
-        self.assertIn("othala module add editor", listed)
-        self.rollback_all(self.rust)
-        self.assertEqual(self.tree(), before)
-        self.assertEqual(self.local.read_text(), "[modules]\nenabled = []\n")
-
-    def test_rust_adds_and_python_rolls_back(self):
-        self.machine()
-        before = self.tree()
-        self.rust("module", "add", "editor")
-        self.assertIn(".config/editorrc", self.tree())
-        self.rollback_all(self.cli)
-        self.assertEqual(self.tree(), before)
-
-    def test_both_end_in_the_same_files_and_repeat_runs_change_nothing(self):
-        self.machine()
-        self.rust("module", "add", "editor")
-        wanted = self.tree()
-        self.rollback_all(self.rust)
-        shutil.rmtree(self.state / "txn")
-        self.cli("module", "add", "editor")
-        self.assertEqual(self.tree(), wanted)
-        count = len(list((self.state / "txn").iterdir()))
-        self.cli("module", "add", "editor")
-        self.rust("module", "add", "editor")
-        self.assertEqual(len(list((self.state / "txn").iterdir())), count)
-        self.cli("module", "rm", "editor")
-        python = self.tree()
-        self.rust("module", "add", "editor")
-        self.rust("module", "rm", "editor")
-        self.assertEqual(self.tree(), python)
 
 
 if __name__ == "__main__":

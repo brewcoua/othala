@@ -1,4 +1,4 @@
-"""Rust sandbox parity for system files, units and their rollback."""
+"""System files, units and their rollback, against the recorded output."""
 
 import unittest
 from unittest.mock import patch
@@ -18,16 +18,16 @@ class SystemParity(unittest.TestCase):
                 if existing:
                     entries["etc/greetd/config.toml"] = "old\n"
                 twins = Twins(self, Machine(os_id=distro, files=entries))
-                before = twins.rust.tree(under="etc")
-                rust = twins.rust.run("system", code=1)
+                before = twins.recorded.tree(under="etc")
+                recorded = twins.recorded.run("system", code=1)
                 py = twins.python.run("system", code=1)
-                self.assertEqual(rust.stdout, py.stdout)
-                self.assertEqual(rust.calls, py.calls)
+                self.assertEqual(recorded.stdout, py.stdout)
+                self.assertEqual(recorded.calls, py.calls)
                 self.assertIn("is not a root-owned 0644 file", py.stderr)
-                self.assertIn("is not a root-owned 0644 file", rust.stderr)
-                self.assertEqual(twins.rust.tree(under="etc"), before)
+                self.assertIn("is not a root-owned 0644 file", recorded.stderr)
+                self.assertEqual(twins.recorded.tree(under="etc"), before)
                 self.assertEqual(twins.python.tree(under="etc"), before)
-                journals = twins.each("journals")
+                journals = [twins.recorded.journals(), twins.python.journals()]
                 self.assertEqual(journals[0], journals[1])
                 self.assertEqual(journals[0][0]["status"], "rolled-back")
 
@@ -43,20 +43,20 @@ class SystemParity(unittest.TestCase):
                 for side in twins.sides:
                     side.unit("greetd.service", "masked")
                     side.unit("bluetooth.service", "static")
-                rust = twins.rust.run("system")
+                recorded = twins.recorded.run("system")
                 py = twins.python.run("system")
-                self.assertEqual(rust.stdout, py.stdout)
-                self.assertEqual(rust.stderr, py.stderr)
-                self.assertEqual(rust.calls, py.calls)
-                self.assertEqual(twins.rust.journals(), twins.python.journals())
+                self.assertEqual(recorded.stdout, py.stdout)
+                self.assertEqual(recorded.stderr, py.stderr)
+                self.assertEqual(recorded.calls, py.calls)
+                self.assertEqual(twins.recorded.journals(), twins.python.journals())
                 self.assertEqual(
-                    twins.rust.tree(under="etc"), twins.python.tree(under="etc")
+                    twins.recorded.tree(under="etc"), twins.python.tree(under="etc")
                 )
                 for side in twins.sides:
                     (ident,) = side.txn_ids()
                     side.run("--yes", "txn", "rollback", ident)
-                self.assertEqual(twins.rust.calls(), twins.python.calls())
-                self.assertEqual(twins.rust.journals(), twins.python.journals())
+                self.assertEqual(twins.recorded.calls(), twins.python.calls())
+                self.assertEqual(twins.recorded.journals(), twins.python.journals())
                 self.assertEqual(
                     (twins.python.stubs.state / "unit.firewalld.service").read_text(),
                     "disabled\n",
@@ -64,7 +64,7 @@ class SystemParity(unittest.TestCase):
 
 
 class SystemOps(unittest.TestCase):
-    def test_rust_wire_for_user_unit_and_revert_without_sudo(self):
+    def test_wire_for_user_unit_and_revert_without_sudo(self):
         side = Side(self, [], Machine())
         side.unit("p.service", "disabled")
         with (

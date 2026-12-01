@@ -1,7 +1,7 @@
-"""Twin machines: the same command run by Rust and by Python on identical fixture trees.
+"""Twin machines: a command run by Python on a fixture tree, beside the recording of the Rust CLI's run.
 
-`/etc`, `/proc/cpuinfo` and `/sys/bus/pci/devices` are the host's, and both
-implementations hard-code them. Each run therefore happens inside `bwrap`, with
+`/etc`, `/proc/cpuinfo` and `/sys/bus/pci/devices` are the host's, and the CLI
+hard-codes them. Each run therefore happens inside `bwrap`, with
 the whole filesystem read-only, the sandbox directory writable, and those three
 paths replaced by directories of the sandbox. HOME and the XDG directories are
 temporary, `PATH` holds only stubs, and `sudo` is a stub that runs its command
@@ -9,8 +9,8 @@ as the user inside that namespace. Nothing reaches the machine.
 
 `sudo install -o root` cannot be done by a user, so the `install` stub drops
 `-o` and `-g`; the installed file is then not root-owned, and an op that checks
-for that fails after applying and rolls back, identically on both sides. A
-file that is already current is a no-op on both.
+for that fails after applying and rolls back, as it did when recorded. A
+file that is already current is a no-op.
 """
 
 import json
@@ -26,11 +26,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import _guard
+import golden
 import stubs
 
 CLI = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
-RUST = Path(os.environ.get("OTHALA_RUST_BIN") or CLI / "target/debug/othala")
 TXN = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ|(?<!\d)\d{8}-\d{6}(?!-)")
 
@@ -38,7 +38,7 @@ BWRAP = shutil.which("bwrap") or "bwrap"
 
 
 def _available() -> bool:
-    if not shutil.which(BWRAP) or not RUST.is_file() or os.geteuid() == 0:
+    if not shutil.which(BWRAP) or os.geteuid() == 0:
         return False
     return (
         subprocess.run(
@@ -51,9 +51,7 @@ def _available() -> bool:
 
 
 AVAILABLE = _available()
-needs_twin = unittest.skipUnless(
-    AVAILABLE, "needs bwrap, the Rust binary (OTHALA_RUST_BIN) and a non-root user"
-)
+needs_twin = unittest.skipUnless(AVAILABLE, "needs bwrap and a non-root user")
 
 # Programs run by `sudo`: found on PATH by name, so each needs a stub that runs the real one.
 _WRAPPED = ("install", "cp", "rm", "rmdir", "cmp")
@@ -323,13 +321,10 @@ class Result:
 
 
 class Twins:
-    """Rust and Python sides of one machine."""
+    """The golden side and the Python side of one machine."""
 
     def __init__(self, test: unittest.TestCase, machine: Machine | None = None):
         machine = machine or Machine()
-        self.rust = Side(test, [str(RUST)], machine)
+        self.recorded = golden.Replay(test, Result)
         self.python = Side(test, [sys.executable, "-m", "othala"], machine)
-        self.sides = (self.rust, self.python)
-
-    def each(self, method: str, *args, **kwargs):
-        return [getattr(side, method)(*args, **kwargs) for side in self.sides]
+        self.sides = (self.python,)

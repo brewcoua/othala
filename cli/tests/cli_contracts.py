@@ -1,22 +1,10 @@
-"""Run the same CLI contracts against either implementation, as a non-root user.
+"""CLI contracts run as a non-root user, against `python -m othala` in a sandbox.
 
-From the CLI checkout, build and check the Rust baseline:
-    cargo build --locked --bin othala
-    python3 tests/cli_parity.py target/debug/othala
-
-For the Python candidate, pass an interpreter and its arguments after the
-script name (use `--` if the launcher has options of its own). From the CLI
-checkout:
-    PYTHONPATH=. python3 tests/cli_parity.py python3 -m othala
-
-Only the launcher's executable is resolved before changing into the test
-directory. Use absolute paths for any launcher arguments that refer to files.
-PYTHONPATH, when set, is forwarded with its entries made absolute. Every case
-sets OTHALA_ROOT; root discovery without it differs by design between the
-implementations and is covered by tests/test_paths.py.
+Every case sets OTHALA_ROOT; root discovery without it is covered by
+tests/test_paths.py. Other test modules reuse `CliContracts` as a sandbox with
+a `cli()` runner; its own cases run from tests/test_cli_contracts.py.
 """
 
-import argparse
 import json
 import os
 import shutil
@@ -26,14 +14,40 @@ import tempfile
 import unittest
 from pathlib import Path
 
+CLI = Path(__file__).resolve().parents[1]
+# Programs a reload hook may reach: stubs earlier on PATH keep the session untouched.
+STUBS = (
+    "gsettings",
+    "makoctl",
+    "pkill",
+    "bat",
+    "tmux",
+    "nvim",
+    "plasma-apply-colorscheme",
+    "plasma-apply-wallpaperimage",
+    "qdbus6",
+    "kwriteconfig6",
+)
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
 
 
-class CliParity(unittest.TestCase):
+def catalogue_fields(contents: bytes) -> dict:
+    """The catalogue as the recorded runs wrote it: those had thumbnail and colour fields, this one has none."""
+    document = json.loads(contents)
+    for wallpaper in document["wallpapers"]:
+        for key in ("thumb", "colors", "color_names"):
+            wallpaper.pop(key, None)
+    for preset in document["presets"]:
+        preset["wallpaper"].pop("thumb", None)
+    return document
+
+
+class CliContracts(unittest.TestCase):
     launcher: list[str]
 
     def setUp(self):
-        sandbox = tempfile.TemporaryDirectory(prefix="othala-parity-")
+        self.launcher = [sys.executable, "-m", "othala"]
+        sandbox = tempfile.TemporaryDirectory(prefix="othala-cli-")
         self.addCleanup(sandbox.cleanup)
         self.sandbox = Path(sandbox.name).resolve()
         self.home = self.sandbox / "home"
@@ -68,13 +82,8 @@ class CliParity(unittest.TestCase):
             "TMUX_TMPDIR": str(runtime),
             "XDG_RUNTIME_DIR": str(runtime),
         }
-        if "PYTHONPATH" in os.environ:
-            # The tests run from the sandbox, so relative entries would break.
-            self.env["PYTHONPATH"] = os.pathsep.join(
-                os.path.abspath(entry)
-                for entry in os.environ["PYTHONPATH"].split(os.pathsep)
-                if entry
-            )
+        # The tests run from the sandbox, so the package is found by absolute path.
+        self.env["PYTHONPATH"] = str(CLI)
 
     def cli(self, *args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
@@ -370,26 +379,3 @@ else:
         )
         self.assertIn("info: would run: -n --help\n", result.stderr)
         self.assertEqual(self.sandbox_contents(), before)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Check the CLI contracts shared by the Rust and Python launchers."
-    )
-    parser.add_argument(
-        "launcher",
-        nargs=argparse.REMAINDER,
-        help="executable followed by any launcher arguments, e.g. python3 -m othala",
-    )
-    options = parser.parse_args()
-    if options.launcher[:1] == ["--"]:
-        options.launcher.pop(0)
-    if not options.launcher:
-        parser.error("a launcher is required")
-    if os.geteuid() == 0:
-        parser.error("run these CLI tests as a non-root user")
-    executable = shutil.which(options.launcher[0])
-    if executable is None:
-        parser.error(f"launcher not found or not executable: {options.launcher[0]}")
-    CliParity.launcher = [os.path.abspath(executable), *options.launcher[1:]]
-    unittest.main(argv=[parser.prog], verbosity=2)

@@ -128,7 +128,7 @@ class FetchOp(unittest.TestCase):
 
 @needs_twin
 class AssetParity(unittest.TestCase):
-    def test_setup_downloads_via_registered_fetch_and_rust_reverts_it(self):
+    def test_setup_downloads_via_registered_fetch_and_reverts_it(self):
         twins = Twins(self, machine())
         side = twins.python
         reply = side.root / "reply.png"
@@ -158,18 +158,19 @@ sys.exit(cli.main())
         self.assertEqual(journal["scope"], "assets")
         self.assertEqual(journal["entries"][0]["op"]["op"], "fetch")
         (ident,) = side.txn_ids()
-        side.run("--yes", "txn", "rollback", ident, launcher=twins.rust.launcher)
+        side.run("--yes", "txn", "rollback", ident)
         self.assertFalse(image.exists())
         self.assertEqual(side.journals()[0]["status"], "rolled-back")
 
     def check(self, twins: Twins, *args: str, code: int = 0) -> None:
-        rust = twins.rust.run(*args, code=code)
+        recorded = twins.recorded.run(*args, code=code)
         py = twins.python.run(*args, code=code)
         self.assertEqual(
-            (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
+            (recorded.stdout, recorded.stderr, recorded.calls),
+            (py.stdout, py.stderr, py.calls),
         )
-        self.assertEqual(twins.rust.tree(), twins.python.tree())
-        self.assertEqual(twins.rust.journals(), twins.python.journals())
+        self.assertEqual(twins.recorded.tree(), twins.python.tree())
+        self.assertEqual(twins.recorded.journals(), twins.python.journals())
 
     def test_arch_legacy_migration_and_verify(self):
         twins = Twins(self, machine())

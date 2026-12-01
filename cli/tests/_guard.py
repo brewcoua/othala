@@ -5,7 +5,7 @@ test run:
 
 - `Paths.from_env()` raises if it resolves anything under the real home, which
   is what `HOME` held when the run started and what the password database says.
-- Starting an othala process (`python -m othala`, or the Rust binary) raises when
+- Starting an othala process (`python -m othala`) raises when
   its environment is not explicit: `HOME` and every `XDG_*` directory must sit
   outside the real home, and for a command that changes the machine, `PATH` must
   not find a real sudo, package manager or downloader.
@@ -105,14 +105,13 @@ def installs(argv: Sequence[str]) -> bool:
 
 
 def _is_othala(argv: Sequence[str]) -> bool:
-    rust = os.environ.get("OTHALA_RUST_BIN")
     names = [os.fspath(a) for a in argv if isinstance(a, str | os.PathLike)]
     if not names:
         return False
-    return (rust is not None and names[0] == rust) or (
+    return (
         "-m" in names
         and "othala" in names[names.index("-m") + 1 : names.index("-m") + 2]
-    )
+    ) or ("-c" in names and "from othala import" in names[names.index("-c") + 1 :][0])
 
 
 _popen_init = subprocess.Popen.__init__

@@ -1,12 +1,12 @@
-"""Twin sandboxes: the Rust and the Python CLI run the same command on identical machines.
+"""Twin sandboxes: the Python CLI runs a command on a machine, and the Rust CLI's recorded run of it is the other side.
 
 Each `Side` is a temporary machine: a HOME and the XDG directories, a checkout,
 and a `PATH` holding only the stubs of tests/stubs.py (so no real sudo, package
-manager or network is reachable). Both sides start from the same bytes, git
+manager or network is reachable). Both sides started from the same bytes, git
 commits included, so a commit id in one side's output is the other's too.
 
-`Twin.same(*args)` runs one command on both sides and asserts what must be
-equal: exit code, stdout, stderr, the stubbed tools' call log, the file tree and
+`Twin.same(*args)` runs one command and asserts that what it did equals the
+recording (tests/golden, see golden.py): exit code, stdout, stderr, the stubbed tools' call log, the file tree and
 the journals, with the sandbox path, transaction ids and clock times scrubbed.
 """
 
@@ -23,10 +23,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
+import golden
 import stubs
 
 CLI = Path(__file__).resolve().parents[1]
-RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
 PYTHON = [sys.executable, "-m", "othala"]
 
@@ -275,23 +275,14 @@ class Side:
 
 
 class Twin(unittest.TestCase):
-    """Rust and Python sides, built the same way by `build`."""
+    """A Python side and the golden side, built the same way by `build`."""
 
     os_id = "arch"
     real_git = False
     checkout = False
 
     def setUp(self):
-        if not RUST_BIN:
-            self.skipTest("set OTHALA_RUST_BIN to the built Rust CLI")
-        self.rust = Side(
-            self,
-            "rust",
-            [RUST_BIN],
-            os_id=self.os_id,
-            real_git=self.real_git,
-            checkout=self.checkout,
-        )
+        self.recorded = golden.Replay(self, Result)
         self.python = Side(
             self,
             "python",
@@ -300,7 +291,7 @@ class Twin(unittest.TestCase):
             real_git=self.real_git,
             checkout=self.checkout,
         )
-        self.sides = (self.rust, self.python)
+        self.sides = (self.python,)
 
     def both(self, action: Callable[[Side], None]) -> None:
         for side in self.sides:
@@ -309,19 +300,16 @@ class Twin(unittest.TestCase):
     def same(
         self, *args: str, code: int | None = None, stdin: str | None = None
     ) -> Result:
-        """Run on both sides; everything observable must be equal."""
-        rust, python = (side.run(*args, stdin=stdin) for side in self.sides)
-        label = f"{args}\nrust: {rust}\npython: {python}"
+        """Run on both sides; everything observable must be equal to what was recorded."""
+        recorded = self.recorded.run(*args, stdin=stdin)
+        python = self.python.run(*args, stdin=stdin)
+        label = f"{args}\nrust: {recorded}\npython: {python}"
         if code is not None:
-            self.assertEqual(rust.code, code, label)
-        self.assertEqual(python.code, rust.code, label)
-        self.assertEqual(
-            self.python.scrub(python.out), self.rust.scrub(rust.out), label
-        )
-        self.assertEqual(
-            self.python.scrub(python.err), self.rust.scrub(rust.err), label
-        )
-        self.assertEqual(self.python.calls(), self.rust.calls(), label)
-        self.assertEqual(self.python.tree(), self.rust.tree(), label)
-        self.assertEqual(self.python.journals(), self.rust.journals(), label)
+            self.assertEqual(recorded.code, code, label)
+        self.assertEqual(python.code, recorded.code, label)
+        self.assertEqual(self.python.scrub(python.out), recorded.out, label)
+        self.assertEqual(self.python.scrub(python.err), recorded.err, label)
+        self.assertEqual(self.python.calls(), self.recorded.calls(), label)
+        self.assertEqual(self.python.tree(), self.recorded.tree(), label)
+        self.assertEqual(self.python.journals(), self.recorded.journals(), label)
         return python

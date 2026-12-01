@@ -1,4 +1,4 @@
-"""`-v` prints each program it starts as `debug: run: <command>`, as Rust does."""
+"""`-v` prints each program it starts as `debug: run: <command>`, as recorded."""
 
 import json
 

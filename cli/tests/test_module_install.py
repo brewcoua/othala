@@ -12,8 +12,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
-import sys
 import tarfile
 import tempfile
 import unittest
@@ -30,7 +28,6 @@ from othala import _txn_pkg as txn_pkg
 from othala import txn as txn_module
 from othala.paths import Paths
 
-RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
 TOOLS = Path(__file__).resolve().parents[1]
 
 
@@ -688,139 +685,6 @@ exit 1
             "error: release v1.2.3 has no asset named t-1.2.3\nhint: it has: other\n",
             err,
         )
-
-
-@unittest.skipUnless(RUST_BIN, "set OTHALA_RUST_BIN to the built Rust CLI")
-class CrossImplementation(Machine):
-    """A journal written by one implementation rolls back with the other."""
-
-    def rust(self, *args, code=0):
-        result = subprocess.run(
-            [RUST_BIN or "", *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(result.returncode, code, result.stderr)
-        return result.stderr
-
-    def python(self, *args, code=0):
-        result = subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            cwd=self.root,
-            env=self.env | {"PYTHONPATH": str(TOOLS)},
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
-        self.assertEqual(result.returncode, code, result.stderr)
-        return result.stderr
-
-    def recipes(self):
-        self.module(
-            "tools",
-            install=[
-                {"kind": "pkg", "arch": ["a"]},
-                {"kind": "npm", "packages": ["pi"]},
-                {
-                    "kind": "npm",
-                    "manager": "pnpm",
-                    "packages": ["web"],
-                    "prefix": "~/.local/share/oc",
-                },
-                {"kind": "git", "url": "https://h/z.git", "dest": "~/.local/share/z"},
-            ],
-        )
-
-    def test_python_journal_rolled_back_by_rust_and_back(self):
-        self.recipes()
-        self.python("module", "add", "tools")
-        before = self.tree()
-        journal = self.journals()[0]
-        self.assertEqual(
-            self.kinds(journal),
-            [
-                "write_file",
-                "package_install",
-                "guard_files",
-                "npm_install",
-                "npm_install",
-                "clone_into",
-                "guard_files",
-            ],
-        )
-        # Rust cannot remove a clone under $HOME (its revert refuses), so it is left for Python.
-        entries = journal["entries"]
-        entries[5]["status"] = "applied"
-        self.assertTrue(before)
-        err = self.rust("-y", "txn", "rollback", journal["id"], code=1)
-        self.assertIn("refusing to remove the tree", err)
-        self.assertEqual(self.local.read_text(), "[modules]\nenabled = []\n")
-        self.python("-y", "txn", "rollback", journal["id"])
-        self.assertFalse((self.home / ".local/share/z").exists())
-
-    def test_rust_journal_rolled_back_by_python(self):
-        self.recipes()
-        self.rust("module", "add", "tools")
-        self.assertTrue((self.home / ".local/share/z/.git").is_dir())
-        self.python("-y", "txn", "rollback", self.journals()[0]["id"])
-        self.assertEqual(self.local.read_text(), "[modules]\nenabled = []\n")
-        self.assertFalse((self.home / ".local/share/z").exists())
-        self.assertEqual(self.journals()[0]["status"], "rolled-back")
-
-    def test_release_journal_rolled_back_by_rust_including_a_pruned_version(self):
-        self.serve_two()
-        self.run_cli("module", "add", "rel")
-        self.run_cli("module", "rm", "rel")
-        self.VERSION = "1.3.0"
-        self.serve_two()
-        self.run_cli("module", "add", "rel")
-        latest = self.journals()[-1]
-        self.assertIn("release_prune", self.kinds(latest))
-        self.rust("-y", "txn", "rollback", latest["id"])
-        self.assertEqual((self.home / ".local/share/t/1.2.3").read_bytes(), b"old")
-        self.assertFalse((self.home / ".local/share/t/1.3.0").exists())
-        self.assertFalse(
-            (self.home / ".local/bin/t").exists()
-            and (self.home / ".local/bin/t").read_bytes() == b"new"
-        )
-
-    VERSION = "1.2.3"
-
-    def serve_two(self):
-        body = b"old" if self.VERSION == "1.2.3" else b"new"
-        listing = {
-            "tag_name": f"v{self.VERSION}",
-            "assets": [
-                {
-                    "name": f"t-{self.VERSION}",
-                    "browser_download_url": f"https://dl.test/t-{self.VERSION}",
-                    "digest": f"sha256:{sha(body)}",
-                }
-            ],
-        }
-        self.urls["https://api.github.com/repos/o/t/releases/latest"] = json.dumps(
-            listing
-        ).encode()
-        self.urls[f"https://dl.test/t-{self.VERSION}"] = body
-        recipe = {
-            "kind": "release",
-            "version": {"github": "o/t"},
-            "asset": "t-{version}",
-            "platforms": {os.uname().machine: "x"},
-            "dest": "~/.local/share/t/{version}",
-            "links": {"~/.local/bin/t": "{dir}"},
-        }
-        directory = self.repo / "modules/tools/rel"
-        if not directory.exists():
-            self.module("rel", install=[recipe])
-        self.local.write_text("[modules]\nenabled = []\n")
 
 
 if __name__ == "__main__":

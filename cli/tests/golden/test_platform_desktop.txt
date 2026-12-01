@@ -1,0 +1,96 @@
+{'test_platform_desktop.DesktopParity.test_capture_reports_first_live_key_fragment_diffs_and_new_shortcuts:0': {'run': [(0,
+                                                                                                                         '# '
+                                                                                                                         '~/.config/kdeglobals\n'
+                                                                                                                         '\n'
+                                                                                                                         '[General]\n'
+                                                                                                                         '# '
+                                                                                                                         'fragment: '
+                                                                                                                         'Dark\n'
+                                                                                                                         'ColorScheme=Mine\n'
+                                                                                                                         '\n'
+                                                                                                                         '[A][B]\n'
+                                                                                                                         'key=value\n'
+                                                                                                                         '# '
+                                                                                                                         '~/.config/kglobalshortcutsrc\n'
+                                                                                                                         '\n'
+                                                                                                                         '[kwin]\n'
+                                                                                                                         '# '
+                                                                                                                         'fragment: '
+                                                                                                                         'Meta+A,Meta+A,Do '
+                                                                                                                         'A\n'
+                                                                                                                         'A=Meta+Z,Meta+A,Do '
+                                                                                                                         'A\n'
+                                                                                                                         'C=none,Meta+C\\,x,Do '
+                                                                                                                         'C\n'
+                                                                                                                         '# '
+                                                                                                                         '~/.config/nocopyrc: '
+                                                                                                                         'no '
+                                                                                                                         'copy '
+                                                                                                                         'from '
+                                                                                                                         'a '
+                                                                                                                         'link '
+                                                                                                                         'yet; '
+                                                                                                                         'run '
+                                                                                                                         '`othala '
+                                                                                                                         'link` '
+                                                                                                                         'first\n',
+                                                                                                                         '',
+                                                                                                                         [])],
+                                                                                                                'tree': [{'etc/os-release': (420,
+                                                                                                                                             '8cf674dd51'),
+                                                                                                                          'home/.config': (493,
+                                                                                                                                           None),
+                                                                                                                          'home/.config/kdeglobals': (420,
+                                                                                                                                                      '366f6c5bc7'),
+                                                                                                                          'home/.config/kglobalshortcutsrc': (420,
+                                                                                                                                                              '78d185c7a7'),
+                                                                                                                          'home/.config/othala': (493,
+                                                                                                                                                  None),
+                                                                                                                          'home/.config/othala/local.toml': (420,
+                                                                                                                                                             '0d947361d7'),
+                                                                                                                          'home/.local': (493,
+                                                                                                                                          None),
+                                                                                                                          'home/.local/state': (493,
+                                                                                                                                                None),
+                                                                                                                          'home/.local/state/othala': (493,
+                                                                                                                                                       None),
+                                                                                                                          'home/.local/state/othala/merged': (493,
+                                                                                                                                                              None),
+                                                                                                                          'home/.local/state/othala/merged/.config': (493,
+                                                                                                                                                                      None),
+                                                                                                                          'home/.local/state/othala/merged/.config/kdeglobals': (420,
+                                                                                                                                                                                 '95d932524f')},
+                                                                                                                         ('tree+',
+                                                                                                                          {},
+                                                                                                                          [])]},
+ 'test_platform_desktop.DesktopParity.test_primary_checks_names_and_does_not_change_output_in_dry_run:0': {'run': [(0,
+                                                                                                                    '',
+                                                                                                                    '',
+                                                                                                                    ['kscreen-doctor '
+                                                                                                                     '-j']),
+                                                                                                                   (1,
+                                                                                                                    '',
+                                                                                                                    'error: '
+                                                                                                                    'no '
+                                                                                                                    'output '
+                                                                                                                    'named '
+                                                                                                                    'DP-9; '
+                                                                                                                    'there '
+                                                                                                                    'are '
+                                                                                                                    'DP-2, '
+                                                                                                                    'HDMI-A-1\n',
+                                                                                                                    ['kscreen-doctor '
+                                                                                                                     '-j',
+                                                                                                                     'kscreen-doctor '
+                                                                                                                     '-j']),
+                                                                                                                   (0,
+                                                                                                                    '',
+                                                                                                                    '',
+                                                                                                                    ['kscreen-doctor '
+                                                                                                                     '-j',
+                                                                                                                     'kscreen-doctor '
+                                                                                                                     '-j',
+                                                                                                                     'kscreen-doctor '
+                                                                                                                     '-j',
+                                                                                                                     'kscreen-doctor '
+                                                                                                                     'output.HDMI-A-1.priority.1'])]}}

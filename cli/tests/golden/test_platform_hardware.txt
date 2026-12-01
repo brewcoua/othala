@@ -1,0 +1,450 @@
+{'test_platform_hardware.HardwareParity.test_arch_dry_run_scans_hybrid_and_plans_rebuilds_without_writes_to_etc:0': {'run': [(0,
+                                                                                                                              '',
+                                                                                                                              'info: '
+                                                                                                                              'AMD '
+                                                                                                                              'CPU, '
+                                                                                                                              'AMD '
+                                                                                                                              'GPU, '
+                                                                                                                              'NVIDIA '
+                                                                                                                              'GPU\n'
+                                                                                                                              'info: '
+                                                                                                                              'packages '
+                                                                                                                              'for '
+                                                                                                                              'AMD '
+                                                                                                                              'CPU, '
+                                                                                                                              'AMD '
+                                                                                                                              'GPU, '
+                                                                                                                              'NVIDIA '
+                                                                                                                              'GPU: '
+                                                                                                                              'amd-ucode '
+                                                                                                                              'mesa '
+                                                                                                                              'nvidia\n'
+                                                                                                                              'plan: '
+                                                                                                                              'install '
+                                                                                                                              '3 '
+                                                                                                                              'packages '
+                                                                                                                              'with '
+                                                                                                                              'pacman: '
+                                                                                                                              'amd-ucode '
+                                                                                                                              'mesa '
+                                                                                                                              'nvidia\n'
+                                                                                                                              'info: '
+                                                                                                                              'hardware: '
+                                                                                                                              '1 '
+                                                                                                                              'to '
+                                                                                                                              'change, '
+                                                                                                                              '0 '
+                                                                                                                              'already '
+                                                                                                                              'done '
+                                                                                                                              '(dry '
+                                                                                                                              'run)\n'
+                                                                                                                              'plan: '
+                                                                                                                              'install '
+                                                                                                                              '/etc/mkinitcpio.conf.d/00-othala-hardware.conf\n'
+                                                                                                                              'plan: '
+                                                                                                                              'install '
+                                                                                                                              '/etc/default/grub.hardware\n'
+                                                                                                                              'plan: '
+                                                                                                                              'initramfs: '
+                                                                                                                              'sudo '
+                                                                                                                              'mkinitcpio '
+                                                                                                                              '-P\n'
+                                                                                                                              'plan: '
+                                                                                                                              'boot '
+                                                                                                                              'menu: '
+                                                                                                                              'sudo '
+                                                                                                                              'grub-mkconfig '
+                                                                                                                              '-o '
+                                                                                                                              '/boot/grub/grub.cfg\n'
+                                                                                                                              'info: '
+                                                                                                                              'hardware: '
+                                                                                                                              '4 '
+                                                                                                                              'to '
+                                                                                                                              'change, '
+                                                                                                                              '0 '
+                                                                                                                              'already '
+                                                                                                                              'done '
+                                                                                                                              '(dry '
+                                                                                                                              'run)\n'
+                                                                                                                              'plan: '
+                                                                                                                              'write '
+                                                                                                                              '~/.config/environment.d/90-othala-hardware.conf\n'
+                                                                                                                              'info: '
+                                                                                                                              'hardware: '
+                                                                                                                              '1 '
+                                                                                                                              'to '
+                                                                                                                              'change, '
+                                                                                                                              '0 '
+                                                                                                                              'already '
+                                                                                                                              'done '
+                                                                                                                              '(dry '
+                                                                                                                              'run)\n',
+                                                                                                                              ['pacman '
+                                                                                                                               '-T '
+                                                                                                                               'amd-ucode '
+                                                                                                                               'mesa '
+                                                                                                                               'nvidia'])],
+                                                                                                                     'tree': [{'etc/mkinitcpio.conf.d': (493,
+                                                                                                                                                         None),
+                                                                                                                               'etc/mkinitcpio.conf.d/local.conf': (420,
+                                                                                                                                                                    '0148f8f700'),
+                                                                                                                               'etc/os-release': (420,
+                                                                                                                                                  '8cf674dd51'),
+                                                                                                                               'home/.cache': (493,
+                                                                                                                                               None),
+                                                                                                                               'home/.cache/othala': (493,
+                                                                                                                                                      None),
+                                                                                                                               'home/.cache/othala/hardware': (448,
+                                                                                                                                                               None),
+                                                                                                                               'home/.cache/othala/hardware/default': (448,
+                                                                                                                                                                       None),
+                                                                                                                               'home/.cache/othala/hardware/default/grub.hardware': (420,
+                                                                                                                                                                                     '66b8c15922'),
+                                                                                                                               'home/.cache/othala/hardware/mkinitcpio.conf.d': (448,
+                                                                                                                                                                                 None),
+                                                                                                                               'home/.cache/othala/hardware/mkinitcpio.conf.d/00-othala-hardware.conf': (420,
+                                                                                                                                                                                                         '2ba7d27b90'),
+                                                                                                                               'home/.config': (493,
+                                                                                                                                                None),
+                                                                                                                               'home/.config/othala': (493,
+                                                                                                                                                       None),
+                                                                                                                               'home/.config/othala/local.toml': (420,
+                                                                                                                                                                  '0d947361d7')}]},
+ 'test_platform_hardware.HardwareParity.test_arch_stub_installs_packages_then_rolls_back_a_failed_dropin:0': {'journals': [[{'command': 'othala '
+                                                                                                                                        '--yes '
+                                                                                                                                        'hardware',
+                                                                                                                             'entries': [{'op': {'noconfirm': True,
+                                                                                                                                                 'op': 'package_install',
+                                                                                                                                                 'packages': ['mesa'],
+                                                                                                                                                 'tool': {'tool': 'pacman'}},
+                                                                                                                                          'status': 'applied',
+                                                                                                                                          'undo': {'undo': 'nothing'},
+                                                                                                                                          'what': 'install '
+                                                                                                                                                  '1 '
+                                                                                                                                                  'package '
+                                                                                                                                                  'with '
+                                                                                                                                                  'pacman: '
+                                                                                                                                                  'mesa'}],
+                                                                                                                             'format': 1,
+                                                                                                                             'scope': 'hardware',
+                                                                                                                             'status': 'committed'},
+                                                                                                                            {'command': 'othala '
+                                                                                                                                        '--yes '
+                                                                                                                                        'hardware',
+                                                                                                                             'entries': [{'error': '/etc/default/grub.hardware '
+                                                                                                                                                   'is '
+                                                                                                                                                   'not '
+                                                                                                                                                   'a '
+                                                                                                                                                   'root-owned '
+                                                                                                                                                   '0644 '
+                                                                                                                                                   'file',
+                                                                                                                                          'op': {'backup': {'rel': 'backup/<stamp>/etc/default/grub.hardware',
+                                                                                                                                                            'root': 'state'},
+                                                                                                                                                 'dest': {'rel': 'default/grub.hardware',
+                                                                                                                                                          'root': 'etc'},
+                                                                                                                                                 'op': 'install_system_file',
+                                                                                                                                                 'src': {'rel': 'hardware/default/grub.hardware',
+                                                                                                                                                         'root': 'cache'}},
+                                                                                                                                          'status': 'reverted',
+                                                                                                                                          'undo': {'made': [],
+                                                                                                                                                   'prev': {'mode': 420,
+                                                                                                                                                            'stash': {'rel': 'backup/<stamp>/etc/default/grub.hardware',
+                                                                                                                                                                      'root': 'state'},
+                                                                                                                                                            'was': 'file'},
+                                                                                                                                                   'undo': 'path'},
+                                                                                                                                          'what': 'install '
+                                                                                                                                                  '/etc/default/grub.hardware'},
+                                                                                                                                         {'op': {'argv': {'args': ['-o',
+                                                                                                                                                                   '/boot/grub/grub.cfg'],
+                                                                                                                                                          'privileged': True,
+                                                                                                                                                          'program': 'grub-mkconfig'},
+                                                                                                                                                 'op': 'exec',
+                                                                                                                                                 'tty': True,
+                                                                                                                                                 'visible': True,
+                                                                                                                                                 'what': 'boot '
+                                                                                                                                                         'menu'},
+                                                                                                                                          'status': 'pending',
+                                                                                                                                          'undo': {'undo': 'nothing'},
+                                                                                                                                          'what': 'boot '
+                                                                                                                                                  'menu: '
+                                                                                                                                                  'sudo '
+                                                                                                                                                  'grub-mkconfig '
+                                                                                                                                                  '-o '
+                                                                                                                                                  '/boot/grub/grub.cfg'}],
+                                                                                                                             'format': 1,
+                                                                                                                             'scope': 'hardware',
+                                                                                                                             'status': 'rolled-back'}]],
+                                                                                                              'run': [(1,
+                                                                                                                       '',
+                                                                                                                       'info: '
+                                                                                                                       'AMD '
+                                                                                                                       'CPU, '
+                                                                                                                       'AMD '
+                                                                                                                       'GPU\n'
+                                                                                                                       'info: '
+                                                                                                                       'packages '
+                                                                                                                       'for '
+                                                                                                                       'AMD '
+                                                                                                                       'CPU, '
+                                                                                                                       'AMD '
+                                                                                                                       'GPU: '
+                                                                                                                       'mesa\n'
+                                                                                                                       'ok: '
+                                                                                                                       'install '
+                                                                                                                       '1 '
+                                                                                                                       'package '
+                                                                                                                       'with '
+                                                                                                                       'pacman: '
+                                                                                                                       'mesa\n'
+                                                                                                                       'info: '
+                                                                                                                       'hardware: '
+                                                                                                                       '1 '
+                                                                                                                       'ok, '
+                                                                                                                       '0 '
+                                                                                                                       'skipped, '
+                                                                                                                       '0 '
+                                                                                                                       'failed '
+                                                                                                                       '(txn '
+                                                                                                                       '<txn>)\n'
+                                                                                                                       'warn: '
+                                                                                                                       '/etc/mkinitcpio.conf.d '
+                                                                                                                       'does '
+                                                                                                                       'not '
+                                                                                                                       'exist '
+                                                                                                                       '(mkinitcpio '
+                                                                                                                       'is '
+                                                                                                                       'older '
+                                                                                                                       'than '
+                                                                                                                       '38); '
+                                                                                                                       'no '
+                                                                                                                       'early-KMS '
+                                                                                                                       'module '
+                                                                                                                       'is '
+                                                                                                                       'set\n'
+                                                                                                                       'warn: '
+                                                                                                                       '/etc/default/grub.hardware '
+                                                                                                                       'differs '
+                                                                                                                       'from '
+                                                                                                                       'what '
+                                                                                                                       'detection '
+                                                                                                                       'says, '
+                                                                                                                       'backing '
+                                                                                                                       'it '
+                                                                                                                       'up\n'
+                                                                                                                       'error: '
+                                                                                                                       'install '
+                                                                                                                       '/etc/default/grub.hardware: '
+                                                                                                                       '/etc/default/grub.hardware '
+                                                                                                                       'is '
+                                                                                                                       'not '
+                                                                                                                       'a '
+                                                                                                                       'root-owned '
+                                                                                                                       '0644 '
+                                                                                                                       'file\n'
+                                                                                                                       'info: '
+                                                                                                                       'reverted: '
+                                                                                                                       'install '
+                                                                                                                       '/etc/default/grub.hardware\n'
+                                                                                                                       'info: '
+                                                                                                                       'hardware: '
+                                                                                                                       '0 '
+                                                                                                                       'ok, '
+                                                                                                                       '0 '
+                                                                                                                       'skipped, '
+                                                                                                                       '1 '
+                                                                                                                       'failed '
+                                                                                                                       '(txn '
+                                                                                                                       '<txn>)\n'
+                                                                                                                       'error: '
+                                                                                                                       'hardware '
+                                                                                                                       'failed, '
+                                                                                                                       'changes '
+                                                                                                                       'reverted: '
+                                                                                                                       'install '
+                                                                                                                       '/etc/default/grub.hardware: '
+                                                                                                                       '/etc/default/grub.hardware '
+                                                                                                                       'is '
+                                                                                                                       'not '
+                                                                                                                       'a '
+                                                                                                                       'root-owned '
+                                                                                                                       '0644 '
+                                                                                                                       'file\n',
+                                                                                                                       ['pacman '
+                                                                                                                        '-T '
+                                                                                                                        'mesa',
+                                                                                                                        'sudo '
+                                                                                                                        '-- '
+                                                                                                                        '<bin>/pacman '
+                                                                                                                        '-S '
+                                                                                                                        '--needed '
+                                                                                                                        '--noconfirm '
+                                                                                                                        'mesa',
+                                                                                                                        'pacman '
+                                                                                                                        '-S '
+                                                                                                                        '--needed '
+                                                                                                                        '--noconfirm '
+                                                                                                                        'mesa',
+                                                                                                                        'pacman '
+                                                                                                                        '-T '
+                                                                                                                        'mesa',
+                                                                                                                        'sudo '
+                                                                                                                        '-- '
+                                                                                                                        '<bin>/cp '
+                                                                                                                        '-p '
+                                                                                                                        '/etc/default/grub.hardware '
+                                                                                                                        '<sb>/home/.local/state/othala/backup/<stamp>/etc/default/grub.hardware',
+                                                                                                                        'cp '
+                                                                                                                        '-p '
+                                                                                                                        '/etc/default/grub.hardware '
+                                                                                                                        '<sb>/home/.local/state/othala/backup/<stamp>/etc/default/grub.hardware',
+                                                                                                                        'sudo '
+                                                                                                                        '-- '
+                                                                                                                        '<bin>/install '
+                                                                                                                        '-D '
+                                                                                                                        '-m '
+                                                                                                                        '0644 '
+                                                                                                                        '-o '
+                                                                                                                        'root '
+                                                                                                                        '-g '
+                                                                                                                        'root '
+                                                                                                                        '<sb>/home/.cache/othala/hardware/default/grub.hardware '
+                                                                                                                        '/etc/default/grub.hardware',
+                                                                                                                        'install '
+                                                                                                                        '-D '
+                                                                                                                        '-m '
+                                                                                                                        '0644 '
+                                                                                                                        '-o '
+                                                                                                                        'root '
+                                                                                                                        '-g '
+                                                                                                                        'root '
+                                                                                                                        '<sb>/home/.cache/othala/hardware/default/grub.hardware '
+                                                                                                                        '/etc/default/grub.hardware',
+                                                                                                                        'sudo '
+                                                                                                                        '-- '
+                                                                                                                        '<bin>/cp '
+                                                                                                                        '-p '
+                                                                                                                        '<sb>/home/.local/state/othala/backup/<stamp>/etc/default/grub.hardware '
+                                                                                                                        '/etc/default/grub.hardware',
+                                                                                                                        'cp '
+                                                                                                                        '-p '
+                                                                                                                        '<sb>/home/.local/state/othala/backup/<stamp>/etc/default/grub.hardware '
+                                                                                                                        '/etc/default/grub.hardware'])]},
+ 'test_platform_hardware.HardwareParity.test_fedora_with_current_grub_commits_fragment_and_rolls_it_back:0': {'journals': [[{'command': 'othala '
+                                                                                                                                        'hardware',
+                                                                                                                             'entries': [{'op': {'loc': {'rel': '.config/environment.d/90-othala-hardware.conf',
+                                                                                                                                                         'root': 'home'},
+                                                                                                                                                 'mode': 420,
+                                                                                                                                                 'op': 'write_file',
+                                                                                                                                                 'sha256': 'e0f3ef5581810824e7cdb819ef5a491885d66307e1cbe006c668ab006be1f2ec'},
+                                                                                                                                          'status': 'applied',
+                                                                                                                                          'undo': {'made': [{'rel': '.config/environment.d',
+                                                                                                                                                             'root': 'home'}],
+                                                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                                                   'undo': 'path'},
+                                                                                                                                          'what': 'write '
+                                                                                                                                                  '~/.config/environment.d/90-othala-hardware.conf'}],
+                                                                                                                             'format': 1,
+                                                                                                                             'scope': 'hardware',
+                                                                                                                             'status': 'committed'}],
+                                                                                                                           ('list+',
+                                                                                                                            0,
+                                                                                                                            [{'command': 'othala '
+                                                                                                                                         'hardware',
+                                                                                                                              'entries': [{'op': {'loc': {'rel': '.config/environment.d/90-othala-hardware.conf',
+                                                                                                                                                          'root': 'home'},
+                                                                                                                                                  'mode': 420,
+                                                                                                                                                  'op': 'write_file',
+                                                                                                                                                  'sha256': 'e0f3ef5581810824e7cdb819ef5a491885d66307e1cbe006c668ab006be1f2ec'},
+                                                                                                                                           'status': 'reverted',
+                                                                                                                                           'undo': {'made': [{'rel': '.config/environment.d',
+                                                                                                                                                              'root': 'home'}],
+                                                                                                                                                    'prev': {'was': 'absent'},
+                                                                                                                                                    'undo': 'path'},
+                                                                                                                                           'what': 'write '
+                                                                                                                                                   '~/.config/environment.d/90-othala-hardware.conf'}],
+                                                                                                                              'format': 1,
+                                                                                                                              'scope': 'hardware',
+                                                                                                                              'status': 'rolled-back'}])],
+                                                                                                              'run': [(0,
+                                                                                                                       '',
+                                                                                                                       'info: '
+                                                                                                                       'Intel '
+                                                                                                                       'CPU, '
+                                                                                                                       'no '
+                                                                                                                       'GPU\n'
+                                                                                                                       'warn: '
+                                                                                                                       'nothing '
+                                                                                                                       'in '
+                                                                                                                       'modules/system/hardware/hardware.json '
+                                                                                                                       'matches '
+                                                                                                                       'Intel '
+                                                                                                                       'CPU, '
+                                                                                                                       'no '
+                                                                                                                       'GPU\n'
+                                                                                                                       'warn: '
+                                                                                                                       '/etc/mkinitcpio.conf.d '
+                                                                                                                       'does '
+                                                                                                                       'not '
+                                                                                                                       'exist '
+                                                                                                                       '(mkinitcpio '
+                                                                                                                       'is '
+                                                                                                                       'older '
+                                                                                                                       'than '
+                                                                                                                       '38); '
+                                                                                                                       'no '
+                                                                                                                       'early-KMS '
+                                                                                                                       'module '
+                                                                                                                       'is '
+                                                                                                                       'set\n'
+                                                                                                                       'info: '
+                                                                                                                       'the '
+                                                                                                                       '/etc '
+                                                                                                                       'drop-ins '
+                                                                                                                       'are '
+                                                                                                                       'current\n'
+                                                                                                                       'ok: '
+                                                                                                                       'write '
+                                                                                                                       '~/.config/environment.d/90-othala-hardware.conf\n'
+                                                                                                                       'info: '
+                                                                                                                       'hardware: '
+                                                                                                                       '1 '
+                                                                                                                       'ok, '
+                                                                                                                       '0 '
+                                                                                                                       'skipped, '
+                                                                                                                       '0 '
+                                                                                                                       'failed '
+                                                                                                                       '(txn '
+                                                                                                                       '<txn>)\n',
+                                                                                                                       [])],
+                                                                                                              'tree': [{'etc/default': (493,
+                                                                                                                                        None),
+                                                                                                                        'etc/default/grub.hardware': (420,
+                                                                                                                                                      '2bef97f0b5'),
+                                                                                                                        'etc/os-release': (420,
+                                                                                                                                           '90a095827c'),
+                                                                                                                        'home/.cache': (493,
+                                                                                                                                        None),
+                                                                                                                        'home/.cache/othala': (493,
+                                                                                                                                               None),
+                                                                                                                        'home/.cache/othala/hardware': (448,
+                                                                                                                                                        None),
+                                                                                                                        'home/.cache/othala/hardware/default': (448,
+                                                                                                                                                                None),
+                                                                                                                        'home/.cache/othala/hardware/default/grub.hardware': (420,
+                                                                                                                                                                              '2bef97f0b5'),
+                                                                                                                        'home/.config': (493,
+                                                                                                                                         None),
+                                                                                                                        'home/.config/environment.d': (493,
+                                                                                                                                                       None),
+                                                                                                                        'home/.config/environment.d/90-othala-hardware.conf': (420,
+                                                                                                                                                                               '04cbc3dacb'),
+                                                                                                                        'home/.config/othala': (493,
+                                                                                                                                                None),
+                                                                                                                        'home/.config/othala/local.toml': (420,
+                                                                                                                                                           '0d947361d7'),
+                                                                                                                        'home/.local': (448,
+                                                                                                                                        None),
+                                                                                                                        'home/.local/state': (448,
+                                                                                                                                              None),
+                                                                                                                        'home/.local/state/othala': (448,
+                                                                                                                                                     None)}]}}

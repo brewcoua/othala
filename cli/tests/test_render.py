@@ -13,7 +13,7 @@ from othala._theme_files import ThemeError
 from othala.paths import Paths
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
-SNAPSHOTS = Path(__file__).resolve().parents[1] / "src/theme/snapshots"
+SNAPSHOTS = Path(__file__).resolve().parent / "fixtures/emitters"
 STAMP = "2026-01-01T00:00:00Z"
 ENABLED = [
     "bat",
@@ -87,12 +87,11 @@ def outer_of(error: BaseException) -> str:
 
 
 def snapshot(name: str) -> str:
-    text = (SNAPSHOTS / f"othala__theme__tests__emitters_{name}.snap").read_text()
-    return text.split("\n---\n", 1)[1]
+    return (SNAPSHOTS / f"{name}.txt").read_text()
 
 
 class SnapshotTests(unittest.TestCase):
-    """Every emitter's output for the fixture presets, as Rust's insta snapshots hold it."""
+    """Every emitter's output for the fixture presets, as the Rust CLI's snapshots held it."""
 
     def rendered(self, name: str) -> str:
         box = fixture_home(self)
@@ -105,8 +104,6 @@ class SnapshotTests(unittest.TestCase):
         return out.replace(str(box.home), "~")
 
     def check(self, name: str):
-        if not (SNAPSHOTS / f"othala__theme__tests__emitters_{name}.snap").is_file():
-            self.skipTest("the Rust snapshots are not in this checkout")
         self.assertEqual(self.rendered(name).strip(), snapshot(name).strip())
 
     def test_ember(self):

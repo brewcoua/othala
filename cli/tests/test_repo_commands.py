@@ -1,10 +1,10 @@
-"""Managed checkout workflows, with Rust reading and writing the same journals."""
+"""Managed checkout workflows, against the recorded output."""
 
 import json
 import shutil
 from pathlib import Path
 
-from twin import CLI, RUST_BIN, Side, Twin, git
+from twin import CLI, Side, Twin, git
 
 _FILE = "config/modules/tools/example/home/.example"
 
@@ -61,9 +61,8 @@ class ManagedRepo(Twin):
             }
         )
 
-    def test_pull_repeats_and_each_implementation_rolls_back_the_other(self):
+    def test_pull_repeats_and_rolls_back(self):
         before = self.python.head()
-        self.assertEqual(self.rust.head(), before)
         for side in self.sides:
             side.upstream_commit(
                 "update the agents payload", {"agents/README": "after\n"}
@@ -82,33 +81,21 @@ class ManagedRepo(Twin):
             self.assertIn("checkout is up to date", result.err)
             self.assertEqual(len(side.journal_ids()), 1)
 
-        rust_entry, python_entry = (
-            side.journals()[0]["entries"][0] for side in self.sides
+        recorded_entry, python_entry = (
+            side.journals()[0]["entries"][0] for side in (self.recorded, self.python)
         )
-        self.assertEqual(rust_entry[0], python_entry[0])
-        self.assertEqual(rust_entry[2:], python_entry[2:])
+        self.assertEqual(recorded_entry[0], python_entry[0])
+        self.assertEqual(recorded_entry[2:], python_entry[2:])
         self.assertEqual(python_entry[3], {"undo": "value", "prev": before})
         self.assertEqual(
-            [c for c in self.rust.calls() if " fetch " in c or " merge " in c],
+            [c for c in self.recorded.calls() if " fetch " in c or " merge " in c],
             [c for c in self.python.calls() if " fetch " in c or " merge " in c],
         )
-        assert RUST_BIN is not None
-        for side, other in ((self.rust, self.python), (self.python, self.rust)):
-            # Rust uses OTHALA_ROOT for the same `config` journal discriminator.
-            env, launcher = side.env.copy(), side.launcher
-            try:
-                side.launcher = other.launcher
-                if side is self.rust:
-                    del side.env["OTHALA_ROOT"]
-                    side.env["PYTHONPATH"] = self.python.env["PYTHONPATH"]
-                else:
-                    side.env["OTHALA_ROOT"] = str(side.repo)
-                result = side.run("--yes", "txn", "rollback", side.journal_ids()[0])
-                self.assertEqual(result.code, 0, result.err)
-                self.assertEqual(side.head(), before)
-                self.assertEqual((side.repo / "agents/README").read_text(), "before\n")
-            finally:
-                side.env, side.launcher = env, launcher
+        side = self.python
+        result = side.run("--yes", "txn", "rollback", side.journal_ids()[0])
+        self.assertEqual(result.code, 0, result.err)
+        self.assertEqual(side.head(), before)
+        self.assertEqual((side.repo / "agents/README").read_text(), "before\n")
 
     def test_dirty_refusal_and_rollback_of_a_pruned_link(self):
         side = self.python

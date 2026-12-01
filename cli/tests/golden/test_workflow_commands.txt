@@ -1,0 +1,575 @@
+{'test_workflow_commands.FedoraWorkflow.test_bootstrap_base_and_helper:0': {'calls': [[]], 'journals': [[]]},
+ 'test_workflow_commands.FedoraWorkflow.test_checkout_clone_is_repeatable_and_not_removed_by_rollback:0': {},
+ 'test_workflow_commands.FedoraWorkflow.test_login_shell_rolls_back:0': {'calls': [['getent passwd 1000',
+                                                                                    'getent passwd 1000',
+                                                                                    'getent passwd 1000',
+                                                                                    'chsh -s /usr/bin/zsh',
+                                                                                    'getent passwd 1000',
+                                                                                    'getent passwd 1000']],
+                                                                         'journals': [[{'command': 'othala setup '
+                                                                                                   '--only login-shell',
+                                                                                        'entries': [({'op': 'chsh',
+                                                                                                      'shell': '/usr/bin/zsh'},
+                                                                                                     'make '
+                                                                                                     '/usr/bin/zsh the '
+                                                                                                     'login shell',
+                                                                                                     'applied',
+                                                                                                     {'prev': '/bin/sh',
+                                                                                                      'undo': 'value'},
+                                                                                                     'log out and back '
+                                                                                                     'in for it to '
+                                                                                                     'take effect',
+                                                                                                     None)],
+                                                                                        'scope': 'shell',
+                                                                                        'status': 'committed'}]]},
+ 'test_workflow_commands.FedoraWorkflow.test_setup_defaults_repeated_and_restored:0': {'journals': [[{'command': 'othala '
+                                                                                                                 'setup '
+                                                                                                                 '--only '
+                                                                                                                 'defaults',
+                                                                                                      'entries': [({'loc': {'rel': '.config/mimeapps.list',
+                                                                                                                            'root': 'home'},
+                                                                                                                    'mode': 420,
+                                                                                                                    'op': 'write_file'},
+                                                                                                                   'write '
+                                                                                                                   '~/.config/mimeapps.list',
+                                                                                                                   'reverted',
+                                                                                                                   {'made': [],
+                                                                                                                    'prev': {'mode': 420,
+                                                                                                                             'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                                       'root': 'state'},
+                                                                                                                             'was': 'file'},
+                                                                                                                    'undo': 'path'},
+                                                                                                                   None,
+                                                                                                                   None)],
+                                                                                                      'scope': 'defaults',
+                                                                                                      'status': 'rolled-back'}]]},
+ 'test_workflow_commands.FedoraWorkflow.test_setup_modules_repeated:0': {'journals': [[{'command': 'othala setup '
+                                                                                                   '--only modules '
+                                                                                                   '--modules editor '
+                                                                                                   '-y',
+                                                                                        'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                              'root': 'config'},
+                                                                                                      'mode': 420,
+                                                                                                      'op': 'write_file'},
+                                                                                                     'write '
+                                                                                                     '~/.config/othala/local.toml',
+                                                                                                     'applied',
+                                                                                                     {'made': [],
+                                                                                                      'prev': {'was': 'absent'},
+                                                                                                      'undo': 'path'},
+                                                                                                     None, None)],
+                                                                                        'scope': 'modules',
+                                                                                        'status': 'committed'},
+                                                                                       {'command': 'othala setup '
+                                                                                                   '--only modules '
+                                                                                                   '--modules editor '
+                                                                                                   '-y',
+                                                                                        'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                              'root': 'config'},
+                                                                                                      'mode': 420,
+                                                                                                      'op': 'write_file'},
+                                                                                                     'write '
+                                                                                                     '~/.config/othala/local.toml',
+                                                                                                     'applied',
+                                                                                                     {'made': [],
+                                                                                                      'prev': {'mode': 420,
+                                                                                                               'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                         'root': 'state'},
+                                                                                                               'was': 'file'},
+                                                                                                      'undo': 'path'},
+                                                                                                     None, None),
+                                                                                                    ({'noconfirm': True,
+                                                                                                      'op': 'package_install',
+                                                                                                      'packages': ['vim'],
+                                                                                                      'tool': {'tool': 'dnf'}},
+                                                                                                     'install 1 '
+                                                                                                     'package with '
+                                                                                                     'dnf: vim',
+                                                                                                     'applied',
+                                                                                                     {'undo': 'nothing'},
+                                                                                                     None, None),
+                                                                                                    ({'backup': None,
+                                                                                                      'link': {'rel': '.editor',
+                                                                                                               'root': 'home'},
+                                                                                                      'op': 'symlink',
+                                                                                                      'replace_link': False,
+                                                                                                      'target': '../repo/modules/tools/editor/home/.editor'},
+                                                                                                     'link ~/.editor → '
+                                                                                                     '../repo/modules/tools/editor/home/.editor',
+                                                                                                     'applied',
+                                                                                                     {'made': [],
+                                                                                                      'prev': {'was': 'absent'},
+                                                                                                      'undo': 'path'},
+                                                                                                     None, None)],
+                                                                                        'scope': 'module',
+                                                                                        'status': 'committed'}]]},
+ 'test_workflow_commands.FedoraWorkflow.test_update_upgrades_packages_and_updates_recipes:0': {'calls': [['git -c '
+                                                                                                          'core.hooksPath=/dev/null '
+                                                                                                          '-C '
+                                                                                                          '<sb>/home/.clone '
+                                                                                                          'remote '
+                                                                                                          'get-url '
+                                                                                                          'origin',
+                                                                                                          'pacman -Qo '
+                                                                                                          '--quiet '
+                                                                                                          '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'grub-btrfsd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-timeline.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-cleanup.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'NetworkManager.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'power-profiles-daemon.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'systemd-timesyncd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'firewalld.service',
+                                                                                                          'sudo -- '
+                                                                                                          '<bin>/dnf '
+                                                                                                          'upgrade '
+                                                                                                          '--assumeyes',
+                                                                                                          'dnf upgrade '
+                                                                                                          '--assumeyes',
+                                                                                                          'dnf '
+                                                                                                          'check-update '
+                                                                                                          '--quiet',
+                                                                                                          'git -c '
+                                                                                                          'core.hooksPath=/dev/null '
+                                                                                                          '-C '
+                                                                                                          '<sb>/home/.clone '
+                                                                                                          'remote '
+                                                                                                          'get-url '
+                                                                                                          'origin',
+                                                                                                          'npm update '
+                                                                                                          '--global '
+                                                                                                          '--prefix '
+                                                                                                          '<sb>/home/.local '
+                                                                                                          'fixture-node',
+                                                                                                          'git -c '
+                                                                                                          'core.hooksPath=/dev/null '
+                                                                                                          '-C '
+                                                                                                          '<sb>/home/.clone '
+                                                                                                          'pull '
+                                                                                                          '--ff-only '
+                                                                                                          '--quiet',
+                                                                                                          'pacman -Qo '
+                                                                                                          '--quiet '
+                                                                                                          '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'grub-btrfsd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-timeline.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-cleanup.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'NetworkManager.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'power-profiles-daemon.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'systemd-timesyncd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'firewalld.service',
+                                                                                                          'sudo -- '
+                                                                                                          '<bin>/dnf '
+                                                                                                          'upgrade '
+                                                                                                          '--assumeyes',
+                                                                                                          'dnf upgrade '
+                                                                                                          '--assumeyes',
+                                                                                                          'dnf '
+                                                                                                          'check-update '
+                                                                                                          '--quiet',
+                                                                                                          'git -c '
+                                                                                                          'core.hooksPath=/dev/null '
+                                                                                                          '-C '
+                                                                                                          '<sb>/home/.clone '
+                                                                                                          'remote '
+                                                                                                          'get-url '
+                                                                                                          'origin',
+                                                                                                          'npm update '
+                                                                                                          '--global '
+                                                                                                          '--prefix '
+                                                                                                          '<sb>/home/.local '
+                                                                                                          'fixture-node',
+                                                                                                          'git -c '
+                                                                                                          'core.hooksPath=/dev/null '
+                                                                                                          '-C '
+                                                                                                          '<sb>/home/.clone '
+                                                                                                          'pull '
+                                                                                                          '--ff-only '
+                                                                                                          '--quiet',
+                                                                                                          'pacman -Qo '
+                                                                                                          '--quiet '
+                                                                                                          '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'grub-btrfsd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-timeline.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-cleanup.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'NetworkManager.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'power-profiles-daemon.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'systemd-timesyncd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'firewalld.service']]},
+ 'test_workflow_commands.Workflow.test_bootstrap_base_and_helper:0': {'calls': [['pacman -T base-devel git',
+                                                                                 'pacman -T base-devel git',
+                                                                                 'sudo -- <bin>/pacman -S --needed '
+                                                                                 '--noconfirm base-devel git',
+                                                                                 'pacman -S --needed --noconfirm '
+                                                                                 'base-devel git',
+                                                                                 'pacman -T base-devel git',
+                                                                                 'pacman -T base-devel git',
+                                                                                 'paru --version']],
+                                                                      'journals': [[{'command': 'othala bootstrap '
+                                                                                                '--only base -y',
+                                                                                     'entries': [({'noconfirm': True,
+                                                                                                   'op': 'package_install',
+                                                                                                   'packages': ['base-devel',
+                                                                                                                'git'],
+                                                                                                   'tool': {'tool': 'pacman'}},
+                                                                                                  'install 2 packages '
+                                                                                                  'with pacman: '
+                                                                                                  'base-devel git',
+                                                                                                  'applied',
+                                                                                                  {'undo': 'nothing'},
+                                                                                                  None, None)],
+                                                                                     'scope': 'pkg',
+                                                                                     'status': 'committed'}]]},
+ 'test_workflow_commands.Workflow.test_checkout_clone_is_repeatable_and_not_removed_by_rollback:0': {},
+ 'test_workflow_commands.Workflow.test_login_shell_rolls_back:0': {'calls': [['getent passwd 1000',
+                                                                              'getent passwd 1000',
+                                                                              'getent passwd 1000',
+                                                                              'chsh -s /usr/bin/zsh',
+                                                                              'getent passwd 1000',
+                                                                              'getent passwd 1000']],
+                                                                   'journals': [[{'command': 'othala setup --only '
+                                                                                             'login-shell',
+                                                                                  'entries': [({'op': 'chsh',
+                                                                                                'shell': '/usr/bin/zsh'},
+                                                                                               'make /usr/bin/zsh the '
+                                                                                               'login shell',
+                                                                                               'applied',
+                                                                                               {'prev': '/bin/sh',
+                                                                                                'undo': 'value'},
+                                                                                               'log out and back in '
+                                                                                               'for it to take effect',
+                                                                                               None)],
+                                                                                  'scope': 'shell',
+                                                                                  'status': 'committed'}]]},
+ 'test_workflow_commands.Workflow.test_setup_defaults_repeated_and_restored:0': {'journals': [[{'command': 'othala '
+                                                                                                           'setup '
+                                                                                                           '--only '
+                                                                                                           'defaults',
+                                                                                                'entries': [({'loc': {'rel': '.config/mimeapps.list',
+                                                                                                                      'root': 'home'},
+                                                                                                              'mode': 420,
+                                                                                                              'op': 'write_file'},
+                                                                                                             'write '
+                                                                                                             '~/.config/mimeapps.list',
+                                                                                                             'reverted',
+                                                                                                             {'made': [],
+                                                                                                              'prev': {'mode': 420,
+                                                                                                                       'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                                 'root': 'state'},
+                                                                                                                       'was': 'file'},
+                                                                                                              'undo': 'path'},
+                                                                                                             None,
+                                                                                                             None)],
+                                                                                                'scope': 'defaults',
+                                                                                                'status': 'rolled-back'}]]},
+ 'test_workflow_commands.Workflow.test_setup_modules_repeated:0': {'journals': [[{'command': 'othala setup --only '
+                                                                                             'modules --modules editor '
+                                                                                             '-y',
+                                                                                  'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                        'root': 'config'},
+                                                                                                'mode': 420,
+                                                                                                'op': 'write_file'},
+                                                                                               'write '
+                                                                                               '~/.config/othala/local.toml',
+                                                                                               'applied',
+                                                                                               {'made': [],
+                                                                                                'prev': {'was': 'absent'},
+                                                                                                'undo': 'path'},
+                                                                                               None, None)],
+                                                                                  'scope': 'modules',
+                                                                                  'status': 'committed'},
+                                                                                 {'command': 'othala setup --only '
+                                                                                             'modules --modules editor '
+                                                                                             '-y',
+                                                                                  'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                        'root': 'config'},
+                                                                                                'mode': 420,
+                                                                                                'op': 'write_file'},
+                                                                                               'write '
+                                                                                               '~/.config/othala/local.toml',
+                                                                                               'applied',
+                                                                                               {'made': [],
+                                                                                                'prev': {'mode': 420,
+                                                                                                         'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                   'root': 'state'},
+                                                                                                         'was': 'file'},
+                                                                                                'undo': 'path'},
+                                                                                               None, None),
+                                                                                              ({'noconfirm': True,
+                                                                                                'op': 'package_install',
+                                                                                                'packages': ['vim'],
+                                                                                                'tool': {'tool': 'pacman'}},
+                                                                                               'install 1 package with '
+                                                                                               'pacman: vim',
+                                                                                               'applied',
+                                                                                               {'undo': 'nothing'},
+                                                                                               None, None),
+                                                                                              ({'backup': None,
+                                                                                                'link': {'rel': '.editor',
+                                                                                                         'root': 'home'},
+                                                                                                'op': 'symlink',
+                                                                                                'replace_link': False,
+                                                                                                'target': '../repo/modules/tools/editor/home/.editor'},
+                                                                                               'link ~/.editor → '
+                                                                                               '../repo/modules/tools/editor/home/.editor',
+                                                                                               'applied',
+                                                                                               {'made': [],
+                                                                                                'prev': {'was': 'absent'},
+                                                                                                'undo': 'path'},
+                                                                                               None, None)],
+                                                                                  'scope': 'module',
+                                                                                  'status': 'committed'}]]},
+ 'test_workflow_commands.Workflow.test_update_upgrades_packages_and_updates_recipes:0': {'calls': [['paru --version',
+                                                                                                    'pacman -Qq',
+                                                                                                    'git -c '
+                                                                                                    'core.hooksPath=/dev/null '
+                                                                                                    '-C '
+                                                                                                    '<sb>/home/.clone '
+                                                                                                    'remote get-url '
+                                                                                                    'origin',
+                                                                                                    'pacman -Qo '
+                                                                                                    '--quiet '
+                                                                                                    '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'greetd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'grub-btrfsd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-timeline.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-cleanup.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'NetworkManager.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'bluetooth.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'power-profiles-daemon.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'systemd-timesyncd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'firewalld.service',
+                                                                                                    'paru --version',
+                                                                                                    'paru -Syu '
+                                                                                                    '--noconfirm',
+                                                                                                    'pacman -Qu',
+                                                                                                    'pacman -Qq',
+                                                                                                    'git -c '
+                                                                                                    'core.hooksPath=/dev/null '
+                                                                                                    '-C '
+                                                                                                    '<sb>/home/.clone '
+                                                                                                    'remote get-url '
+                                                                                                    'origin',
+                                                                                                    'npm update '
+                                                                                                    '--global --prefix '
+                                                                                                    '<sb>/home/.local '
+                                                                                                    'fixture-node',
+                                                                                                    'git -c '
+                                                                                                    'core.hooksPath=/dev/null '
+                                                                                                    '-C '
+                                                                                                    '<sb>/home/.clone '
+                                                                                                    'pull --ff-only '
+                                                                                                    '--quiet',
+                                                                                                    'pacman -Qo '
+                                                                                                    '--quiet '
+                                                                                                    '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'greetd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'grub-btrfsd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-timeline.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-cleanup.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'NetworkManager.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'bluetooth.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'power-profiles-daemon.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'systemd-timesyncd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'firewalld.service',
+                                                                                                    'paru --version',
+                                                                                                    'paru -Syu '
+                                                                                                    '--noconfirm',
+                                                                                                    'pacman -Qu',
+                                                                                                    'pacman -Qq',
+                                                                                                    'git -c '
+                                                                                                    'core.hooksPath=/dev/null '
+                                                                                                    '-C '
+                                                                                                    '<sb>/home/.clone '
+                                                                                                    'remote get-url '
+                                                                                                    'origin',
+                                                                                                    'npm update '
+                                                                                                    '--global --prefix '
+                                                                                                    '<sb>/home/.local '
+                                                                                                    'fixture-node',
+                                                                                                    'git -c '
+                                                                                                    'core.hooksPath=/dev/null '
+                                                                                                    '-C '
+                                                                                                    '<sb>/home/.clone '
+                                                                                                    'pull --ff-only '
+                                                                                                    '--quiet',
+                                                                                                    'pacman -Qo '
+                                                                                                    '--quiet '
+                                                                                                    '/tmp/claude-1000/-home-brewen-cwd-othala/40769501-467c-4e2f-80c6-ced87fc5785c/scratchpad/othala-rust',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'greetd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'grub-btrfsd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-timeline.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'snapper-cleanup.timer',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'NetworkManager.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'bluetooth.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'power-profiles-daemon.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'systemd-timesyncd.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'firewalld.service']]}}

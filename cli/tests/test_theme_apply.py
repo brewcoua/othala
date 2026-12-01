@@ -1,10 +1,9 @@
-"""The theme commands that change the look, run by Rust and by Python in twin sandboxes.
+"""The theme commands that change the look, against the output recorded from the Rust CLI.
 
-Each command runs once on each side from the same state. What must match: the
-exit code, the messages, every file under HOME, and the transaction each one
-journals, which the other implementation must be able to roll back. Rust
-seeds both sides' legacy thumbnail cache; only catalogue thumbnail and colour fields are
-ignored when comparing the two.
+Each command runs on the Python side from a fixed state. What must match what
+was recorded (tests/golden/test_theme_apply.txt): the messages, every file under
+HOME, and the transactions it journals. Catalogue thumbnail and colour fields
+are left out of the comparison: the recording had them, this CLI has none.
 """
 
 import json
@@ -13,15 +12,13 @@ import re
 import stat
 import struct
 import sys
-import time
 import unittest
 import zlib
 from pathlib import Path
 
-import cli_parity
-from test_render_parity import RUST, STUBS, catalogue_without_thumbnails
-
-from othala.resolve import now_utc
+import cli_contracts
+import golden
+from cli_contracts import STUBS, catalogue_fields
 
 CLI = Path(__file__).resolve().parents[1]
 STAMP = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -46,11 +43,30 @@ def picture(width: int, height: int, color: str) -> bytes:
     )
 
 
+# `python -c` with a clock that moves a second on every run, so a command that
+# would rewrite its output when the second changes is never held back by the
+# test waiting for the real one.
+CLOCK = """
+import sys
+from pathlib import Path
+from datetime import UTC, datetime, timedelta
+from othala import catalogue, cli, resolve
+
+ticks = Path("clock")
+n = int(ticks.read_text() or 0) + 1 if ticks.exists() else 1
+ticks.write_text(str(n))
+stamp = (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+resolve.now_utc = catalogue.now_utc = lambda: stamp
+sys.exit(cli.main())
+"""
+PYTHON = [sys.executable, "-c", CLOCK]
+
+
 class Side:
-    """One sandbox, driven by one implementation."""
+    """One sandbox: a HOME and a checkout, driven by one launcher."""
 
     def __init__(self, test: unittest.TestCase, launcher: list[str]):
-        self.case = cli_parity.CliParity()
+        self.case = cli_contracts.CliContracts()
         test.addCleanup(self.case.doCleanups)
         self.case.setUp()
         self.launcher = launcher
@@ -110,8 +126,10 @@ class Side:
         tree: dict[str, tuple[int, object]] = {}
         for path in sorted(self.home.rglob("*")):
             relative = path.relative_to(self.home)
-            if path == self.state / "othala.lock" or path.is_relative_to(
-                self.state / "txn"
+            if (
+                path == self.state / "othala.lock"
+                or path.is_relative_to(self.state / "txn")
+                or path.is_relative_to(self.home / ".cache")  # the thumbnails Rust kept
             ):
                 continue
             mode = path.lstat().st_mode
@@ -120,26 +138,28 @@ class Side:
             elif path.is_dir():
                 content = None
             elif compare_catalogues and path == self.state / "themes.json":
-                content = catalogue_without_thumbnails(self.scrub(path.read_bytes()))
+                content = catalogue_fields(self.scrub(path.read_bytes()))
             else:
                 content = self.scrub(path.read_bytes())
             tree[str(relative)] = (stat.S_IMODE(mode), content)
         return tree
 
-    def transaction_ids(self) -> list[str]:
-        return [
-            row["id"] for row in json.loads(self.cli("txn", "list", "--json").stdout)
+    def journals_on_disk(self) -> list[dict]:
+        """In the order they ran: ids are salted at random, so two in one second
+        do not sort by when they ran."""
+        found = [
+            json.loads(path.read_text())
+            for path in sorted((self.state / "txn").glob("*/journal.json"))
         ]
+        return sorted(found, key=lambda journal: journal["started"])
+
+    def transaction_ids(self) -> list[str]:
+        return [journal["id"] for journal in self.journals_on_disk()]
 
     def transactions(self) -> list[dict]:
-        # In the order they ran. Rust salts ids at random, so two in one second
-        # do not sort by when they ran.
-        rows = json.loads(self.cli("txn", "list", "--json").stdout)[::-1]
-        rows.sort(key=lambda row: row["started"])
-        return [self.journal(row["id"]) for row in rows]
+        return [self.journal(journal) for journal in self.journals_on_disk()]
 
-    def journal(self, txn_id: str) -> dict:
-        shown = json.loads(self.cli("txn", "show", txn_id, "--json").stdout)
+    def journal(self, shown: dict) -> dict:
         return {
             "scope": shown["scope"],
             "status": shown["status"],
@@ -152,43 +172,19 @@ class Side:
                     e.get("note"),
                 )
                 for e in shown["entries"]
+                # The thumbnails the reference CLI cached, and this one does not.
+                if e["op"].get("loc", {}).get("root") != "cache"
             ],
         }
 
 
-@unittest.skipUnless(
-    RUST.is_file() and os.geteuid() != 0, "needs the Rust binary and a non-root user"
-)
-class ThemeParityTests(unittest.TestCase):
+class ThemeApplyTests(unittest.TestCase):
     def setUp(self):
-        self.rust = Side(self, [str(RUST)])
-        self.python = Side(self, [sys.executable, "-m", "othala"])
-        self.both_sides = (self.rust, self.python)
+        self.golden = golden.Log(self)
+        self.python = Side(self, PYTHON)
 
-    def setup_both(self, *args: str) -> None:
-        """Bring both sandboxes to the same state, with Rust."""
-        for side in self.both_sides:
-            side.cli(*args, using=[str(RUST)])
-
-    def settle(self) -> None:
-        """Let the clock pass the last apply on both sides.
-
-        A changed state is stamped with the time and the generated files print
-        the stamp, so whether they change depends on whether the second has
-        moved on since that side last applied; and the sides last applied at
-        different moments.
-        """
-        stamps = [
-            json.loads((side.state / name).read_text())[key]
-            for side in self.both_sides
-            for name, key in (
-                ("theme.json", "applied_at"),
-                ("themes.json", "generated_at"),
-            )
-            if (side.state / name).exists()
-        ]
-        while stamps and now_utc() <= max(stamps):
-            time.sleep(0.01)
+    def setup_state(self, *args: str) -> None:
+        self.python.cli(*args)
 
     def same(
         self,
@@ -198,68 +194,52 @@ class ThemeParityTests(unittest.TestCase):
         catalogue: bool = False,
         words: bool = True,
     ):
-        """Run on both sides, and compare what each leaves behind.
+        """Run the command, and compare what it leaves behind with the recording.
 
         Again, the command changes nothing, unless it rebuilds the catalogue,
         whose `generated_at` moves with the clock.
         """
-        self.settle()
         before = self.python.tree(compare_catalogues=True)
-        self.assertEqual(before, self.rust.tree(compare_catalogues=True))
-        rust, python = (side.cli(*args, code=code) for side in self.both_sides)
-        self.assertEqual(rust.stdout, python.stdout)
+        stdout, stderr = self.golden.take("run")
+        python = self.python.cli(*args, code=code)
+        self.assertEqual(self.python.text(python.stdout), stdout)
         if words:
-            self.assertEqual(
-                self.rust.messages(rust.stderr),
-                self.python.messages(python.stderr),
-                args,
-            )
+            self.assertEqual(self.python.messages(python.stderr), stderr, args)
         self.assertEqual(
-            self.rust.tree(compare_catalogues=True),
             self.python.tree(compare_catalogues=True),
+            self.golden.take("tree", tree=True),
             args,
         )
-        self.assertEqual(self.rust.transactions(), self.python.transactions(), args)
+        self.assertEqual(
+            self.python.transactions(), self.golden.take("transactions"), args
+        )
         after = self.python.tree(compare_catalogues=True)
         if repeat and code == 0 and after != before:
             # The same command again changes nothing: not a file, not a journal.
-            counted = [len(side.transaction_ids()) for side in self.both_sides]
-            for side in self.both_sides:
-                side.cli(*args)
-                self.assertEqual(side.tree(compare_catalogues=True), after, args)
+            counted = len(self.python.transaction_ids())
+            self.python.cli(*args)
+            self.assertEqual(self.python.tree(compare_catalogues=True), after, args)
             if not catalogue:
-                self.assertEqual(
-                    [len(side.transaction_ids()) for side in self.both_sides],
-                    counted,
-                    args,
-                )
+                self.assertEqual(len(self.python.transaction_ids()), counted, args)
         return python
 
-    def rolled_back_by_the_other(self, *args: str) -> None:
-        """What Python journals, Rust undoes, and the other way round."""
-        for apply, undo in (
-            (self.python, [str(RUST)]),
-            (self.rust, [sys.executable, "-m", "othala"]),
-        ):
-            # Rust salts ids at random, so a journal from the second of an
-            # earlier one may sort before it and refuse to be "the latest".
-            self.settle()
-            before = apply.tree()
-            known = apply.transaction_ids()
-            apply.cli(*args)
-            if apply.tree() == before:
-                continue
-            # Newest first, which is what `rollback` takes.
-            for txn_id in sorted(
-                set(apply.transaction_ids()) - set(known), reverse=True
-            ):
-                apply.cli("--yes", "txn", "rollback", txn_id, using=undo)
-            self.assertEqual(apply.tree(), before, args)
-            # Redo it, so the two sides stay level for the next step.
-            apply.cli(*args)
+    def rolled_back(self, *args: str) -> None:
+        """What a command journals, `txn rollback` undoes."""
+        apply = self.python
+        before = apply.tree()
+        known = apply.transaction_ids()
+        apply.cli(*args)
+        if apply.tree() == before:
+            return
+        # Newest first, which is what `rollback` takes.
+        for txn_id in sorted(set(apply.transaction_ids()) - set(known), reverse=True):
+            apply.cli("--yes", "txn", "rollback", txn_id)
+        self.assertEqual(apply.tree(), before, args)
+        # Redo it, so the next step starts where this one did.
+        apply.cli(*args)
 
-    def test_set_unset_and_reapply_match_rust_and_repeat_quietly(self):
-        self.setup_both("preset", "use", "ember")
+    def test_set_unset_and_reapply_repeat_quietly(self):
+        self.setup_state("preset", "use", "ember")
         for args in (
             ("theme", "set", "shape.radius", "6", "colors.primary", "#ff0066"),
             ("theme", "set", "scheme", "ember-dark", "fonts.size", "13.5"),
@@ -276,13 +256,13 @@ class ThemeParityTests(unittest.TestCase):
         self.same("theme", "set", "a.b.c", "1", code=1)
         self.same("theme", "unset", "--all", "--dry-run")
 
-    def test_set_and_unset_are_undone_by_the_other_implementation(self):
-        self.setup_both("preset", "use", "ember")
-        self.rolled_back_by_the_other("theme", "set", "shape.radius", "7")
-        self.rolled_back_by_the_other("theme", "unset", "--all")
+    def test_set_and_unset_are_undone(self):
+        self.setup_state("preset", "use", "ember")
+        self.rolled_back("theme", "set", "shape.radius", "7")
+        self.rolled_back("theme", "unset", "--all")
 
     def test_theme_wallpaper_own_and_carried_over_a_reapply(self):
-        self.setup_both("preset", "use", "ember")
+        self.setup_state("preset", "use", "ember")
         self.same("theme", "wallpaper", "mine.png")
         self.same("theme", "reapply")
         self.same("theme", "set", "shape.gap", "9")
@@ -290,11 +270,11 @@ class ThemeParityTests(unittest.TestCase):
         self.same("theme", "wallpaper", "no-such-file.png", code=1)
         self.same("theme", "wallpaper", "--own")
         self.same("theme", "reapply")
-        self.rolled_back_by_the_other("theme", "wallpaper", "mine.png")
+        self.rolled_back("theme", "wallpaper", "mine.png")
 
     def test_index_drops_thumbnail_fields(self):
-        self.setup_both("preset", "use", "ember")
-        for side in self.both_sides:
+        self.setup_state("preset", "use", "ember")
+        for side in (self.python,):
             (side.state / "themes.json").unlink()
         self.same("theme", "index", repeat=False)
         index = json.loads((self.python.state / "themes.json").read_text())
@@ -303,10 +283,10 @@ class ThemeParityTests(unittest.TestCase):
         self.assertNotIn("colors", ember)
         self.assertNotIn("color_names", ember)
         self.same("--dry-run", "theme", "index", repeat=False)
-        self.rolled_back_by_the_other("theme", "index")
+        self.rolled_back("theme", "index")
 
     def test_preset_save_use_and_rm(self):
-        self.setup_both("preset", "use", "ember")
+        self.setup_state("preset", "use", "ember")
         self.same("theme", "set", "shape.radius", "5", "colors.accent", "#00ff66")
         self.same("theme", "wallpaper", "mine.png")
         self.same("preset", "save", "weekend", catalogue=True)
@@ -317,12 +297,12 @@ class ThemeParityTests(unittest.TestCase):
         self.same("preset", "list")
         self.same("preset", "rm", "ember", code=1)
         self.same("preset", "rm", "nothing", code=1)
-        self.rolled_back_by_the_other("preset", "save", "second")
+        self.rolled_back("preset", "save", "second")
         self.same("preset", "rm", "weekend", repeat=False)
         self.same("preset", "rm", "weekend", code=1)
 
     def test_scheme_copy_set_and_rm(self):
-        self.setup_both("preset", "use", "ember")
+        self.setup_state("preset", "use", "ember")
         self.same("scheme", "copy", "ember-dark", "mine", repeat=False)
         self.same("scheme", "copy", "ember-dark", "mine", code=1)
         self.same("scheme", "copy", "nothing", "other", code=1)
@@ -346,37 +326,33 @@ class ThemeParityTests(unittest.TestCase):
         self.same("scheme", "rm", "mine", code=1)
         self.same("theme", "unset", "scheme")
         self.same("scheme", "rm", "ember-dark", code=1)
-        self.rolled_back_by_the_other("scheme", "copy", "daybreak-light", "second")
+        self.rolled_back("scheme", "copy", "daybreak-light", "second")
         self.same("scheme", "rm", "mine", repeat=False)
         self.same("scheme", "list")
 
     def test_split_wallpaper_lays_out_each_monitor(self):
-        self.setup_both("preset", "use", "ember")
-        for side in self.both_sides:
-            side.monitors("DP-1", "DP-2")
+        self.setup_state("preset", "use", "ember")
+        self.python.monitors("DP-1", "DP-2")
         self.same("theme", "set", "wallpaper_mode", "split")
         self.same("theme", "wallpaper", "mine.png", "--screen", "DP-2")
         self.same("theme", "wallpaper", "other.png", "--screen", "DP-1")
         self.same("theme", "reapply")
         self.same("theme", "wallpaper", "mine.png")
         self.same("preset", "save", "split", catalogue=True)
-        for side in self.both_sides:
-            side.monitors("DP-2", "HDMI-A-1")
+        self.python.monitors("DP-2", "HDMI-A-1")
         self.same("theme", "reapply")
         self.same("preset", "use", "nocturne")
         self.same("preset", "use", "split")
         self.same("theme", "wallpaper", "--own")
-        self.rolled_back_by_the_other(
-            "theme", "wallpaper", "other.png", "--screen", "DP-2"
-        )
+        self.rolled_back("theme", "wallpaper", "other.png", "--screen", "DP-2")
         # Without a monitor to ask the picture shows on all of them, with a warning.
-        for side in self.both_sides:
+        for side in (self.python,):
             (side.bin / "kscreen-doctor").unlink()
         self.same("theme", "reapply")
 
     def test_preset_use_applies_a_split_preset_that_ships_it(self):
-        self.setup_both("theme", "index")
-        for side in self.both_sides:
+        self.setup_state("theme", "index")
+        for side in (self.python,):
             path = side.sandbox / "repo/presets/ember/preset.json"
             spec = json.loads(path.read_text())
             spec["wallpaper_mode"] = "split"
@@ -385,9 +361,9 @@ class ThemeParityTests(unittest.TestCase):
         self.same("preset", "use", "ember")
         self.same("theme", "set", "wallpaper_mode", "split")
 
-    def test_check_reports_what_rust_does(self):
+    def test_check_reports_the_recorded_problems(self):
         self.same("theme", "check", repeat=False)
-        for side in self.both_sides:
+        for side in (self.python,):
             repo = side.sandbox / "repo"
             (repo / "schemes/ember-dark.json").write_text('{"variant": "grey"}')
             manifest = repo / "assets/wallpapers.json"
@@ -401,8 +377,8 @@ class ThemeParityTests(unittest.TestCase):
             fonts.write_text(json.dumps(data))
         self.same("theme", "check", code=1, repeat=False)
 
-    def test_dry_run_changes_nothing_and_says_the_same(self):
-        self.setup_both("preset", "use", "ember")
+    def test_dry_run_changes_nothing(self):
+        self.setup_state("preset", "use", "ember")
         self.same("--dry-run", "theme", "set", "shape.radius", "9", repeat=False)
         self.same("--dry-run", "theme", "wallpaper", "mine.png", repeat=False)
         self.same("--dry-run", "preset", "save", "x", repeat=False)

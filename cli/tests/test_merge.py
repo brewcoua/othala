@@ -1,6 +1,5 @@
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +10,6 @@ from othala import merge, txn
 from othala.paths import Paths
 from othala.txn import JournalStore
 
-RUST_BIN = os.environ.get("OTHALA_RUST_BIN")
 RC = ".config/appsrc"
 SETTINGS = ".config/app/settings.json"
 
@@ -177,74 +175,6 @@ class MergeCommands(Sandboxed):
         self.assertEqual((self.state / "generated/two").read_text(), "two\n")
         self.cli("link")
         self.assertEqual(self.calls.read_text(), "bat cache --build\n")
-
-
-@unittest.skipUnless(RUST_BIN, "set OTHALA_RUST_BIN to the built Rust CLI")
-class RustParity(Sandboxed):
-    """Rust and Python link the same machine to the same files and read each other's journals."""
-
-    def tree(self):
-        out = {}
-        for path in sorted(self.home.rglob("*")):
-            rel = path.relative_to(self.home)
-            if (
-                rel.parts[:4] == (".local", "state", "othala", "txn")
-                or path.is_dir()
-                or path.name == "othala.lock"
-            ):
-                continue
-            out[str(rel)] = (
-                os.readlink(path) if path.is_symlink() else path.read_bytes()
-            )
-        return out
-
-    def rust(self, *args):
-        assert RUST_BIN is not None
-        return subprocess.run(
-            [RUST_BIN, *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=True,
-        )
-
-    def machine(self):
-        rc = self.home / RC
-        rc.parent.mkdir(parents=True, exist_ok=True)
-        rc.write_text("[General]\nColorScheme=Light\nMine = 1\n")
-        settings = self.home / SETTINGS
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        settings.write_text('{"model": "x", "theme": "light"}')
-
-    def test_both_write_the_same_files_and_a_second_run_is_a_noop(self):
-        self.machine()
-        before = self.tree()
-        self.rust("link")
-        wanted = self.tree()
-        self.rust("txn", "rollback", self.journals()[-1]["id"], "--yes")
-        self.assertEqual(self.tree(), before)
-        shutil.rmtree(self.state / "txn")
-        self.cli("link")
-        self.assertEqual(self.tree(), wanted)
-        count = len(self.journals())
-        self.cli("link")
-        self.rust("link")
-        self.assertEqual((len(self.journals()), self.tree()), (count, wanted))
-
-    def test_each_rolls_back_the_other_side(self):
-        self.machine()
-        before = self.tree()
-        self.cli("link")
-        self.rust("txn", "show", self.journals()[-1]["id"])
-        self.rust("txn", "rollback", self.journals()[-1]["id"], "--yes")
-        self.assertEqual(self.tree(), before)
-        shutil.rmtree(self.state / "txn")
-        self.rust("link")
-        self.cli("txn", "rollback", self.journals()[-1]["id"], "--yes")
-        self.assertEqual(self.tree(), before)
 
 
 class MergePlan(unittest.TestCase):

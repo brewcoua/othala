@@ -1,40 +1,28 @@
-"""Compare the two diff commands on the same effective state."""
+"""`diff` reports drift without writing."""
 
 import json
 import os
-import sys
 import time
 import unittest
-from pathlib import Path
 
-import cli_parity
-from test_render_parity import RUST
+import cli_contracts
 
 from othala.resolve import now_utc
 
 
-@unittest.skipUnless(
-    os.geteuid() != 0 and RUST.is_file(), "needs Rust and a non-root user"
-)
+@unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
 class CliDiffTests(unittest.TestCase):
     def setUp(self):
-        self.case = cli_parity.CliParity()
+        self.case = cli_contracts.CliContracts()
         self.addCleanup(self.case.doCleanups)
         self.case.setUp()
-        self.case.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
-        self.case.launcher = [str(RUST)]
 
     def compare(self, *args: str):
+        """`diff`, which must leave the sandbox as it was."""
         before = self.case.sandbox_contents()
-        self.case.launcher = [str(RUST)]
-        rust = self.case.cli("diff", *args)
+        result = self.case.cli("diff", *args)
         self.assertEqual(self.case.sandbox_contents(), before)
-        self.case.launcher = [sys.executable, "-m", "othala"]
-        python = self.case.cli("diff", *args)
-        self.assertEqual(python.stdout, rust.stdout)
-        self.assertEqual(python.stderr, rust.stderr)
-        self.assertEqual(self.case.sandbox_contents(), before)
-        return python
+        return result
 
     def test_no_drift_then_relink_and_stale(self):
         self.case.cli("link")

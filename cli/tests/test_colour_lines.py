@@ -1,4 +1,4 @@
-"""Colour-on log lines: Python styles them as Rust does, summaries and paths included."""
+"""Colour-on log lines: Python styles them as recorded, summaries and paths included."""
 
 import json
 

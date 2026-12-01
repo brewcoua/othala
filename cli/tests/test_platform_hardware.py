@@ -1,4 +1,4 @@
-"""Hardware probe fixtures, generated files and Rust command parity."""
+"""Hardware probe fixtures, generated files and the recorded command output."""
 
 import json
 import unittest
@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 from _twin import (
     BRIDGE,
-    CLI,
     DISPLAY_3D,
     PCI_AMD,
     PCI_INTEL,
@@ -50,8 +49,8 @@ class HardwareFixtures(unittest.TestCase):
             with patch.dict("os.environ", OTHALA_HARDWARE="intel-cpu"):
                 self.assertEqual(hardware.detect(side.root), hardware.Hardware("intel"))
 
-    def test_environment_matches_rust_snapshots_and_current_dropins(self):
-        snapshots = CLI / "src/cmd/snapshots"
+    def test_environment_matches_the_recorded_fragments_and_current_dropins(self):
+        fragments = Path(__file__).resolve().parent / "fixtures/hardware"
         for name, vendors in (
             ("mesa", ("amd",)),
             ("nvidia", ("nvidia",)),
@@ -60,10 +59,7 @@ class HardwareFixtures(unittest.TestCase):
             ("no_gpu", ()),
         ):
             with self.subTest(name=name):
-                snapshot = (
-                    snapshots / f"othala__cmd__hardware__tests__environment_{name}.snap"
-                )
-                expected = snapshot.read_text().split("---\n", 2)[2]
+                expected = (fragments / f"environment_{name}.txt").read_text()
                 hw = hardware.Hardware("amd", vendors)
                 self.assertEqual(hardware.environment_fragment(hw), expected)
         side = Side(self, [], Machine())
@@ -99,13 +95,14 @@ class HardwareParity(unittest.TestCase):
                 },
             ),
         )
-        rust = twins.rust.run("--dry-run", "--yes", "hardware")
+        recorded = twins.recorded.run("--dry-run", "--yes", "hardware")
         py = twins.python.run("--dry-run", "--yes", "hardware")
         self.assertEqual(
-            (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
+            (recorded.stdout, recorded.stderr, recorded.calls),
+            (py.stdout, py.stderr, py.calls),
         )
         self.assertIn("amd-ucode mesa nvidia", py.stderr)
-        self.assertEqual(twins.rust.tree(), twins.python.tree())
+        self.assertEqual(twins.recorded.tree(), twins.python.tree())
         self.assertEqual(twins.python.journals(), [])
         self.assertFalse((twins.python.home / _ENV).exists())
         self.assertTrue(
@@ -123,18 +120,18 @@ class HardwareParity(unittest.TestCase):
                 },
             ),
         )
-        rust = twins.rust.run("--yes", "hardware", code=1)
+        recorded = twins.recorded.run("--yes", "hardware", code=1)
         py = twins.python.run("--yes", "hardware", code=1)
-        self.assertEqual((rust.stdout, rust.calls), (py.stdout, py.calls))
+        self.assertEqual((recorded.stdout, recorded.calls), (py.stdout, py.calls))
         self.assertIn("not a root-owned 0644 file", py.stderr)
-        by_status = []
-        for side in twins.sides:
-            self.assertEqual(side.stubs.installed(), ["mesa"])
-            self.assertEqual((side.etc / _GRUB).read_text(), "machine config\n")
-            self.assertFalse((side.home / _ENV).exists())
-            by_status.append(
-                {journal["status"]: journal for journal in side.journals()}
-            )
+        side = twins.python
+        self.assertEqual(side.stubs.installed(), ["mesa"])
+        self.assertEqual((side.etc / _GRUB).read_text(), "machine config\n")
+        self.assertFalse((side.home / _ENV).exists())
+        by_status = [
+            {journal["status"]: journal for journal in side.journals()}
+            for side in (twins.recorded, twins.python)
+        ]
         self.assertEqual(by_status[0], by_status[1])
         self.assertEqual(set(by_status[0]), {"committed", "rolled-back"})
 
@@ -154,13 +151,14 @@ class HardwareParity(unittest.TestCase):
         )
         for side in twins.sides:
             (side.stubs.bin / "pacman").unlink()
-        rust = twins.rust.run("hardware")
+        recorded = twins.recorded.run("hardware")
         py = twins.python.run("hardware")
         self.assertEqual(
-            (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
+            (recorded.stdout, recorded.stderr, recorded.calls),
+            (py.stdout, py.stderr, py.calls),
         )
-        self.assertEqual(twins.rust.journals(), twins.python.journals())
-        self.assertEqual(twins.rust.tree(), twins.python.tree())
+        self.assertEqual(twins.recorded.journals(), twins.python.journals())
+        self.assertEqual(twins.recorded.tree(), twins.python.tree())
         self.assertEqual(
             (twins.python.home / _ENV).read_text(), hardware.environment_fragment(hw)
         )
@@ -168,4 +166,4 @@ class HardwareParity(unittest.TestCase):
             (ident,) = side.txn_ids()
             side.run("--yes", "txn", "rollback", ident)
             self.assertFalse((side.home / _ENV).exists())
-        self.assertEqual(twins.rust.journals(), twins.python.journals())
+        self.assertEqual(twins.recorded.journals(), twins.python.journals())

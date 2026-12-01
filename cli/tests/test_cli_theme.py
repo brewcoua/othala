@@ -8,14 +8,14 @@ import sys
 import unittest
 from pathlib import Path
 
-import cli_parity
-from test_render_parity import RUST, STUBS, catalogue_without_thumbnails
+import cli_contracts
+from cli_contracts import STUBS
 
 
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
 class CliThemeTests(unittest.TestCase):
     def setUp(self):
-        self.case = cli_parity.CliParity()
+        self.case = cli_contracts.CliContracts()
         self.addCleanup(self.case.doCleanups)
         self.case.setUp()
         self.case.launcher = [sys.executable, "-m", "othala"]
@@ -148,23 +148,29 @@ class CliThemeTests(unittest.TestCase):
         self.assertEqual(thumb.stat().st_mtime_ns, 1)
         self.assertEqual(thumb.read_bytes(), previous)
 
-    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
-    def test_new_preset_key_lands_where_rust_puts_it(self):
-        python = self.case.launcher
-        for text in (
-            '[modules]\nenabled = ["foot"]\n',
-            '# hi\n[modules]\nenabled = ["foot"]\n',
-            '# hi\n\n[modules]\nenabled = ["foot"]\n',
-            'foo = 1\n[modules]\nenabled = ["foot"]\n',
+    def test_new_preset_key_lands_where_the_reference_cli_put_it(self):
+        for text, expected in (
+            (
+                '[modules]\nenabled = ["foot"]\n',
+                'preset = "ember"\n[modules]\nenabled = ["foot"]\n',
+            ),
+            (
+                '# hi\n[modules]\nenabled = ["foot"]\n',
+                'preset = "ember"\n# hi\n[modules]\nenabled = ["foot"]\n',
+            ),
+            (
+                '# hi\n\n[modules]\nenabled = ["foot"]\n',
+                'preset = "ember"\n# hi\n\n[modules]\nenabled = ["foot"]\n',
+            ),
+            (
+                'foo = 1\n[modules]\nenabled = ["foot"]\n',
+                'foo = 1\npreset = "ember"\n[modules]\nenabled = ["foot"]\n',
+            ),
         ):
-            written = []
-            for launcher in (python, [str(RUST)]):
-                shutil.rmtree(self.state, ignore_errors=True)
-                self.local.write_text(text)
-                self.case.launcher = launcher
-                self.case.cli("preset", "use", "ember")
-                written.append(self.local.read_text())
-            self.assertEqual(*written)
+            shutil.rmtree(self.state, ignore_errors=True)
+            self.local.write_text(text)
+            self.case.cli("preset", "use", "ember")
+            self.assertEqual(self.local.read_text(), expected)
 
     def home_tree(self, *, ignore_stamps: bool = False):
         stamps = []
@@ -193,8 +199,7 @@ class CliThemeTests(unittest.TestCase):
             tree[path.relative_to(self.home)] = (path.lstat().st_mode, content)
         return tree
 
-    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for apply parity")
-    def test_saved_preset_applies_in_rust_order_with_rust_hook_argv_and_recovery(self):
+    def test_saved_preset_applies_in_order_with_hook_argv_and_recovery(self):
         self.state.mkdir(parents=True)
         self.local.write_text(
             '# mine\ntheme = "nocturne" # old\n\n'
@@ -262,7 +267,6 @@ sys.exit(1 if name == "tmux" and sys.argv[2].endswith("/z") else 0)
             )
             stub.chmod(0o755)
 
-        python, rust = self.case.launcher, [str(RUST)]
         before = self.home_tree()
         expected_hooks = [
             ["pgrep", "-x", name]
@@ -292,57 +296,34 @@ sys.exit(1 if name == "tmux" and sys.argv[2].endswith("/z") else 0)
             ["plasma-apply-colorscheme", "OthalaAlt"],
             ["plasma-apply-wallpaperimage", str(wallpaper)],
         ]
-        results = []
-        for apply, undo in ((rust, python), (python, rust)):
-            self.case.launcher = apply
-            self.case.cli("preset", "use", "weekend")
-            self.assertEqual(
-                [json.loads(line) for line in hook_log.read_text().splitlines()],
-                expected_hooks,
-            )
-            rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
-            (txn_id,) = [row["id"] for row in rows if row["status"] == "committed"]
-            actual = self.case.cli("txn", "show", txn_id, "--json")
-            entries = json.loads(actual.stdout)["entries"]
-            self.assertEqual(entries[0]["op"]["loc"]["rel"], "local.toml")
-            self.assertEqual(entries[1]["op"]["loc"]["rel"], "theme.json")
-            self.assertEqual(entries[4]["op"]["loc"]["rel"], "themes.json")
-            self.assertEqual(entries[5]["note"], "1 of 2")
-            self.assertEqual(entries[6]["note"], "2 of 2")
-            ops = [
-                (
-                    {key: value for key, value in e["op"].items() if key != "sha256"},
-                    e["what"],
-                    e["status"],
-                )
-                for e in entries
-            ]
-            tree = self.home_tree(ignore_stamps=True)
-            key = (self.state / "themes.json").relative_to(self.home)
-            mode, contents = tree[key]
-            assert isinstance(contents, bytes)
-            tree[key] = (mode, catalogue_without_thumbnails(contents))
-            results.append((tree, ops))
-            after = self.home_tree()
-            self.case.cli("preset", "use", "weekend")
-            self.assertEqual(self.home_tree(), after)
-            self.assertEqual(
-                json.loads(self.case.cli("txn", "list", "--json").stdout), rows
-            )
-            self.case.launcher = undo
-            other = self.case.cli("txn", "show", txn_id, "--json")
-            self.assertEqual(json.loads(other.stdout), json.loads(actual.stdout))
-            self.case.cli("--yes", "txn", "rollback", txn_id)
-            self.assertEqual(self.home_tree(), before)
-            self.assertEqual(
-                [json.loads(line) for line in hook_log.read_text().splitlines()],
-                expected_hooks,
-            )
-            hook_log.unlink()
-        self.assertEqual(*results)
+        self.case.cli("preset", "use", "weekend")
+        self.assertEqual(
+            [json.loads(line) for line in hook_log.read_text().splitlines()],
+            expected_hooks,
+        )
+        rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
+        (txn_id,) = [row["id"] for row in rows if row["status"] == "committed"]
+        actual = self.case.cli("txn", "show", txn_id, "--json")
+        entries = json.loads(actual.stdout)["entries"]
+        self.assertEqual(entries[0]["op"]["loc"]["rel"], "local.toml")
+        self.assertEqual(entries[1]["op"]["loc"]["rel"], "theme.json")
+        self.assertEqual(entries[4]["op"]["loc"]["rel"], "themes.json")
+        self.assertEqual(entries[5]["note"], "1 of 2")
+        self.assertEqual(entries[6]["note"], "2 of 2")
+        after = self.home_tree()
+        self.case.cli("preset", "use", "weekend")
+        self.assertEqual(self.home_tree(), after)
+        self.assertEqual(
+            json.loads(self.case.cli("txn", "list", "--json").stdout), rows
+        )
+        self.case.cli("--yes", "txn", "rollback", txn_id)
+        self.assertEqual(self.home_tree(), before)
+        self.assertEqual(
+            [json.loads(line) for line in hook_log.read_text().splitlines()],
+            expected_hooks,
+        )
 
-    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary for emit parity")
-    def test_explicit_emit_reloads_unchanged_output_like_rust(self):
+    def test_explicit_emit_reloads_unchanged_output(self):
         self.case.cli("preset", "use", "ember")
         spec = self.case.checkout / "modules/tools/foot/emit/foot/emit.toml"
         with spec.open("a") as emit:
@@ -353,37 +334,29 @@ sys.exit(1 if name == "tmux" and sys.argv[2].endswith("/z") else 0)
         bat.write_text('#!/bin/sh\nprintf "%s\\n" "$@" >> "$OTHALA_TEST_HOOK_LOG"\n')
         bat.chmod(0o755)
         before = self.home_tree()
-        python = self.case.launcher
-        previews = []
-        for launcher in (python, [str(RUST)]):
-            self.case.launcher = launcher
-            dry = self.case.cli("emit", "foot", "--dry-run")
-            previews.append(dry.stderr)
-            self.assertEqual(self.home_tree(), before)
-            self.assertFalse(hook_log.exists())
-            rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
-            self.case.cli("emit", "foot")
-            self.assertEqual(self.home_tree(), before)
-            self.assertEqual(hook_log.read_text(), "cache\n--build\n")
-            hook_log.unlink()
-            after = json.loads(self.case.cli("txn", "list", "--json").stdout)
-            (record,) = [row for row in after if row not in rows]
-            self.assertEqual(
-                (record["scope"], record["ok"], record["skipped"]), ("emit", 1, 1)
-            )
-        self.assertEqual(*previews)
-
-    @unittest.skipUnless(RUST.is_file(), "needs the Rust binary to apply a theme")
-    def test_emit_stdout_reads_active_state_without_writing(self):
-        python = self.case.launcher
-        self.case.launcher = [str(RUST)]
-        self.case.cli("preset", "use", "ember")
-        expected = self.case.cli("emit", "foot", "--stdout")
-        before = self.case.sandbox_contents()
-        self.case.launcher = python
-
-        self.assertTrue(expected.stdout)
+        dry = self.case.cli("emit", "foot", "--dry-run")
         self.assertEqual(
-            self.case.cli("emit", "foot", "--stdout").stdout, expected.stdout
+            dry.stderr,
+            "plan: rebuild bat's theme cache\n"
+            "info: emit: 1 to change, 1 already done (dry run)\n",
         )
+        self.assertEqual(self.home_tree(), before)
+        self.assertFalse(hook_log.exists())
+        rows = json.loads(self.case.cli("txn", "list", "--json").stdout)
+        self.case.cli("emit", "foot")
+        self.assertEqual(self.home_tree(), before)
+        self.assertEqual(hook_log.read_text(), "cache\n--build\n")
+        after = json.loads(self.case.cli("txn", "list", "--json").stdout)
+        (record,) = [row for row in after if row not in rows]
+        self.assertEqual(
+            (record["scope"], record["ok"], record["skipped"]), ("emit", 1, 1)
+        )
+
+    def test_emit_stdout_reads_active_state_without_writing(self):
+        self.case.cli("preset", "use", "ember")
+        expected = self.output.read_text()
+        before = self.case.sandbox_contents()
+
+        self.assertTrue(expected)
+        self.assertEqual(self.case.cli("emit", "foot", "--stdout").stdout, expected)
         self.assertEqual(self.case.sandbox_contents(), before)

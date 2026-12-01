@@ -1,4 +1,4 @@
-"""`othala sync` on twin machines: Rust and Python install the same things and print the same lines."""
+"""`othala sync` on twin machines: Python installs the same things and prints the same lines as recorded."""
 
 import json
 
@@ -36,7 +36,6 @@ class Sync(Twin):
     def test_pkg_with_modules_takes_what_they_require(self):
         self.same("sync", "packages", "b", code=0)
         self.assertEqual(self.python.stubs.installed(), ["pkg-a", "pkg-b"])
-        self.assertEqual(self.rust.stubs.installed(), ["pkg-a", "pkg-b"])
 
     def test_dry_run_changes_nothing(self):
         self.same("-n", "sync", "pkg", code=0)
@@ -54,9 +53,11 @@ class Sync(Twin):
         self.same("sync", "pkg", "nope", code=1)
 
     def test_an_unknown_target_is_refused(self):
-        rust, python = (side.run("sync", "everything") for side in self.sides)
-        self.assertEqual((python.code, rust.code), (2, 2))
-        self.assertIn("possible values: pkg, plugins, all", rust.err)
+        recorded, python = (
+            side.run("sync", "everything") for side in (self.recorded, self.python)
+        )
+        self.assertEqual((python.code, recorded.code), (2, 2))
+        self.assertIn("possible values: pkg, plugins, all", recorded.err)
         self.assertIn("pkg", python.err)
 
     def test_all_is_the_default(self):

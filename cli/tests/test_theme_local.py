@@ -1,21 +1,24 @@
 """local.toml edits: what `othala` writes back when it sets, unsets or pins.
 
-The first group is the Rust unit tests of the same writer; the second runs the
-edits through both binaries on the same files, among them the shapes that tomlkit
-got wrong (a table written before the next one lost its blank line).
+The first group is the unit tests of the writer; the second runs the edits
+through the command line on the same files and compares the exit code and the
+file with what the Rust CLI left (tests/golden/test_theme_local.txt), among them
+the shapes that tomlkit got wrong (a table written before the next one lost its
+blank line).
 """
 
+import contextlib
+import io
 import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from test_render_parity import RUST
+import golden
 
-from othala import theme_local
+from othala import cli, theme_local
 
 CLI = Path(__file__).resolve().parents[1]
 FIXTURE = CLI / "tests/fixtures/config"
@@ -227,13 +230,9 @@ EDITS = (
 )
 
 
-@unittest.skipUnless(
-    RUST.is_file() and os.geteuid() != 0, "needs the Rust binary and a non-root user"
-)
-class RustParityTests(unittest.TestCase):
-    def edited(
-        self, launcher: list[str], text: str, edit: tuple[str, ...]
-    ) -> tuple[int, str]:
+@unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
+class RecordedEditTests(unittest.TestCase):
+    def edited(self, text: str, edit: tuple[str, ...]) -> tuple[int, str]:
         """The exit code and the file after: an edit both refuse leaves it as it was."""
         sandbox = Path(self.enterContext(tempfile.TemporaryDirectory()))
         home, repo = sandbox / "home", sandbox / "repo"
@@ -245,29 +244,33 @@ class RustParityTests(unittest.TestCase):
             "HOME": str(home),
             "OTHALA_ROOT": str(repo),
             "PATH": str(sandbox / "bin"),
-            "PYTHONPATH": str(CLI),
             "LC_ALL": "C",
             "NO_COLOR": "1",
             "XDG_RUNTIME_DIR": str(sandbox / "run"),
             "TMPDIR": str(sandbox),
         }
+
+        def run(argv: tuple[str, ...]) -> int:
+            with (
+                patch.dict(os.environ, env, clear=True),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                try:
+                    return cli.main(list(argv))
+                except SystemExit as exit_:
+                    return exit_.code if isinstance(exit_.code, int) else 1
+
         # Something to apply over: the preset is active.
-        subprocess.run(
-            [RUST, "preset", "use", "ember"], env=env, capture_output=True, check=False
-        )
+        run(("preset", "use", "ember"))
         local = home / ".config/othala/local.toml"
         local.write_text(text)
-        done = subprocess.run(
-            [*launcher, *edit], env=env, capture_output=True, check=False
-        )
-        return done.returncode, local.read_text()
+        return run(edit), local.read_text()
 
-    def test_every_edit_of_every_shape_matches_rust(self):
-        python = [sys.executable, "-m", "othala"]
+    def test_every_edit_of_every_shape_matches_the_recording(self):
+        self.golden = golden.Log(self)
         for text in SHAPES:
             for edit in EDITS:
                 with self.subTest(text=text, edit=edit):
-                    self.assertEqual(
-                        self.edited(python, text, edit),
-                        self.edited([str(RUST)], text, edit),
-                    )
+                    recorded = self.golden.take("edit")
+                    self.assertEqual(self.edited(text, edit), tuple(recorded))

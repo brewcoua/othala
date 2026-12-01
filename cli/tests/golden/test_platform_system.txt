@@ -1,0 +1,674 @@
+{'test_platform_system.SystemParity.test_current_file_and_units_are_independent_and_revert:0': {'calls': [['systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'greetd.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'greetd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'grub-btrfsd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'snapper-timeline.timer',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'snapper-cleanup.timer',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'NetworkManager.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'bluetooth.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'bluetooth.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'power-profiles-daemon.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'systemd-timesyncd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'sudo -- '
+                                                                                                           '<bin>/systemctl '
+                                                                                                           'enable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'enable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'sudo -- '
+                                                                                                           '<bin>/systemctl '
+                                                                                                           'disable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'disable '
+                                                                                                           'firewalld.service']],
+                                                                                                'journals': [[{'command': 'othala '
+                                                                                                                          'system',
+                                                                                                               'entries': [{'op': {'op': 'enable_unit',
+                                                                                                                                   'unit': 'firewalld.service',
+                                                                                                                                   'user': False},
+                                                                                                                            'status': 'applied',
+                                                                                                                            'undo': {'prev': 'disabled',
+                                                                                                                                     'undo': 'value'},
+                                                                                                                            'what': 'enable '
+                                                                                                                                    'firewalld.service'}],
+                                                                                                               'format': 1,
+                                                                                                               'scope': 'system',
+                                                                                                               'status': 'committed'}],
+                                                                                                             ('list+',
+                                                                                                              0,
+                                                                                                              [{'command': 'othala '
+                                                                                                                           'system',
+                                                                                                                'entries': [{'op': {'op': 'enable_unit',
+                                                                                                                                    'unit': 'firewalld.service',
+                                                                                                                                    'user': False},
+                                                                                                                             'status': 'reverted',
+                                                                                                                             'undo': {'prev': 'disabled',
+                                                                                                                                      'undo': 'value'},
+                                                                                                                             'what': 'enable '
+                                                                                                                                     'firewalld.service'}],
+                                                                                                                'format': 1,
+                                                                                                                'scope': 'system',
+                                                                                                                'status': 'rolled-back'}])],
+                                                                                                'run': [(0, '',
+                                                                                                         'info: '
+                                                                                                         '/etc/default/grub '
+                                                                                                         'is current\n'
+                                                                                                         'info: 1 '
+                                                                                                         'system '
+                                                                                                         'file(s) '
+                                                                                                         'checked\n'
+                                                                                                         'error: '
+                                                                                                         'enable '
+                                                                                                         'greetd.service: '
+                                                                                                         'greetd.service '
+                                                                                                         'is masked; '
+                                                                                                         'unmask it '
+                                                                                                         'first\n'
+                                                                                                         'warn: could '
+                                                                                                         'not enable '
+                                                                                                         'greetd.service; '
+                                                                                                         'enable it '
+                                                                                                         'before '
+                                                                                                         'rebooting\n'
+                                                                                                         'warn: '
+                                                                                                         'grub-btrfsd.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'snapper-timeline.timer '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'snapper-cleanup.timer '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'snapshots '
+                                                                                                         'would '
+                                                                                                         'accumulate '
+                                                                                                         'unbounded\n'
+                                                                                                         'warn: '
+                                                                                                         'NetworkManager.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'nothing will '
+                                                                                                         'bring a '
+                                                                                                         'network up\n'
+                                                                                                         'warn: '
+                                                                                                         'power-profiles-daemon.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'systemd-timesyncd.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'the clock '
+                                                                                                         'will drift\n'
+                                                                                                         'ok: enable '
+                                                                                                         'firewalld.service\n'
+                                                                                                         'info: '
+                                                                                                         'system: 1 '
+                                                                                                         'ok, 0 '
+                                                                                                         'skipped, 0 '
+                                                                                                         'failed (txn '
+                                                                                                         '<txn>)\n',
+                                                                                                         ['systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'grub-btrfsd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-timeline.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-cleanup.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'NetworkManager.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'power-profiles-daemon.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'systemd-timesyncd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service',
+                                                                                                          'sudo -- '
+                                                                                                          '<bin>/systemctl '
+                                                                                                          'enable '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'enable '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service'])],
+                                                                                                'tree': [{'etc/default': (493,
+                                                                                                                          None),
+                                                                                                          'etc/default/grub': (420,
+                                                                                                                               'e499be51bb'),
+                                                                                                          'etc/os-release': (420,
+                                                                                                                             '8cf674dd51')}]},
+ 'test_platform_system.SystemParity.test_current_file_and_units_are_independent_and_revert:1': {'calls': [['systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'greetd.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'greetd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'grub-btrfsd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'snapper-timeline.timer',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'snapper-cleanup.timer',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'NetworkManager.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'bluetooth.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'bluetooth.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'power-profiles-daemon.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'systemd-timesyncd.service',
+                                                                                                           'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'sudo -- '
+                                                                                                           '<bin>/systemctl '
+                                                                                                           'enable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'enable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'is-enabled '
+                                                                                                           'firewalld.service',
+                                                                                                           'sudo -- '
+                                                                                                           '<bin>/systemctl '
+                                                                                                           'disable '
+                                                                                                           'firewalld.service',
+                                                                                                           'systemctl '
+                                                                                                           'disable '
+                                                                                                           'firewalld.service']],
+                                                                                                'journals': [[{'command': 'othala '
+                                                                                                                          'system',
+                                                                                                               'entries': [{'op': {'op': 'enable_unit',
+                                                                                                                                   'unit': 'firewalld.service',
+                                                                                                                                   'user': False},
+                                                                                                                            'status': 'applied',
+                                                                                                                            'undo': {'prev': 'disabled',
+                                                                                                                                     'undo': 'value'},
+                                                                                                                            'what': 'enable '
+                                                                                                                                    'firewalld.service'}],
+                                                                                                               'format': 1,
+                                                                                                               'scope': 'system',
+                                                                                                               'status': 'committed'}],
+                                                                                                             ('list+',
+                                                                                                              0,
+                                                                                                              [{'command': 'othala '
+                                                                                                                           'system',
+                                                                                                                'entries': [{'op': {'op': 'enable_unit',
+                                                                                                                                    'unit': 'firewalld.service',
+                                                                                                                                    'user': False},
+                                                                                                                             'status': 'reverted',
+                                                                                                                             'undo': {'prev': 'disabled',
+                                                                                                                                      'undo': 'value'},
+                                                                                                                             'what': 'enable '
+                                                                                                                                     'firewalld.service'}],
+                                                                                                                'format': 1,
+                                                                                                                'scope': 'system',
+                                                                                                                'status': 'rolled-back'}])],
+                                                                                                'run': [(0, '',
+                                                                                                         'info: '
+                                                                                                         '/etc/default/grub '
+                                                                                                         'is current\n'
+                                                                                                         'info: 1 '
+                                                                                                         'system '
+                                                                                                         'file(s) '
+                                                                                                         'checked\n'
+                                                                                                         'error: '
+                                                                                                         'enable '
+                                                                                                         'greetd.service: '
+                                                                                                         'greetd.service '
+                                                                                                         'is masked; '
+                                                                                                         'unmask it '
+                                                                                                         'first\n'
+                                                                                                         'warn: could '
+                                                                                                         'not enable '
+                                                                                                         'greetd.service; '
+                                                                                                         'enable it '
+                                                                                                         'before '
+                                                                                                         'rebooting\n'
+                                                                                                         'warn: '
+                                                                                                         'grub-btrfsd.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'snapper-timeline.timer '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'snapper-cleanup.timer '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'snapshots '
+                                                                                                         'would '
+                                                                                                         'accumulate '
+                                                                                                         'unbounded\n'
+                                                                                                         'warn: '
+                                                                                                         'NetworkManager.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'nothing will '
+                                                                                                         'bring a '
+                                                                                                         'network up\n'
+                                                                                                         'warn: '
+                                                                                                         'power-profiles-daemon.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n'
+                                                                                                         'warn: '
+                                                                                                         'systemd-timesyncd.service '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'the clock '
+                                                                                                         'will drift\n'
+                                                                                                         'ok: enable '
+                                                                                                         'firewalld.service\n'
+                                                                                                         'info: '
+                                                                                                         'system: 1 '
+                                                                                                         'ok, 0 '
+                                                                                                         'skipped, 0 '
+                                                                                                         'failed (txn '
+                                                                                                         '<txn>)\n',
+                                                                                                         ['systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'greetd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'grub-btrfsd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-timeline.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'snapper-cleanup.timer',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'NetworkManager.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'bluetooth.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'power-profiles-daemon.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'systemd-timesyncd.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service',
+                                                                                                          'sudo -- '
+                                                                                                          '<bin>/systemctl '
+                                                                                                          'enable '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'enable '
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'is-enabled '
+                                                                                                          'firewalld.service'])],
+                                                                                                'tree': [{'etc/default': (493,
+                                                                                                                          None),
+                                                                                                          'etc/default/grub': (420,
+                                                                                                                               'e499be51bb'),
+                                                                                                          'etc/os-release': (420,
+                                                                                                                             '90a095827c')}]},
+ 'test_platform_system.SystemParity.test_install_verify_failure_takes_back_new_files_and_backups:0': {'journals': [[{'command': 'othala '
+                                                                                                                                'system',
+                                                                                                                     'entries': [{'error': '/etc/greetd/config.toml '
+                                                                                                                                           'is '
+                                                                                                                                           'not '
+                                                                                                                                           'a '
+                                                                                                                                           'root-owned '
+                                                                                                                                           '0644 '
+                                                                                                                                           'file',
+                                                                                                                                  'op': {'backup': {'rel': 'backup/<stamp>/etc/greetd/config.toml',
+                                                                                                                                                    'root': 'state'},
+                                                                                                                                         'dest': {'rel': 'greetd/config.toml',
+                                                                                                                                                  'root': 'etc'},
+                                                                                                                                         'op': 'install_system_file',
+                                                                                                                                         'src': {'rel': 'system/etc/greetd/config.toml',
+                                                                                                                                                 'root': 'repo'}},
+                                                                                                                                  'status': 'reverted',
+                                                                                                                                  'undo': {'made': [{'rel': 'greetd',
+                                                                                                                                                     'root': 'etc'}],
+                                                                                                                                           'prev': {'was': 'absent'},
+                                                                                                                                           'undo': 'path'},
+                                                                                                                                  'what': 'install '
+                                                                                                                                          '/etc/greetd/config.toml'}],
+                                                                                                                     'format': 1,
+                                                                                                                     'scope': 'system',
+                                                                                                                     'status': 'rolled-back'}]],
+                                                                                                      'run': [(1, '',
+                                                                                                               'error: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml: '
+                                                                                                               '/etc/greetd/config.toml '
+                                                                                                               'is not '
+                                                                                                               'a '
+                                                                                                               'root-owned '
+                                                                                                               '0644 '
+                                                                                                               'file\n'
+                                                                                                               'info: '
+                                                                                                               'reverted: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml\n'
+                                                                                                               'info: '
+                                                                                                               'system: '
+                                                                                                               '0 ok, '
+                                                                                                               '0 '
+                                                                                                               'skipped, '
+                                                                                                               '1 '
+                                                                                                               'failed '
+                                                                                                               '(txn '
+                                                                                                               '<txn>)\n'
+                                                                                                               'error: '
+                                                                                                               'system '
+                                                                                                               'failed, '
+                                                                                                               'changes '
+                                                                                                               'reverted: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml: '
+                                                                                                               '/etc/greetd/config.toml '
+                                                                                                               'is not '
+                                                                                                               'a '
+                                                                                                               'root-owned '
+                                                                                                               '0644 '
+                                                                                                               'file\n',
+                                                                                                               ['sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/install '
+                                                                                                                '-D -m '
+                                                                                                                '0644 '
+                                                                                                                '-o '
+                                                                                                                'root '
+                                                                                                                '-g '
+                                                                                                                'root '
+                                                                                                                '<sb>/repo/system/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'install '
+                                                                                                                '-D -m '
+                                                                                                                '0644 '
+                                                                                                                '-o '
+                                                                                                                'root '
+                                                                                                                '-g '
+                                                                                                                'root '
+                                                                                                                '<sb>/repo/system/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/rm '
+                                                                                                                '-f -- '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'rm -f '
+                                                                                                                '-- '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/rmdir '
+                                                                                                                '-- '
+                                                                                                                '/etc/greetd',
+                                                                                                                'rmdir '
+                                                                                                                '-- '
+                                                                                                                '/etc/greetd'])],
+                                                                                                      'tree': [{'etc/os-release': (420,
+                                                                                                                                   '8cf674dd51')},
+                                                                                                               ('tree+',
+                                                                                                                {},
+                                                                                                                [])]},
+ 'test_platform_system.SystemParity.test_install_verify_failure_takes_back_new_files_and_backups:1': {'journals': [[{'command': 'othala '
+                                                                                                                                'system',
+                                                                                                                     'entries': [{'error': '/etc/greetd/config.toml '
+                                                                                                                                           'is '
+                                                                                                                                           'not '
+                                                                                                                                           'a '
+                                                                                                                                           'root-owned '
+                                                                                                                                           '0644 '
+                                                                                                                                           'file',
+                                                                                                                                  'op': {'backup': {'rel': 'backup/<stamp>/etc/greetd/config.toml',
+                                                                                                                                                    'root': 'state'},
+                                                                                                                                         'dest': {'rel': 'greetd/config.toml',
+                                                                                                                                                  'root': 'etc'},
+                                                                                                                                         'op': 'install_system_file',
+                                                                                                                                         'src': {'rel': 'system/etc/greetd/config.toml',
+                                                                                                                                                 'root': 'repo'}},
+                                                                                                                                  'status': 'reverted',
+                                                                                                                                  'undo': {'made': [],
+                                                                                                                                           'prev': {'mode': 420,
+                                                                                                                                                    'stash': {'rel': 'backup/<stamp>/etc/greetd/config.toml',
+                                                                                                                                                              'root': 'state'},
+                                                                                                                                                    'was': 'file'},
+                                                                                                                                           'undo': 'path'},
+                                                                                                                                  'what': 'install '
+                                                                                                                                          '/etc/greetd/config.toml'}],
+                                                                                                                     'format': 1,
+                                                                                                                     'scope': 'system',
+                                                                                                                     'status': 'rolled-back'}]],
+                                                                                                      'run': [(1, '',
+                                                                                                               'warn: '
+                                                                                                               '/etc/greetd/config.toml '
+                                                                                                               'differs '
+                                                                                                               'from '
+                                                                                                               'the '
+                                                                                                               'repository, '
+                                                                                                               'backing '
+                                                                                                               'it up '
+                                                                                                               'to '
+                                                                                                               '~/.local/state/othala/backup/<stamp>/etc/greetd/config.toml\n'
+                                                                                                               'error: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml: '
+                                                                                                               '/etc/greetd/config.toml '
+                                                                                                               'is not '
+                                                                                                               'a '
+                                                                                                               'root-owned '
+                                                                                                               '0644 '
+                                                                                                               'file\n'
+                                                                                                               'info: '
+                                                                                                               'reverted: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml\n'
+                                                                                                               'info: '
+                                                                                                               'system: '
+                                                                                                               '0 ok, '
+                                                                                                               '0 '
+                                                                                                               'skipped, '
+                                                                                                               '1 '
+                                                                                                               'failed '
+                                                                                                               '(txn '
+                                                                                                               '<txn>)\n'
+                                                                                                               'error: '
+                                                                                                               'system '
+                                                                                                               'failed, '
+                                                                                                               'changes '
+                                                                                                               'reverted: '
+                                                                                                               'install '
+                                                                                                               '/etc/greetd/config.toml: '
+                                                                                                               '/etc/greetd/config.toml '
+                                                                                                               'is not '
+                                                                                                               'a '
+                                                                                                               'root-owned '
+                                                                                                               '0644 '
+                                                                                                               'file\n',
+                                                                                                               ['sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/cp '
+                                                                                                                '-p '
+                                                                                                                '/etc/greetd/config.toml '
+                                                                                                                '<sb>/home/.local/state/othala/backup/<stamp>/etc/greetd/config.toml',
+                                                                                                                'cp -p '
+                                                                                                                '/etc/greetd/config.toml '
+                                                                                                                '<sb>/home/.local/state/othala/backup/<stamp>/etc/greetd/config.toml',
+                                                                                                                'sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/install '
+                                                                                                                '-D -m '
+                                                                                                                '0644 '
+                                                                                                                '-o '
+                                                                                                                'root '
+                                                                                                                '-g '
+                                                                                                                'root '
+                                                                                                                '<sb>/repo/system/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'install '
+                                                                                                                '-D -m '
+                                                                                                                '0644 '
+                                                                                                                '-o '
+                                                                                                                'root '
+                                                                                                                '-g '
+                                                                                                                'root '
+                                                                                                                '<sb>/repo/system/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'sudo '
+                                                                                                                '-- '
+                                                                                                                '<bin>/cp '
+                                                                                                                '-p '
+                                                                                                                '<sb>/home/.local/state/othala/backup/<stamp>/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml',
+                                                                                                                'cp -p '
+                                                                                                                '<sb>/home/.local/state/othala/backup/<stamp>/etc/greetd/config.toml '
+                                                                                                                '/etc/greetd/config.toml'])],
+                                                                                                      'tree': [{'etc/greetd': (493,
+                                                                                                                               None),
+                                                                                                                'etc/greetd/config.toml': (420,
+                                                                                                                                           '281bac2b70'),
+                                                                                                                'etc/os-release': (420,
+                                                                                                                                   '90a095827c')},
+                                                                                                               ('tree+',
+                                                                                                                {},
+                                                                                                                [])]}}

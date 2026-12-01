@@ -1,7 +1,7 @@
-"""`link` asking about a hand-edited key, in a pseudo-terminal: Rust's menu and Python's draw the same bytes.
+"""`link` asking about a hand-edited key, in a pseudo-terminal: what Python draws is what the Rust CLI drew (recorded).
 
-Both binaries run on identical machines with the keys sent one at a time, as a
-person types them, and the whole terminal output is compared (colour off, which
+The keys are sent one at a time, as a person types them, and the whole
+terminal output is compared with the recording (colour off, which
 is what `NO_COLOR` asks of `inquire`).
 """
 
@@ -16,6 +16,7 @@ import subprocess
 import termios
 import time
 
+import golden
 from twin import Side, Twin
 
 APP = "[General]\nheld=old\n"
@@ -27,9 +28,12 @@ UP, DOWN, ENTER, ESC, CTRL_C = b"\x1b[A", b"\x1b[B", b"\r", b"\x1b", b"\x03"
 
 
 def in_terminal(
-    side: Side, keys: list[bytes], args: tuple[str, ...] = ("link",)
+    side: Side | golden.Replay, keys: list[bytes], args: tuple[str, ...] = ("link",)
 ) -> tuple[int, bytes]:
     """`link` (or `args`) with a terminal for stdin and stderr; the keys sent after each pause."""
+    if isinstance(side, golden.Replay):
+        code, out = side.take("pty")
+        return code, out
     env = {k: v for k, v in side.env.items() if k != "CI"}
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
@@ -95,23 +99,20 @@ class MergePrompt(Twin):
             side.write(".config/apprc", "[General]\nheld=mine\n")
 
     def ask(self, *keys: bytes) -> tuple[bytes, str, str]:
-        """What both print for these keys, which must agree; and the files left."""
-        (rust_code, rust_out), (python_code, python_out) = (
-            in_terminal(side, list(keys)) for side in self.sides
+        """What is printed for these keys, as recorded; and the files left."""
+        (recorded_code, recorded_out), (python_code, python_out) = (
+            in_terminal(side, list(keys)) for side in (self.recorded, self.python)
         )
 
         def clean(out: bytes) -> bytes:
             return re.sub(rb"txn \d{8}-\d{6}-[0-9a-f]{4}", b"txn X", out)
 
-        self.assertEqual(clean(python_out), clean(rust_out))
-        self.assertEqual(python_code, rust_code)
-        files = [
-            (side.home / ".config/apprc").read_text()
-            + (side.home / ".config/othala/local.toml").read_text()
-            for side in self.sides
-        ]
-        self.assertEqual(files[0], files[1])
-        return rust_out, files[1], str(rust_code)
+        self.assertEqual(clean(python_out), clean(recorded_out))
+        self.assertEqual(python_code, recorded_code)
+        files = (self.python.home / ".config/apprc").read_text() + (
+            self.python.home / ".config/othala/local.toml"
+        ).read_text()
+        return recorded_out, files, str(recorded_code)
 
     def test_enter_keeps_yours_and_changes_nothing(self):
         out, files, code = self.ask(ENTER)

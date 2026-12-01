@@ -5,9 +5,10 @@ import shutil
 import unittest
 from pathlib import Path
 
+import golden
 from _guard import check_env
 from _twin import _INSTALL, _WRAPPED
-from twin import CLI, Result, Side, Twin
+from twin import CLI, Side, Twin
 
 from othala.hardware import Hardware, grub_dropin
 
@@ -51,18 +52,11 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             side.stubs.replace("chsh", 'printf "%s\\n" "$2" > "$S/shell"\n')
             (side.stubs.state / "shell").write_text("/bin/sh\n")
 
-    def run_workflow(self, side: Side, *args: str) -> Result:
-        if side is self.rust:
-            # Rust cannot open a second log with the same second's timestamp.
-            for log in (side.state / "logs").glob("*.log"):
-                log.unlink()
-        return side.run(*args)
-
     def test_bootstrap_base_and_helper(self):
         for side in self.sides:
             first = side.run("bootstrap", "--only", "base", "-n", "-y")
             real = side.run("bootstrap", "--only", "base", "-y")
-            again = self.run_workflow(side, "bootstrap", "--only", "base", "-y")
+            again = side.run("bootstrap", "--only", "base", "-y")
             if self.os_id == "fedora":
                 self.assertEqual((first.code, real.code, again.code), (1, 1, 1))
                 self.assertIn("bootstrap provisions Arch (this is fedora)", real.err)
@@ -75,13 +69,13 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             )
             self.assertEqual(sorted(side.stubs.installed()), ["base-devel", "git"])
             self.assertEqual(len(side.journal_ids()), 1)
-            result = self.run_workflow(side, "bootstrap", "--only", "helper")
+            result = side.run("bootstrap", "--only", "helper")
             self.assertEqual(result.code, 0, result.err)
             self.assertIn("paru is already installed", result.err)
             progress = json.loads((side.state / "bootstrap.json").read_text())
             self.assertEqual(progress["done"], ["base", "helper"])
-        self.assertEqual(self.python.calls(), self.rust.calls())
-        self.assertEqual(self.python.journals(), self.rust.journals())
+        self.assertEqual(self.python.calls(), self.recorded.calls())
+        self.assertEqual(self.python.journals(), self.recorded.journals())
 
     def test_setup_modules_repeated(self):
         for side in self.sides:
@@ -97,64 +91,51 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             result = side.run(*args)
             self.assertEqual(result.code, 0, result.err)
             self.assertTrue((side.home / ".editor").is_symlink())
-            repeat = self.run_workflow(side, *args)
+            repeat = side.run(*args)
             self.assertEqual(repeat.code, 0, repeat.err)
             self.assertIn("the modules stay as they are", repeat.err)
-        self.assertCountEqual(self.python.journals(), self.rust.journals())
+        self.assertCountEqual(self.python.journals(), self.recorded.journals())
 
     def test_setup_defaults_repeated_and_restored(self):
         for side in self.sides:
             old = "[Default Applications]\nimage/png=old.desktop;\ntext/plain=mine.desktop;\n"
             mime = side.write(".config/mimeapps.list", old)
-            result = self.run_workflow(side, "setup", "--only", "defaults")
+            result = side.run("setup", "--only", "defaults")
             self.assertEqual(result.code, 0, result.err)
             self.assertIn("image/png=org.kde.gwenview.desktop;", mime.read_text())
             self.assertIn("text/plain=mine.desktop;", mime.read_text())
             journals = set(side.journal_ids())
-            repeat = self.run_workflow(side, "setup", "--only", "defaults")
+            repeat = side.run("setup", "--only", "defaults")
             self.assertEqual(repeat.code, 0, repeat.err)
             self.assertEqual(set(side.journal_ids()), journals)
             (latest,) = journals
             result = side.run("txn", "rollback", latest, "-y")
             self.assertEqual(result.code, 0, result.err)
             self.assertEqual(mime.read_text(), old)
-        self.assertEqual(self.python.journals(), self.rust.journals())
+        self.assertEqual(self.python.journals(), self.recorded.journals())
 
     @unittest.skipUnless(
         Path("/usr/bin/zsh").is_file() or Path("/bin/zsh").is_file(),
         "needs zsh present",
     )
-    def test_login_shell_rolls_back_in_both_directions(self):
+    def test_login_shell_rolls_back(self):
         for side in self.sides:
             result = side.run("setup", "--only", "login-shell")
             self.assertEqual(result.code, 0, result.err)
             self.assertIn("log out and back in for it to take effect", result.err)
-            repeat = self.run_workflow(side, "setup", "--only", "login-shell")
+            repeat = side.run("setup", "--only", "login-shell")
             self.assertEqual(repeat.code, 0, repeat.err)
             self.assertIn("the login shell is already", repeat.err)
             self.assertEqual(len(side.journal_ids()), 1)
-        self.assertEqual(self.python.calls(), self.rust.calls())
-        self.assertEqual(self.python.journals(), self.rust.journals())
-        self.rollback_with_other_launcher()
+        self.assertEqual(self.python.calls(), self.recorded.calls())
+        self.assertEqual(self.python.journals(), self.recorded.journals())
+        self.rollback()
         for side in self.sides:
             self.assertEqual((side.stubs.state / "shell").read_text(), "/bin/sh\n")
 
-    def rollback_with_other_launcher(self):
-        for side, other in ((self.rust, self.python), (self.python, self.rust)):
-            wrapped = (
-                side.launcher[: side.launcher.index("-m") - 1]
-                if side is self.python
-                else side.launcher[:-1]
-            )
-            saved = side.launcher
-            side.launcher = [
-                *wrapped,
-                *(other.launcher[-3:] if other is self.python else other.launcher[-1:]),
-            ]
-            try:
-                result = side.run("txn", "rollback", side.journal_ids()[0], "-y")
-            finally:
-                side.launcher = saved
+    def rollback(self):
+        for side in self.sides:
+            result = side.run("txn", "rollback", side.journal_ids()[0], "-y")
             self.assertEqual(result.code, 0, result.err)
 
     def test_checkout_clone_is_repeatable_and_not_removed_by_rollback(self):
@@ -167,37 +148,33 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             result = side.run("setup", "--only", "checkout")
             self.assertEqual(result.code, 0, result.err)
             self.assertTrue((side.repo / ".git/HEAD").exists())
-            again = self.run_workflow(side, "setup", "--only", "checkout")
+            again = side.run("setup", "--only", "checkout")
             self.assertEqual(again.code, 0, again.err)
             self.assertEqual(len(side.journal_ids()), 1)
-        self.rollback_with_other_launcher()
+        self.rollback()
         for side in self.sides:
             self.assertTrue((side.repo / ".git/HEAD").exists())
         self.assertEqual(
-            [side.journals()[0]["entries"][0][0] for side in self.sides],
-            [
-                {
-                    "op": "clone",
-                    "checkout": "config",
-                    "url": "https://fixture.test/monorepo",
-                }
-            ]
-            * 2,
+            self.python.journals()[0]["entries"][0][0],
+            {
+                "op": "clone",
+                "checkout": "config",
+                "url": "https://fixture.test/monorepo",
+            },
         )
 
     def _clone_fixture(self, side: Side) -> None:
         side.repo = side.data / "checkout"
         side.env["OTHALA_ROOT"] = str(side.repo)
         side.env["OTHALA_REPO"] = "https://fixture.test/monorepo"
-        if side is self.python:
-            del side.env["OTHALA_ROOT"]
-            launcher = side.base / "launcher"
-            shutil.copytree(
-                CLI / "othala",
-                launcher / "othala",
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
-            side.env["PYTHONPATH"] = str(launcher)
+        del side.env["OTHALA_ROOT"]
+        launcher = side.base / "launcher"
+        shutil.copytree(
+            CLI / "othala",
+            launcher / "othala",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        side.env["PYTHONPATH"] = str(launcher)
         side.stubs.replace(
             "git",
             f"""shift 2
@@ -248,7 +225,7 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
                 "plan: update with npm in ~/.local: fixture-node", preview.err
             )
             for _ in range(2):
-                result = self.run_workflow(side, "update", "-y")
+                result = side.run("update", "-y")
                 self.assertIn("[10/10] doctor", result.err)
                 self.assertIn("theme module is not enabled", result.err)
             relevant = [j for j in side.journals() if j["scope"] in {"pkg", "recipe"}]
@@ -257,7 +234,7 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
                 [["system_upgrade"], ["npm_update", "pull_in"]] * 2,
             )
 
-        def check(side: Side) -> list[str]:
+        def check(side: Side | golden.Replay) -> list[str]:
             return [
                 call
                 for call in side.calls()
@@ -267,7 +244,7 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
                 or " pull --ff-only " in call
             ]
 
-        self.assertEqual(check(self.python), check(self.rust))
+        self.assertEqual(check(self.python), check(self.recorded))
 
 
 class FedoraWorkflow(Workflow):

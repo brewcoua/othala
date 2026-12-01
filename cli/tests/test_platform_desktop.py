@@ -1,4 +1,4 @@
-"""KScreen command argv and capture output compared with the Rust sandbox."""
+"""KScreen command argv and capture output compared with the recording."""
 
 import unittest
 from unittest.mock import patch
@@ -22,10 +22,10 @@ class DesktopParity(unittest.TestCase):
             (("display", "primary", "HDMI-A-1"), 0),
         ):
             with self.subTest(args=args):
-                rust = twins.rust.run(*args, code=code)
+                recorded = twins.recorded.run(*args, code=code)
                 py = twins.python.run(*args, code=code)
                 self.assertEqual(
-                    (rust.stdout, rust.stderr, rust.calls),
+                    (recorded.stdout, recorded.stderr, recorded.calls),
                     (py.stdout, py.stderr, py.calls),
                 )
         self.assertEqual(
@@ -55,8 +55,8 @@ class DesktopParity(unittest.TestCase):
                 }
             ),
         )
-        before = twins.rust.tree()
-        rust = twins.rust.run("kde", "capture")
+        before = twins.recorded.tree()
+        recorded = twins.recorded.run("kde", "capture")
         py = twins.python.run("kde", "capture")
         self.assertEqual(
             py.stdout,
@@ -69,9 +69,10 @@ class DesktopParity(unittest.TestCase):
             ),
         )
         self.assertEqual(
-            (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
+            (recorded.stdout, recorded.stderr, recorded.calls),
+            (py.stdout, py.stderr, py.calls),
         )
-        self.assertEqual(twins.rust.tree(), before)
+        self.assertEqual(twins.recorded.tree(), before)
         self.assertEqual(twins.python.tree(), before)
 
 

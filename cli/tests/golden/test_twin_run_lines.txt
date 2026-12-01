@@ -1,0 +1,129 @@
+{'test_twin_run_lines.RunLines.test_module_add_with_v_shows_each_program_it_runs:0': {'calls': [['pacman -Qq',
+                                                                                                 'pacman -T vim',
+                                                                                                 'sudo -- <bin>/pacman '
+                                                                                                 '-S --needed vim',
+                                                                                                 'pacman -S --needed '
+                                                                                                 'vim',
+                                                                                                 'pacman -T vim'],
+                                                                                                ('list+', 5, [])],
+                                                                                      'journals': [[{'command': 'othala '
+                                                                                                                '-v '
+                                                                                                                'module '
+                                                                                                                'add '
+                                                                                                                'editor',
+                                                                                                     'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                                           'root': 'config'},
+                                                                                                                   'mode': 420,
+                                                                                                                   'op': 'write_file'},
+                                                                                                                  'write '
+                                                                                                                  '~/.config/othala/local.toml',
+                                                                                                                  'applied',
+                                                                                                                  {'made': [],
+                                                                                                                   'prev': {'mode': 420,
+                                                                                                                            'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                                      'root': 'state'},
+                                                                                                                            'was': 'file'},
+                                                                                                                   'undo': 'path'},
+                                                                                                                  None,
+                                                                                                                  None),
+                                                                                                                 ({'noconfirm': False,
+                                                                                                                   'op': 'package_install',
+                                                                                                                   'packages': ['vim'],
+                                                                                                                   'tool': {'tool': 'pacman'}},
+                                                                                                                  'install '
+                                                                                                                  '1 '
+                                                                                                                  'package '
+                                                                                                                  'with '
+                                                                                                                  'pacman: '
+                                                                                                                  'vim',
+                                                                                                                  'applied',
+                                                                                                                  {'undo': 'nothing'},
+                                                                                                                  None,
+                                                                                                                  None)],
+                                                                                                     'scope': 'module',
+                                                                                                     'status': 'committed'}],
+                                                                                                   ('list+', 1,
+                                                                                                    [{'command': 'othala '
+                                                                                                                 'module '
+                                                                                                                 'rm '
+                                                                                                                 'editor',
+                                                                                                      'entries': [({'loc': {'rel': 'local.toml',
+                                                                                                                            'root': 'config'},
+                                                                                                                    'mode': 420,
+                                                                                                                    'op': 'write_file'},
+                                                                                                                   'write '
+                                                                                                                   '~/.config/othala/local.toml',
+                                                                                                                   'applied',
+                                                                                                                   {'made': [],
+                                                                                                                    'prev': {'mode': 420,
+                                                                                                                             'stash': {'rel': 'txn/<txn>/stash/0',
+                                                                                                                                       'root': 'state'},
+                                                                                                                             'was': 'file'},
+                                                                                                                    'undo': 'path'},
+                                                                                                                   None,
+                                                                                                                   None)],
+                                                                                                      'scope': 'module',
+                                                                                                      'status': 'committed'}])],
+                                                                                      'run': [(0, '',
+                                                                                               'debug: no othala.toml '
+                                                                                               'in the config '
+                                                                                               'checkout; not checking '
+                                                                                               'compatibility\n'
+                                                                                               'debug: run: pacman '
+                                                                                               '-Qq\n'
+                                                                                               'info: modules: editor\n'
+                                                                                               'info: installing 1 '
+                                                                                               'package(s) from the '
+                                                                                               'repositories\n'
+                                                                                               'debug: run: pacman -T '
+                                                                                               'vim\n'
+                                                                                               'ok: write '
+                                                                                               '~/.config/othala/local.toml\n'
+                                                                                               'debug: run: sudo '
+                                                                                               'pacman -S --needed '
+                                                                                               'vim\n'
+                                                                                               'debug: run: pacman -T '
+                                                                                               'vim\n'
+                                                                                               'ok: install 1 package '
+                                                                                               'with pacman: vim\n'
+                                                                                               'info: module: 2 ok, 0 '
+                                                                                               'skipped, 0 failed (txn '
+                                                                                               '<txn>)\n'
+                                                                                               'info: enabled '
+                                                                                               'editor\n'),
+                                                                                              (0, '',
+                                                                                               'ok: write '
+                                                                                               '~/.config/othala/local.toml\n'
+                                                                                               'info: module: 1 ok, 0 '
+                                                                                               'skipped, 0 failed (txn '
+                                                                                               '<txn>)\n'
+                                                                                               'info: disabled editor; '
+                                                                                               'its packages stay '
+                                                                                               'installed\n')],
+                                                                                      'tree': [{'home': (493, None),
+                                                                                                'home/.config': (493,
+                                                                                                                 None),
+                                                                                                'home/.config/othala': (493,
+                                                                                                                        None),
+                                                                                                'home/.config/othala/local.toml': (420,
+                                                                                                                                   '2c157a6abd'),
+                                                                                                'home/.local': (448,
+                                                                                                                None),
+                                                                                                'home/.local/state': (448,
+                                                                                                                      None),
+                                                                                                'home/.local/state/othala': (448,
+                                                                                                                             None),
+                                                                                                'repo': (493, None),
+                                                                                                'repo/modules': (493,
+                                                                                                                 None),
+                                                                                                'repo/modules/tools': (493,
+                                                                                                                       None),
+                                                                                                'repo/modules/tools/editor': (493,
+                                                                                                                              None),
+                                                                                                'repo/modules/tools/editor/module.json': (420,
+                                                                                                                                          '6988d3d61b'),
+                                                                                                'run': (493, None)},
+                                                                                               ('tree+',
+                                                                                                {'home/.config/othala/local.toml': (420,
+                                                                                                                                    '0f28593f15')},
+                                                                                                [])]}}

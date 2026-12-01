@@ -1,15 +1,16 @@
-"""Compare text, color, JSON and status against Rust under a sandbox HOME.
+"""Doctor's text, colour, JSON and status under a sandbox HOME.
 
-Pass the same launcher path to each implementation for comparison. The source
-CLI can report a script or Python's `__main__.py` rather than a native binary.
-The userspace Python readers have no openat2 fallback to warn about. The
-Python-only host fixture also checks an unreadable or stale host without sudo.
+Some reports are compared with what the Rust CLI printed for the same state
+(tests/golden/test_doctor.txt, sandbox path written `<sb>`). The userspace
+Python readers have no openat2 fallback to warn about. The host fixture also
+checks an unreadable or stale host without sudo.
 """
 
 import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import unittest
@@ -17,8 +18,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-import cli_parity
-from test_render_parity import RUST
+import cli_contracts
+import golden
 
 from othala import _doctor_host, doctor
 from othala.paths import Paths
@@ -27,9 +28,10 @@ from othala.txn import JournalStore, new_journal
 
 class DoctorTests(unittest.TestCase):
     def setUp(self):
-        self.case = cli_parity.CliParity()
+        self.case = cli_contracts.CliContracts()
         self.addCleanup(self.case.doCleanups)
         self.case.setUp()
+        self.golden = golden.Log(self)
         self.home = self.case.home
         self.repo = self.case.checkout
         self.commands = self.case.sandbox / "bin"
@@ -54,6 +56,11 @@ class DoctorTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content)
         return path
+
+    def hide(self, text: str) -> str:
+        text = text.replace(str(self.case.sandbox), "<sb>")
+        text = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", "<time>", text)
+        return re.sub(r"\d{8}-\d{6}-[0-9a-f]{4}", "<txn>", text)
 
     def command(self, *, as_json: bool, color: str = "auto"):
         stdout, stderr = io.StringIO(), io.StringIO()
@@ -162,25 +169,20 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("left from the shell othala", sections["repo"][-1]["message"])
         self.assertIn("ZDOTDIR points at", sections["installer"][0]["message"])
 
-    @unittest.skipUnless(
-        RUST.is_file() and os.geteuid() != 0, "needs Rust and non-root"
-    )
-    def test_report_matches_rust_for_clean_and_broken_checkouts(self):
-        rust = self.commands / "othala-rust"
-        shutil.copy2(RUST, rust)
-        # The Rust process and the Python command both probe their own launchers.
-        self.launcher = rust
-        self.case.launcher = [str(rust)]
+    def test_report_matches_the_recording_for_clean_and_broken_checkouts(self):
+        # The recording probed a launcher at this path; any executable will do.
+        launcher = self.commands / "othala-reference"
+        shutil.copy2(shutil.which("true") or "/usr/bin/true", launcher)
+        self.launcher = launcher
         for code in (1, 0):
             if code == 0:
                 (self.repo / ".git").mkdir()
             for as_json in (True, False):
                 with self.subTest(code=code, as_json=as_json):
-                    args = ("--json",) if as_json else ()
-                    reference = self.case.cli("doctor", *args, code=code)
+                    reference = self.golden.take("doctor")
+                    status, out, err = self.command(as_json=as_json)
                     self.assertEqual(
-                        self.command(as_json=as_json),
-                        (reference.returncode, reference.stdout, reference.stderr),
+                        (status, self.hide(out), self.hide(err)), tuple(reference)
                     )
 
     def test_checkout_status_failure_is_a_problem_and_keeps_other_sections(self):
@@ -229,10 +231,7 @@ class DoctorTests(unittest.TestCase):
             sections["installer"][0]["details"], ["?? config/modules/new.json"]
         )
 
-    @unittest.skipUnless(
-        RUST.is_file() and os.geteuid() != 0, "needs Rust and non-root"
-    )
-    def test_theme_assets_links_and_transaction_findings_match_rust(self):
+    def test_theme_assets_links_and_transaction_findings_match_the_recording(self):
         (self.repo / ".git").mkdir()
         self.put(
             "modules/tools/theme/module.json", '{"label":"Theme","description":"d"}'
@@ -244,8 +243,9 @@ class DoctorTests(unittest.TestCase):
             home=True,
         )
         self.stub("fc-list", "exit 1")
-        self.case.launcher = [str(RUST)]
-        self.launcher = RUST
+        launcher = self.commands / "othala-reference"
+        shutil.copy2(shutil.which("true") or "/usr/bin/true", launcher)
+        self.launcher = launcher
         self.case.cli("preset", "use", "ember")
         state = self.home / ".local/state/othala"
         (state / "generated/foot.ini").unlink()
@@ -266,16 +266,13 @@ class DoctorTests(unittest.TestCase):
         )
         self.assertEqual(sections["assets"][0]["level"], "problem")
         self.assertEqual(sections["state"][-1]["level"], "problem")
-        reference = self.case.cli("doctor", "--json", code=1)
-        self.assertEqual(
-            self.command(as_json=True), (1, reference.stdout, reference.stderr)
-        )
+        reference = self.golden.take("json")
+        status, out, err = self.command(as_json=True)
+        self.assertEqual((status, self.hide(out), self.hide(err)), tuple(reference))
         self.case.env.pop("NO_COLOR")
-        reference = self.case.cli("doctor", "--color=always", code=1)
-        self.assertEqual(
-            self.command(as_json=False, color="always"),
-            (1, reference.stdout, reference.stderr),
-        )
+        reference = self.golden.take("colour")
+        status, out, err = self.command(as_json=False, color="always")
+        self.assertEqual((status, self.hide(out), self.hide(err)), tuple(reference))
 
     def test_system_and_boot_probes_with_no_real_host_files(self):
         (self.repo / ".git").mkdir()

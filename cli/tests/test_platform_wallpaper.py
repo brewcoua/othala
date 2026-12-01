@@ -284,14 +284,14 @@ class WallpaperParity(unittest.TestCase):
             os.utime(index, (1, 1))  # Dry runs read the stored rows even when stale.
         for words, code in ((["Night", "Re"], 0), (["red", "stars"], 1), ([], 0)):
             args = ("--dry-run", "wallpaper", "list", *words)
-            rust = twins.rust.run(*args, code=code)
+            recorded = twins.recorded.run(*args, code=code)
             py = twins.python.run(*args, code=code)
-            # Rust's table still has a colour column; Python's has none.
-            self.assertEqual(rust.stderr, py.stderr)
+            # The recorded table still has a colour column; Python's has none.
+            self.assertEqual(recorded.stderr, py.stderr)
         args = ("--dry-run", "wallpaper", "list", "--json", "wallhav")
-        rust = twins.rust.run(*args)
+        recorded = twins.recorded.run(*args)
         py = twins.python.run(*args)
-        rows = json.loads(rust.stdout)
+        rows = json.loads(recorded.stdout)
         rows[0].pop("thumb")
         self.assertEqual(json.loads(py.stdout), rows)
 
@@ -301,12 +301,13 @@ class WallpaperParity(unittest.TestCase):
             ("--dry-run", "wallpaper", "add", _DIRECT),
             ("wallpaper", "tag", "direct"),
         ):
-            rust = twins.rust.run(*args)
+            recorded = twins.recorded.run(*args)
             py = twins.python.run(*args)
             self.assertEqual(
-                (rust.stdout, rust.stderr, rust.calls), (py.stdout, py.stderr, py.calls)
+                (recorded.stdout, recorded.stderr, recorded.calls),
+                (py.stdout, py.stderr, py.calls),
             )
-            self.assertEqual(twins.rust.tree(), twins.python.tree())
+            self.assertEqual(twins.recorded.tree(), twins.python.tree())
 
     def test_rm_installed_package_and_refuses_preset_reference(self):
         twins = Twins(
@@ -317,11 +318,11 @@ class WallpaperParity(unittest.TestCase):
             side.put(f"home/{_PACKAGES}/spare/contents/images/1x1.png", "x")
         for id_, code in (("used", 1), ("spare", 0)):
             args = ("wallpaper", "rm", id_)
-            rust = twins.rust.run(*args, code=code)
+            recorded = twins.recorded.run(*args, code=code)
             py = twins.python.run(*args, code=code)
-            self.assertEqual((rust.stdout, rust.calls), (py.stdout, py.calls))
+            self.assertEqual((recorded.stdout, recorded.calls), (py.stdout, py.calls))
             if code:
-                self.assertEqual(rust.stderr, py.stderr)
+                self.assertEqual(recorded.stderr, py.stderr)
         for side in twins.sides:
             self.assertFalse((side.home / _PACKAGES / "spare").exists())
             self.assertEqual(
@@ -333,7 +334,3 @@ class WallpaperParity(unittest.TestCase):
                 ],
                 [],
             )
-        self.assertEqual(
-            (twins.rust.repo / _MANIFEST).read_bytes(),
-            (twins.python.repo / _MANIFEST).read_bytes(),
-        )

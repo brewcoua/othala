@@ -1,0 +1,410 @@
+{'test_colour_lines.ColourLines.test_summaries_paths_and_counts_are_styled_alike:0': {'calls': [[],
+                                                                                                ('list+', 0,
+                                                                                                 ['pacman -Qq',
+                                                                                                  'pacman -T pkg-m',
+                                                                                                  'sudo -- '
+                                                                                                  '<bin>/pacman -S '
+                                                                                                  '--needed pkg-m',
+                                                                                                  'pacman -S --needed '
+                                                                                                  'pkg-m',
+                                                                                                  'pacman -T pkg-m']),
+                                                                                                ('list+', 5, []),
+                                                                                                ('list+', 5, []),
+                                                                                                ('list+', 5, [])],
+                                                                                      'journals': [[{'command': 'othala '
+                                                                                                                'link',
+                                                                                                     'entries': [({'backup': None,
+                                                                                                                   'link': {'rel': '.config/m.conf',
+                                                                                                                            'root': 'home'},
+                                                                                                                   'op': 'symlink',
+                                                                                                                   'replace_link': False,
+                                                                                                                   'target': '../../repo/modules/tools/m/home/.config/m.conf'},
+                                                                                                                  'link '
+                                                                                                                  '~/.config/m.conf '
+                                                                                                                  '→ '
+                                                                                                                  '../../repo/modules/tools/m/home/.config/m.conf',
+                                                                                                                  'applied',
+                                                                                                                  {'made': [],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                                  None,
+                                                                                                                  None),
+                                                                                                                 ({'loc': {'rel': '.config/apprc',
+                                                                                                                           'root': 'home'},
+                                                                                                                   'mode': 420,
+                                                                                                                   'op': 'write_file'},
+                                                                                                                  'write '
+                                                                                                                  '~/.config/apprc',
+                                                                                                                  'applied',
+                                                                                                                  {'made': [],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                                  None,
+                                                                                                                  None),
+                                                                                                                 ({'loc': {'rel': 'merged.json',
+                                                                                                                           'root': 'state'},
+                                                                                                                   'mode': 420,
+                                                                                                                   'op': 'write_file'},
+                                                                                                                  'write '
+                                                                                                                  '~/.local/state/othala/merged.json',
+                                                                                                                  'applied',
+                                                                                                                  {'made': [],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                                  None,
+                                                                                                                  None),
+                                                                                                                 ({'loc': {'rel': 'merged/.config/apprc',
+                                                                                                                           'root': 'state'},
+                                                                                                                   'mode': 420,
+                                                                                                                   'op': 'write_file'},
+                                                                                                                  'write '
+                                                                                                                  '~/.local/state/othala/merged/.config/apprc',
+                                                                                                                  'applied',
+                                                                                                                  {'made': [{'rel': 'merged',
+                                                                                                                             'root': 'state'},
+                                                                                                                            {'rel': 'merged/.config',
+                                                                                                                             'root': 'state'}],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                                  None,
+                                                                                                                  None)],
+                                                                                                     'scope': 'link',
+                                                                                                     'status': 'committed'}],
+                                                                                                   ('list+', 1,
+                                                                                                    [{'command': 'othala '
+                                                                                                                 'sync '
+                                                                                                                 'pkg',
+                                                                                                      'entries': [({'noconfirm': False,
+                                                                                                                    'op': 'package_install',
+                                                                                                                    'packages': ['pkg-m'],
+                                                                                                                    'tool': {'tool': 'pacman'}},
+                                                                                                                   'install '
+                                                                                                                   '1 '
+                                                                                                                   'package '
+                                                                                                                   'with '
+                                                                                                                   'pacman: '
+                                                                                                                   'pkg-m',
+                                                                                                                   'applied',
+                                                                                                                   {'undo': 'nothing'},
+                                                                                                                   None,
+                                                                                                                   None)],
+                                                                                                      'scope': 'packages',
+                                                                                                      'status': 'committed'}]),
+                                                                                                   ('list+', 2, []),
+                                                                                                   ('list+', 2,
+                                                                                                    [{'command': 'othala '
+                                                                                                                 'unlink '
+                                                                                                                 '--all',
+                                                                                                      'entries': [({'loc': {'rel': '.config/m.conf',
+                                                                                                                            'root': 'home'},
+                                                                                                                    'op': 'remove',
+                                                                                                                    'prune_up_to': None},
+                                                                                                                   'remove '
+                                                                                                                   '~/.config/m.conf',
+                                                                                                                   'applied',
+                                                                                                                   {'trash': {'rel': 'txn/<txn>/trash/0',
+                                                                                                                              'root': 'state'},
+                                                                                                                    'undo': 'trashed'},
+                                                                                                                   None,
+                                                                                                                   None)],
+                                                                                                      'scope': 'unlink',
+                                                                                                      'status': 'committed'}]),
+                                                                                                   ('list+', 3, [])],
+                                                                                      'run': [(0, '',
+                                                                                               '\x1b[32m+\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0mlink '
+                                                                                               '\x1b[4m~/.config/m.conf\x1b[24m '
+                                                                                               '→ '
+                                                                                               '../../repo/modules/tools/m/home/.config/m.conf\n'
+                                                                                               '\x1b[32m+\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0mwrite '
+                                                                                               '\x1b[4m~/.config/apprc\x1b[24m\n'
+                                                                                               '\x1b[32m+\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0mwrite '
+                                                                                               '\x1b[4m~/.local/state/othala/merged.json\x1b[24m\n'
+                                                                                               '\x1b[32m+\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0mwrite '
+                                                                                               '\x1b[4m~/.local/state/othala/merged/.config/apprc\x1b[24m\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0m\x1b[1mlink\x1b[22m: '
+                                                                                               '\x1b[35m4 ok\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'skipped\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'failed\x1b[39m (txn '
+                                                                                               '<txn>)\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0m\x1b[1mlinked\x1b[22m: '
+                                                                                               'm\n'),
+                                                                                              (0, '',
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2msync      '
+                                                                                               '\x1b[0m\x1b[1mmodules\x1b[22m: '
+                                                                                               'm\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2msync      '
+                                                                                               '\x1b[0minstalling '
+                                                                                               '\x1b[35m1 '
+                                                                                               'package(s)\x1b[39m '
+                                                                                               'from the repositories\n'
+                                                                                               '\x1b[35m#\x1b[0m '
+                                                                                               '\x1b[2mpackages  '
+                                                                                               '\x1b[0minstall '
+                                                                                               '\x1b[35m1 '
+                                                                                               'package\x1b[39m with '
+                                                                                               'pacman: pkg-m\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2mpackages  '
+                                                                                               '\x1b[0m\x1b[1mpackages\x1b[22m: '
+                                                                                               '\x1b[35m1 ok\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'skipped\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'failed\x1b[39m (txn '
+                                                                                               '<txn>)\n'),
+                                                                                              (0, '',
+                                                                                               '\x1b[2mo\x1b[0m '
+                                                                                               '\x1b[2munlink    '
+                                                                                               '\x1b[0mremove '
+                                                                                               '\x1b[4m~/.config/m.conf\x1b[24m\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2munlink    '
+                                                                                               '\x1b[0m\x1b[1munlink\x1b[22m: '
+                                                                                               '\x1b[35m1 to\x1b[39m '
+                                                                                               'change, \x1b[35m0 '
+                                                                                               'already\x1b[39m done '
+                                                                                               '(dry run)\n'),
+                                                                                              (0, '',
+                                                                                               '\x1b[32m+\x1b[0m '
+                                                                                               '\x1b[2munlink    '
+                                                                                               '\x1b[0mremove '
+                                                                                               '\x1b[4m~/.config/m.conf\x1b[24m\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2munlink    '
+                                                                                               '\x1b[0m\x1b[1munlink\x1b[22m: '
+                                                                                               '\x1b[35m1 ok\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'skipped\x1b[39m, '
+                                                                                               '\x1b[35m0 '
+                                                                                               'failed\x1b[39m (txn '
+                                                                                               '<txn>)\n'
+                                                                                               '\x1b[34m*\x1b[0m '
+                                                                                               '\x1b[2mlink      '
+                                                                                               '\x1b[0m\x1b[1munlinked\x1b[22m: '
+                                                                                               'm\n'),
+                                                                                              (1, '',
+                                                                                               '\x1b[1m\x1b[31mx\x1b[0m '
+                                                                                               'unlink needs module '
+                                                                                               'names, or --all to '
+                                                                                               'remove every link\n'
+                                                                                               '\x1b[2m>\x1b[0m run '
+                                                                                               '\x1b[36mothala unlink '
+                                                                                               '<module>… or othala '
+                                                                                               'unlink '
+                                                                                               '--all\x1b[39m\n')],
+                                                                                      'tree': [{'home': (493, None),
+                                                                                                'home/.config': (493,
+                                                                                                                 None),
+                                                                                                'home/.config/apprc': (420,
+                                                                                                                       '511ff14293'),
+                                                                                                'home/.config/m.conf': (511,
+                                                                                                                        '54f309be64'),
+                                                                                                'home/.config/othala': (493,
+                                                                                                                        None),
+                                                                                                'home/.config/othala/local.toml': (420,
+                                                                                                                                   'a979a9aef7'),
+                                                                                                'home/.local': (448,
+                                                                                                                None),
+                                                                                                'home/.local/state': (448,
+                                                                                                                      None),
+                                                                                                'home/.local/state/othala': (448,
+                                                                                                                             None),
+                                                                                                'home/.local/state/othala/merged': (493,
+                                                                                                                                    None),
+                                                                                                'home/.local/state/othala/merged.json': (420,
+                                                                                                                                         'd827678585'),
+                                                                                                'home/.local/state/othala/merged/.config': (493,
+                                                                                                                                            None),
+                                                                                                'home/.local/state/othala/merged/.config/apprc': (420,
+                                                                                                                                                  '511ff14293'),
+                                                                                                'repo': (493, None),
+                                                                                                'repo/assets': (493,
+                                                                                                                None),
+                                                                                                'repo/assets/fonts.json': (420,
+                                                                                                                           '92282dbdd8'),
+                                                                                                'repo/assets/wallpapers.json': (420,
+                                                                                                                                '9419c1b0a0'),
+                                                                                                'repo/modules': (493,
+                                                                                                                 None),
+                                                                                                'repo/modules/system': (493,
+                                                                                                                        None),
+                                                                                                'repo/modules/system/hardware': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/system/hardware/hardware.json': (420,
+                                                                                                                                               '9d264893ff'),
+                                                                                                'repo/modules/tools': (493,
+                                                                                                                       None),
+                                                                                                'repo/modules/tools/bat': (493,
+                                                                                                                           None),
+                                                                                                'repo/modules/tools/bat/emit': (493,
+                                                                                                                                None),
+                                                                                                'repo/modules/tools/bat/emit/bat': (493,
+                                                                                                                                    None),
+                                                                                                'repo/modules/tools/bat/emit/bat/emit.toml': (420,
+                                                                                                                                              'b4b7a220a6'),
+                                                                                                'repo/modules/tools/bat/emit/bat/othala.tmTheme.j2': (420,
+                                                                                                                                                      'f31ab4b754'),
+                                                                                                'repo/modules/tools/bat/module.json': (420,
+                                                                                                                                       '7aee9f728d'),
+                                                                                                'repo/modules/tools/btop': (493,
+                                                                                                                            None),
+                                                                                                'repo/modules/tools/btop/emit': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/btop/emit/btop': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/btop/emit/btop/emit.toml': (420,
+                                                                                                                                                '27937059f3'),
+                                                                                                'repo/modules/tools/btop/emit/btop/othala.theme.j2': (420,
+                                                                                                                                                      '7f2cdc52d1'),
+                                                                                                'repo/modules/tools/btop/module.json': (420,
+                                                                                                                                        '0be625714a'),
+                                                                                                'repo/modules/tools/foot': (493,
+                                                                                                                            None),
+                                                                                                'repo/modules/tools/foot/emit': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/foot/emit/foot': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/foot/emit/foot/emit.toml': (420,
+                                                                                                                                                'd294a294cb'),
+                                                                                                'repo/modules/tools/foot/emit/foot/foot.ini.j2': (420,
+                                                                                                                                                  'ba2d86dff5'),
+                                                                                                'repo/modules/tools/foot/module.json': (420,
+                                                                                                                                        '0f1777c055'),
+                                                                                                'repo/modules/tools/librewolf': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/librewolf/emit': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/librewolf/emit/librewolf': (493,
+                                                                                                                                                None),
+                                                                                                'repo/modules/tools/librewolf/emit/librewolf/emit.toml': (420,
+                                                                                                                                                          'c7934c695c'),
+                                                                                                'repo/modules/tools/librewolf/emit/librewolf/userChrome.css.j2': (420,
+                                                                                                                                                                  'a18838b813'),
+                                                                                                'repo/modules/tools/librewolf/module.json': (420,
+                                                                                                                                             '8f6060c181'),
+                                                                                                'repo/modules/tools/m': (493,
+                                                                                                                         None),
+                                                                                                'repo/modules/tools/m/home': (493,
+                                                                                                                              None),
+                                                                                                'repo/modules/tools/m/home/.config': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/m/home/.config/m.conf': (420,
+                                                                                                                                             '6fcf9dfbd4'),
+                                                                                                'repo/modules/tools/m/merge': (493,
+                                                                                                                               None),
+                                                                                                'repo/modules/tools/m/merge/.config': (493,
+                                                                                                                                       None),
+                                                                                                'repo/modules/tools/m/merge/.config/apprc': (420,
+                                                                                                                                             '511ff14293'),
+                                                                                                'repo/modules/tools/m/module.json': (420,
+                                                                                                                                     'f80683cb10'),
+                                                                                                'repo/modules/tools/mpv': (493,
+                                                                                                                           None),
+                                                                                                'repo/modules/tools/mpv/emit': (493,
+                                                                                                                                None),
+                                                                                                'repo/modules/tools/mpv/emit/mpv': (493,
+                                                                                                                                    None),
+                                                                                                'repo/modules/tools/mpv/emit/mpv/emit.toml': (420,
+                                                                                                                                              '7e27f3059f'),
+                                                                                                'repo/modules/tools/mpv/emit/mpv/mpv.conf.j2': (420,
+                                                                                                                                                '72d63ba0b3'),
+                                                                                                'repo/modules/tools/mpv/module.json': (420,
+                                                                                                                                       '6ea186efac'),
+                                                                                                'repo/modules/tools/nvim': (493,
+                                                                                                                            None),
+                                                                                                'repo/modules/tools/nvim/emit': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/nvim/emit/nvim': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/nvim/emit/nvim/emit.toml': (420,
+                                                                                                                                                'c577b923ee'),
+                                                                                                'repo/modules/tools/nvim/emit/nvim/theme.lua.j2': (420,
+                                                                                                                                                   '7ae5a14ee4'),
+                                                                                                'repo/modules/tools/nvim/module.json': (420,
+                                                                                                                                        '41d7f34fe6'),
+                                                                                                'repo/modules/tools/starship': (493,
+                                                                                                                                None),
+                                                                                                'repo/modules/tools/starship/emit': (493,
+                                                                                                                                     None),
+                                                                                                'repo/modules/tools/starship/emit/starship': (493,
+                                                                                                                                              None),
+                                                                                                'repo/modules/tools/starship/emit/starship/emit.toml': (420,
+                                                                                                                                                        'f267131c11'),
+                                                                                                'repo/modules/tools/starship/emit/starship/starship.toml.j2': (420,
+                                                                                                                                                               '7882c734a6'),
+                                                                                                'repo/modules/tools/starship/home': (493,
+                                                                                                                                     None),
+                                                                                                'repo/modules/tools/starship/home/.config': (493,
+                                                                                                                                             None),
+                                                                                                'repo/modules/tools/starship/home/.config/starship.toml': (420,
+                                                                                                                                                           'f38f22db1a'),
+                                                                                                'repo/modules/tools/starship/module.json': (420,
+                                                                                                                                            '7b7bd97528'),
+                                                                                                'repo/modules/tools/task': (493,
+                                                                                                                            None),
+                                                                                                'repo/modules/tools/task/emit': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/task/emit/task': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/task/emit/task/emit.toml': (420,
+                                                                                                                                                'f598d42f96'),
+                                                                                                'repo/modules/tools/task/emit/task/taskrc.j2': (420,
+                                                                                                                                                '0d82dc25d1'),
+                                                                                                'repo/modules/tools/task/module.json': (420,
+                                                                                                                                        '201c087699'),
+                                                                                                'repo/modules/tools/tmux': (493,
+                                                                                                                            None),
+                                                                                                'repo/modules/tools/tmux/emit': (493,
+                                                                                                                                 None),
+                                                                                                'repo/modules/tools/tmux/emit/tmux': (493,
+                                                                                                                                      None),
+                                                                                                'repo/modules/tools/tmux/emit/tmux/emit.toml': (420,
+                                                                                                                                                '29c30c4294'),
+                                                                                                'repo/modules/tools/tmux/emit/tmux/tmux.conf.j2': (420,
+                                                                                                                                                   '07b249d953'),
+                                                                                                'repo/modules/tools/tmux/module.json': (420,
+                                                                                                                                        'acf84f0098'),
+                                                                                                'repo/presets': (493,
+                                                                                                                 None),
+                                                                                                'repo/presets/daybreak': (493,
+                                                                                                                          None),
+                                                                                                'repo/presets/daybreak/preset.json': (420,
+                                                                                                                                      '0d8977dd4d'),
+                                                                                                'repo/presets/ember': (493,
+                                                                                                                       None),
+                                                                                                'repo/presets/ember/preset.json': (420,
+                                                                                                                                   '36f69cdb33'),
+                                                                                                'repo/presets/nocturne': (493,
+                                                                                                                          None),
+                                                                                                'repo/presets/nocturne/preset.json': (420,
+                                                                                                                                      'b06a24e8e7'),
+                                                                                                'repo/schemes': (493,
+                                                                                                                 None),
+                                                                                                'repo/schemes/daybreak-light.json': (420,
+                                                                                                                                     '12d5b7e56d'),
+                                                                                                'repo/schemes/ember-dark.json': (420,
+                                                                                                                                 'a9626e6ddb'),
+                                                                                                'repo/schemes/nocturne-dark.json': (420,
+                                                                                                                                    '0b32835faf'),
+                                                                                                'run': (493, None)},
+                                                                                               ('tree+', {}, []),
+                                                                                               ('tree+', {}, []),
+                                                                                               ('tree+', {},
+                                                                                                ['home/.config/m.conf']),
+                                                                                               ('tree+', {}, [])]}}

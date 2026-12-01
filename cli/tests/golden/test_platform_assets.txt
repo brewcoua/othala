@@ -1,0 +1,175 @@
+{'test_platform_assets.AssetParity.test_arch_legacy_migration_and_verify:0': {'journals': [[{'command': 'othala assets '
+                                                                                                        'fetch',
+                                                                                             'entries': [{'op': {'from': {'rel': 'wallpapers/example.png',
+                                                                                                                          'root': 'data'},
+                                                                                                                 'op': 'move',
+                                                                                                                 'to': {'rel': '.local/share/wallpapers/example/contents/images/7x2.png',
+                                                                                                                        'root': 'home'}},
+                                                                                                          'status': 'applied',
+                                                                                                          'undo': {'made': [{'rel': '.local/share/wallpapers',
+                                                                                                                             'root': 'home'},
+                                                                                                                            {'rel': '.local/share/wallpapers/example',
+                                                                                                                             'root': 'home'},
+                                                                                                                            {'rel': '.local/share/wallpapers/example/contents',
+                                                                                                                             'root': 'home'},
+                                                                                                                            {'rel': '.local/share/wallpapers/example/contents/images',
+                                                                                                                             'root': 'home'}],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                          'what': 'move '
+                                                                                                                  '~/.local/share/othala/wallpapers/example.png '
+                                                                                                                  '→ '
+                                                                                                                  '~/.local/share/wallpapers/example/contents/images/7x2.png'},
+                                                                                                         {'op': {'loc': {'rel': '.local/share/wallpapers/example/metadata.json',
+                                                                                                                         'root': 'home'},
+                                                                                                                 'mode': 420,
+                                                                                                                 'op': 'write_file',
+                                                                                                                 'sha256': 'c1ebcb89585c1e00a6937c19b5b67400609d6d363081fad610d97cfd44e57215'},
+                                                                                                          'status': 'applied',
+                                                                                                          'undo': {'made': [],
+                                                                                                                   'prev': {'was': 'absent'},
+                                                                                                                   'undo': 'path'},
+                                                                                                          'what': 'write '
+                                                                                                                  '~/.local/share/wallpapers/example/metadata.json'}],
+                                                                                             'format': 1,
+                                                                                             'scope': 'assets',
+                                                                                             'status': 'committed'}],
+                                                                                           ('list+', 1, [])],
+                                                                              'run': [(0, '',
+                                                                                       'ok: move '
+                                                                                       '~/.local/share/othala/wallpapers/example.png '
+                                                                                       '→ '
+                                                                                       '~/.local/share/wallpapers/example/contents/images/7x2.png\n'
+                                                                                       'ok: write '
+                                                                                       '~/.local/share/wallpapers/example/metadata.json\n'
+                                                                                       'info: assets: 2 ok, 0 skipped, '
+                                                                                       '0 failed (txn <txn>)\n'
+                                                                                       'info: wallpapers: 0 already '
+                                                                                       'installed, 1 moved, 0 fetched\n'
+                                                                                       'info: fonts: every family the '
+                                                                                       'themes name is installed\n',
+                                                                                       ['fc-list -q Rubik',
+                                                                                        'fc-list -q Inter',
+                                                                                        'fc-list -q JetBrainsMono Nerd '
+                                                                                        'Font Mono']),
+                                                                                      (0, '',
+                                                                                       'info: wallpapers: 1 verified, '
+                                                                                       '0 missing, 0 corrupt\n'
+                                                                                       'info: fonts: every family the '
+                                                                                       'themes name is installed\n',
+                                                                                       ['fc-list -q Rubik',
+                                                                                        'fc-list -q Inter',
+                                                                                        'fc-list -q JetBrainsMono Nerd '
+                                                                                        'Font Mono',
+                                                                                        'fc-list -q Rubik',
+                                                                                        'fc-list -q Inter',
+                                                                                        'fc-list -q JetBrainsMono Nerd '
+                                                                                        'Font Mono'])],
+                                                                              'tree': [{'etc/os-release': (420,
+                                                                                                           '8cf674dd51'),
+                                                                                        'home/.config': (493, None),
+                                                                                        'home/.config/othala': (493,
+                                                                                                                None),
+                                                                                        'home/.config/othala/local.toml': (420,
+                                                                                                                           '0d947361d7'),
+                                                                                        'home/.local': (493, None),
+                                                                                        'home/.local/share': (493,
+                                                                                                              None),
+                                                                                        'home/.local/share/othala': (493,
+                                                                                                                     None),
+                                                                                        'home/.local/share/wallpapers': (493,
+                                                                                                                         None),
+                                                                                        'home/.local/share/wallpapers/example': (493,
+                                                                                                                                 None),
+                                                                                        'home/.local/share/wallpapers/example/contents': (493,
+                                                                                                                                          None),
+                                                                                        'home/.local/share/wallpapers/example/contents/images': (493,
+                                                                                                                                                 None),
+                                                                                        'home/.local/share/wallpapers/example/contents/images/7x2.png': (420,
+                                                                                                                                                         'e082e0bafd'),
+                                                                                        'home/.local/share/wallpapers/example/metadata.json': (420,
+                                                                                                                                               '4eb9a012d7'),
+                                                                                        'home/.local/state': (448,
+                                                                                                              None),
+                                                                                        'home/.local/state/othala': (448,
+                                                                                                                     None)},
+                                                                                       ('tree+', {}, [])]},
+ 'test_platform_assets.AssetParity.test_fedora_missing_then_corrupt_wallpaper:0': {'journals': [[], ('list+', 0, []),
+                                                                                                ('list+', 0, [])],
+                                                                                   'run': [(1, '',
+                                                                                            'warn: example: not '
+                                                                                            'installed; run othala '
+                                                                                            'assets fetch\n'
+                                                                                            'info: wallpapers: 0 '
+                                                                                            'verified, 1 missing, 0 '
+                                                                                            'corrupt\n'
+                                                                                            'info: fonts: every family '
+                                                                                            'the themes name is '
+                                                                                            'installed\n',
+                                                                                            ['fc-list -q Rubik',
+                                                                                             'fc-list -q Inter',
+                                                                                             'fc-list -q JetBrainsMono '
+                                                                                             'Nerd Font Mono']),
+                                                                                           (1, '',
+                                                                                            'error: example: does not '
+                                                                                            'match its recorded '
+                                                                                            'checksum\n'
+                                                                                            'info: wallpapers: 0 '
+                                                                                            'verified, 0 missing, 1 '
+                                                                                            'corrupt\n'
+                                                                                            'info: fonts: every family '
+                                                                                            'the themes name is '
+                                                                                            'installed\n',
+                                                                                            ['fc-list -q Rubik',
+                                                                                             'fc-list -q Inter',
+                                                                                             'fc-list -q JetBrainsMono '
+                                                                                             'Nerd Font Mono',
+                                                                                             'fc-list -q Rubik',
+                                                                                             'fc-list -q Inter',
+                                                                                             'fc-list -q JetBrainsMono '
+                                                                                             'Nerd Font Mono']),
+                                                                                           (1, '',
+                                                                                            'error: example: the local '
+                                                                                            'file does not match its '
+                                                                                            'checksum; delete it and '
+                                                                                            'fetch again, or fix the '
+                                                                                            'manifest\n',
+                                                                                            ['fc-list -q Rubik',
+                                                                                             'fc-list -q Inter',
+                                                                                             'fc-list -q JetBrainsMono '
+                                                                                             'Nerd Font Mono',
+                                                                                             'fc-list -q Rubik',
+                                                                                             'fc-list -q Inter',
+                                                                                             'fc-list -q JetBrainsMono '
+                                                                                             'Nerd Font Mono'])],
+                                                                                   'tree': [{'etc/os-release': (420,
+                                                                                                                '90a095827c'),
+                                                                                             'home/.config': (493,
+                                                                                                              None),
+                                                                                             'home/.config/othala': (493,
+                                                                                                                     None),
+                                                                                             'home/.config/othala/local.toml': (420,
+                                                                                                                                '0d947361d7')},
+                                                                                            ('tree+',
+                                                                                             {'home/.local': (493,
+                                                                                                              None),
+                                                                                              'home/.local/share': (493,
+                                                                                                                    None),
+                                                                                              'home/.local/share/wallpapers': (493,
+                                                                                                                               None),
+                                                                                              'home/.local/share/wallpapers/example': (493,
+                                                                                                                                       None),
+                                                                                              'home/.local/share/wallpapers/example/contents': (493,
+                                                                                                                                                None),
+                                                                                              'home/.local/share/wallpapers/example/contents/images': (493,
+                                                                                                                                                       None),
+                                                                                              'home/.local/share/wallpapers/example/contents/images/7x2.png': (420,
+                                                                                                                                                               'a1ce829a6e')},
+                                                                                             []),
+                                                                                            ('tree+',
+                                                                                             {'home/.local/state': (448,
+                                                                                                                    None),
+                                                                                              'home/.local/state/othala': (448,
+                                                                                                                           None)},
+                                                                                             [])]},
+ 'test_platform_assets.AssetParity.test_setup_downloads_via_registered_fetch_and_reverts_it:0': {}}

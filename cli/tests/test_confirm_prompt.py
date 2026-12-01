@@ -1,4 +1,4 @@
-"""A yes/no question in a pseudo-terminal: Rust's `Confirm` and Python's draw the same bytes.
+"""A yes/no question in a pseudo-terminal: what Python draws is what the Rust CLI drew (recorded).
 
 `txn rollback <id>` of a committed transaction asks, default No, on both sides.
 """
@@ -28,23 +28,20 @@ class ConfirmPrompt(Twin):
             side.run("link")
 
     def ask(self, *keys: bytes) -> tuple[bytes, int, bool]:
-        """What both print for these keys, which must agree; and whether it was rolled back."""
+        """What is printed for these keys, as recorded; and whether it was rolled back."""
         results = [
             in_terminal(side, list(keys), ("txn", "rollback", side.journal_ids()[0]))
-            for side in self.sides
+            for side in (self.recorded, self.python)
         ]
 
         def clean(out: bytes) -> bytes:
             return re.sub(rb"\d{8}-\d{6}-[0-9a-f]{4}", b"<txn>", out)
 
-        (rust_code, rust_out), (python_code, python_out) = results
-        self.assertEqual(clean(python_out), clean(rust_out))
-        self.assertEqual(python_code, rust_code)
-        undone = [
-            not (side.home / ".config/m.conf").is_symlink() for side in self.sides
-        ]
-        self.assertEqual(undone[0], undone[1])
-        return rust_out, rust_code, undone[0]
+        (recorded_code, recorded_out), (python_code, python_out) = results
+        self.assertEqual(clean(python_out), clean(recorded_out))
+        self.assertEqual(python_code, recorded_code)
+        undone = not (self.python.home / ".config/m.conf").is_symlink()
+        return recorded_out, recorded_code, undone
 
     def test_enter_takes_the_default_no(self):
         out, code, undone = self.ask(ENTER)
