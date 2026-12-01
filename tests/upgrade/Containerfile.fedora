@@ -1,6 +1,0 @@
-# Gate images: see Containerfile.arch.
-FROM registry.fedoraproject.org/fedora:latest AS gate
-RUN dnf install -y git uv && dnf clean all
-
-FROM gate AS nouv
-RUN mkdir -p /opt/uv-artifact && cp /usr/bin/uv /opt/uv-artifact/uv && rpm -e --nodeps uv

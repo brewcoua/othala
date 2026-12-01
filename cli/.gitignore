@@ -1,10 +1,5 @@
-# Build output of the Rust CLI.
-/target/
-# pre-commit and cargo caches kept by CI.
+# pre-commit caches kept by CI.
 /.cache/
-# insta scratch files.
-*.pending-snap
-*.snap.new
 # Local Python environment and bytecode.
 /.venv/
 __pycache__/

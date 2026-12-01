@@ -436,13 +436,7 @@ pre-commit install
 `.ci/check.sh` rather than the binaries directly, or you will be checking with a different version
 than the gate uses. A single hook can be run on its own: `.ci/check.sh shellcheck`.
 
-The CLI's own gate runs from `cli/` with the toolchain `rust-toolchain.toml` pins, and the hooks
-run the same commands:
-
-```sh
-cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
-cargo deny --locked check      # advisories, licences, sources
-```
+The CLI's own gate runs from `cli/`: `uv run --locked ruff check othala tests`, `ruff format --check`, `ty check` and `python -m unittest discover -s tests`.
 
 The heaviest check is `.ci/render-themes.sh`, which renders every emitter against every theme and
 fails on a missing role, an unparseable fragment or a wallpaper with no local file. It is why a

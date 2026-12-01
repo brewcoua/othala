@@ -465,18 +465,16 @@ nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
 
 Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `bootstrap.json` and handled the same way: a re-run resumes at the first unfinished step, `--from` and `--only` override, and a file another version wrote is discarded. It ends with `setup complete; othala doctor checks the result`.
 
-**Releases.** A `vX.Y.Z` tag builds `othala-x86_64-linux-musl` and `SHA256SUMS` in CI and publishes them as a GitLab release. `SHA256SUMS` comes from the same release as the binary, so it catches a corrupted or half-published download, not a tampered one: the binary is trusted as far as the GitLab release is.
-
 **Self update.** The Python CLI fetches the managed checkout's upstream and checks the target's compatibility. `--to X.Y.Z` selects a release tag. Python refuses the Rust journal operation `self_replace`; use the Rust CLI to roll back a standalone binary replacement. The Rust CLI checks the release checksum and runs a self-test before replacing its binary. A binary pacman owns is never replaced. In the managed checkout the venv moves with the commit: when `cli/uv.lock` or `cli/pyproject.toml` changes, `uv sync --locked --no-dev` builds the target's venv at `cli/.venv.new`, which must run the new code before the link transaction runs, and is renamed over `cli/.venv` only after it. A failure at any step leaves the old commit and its venv; after the swap the command re-executes the new venv's Python, which prints the new version.
 
 **Migrating from the bash CLI.** A machine set up before the Rust CLI has `~/.local/bin/othala` as a link into the checkout's old `bin/`, which no longer exists. Running `install.sh` once replaces the link with the binary; `othala doctor` reports a leftover link.
 
 ## Using the binary from the data repositories
 
-The config repository's checks drive the binary rather than copying its rules: `.ci/check-themes.sh` runs `othala theme check`, and `.ci/render-themes.sh` runs `othala preset use` for every shipped preset in a throwaway `HOME`. Both take the binary from `OTHALA_BIN`, else `PATH`; neither builds one. A released binary or `cargo install --git https://gitlab.com/futharkd/othala/cli` provides it, at a version the checkout's `othala.toml` accepts.
+The config repository's checks drive the binary rather than copying its rules: `.ci/check-themes.sh` runs `othala theme check`, and `.ci/render-themes.sh` runs `othala preset use` for every shipped preset in a throwaway `HOME`. Both take the binary from `OTHALA_BIN`, else `PATH`; neither builds one. The `othala` on `PATH` must be a version the checkout's `othala.toml` accepts.
 
 ## Conventions
 
-Rust: edition 2024 on the pinned toolchain, `cargo fmt`, `cargo clippy --all-targets -- -D warnings` with `pedantic`, no `unsafe`, and no `unwrap` in library code. `clippy.toml` bans `std::fs`, `std::process::Command` and their kin outside `src/sys/`, the only module that touches the OS; everything else plans changes and hands them to `txn`. `cargo deny` checks advisories, licences and sources, and `Cargo.lock` is committed. Run the gate from `cli/`: `cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked && cargo deny --locked check`.
+Python 3.13, checked by `ruff check`, `ruff format --check` and `ty check`; run them with the tests from `cli/` (see the README). Everything that touches the OS goes through a transaction op.
 
 Naming: kebab-case files, `OTHALA_*` environment prefix. Commits: conventional-commit prefixes.

@@ -3,8 +3,7 @@
 The work of [plan-plasma.md](plan-plasma.md), cut into tasks. Every phase is cut; a later phase's tasks are
 re-read and adjusted against the phase 0 results before they start.
 
-The CLI gate: `cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test
---locked`. The config gate: `.ci/check.sh` with `OTHALA_BIN` built from the CLI at the same step.
+The CLI gate: `uv run --locked ruff check othala tests && uv run --locked ty check othala tests && uv run --locked python -m unittest discover -s tests`. The config gate: `.ci/check.sh` with `othala` on `PATH` from the CLI at the same step.
 
 ## Running the tasks
 

@@ -31,8 +31,8 @@ Store, Get Hot New Stuff, a curl install) is not used. Reasons, from the 2026-11
   upgrade until rebuilt ([KDE Discuss](https://discuss.kde.org/t/installed-desktop-effects-missing-from-system-settings-plasma-6-6-4/46220)).
   Widgets importing `org.kde.plasma.private.*` broke on 6.6 ([KDE Discuss](https://discuss.kde.org/t/some-widgets-applets-broken-after-update-to-6-6/44466)).
 
-The same rule applies to new Rust crates: a crate added to the CLI is vetted (maintainers, cadence,
-`cargo deny`) and avoided when a few lines or an official tool do the job.
+The same rule applies to new Python dependencies: one added to the CLI is vetted (maintainers, cadence)
+and avoided when a few lines or an official tool do the job.
 
 **Stock first.** A Plasma feature is configured before anything is written for it. What othala
 writes is configuration in KDE's own formats, through public interfaces: KConfig files,

@@ -6,7 +6,7 @@
 OTHALA_SOURCE=<https Git URL | absolute local seed> OTHALA_REF=<branch | tag | commit> sh install.sh
 ```
 
-The one-line install is `curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh`. Both variables default to `DEFAULT_SOURCE` (`https://github.com/brewcoua/othala.git`, HTTPS so a machine without GitHub SSH keys can install) and `DEFAULT_REF` (`master`) in the marked block at the top of the script, the one place that names the published location. When the installer is piped it fetches `install-source.sh` from `raw.githubusercontent.com/brewcoua/othala/<ref>/` for a GitHub source (GitLab's `/-/raw/<ref>/` form otherwise). A local seed is a Git repository on disk; it is what the upgrade gate uses.
+The one-line install is `curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh`. Both variables default to `DEFAULT_SOURCE` (`https://github.com/brewcoua/othala.git`, HTTPS so a machine without GitHub SSH keys can install) and `DEFAULT_REF` (`master`) in the marked block at the top of the script, the one place that names the published location. When the installer is piped it fetches `install-source.sh` from `raw.githubusercontent.com/brewcoua/othala/<ref>/` for a GitHub source (GitLab's `/-/raw/<ref>/` form otherwise). A local seed is a Git repository on disk.
 
 ## Steps
 
@@ -39,9 +39,3 @@ A finished cutover changes nothing: the checkout is reused, every op is already 
 ## Self update
 
 `othala self update` fast-forwards the checkout, so the app, the config and agents payloads move together. When `cli/uv.lock` or `cli/pyproject.toml` differs, the target's venv is built at `cli/.venv.new` with `uv sync --locked --no-dev`, started once to check it reports the target's version, and renamed over `cli/.venv` only after the link transaction. Any failure resets the checkout to the old commit and discards `.venv.new`. After the swap the command execs the new venv's `python -m othala self version`, so no more imports happen on the replaced packages. Without `uv` on `PATH` such an update is refused before it moves anything.
-
-## Upgrade gate
-
-[`tests/upgrade/gate.sh`](../tests/upgrade/gate.sh) runs [`scenario.sh`](../tests/upgrade/scenario.sh) in Arch and Fedora containers with `--network=none`, against a bare seed of the committed `HEAD`. Scenarios per distribution: clean clones piped as `curl | sh` does; clean config with the Paseo bridge; customized config; customized agents; and a machine with no othala. Each checks the launcher, `doctor`, the links and archives, the bridge, a rerun with an identical file listing, `txn rollback` back to the Rust layout (the Rust binary lists the journal), reinstalling, and a `self update` to a release that changes the lock.
-
-The images come from `Containerfile.arch` and `Containerfile.fedora` (git and uv installed from the distribution once, with network). uv's cache and managed Pythons are the host's, the cache as a throwaway overlay. `gate.sh --local` runs the same scenarios in the current environment with a throwaway `HOME`; the `upgrade-gate` CI job uses it.

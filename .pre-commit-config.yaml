@@ -1,5 +1,5 @@
 # Static checks, run on this machine rather than waiting on a runner: the
-# feedback is immediate and nothing broken leaves the machine. GitLab can run
+# feedback is immediate and nothing broken leaves the machine. CI can run
 # the same hooks, since `pre-commit run --all-files` is the whole pipeline.
 #
 # Setup, once per checkout:
@@ -15,7 +15,7 @@
 
 default_install_hook_types: [pre-commit, pre-push]
 minimum_pre_commit_version: "4.0.0"
-files: ^(cli/|config/|docs/|\.ci/|\.gitignore$|\.gitlab-ci\.yml$|\.pre-commit-config\.yaml$|README\.md$|install\.sh$)
+files: ^(cli/|config/|docs/|\.ci/|\.gitignore$|\.pre-commit-config\.yaml$|README\.md$|install\.sh$)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -30,8 +30,6 @@ repos:
       - id: destroyed-symlinks
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
-        # This Rust test starts with a crate attribute rather than a shebang.
-        exclude: ^cli/src/release/tests\.rs$
       - id: end-of-file-fixer
       - id: mixed-line-ending
         args: [--fix=lf]
@@ -55,31 +53,6 @@ repos:
 
   - repo: local
     hooks:
-      # CI runs these in their own job with a pinned toolchain. Each runs
-      # through rustup, which chooses the toolchain from rust-toolchain.toml.
-      - id: cargo-fmt
-        name: cargo fmt
-        entry: bash -c 'cd cli && cargo fmt --check'
-        language: system
-        pass_filenames: false
-        files: ^cli/.*\.rs$
-
-      - id: cargo-clippy
-        name: cargo clippy
-        description: Also enforces the layering rule (clippy.toml) — only src/sys/ touches the OS.
-        entry: bash -c 'cd cli && cargo clippy --all-targets --locked -- -D warnings'
-        language: system
-        pass_filenames: false
-        files: ^cli/(src/|tests/|Cargo\.(toml|lock)$|clippy\.toml$|rust-toolchain\.toml$)
-
-      - id: cargo-test
-        name: cargo test
-        entry: bash -c 'cd cli && cargo test --locked'
-        language: system
-        pass_filenames: false
-        files: ^cli/(src/|tests/|Cargo\.(toml|lock)$|rust-toolchain\.toml$)
-        stages: [pre-push]
-
       - id: lua-syntax
         name: lua syntax
         entry: config/.ci/check-lua.sh
