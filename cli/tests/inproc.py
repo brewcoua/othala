@@ -30,7 +30,7 @@ from unittest.mock import patch
 import _guard
 import jinja2
 
-from othala import cli
+from othala import cli, paths
 
 _ENV_SETTINGS = (
     "block_start_string",
@@ -114,11 +114,15 @@ def run(
     cwd: str | os.PathLike[str],
     input: str | None = None,
     text: bool = True,
+    source: str | os.PathLike[str] | None = None,
     main: Callable[[Sequence[str]], int] | None = None,
 ) -> subprocess.CompletedProcess[Any]:
     """The completed process, with str output or, for `text=False`, bytes.
 
     `main` stands in for `cli.main`, for a test that must also change a module's clock.
+    `source` is where the package claims to have been loaded from (`paths` looks for
+    a developer checkout around it): a directory without a `cli` parent, as when
+    the CLI runs from a copy that is not in a checkout.
     """
     argv = ["python", "-m", "othala", *args]
     _guard.check_env(argv, env)
@@ -145,6 +149,7 @@ def run(
                 patch.object(sys, "stdin", stdin),
                 patch.object(sys, "stdout", out),
                 patch.object(sys, "stderr", err),
+                patch.object(paths, "__file__", str(source or paths.__file__)),
             ):
                 try:
                     code = entry(list(args))

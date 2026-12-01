@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import gitfx
+
 from othala.migration import MigrationError, plan_migration
 from othala.paths import Paths
 
@@ -12,37 +14,70 @@ CONFIG_URL = "https://gitlab.com/futharkd/othala/config.git"
 AGENTS_URL = "https://github.com/brewcoua/agents.git"
 
 
+def git_env(root: Path) -> dict[str, str]:
+    return {
+        "PATH": os.environ["PATH"],
+        "HOME": str(root),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_ALLOW_PROTOCOL": "file",
+        "GIT_AUTHOR_NAME": "Fixture",
+        "GIT_AUTHOR_EMAIL": "fixture@example.test",
+        "GIT_COMMITTER_NAME": "Fixture",
+        "GIT_COMMITTER_EMAIL": "fixture@example.test",
+    }
+
+
 class MigrationTests(unittest.TestCase):
-    def setUp(self):
-        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.git_env = {
-            "PATH": os.environ["PATH"],
-            "HOME": str(root),
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_ALLOW_PROTOCOL": "file",
-            "GIT_AUTHOR_NAME": "Fixture",
-            "GIT_AUTHOR_EMAIL": "fixture@example.test",
-            "GIT_COMMITTER_NAME": "Fixture",
-            "GIT_COMMITTER_EMAIL": "fixture@example.test",
-        }
-        self.paths = Paths.from_env(
+    _template: Path | None = None
+    # Another tree to start from, for a test that builds on this one's (test_cutover).
+    start_from: Path | None = None
+    _import_commit: str = ""
+
+    @classmethod
+    def template(cls) -> Path:
+        """The seeds and the checkout, built once; each test starts from a copy."""
+        if MigrationTests._template is None:
+            root = gitfx.template()
+            MigrationTests._import_commit = cls.build(root)
+            MigrationTests._template = root
+        return MigrationTests._template
+
+    @classmethod
+    def build(cls, root: Path) -> str:
+        """The two seeds and the monorepo checkout under `root`; the commit that imports both."""
+        env = git_env(root)
+        paths = Paths.from_env(
             {"HOME": str(root / "home"), "XDG_DATA_HOME": str(root / "xdg")}
         )
-        self.checkout = Path(self.paths.data) / "checkout"
-        self.config = self.checkout.with_name("config")
-        self.agents = Path(self.paths.home) / ".local/share/othala/agents"
-        self.config_seed = root / "config-seed"
-        self.agents_seed = root / "agents-seed"
-        self.init(self.config_seed, "sha256")
-        self.init(self.agents_seed, "sha1")
-        self.init(self.checkout, "sha1")
+        checkout = Path(paths.data) / "checkout"
+        config_seed = root / "config-seed"
+        agents_seed = root / "agents-seed"
 
-        for target in [self.config_seed, self.checkout / "config"]:
+        def git(repo, *args):
+            return cls.run_git(env, repo, *args)
+
+        def init(repo, object_format):
+            repo.mkdir(parents=True)
+            git(
+                repo,
+                "init",
+                "-q",
+                "--template=",
+                "-b",
+                "main",
+                f"--object-format={object_format}",
+            )
+
+        init(config_seed, "sha256")
+        init(agents_seed, "sha1")
+        init(checkout, "sha1")
+
+        for target in [config_seed, checkout / "config"]:
             target.mkdir(exist_ok=True)
             (target / "othala.toml").write_text("schema = 8\n")
             (target / ".gitignore").write_text("scratch\n")
-        for target in [self.agents_seed, self.checkout / "agents"]:
+        for target in [agents_seed, checkout / "agents"]:
             target.mkdir(exist_ok=True)
             (target / "script").write_bytes(b"#!/bin/sh\n")
             (target / "script").chmod(0o755)
@@ -50,21 +85,18 @@ class MigrationTests(unittest.TestCase):
             (target / "plugins").mkdir()
             (target / "plugins/README").write_text("plugins\n")
 
-        entry = self.checkout / "cli/othala/__main__.py"
+        entry = checkout / "cli/othala/__main__.py"
         entry.parent.mkdir(parents=True)
         entry.touch()
-        for repo in [self.config_seed, self.agents_seed, self.checkout]:
-            self.commit(repo)
+        for repo in [config_seed, agents_seed, checkout]:
+            git(repo, "add", "-A")
+            git(repo, "commit", "-qm", "fixture")
         # The config seed is SHA-256, like the installed clone; the SHA-1
         # checkout cannot fetch it, so the import records only its tree.
-        imported_config = self.git(
-            self.checkout, "commit-tree", "HEAD:config", "-m", "config"
-        )
-        imported_agents = self.git(
-            self.checkout, "commit-tree", "HEAD:agents", "-m", "agents"
-        )
-        self.import_commit = self.git(
-            self.checkout,
+        imported_config = git(checkout, "commit-tree", "HEAD:config", "-m", "config")
+        imported_agents = git(checkout, "commit-tree", "HEAD:agents", "-m", "agents")
+        import_commit = git(
+            checkout,
             "commit-tree",
             "HEAD^{tree}",
             "-p",
@@ -76,16 +108,36 @@ class MigrationTests(unittest.TestCase):
             "-m",
             "import",
         )
-        self.git(self.checkout, "update-ref", "HEAD", self.import_commit)
+        git(checkout, "update-ref", "HEAD", import_commit)
+        return import_commit
 
-    def git(self, repo, *args):
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        gitfx.copy(self.start_from or self.template(), root)
+        self.root = root
+        self.import_commit = MigrationTests._import_commit
+        self.git_env = git_env(root)
+        self.paths = Paths.from_env(
+            {"HOME": str(root / "home"), "XDG_DATA_HOME": str(root / "xdg")}
+        )
+        self.checkout = Path(self.paths.data) / "checkout"
+        self.config = self.checkout.with_name("config")
+        self.agents = Path(self.paths.home) / ".local/share/othala/agents"
+        self.config_seed = root / "config-seed"
+        self.agents_seed = root / "agents-seed"
+
+    @staticmethod
+    def run_git(env, repo, *args):
         return subprocess.run(
             ["git", "-C", str(repo), *args],
-            env=self.git_env,
+            env=env,
             capture_output=True,
             text=True,
             check=True,
         ).stdout.strip()
+
+    def git(self, repo, *args):
+        return self.run_git(self.git_env, repo, *args)
 
     def init(self, repo, object_format):
         repo.mkdir(parents=True)

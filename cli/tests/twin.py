@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
+import gitfx
 import golden
 import inproc
 import stubs
@@ -30,6 +31,8 @@ import stubs
 CLI = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
 PYTHON = [sys.executable, "-m", "othala"]
+
+_CHECKOUTS: dict[str, Path] = {}
 
 # A git that only reaches local paths: the sandbox's only remote is a directory.
 REAL_GIT = """
@@ -105,6 +108,8 @@ class Side:
         self.launcher = launcher
         # A test that needs the CLI as it is found by its own interpreter and PYTHONPATH sets this false.
         self.in_process = True
+        # Where the CLI under test says it runs from, when that must not be the developer checkout.
+        self.source: Path | None = None
         self.base = (
             Path(test.enterContext(tempfile.TemporaryDirectory())).resolve() / name
         )
@@ -143,8 +148,25 @@ class Side:
     # -- building the machine ---------------------------------------------
 
     def make_checkout(self, files: dict[str, str] | None = None) -> None:
-        """OTHALA_ROOT as a clone of a local `origin.git`, tracking its master."""
-        work = self.base / "work"
+        """OTHALA_ROOT as a clone of a local `origin.git`, tracking its master.
+
+        The repositories for one set of `files` are built once per process; a side
+        starts from a copy of them.
+        """
+        key = json.dumps(files or {}, sort_keys=True)
+        if key not in _CHECKOUTS:
+            _CHECKOUTS[key] = self._build_checkout(files)
+        built = _CHECKOUTS[key]
+        gitfx.copy(built / "work", self.base / "work")
+        gitfx.copy(built / "origin.git", self.origin)
+        # `repo` was cloned from the built `origin.git`; the copy of it is the remote now.
+        gitfx.copy(
+            built / "repo", self.repo, also=((built / "origin.git", self.origin),)
+        )
+
+    def _build_checkout(self, files: dict[str, str] | None) -> Path:
+        base = gitfx.template()
+        work = base / "work"
         work.mkdir()
         git(work, "init", "-q", "-b", "master")
         for path in sorted(FIXTURE.rglob("*")):
@@ -158,8 +180,9 @@ class Side:
             (work / name).write_text(body)
         git(work, "add", "-A")
         git(work, "commit", "-q", "-m", "first")
-        git(self.base, "clone", "-q", "--bare", str(work), str(self.origin))
-        git(self.base, "clone", "-q", str(self.origin), str(self.repo))
+        git(base, "clone", "-q", "--bare", str(work), str(base / "origin.git"))
+        git(base, "clone", "-q", str(base / "origin.git"), str(base / "repo"))
+        return base
 
     def upstream_commit(self, message: str, files: dict[str, str | None]) -> str:
         """A commit on origin's master that the checkout has not fetched."""
@@ -186,7 +209,9 @@ class Side:
 
     def run(self, *args: str, stdin: str | None = None) -> Result:
         if self.in_process and self.launcher == PYTHON:
-            done = inproc.run(args, env=self.env, cwd=self.base, input=stdin)
+            done = inproc.run(
+                args, env=self.env, cwd=self.base, input=stdin, source=self.source
+            )
             return Result(done.returncode, done.stdout, done.stderr)
         done = subprocess.run(
             [*self.launcher, *args],

@@ -1,10 +1,9 @@
 """Managed checkout workflows, against the recorded output."""
 
 import json
-import shutil
 from pathlib import Path
 
-from twin import CLI, Side, Twin, git
+from twin import Side, Twin, git
 
 _FILE = "config/modules/tools/example/home/.example"
 
@@ -37,15 +36,8 @@ class ManagedRepo(Twin):
         super().setUp()
         self.both(self.build)
         del self.python.env["OTHALA_ROOT"]
-        # Avoid developer-checkout discovery while launching the source under test.
-        launcher = self.python.base / "launcher"
-        shutil.copytree(
-            CLI / "othala",
-            launcher / "othala",
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
-        self.python.env["PYTHONPATH"] = str(launcher)
-        self.python.in_process = False
+        # Avoid developer-checkout discovery: the CLI runs from outside a checkout.
+        self.python.source = self.python.base / "launcher/othala/paths.py"
 
     def build(self, side: Side) -> None:
         side.repo = side.data / "checkout"

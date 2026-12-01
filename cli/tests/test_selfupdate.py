@@ -6,10 +6,14 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
+import gitfx
+
 from othala import __version__, txn
 from othala.paths import Paths
 from othala.selfupdate import SelfUpdateError, Updater
 
+# The repositories every test starts from, built by the first test to run.
+_TEMPLATE: list[Path] = []
 MANIFEST = 'cli = ">=0.1.0"\nschema = 8\n'
 
 
@@ -54,15 +58,21 @@ class Base(unittest.TestCase):
         for key, value in self.env.items():
             self.enterContext(mock.patch.dict(os.environ, {key: value}))
         self.bare = self.tmp / "upstream.git"
-        sh(self.tmp, "git", "init", "-q", "--bare", "-b", "master", str(self.bare))
         self.work = self.tmp / "work"
-        sh(self.tmp, "git", "clone", "-q", str(self.bare), str(self.work))
-        self.commit("0.1.0", message="first")
-        sh(self.work, "git", "push", "-q", "origin", "master")
         self.home = self.tmp / "home"
-        self.home.mkdir()
         self.checkout = self.tmp / "checkout"
-        sh(self.tmp, "git", "clone", "-q", str(self.bare), str(self.checkout))
+        if _TEMPLATE:
+            gitfx.copy(_TEMPLATE[0], self.tmp)
+        else:
+            sh(self.tmp, "git", "init", "-q", "--bare", "-b", "master", str(self.bare))
+            sh(self.tmp, "git", "clone", "-q", str(self.bare), str(self.work))
+            self.commit("0.1.0", message="first")
+            sh(self.work, "git", "push", "-q", "origin", "master")
+            self.home.mkdir()
+            sh(self.tmp, "git", "clone", "-q", str(self.bare), str(self.checkout))
+            # Every test starts from this: the upstream, a clone that commits to it, and the checkout.
+            _TEMPLATE.append(gitfx.template())
+            gitfx.copy(self.tmp, _TEMPLATE[0])
         self.paths = replace(
             Paths.from_env(
                 {"HOME": str(self.home), "OTHALA_ROOT": str(self.tmp / "x")}

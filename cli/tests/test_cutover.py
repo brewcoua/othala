@@ -2,11 +2,15 @@ import os
 import unittest
 from unittest import mock
 
+import gitfx
+
 import tests.test_migration as fixtures
 from othala import cutover, txn
 from othala.cutover import CutoverError
 from othala.migration import MigrationError
 
+# The machine every test starts from, built by the first test to run.
+_TEMPLATE: list = []
 RUST = b"\x7fELF rust launcher\n"
 
 
@@ -15,16 +19,22 @@ class CutoverTests(unittest.TestCase):
         self.fx = fixtures.MigrationTests(
             "test_staged_payload_may_move_past_the_import"
         )
+        if _TEMPLATE:
+            self.fx.start_from = _TEMPLATE[0]
         self.fx.setUp()
         self.addCleanup(self.fx.doCleanups)
         self.paths = self.fx.paths
         self.bin = fixtures.Path(self.paths.home) / ".local/bin"
-        self.bin.mkdir(parents=True)
-        (self.bin / "othala").write_bytes(RUST)
-        (self.bin / "othala").chmod(0o755)
-        (self.bin / "oth").symlink_to("othala")
-        self.fx.clone(self.fx.config_seed, fixtures.CONFIG_URL, self.fx.config)
-        self.fx.clone(self.fx.agents_seed, fixtures.AGENTS_URL, self.fx.agents)
+        if not _TEMPLATE:
+            self.bin.mkdir(parents=True)
+            (self.bin / "othala").write_bytes(RUST)
+            (self.bin / "othala").chmod(0o755)
+            (self.bin / "oth").symlink_to("othala")
+            self.fx.clone(self.fx.config_seed, fixtures.CONFIG_URL, self.fx.config)
+            self.fx.clone(self.fx.agents_seed, fixtures.AGENTS_URL, self.fx.agents)
+            # Every test starts from the clones and the launcher, built by the first one.
+            _TEMPLATE.append(gitfx.template())
+            gitfx.copy(self.fx.root, _TEMPLATE[0])
         # The fixture manifest has no `cli` field; test_incompatible_target covers the check.
         patcher = mock.patch.object(cutover.compat, "require")
         self.require = patcher.start()
