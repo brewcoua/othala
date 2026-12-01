@@ -983,7 +983,7 @@ Commits: conventional-commit prefixes.
 
 `.pre-commit-config.yaml` is the gate and `.ci/check.sh` runs it over every file. The checks
 run before a commit rather than after a push, so the feedback is immediate and nothing broken
-leaves the machine. `.gitlab-ci.yml` runs the same entry point on a runner, in a clean Arch
+leaves the machine. `.github/workflows/ci.yml` runs the same entry point on a runner, in a clean Arch
 container — a second opinion, not the thing that decides whether the work is good. The gate is
 here, and the pipeline exists so that a machine without the hooks installed cannot push
 something the hooks would have caught.
