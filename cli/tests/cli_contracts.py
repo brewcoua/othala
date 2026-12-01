@@ -8,6 +8,7 @@ a `cli()` runner; its own cases run from tests/test_cli_contracts.py.
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -127,6 +128,31 @@ class CliContracts(unittest.TestCase):
         relative = self.cli("root")
         self.assertEqual(relative.stdout, f"{self.checkout}\n")
         self.assertEqual(relative.stderr, "")
+
+    def test_the_module_entry_point_runs_as_a_process(self):
+        # Every other case calls the CLI in this process; this is the one that starts it.
+        result = subprocess.run(
+            [sys.executable, "-m", "othala", "--version"],
+            cwd=self.sandbox,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r"^othala \d+\.\d+\.\d+\S*\n\Z")
+        self.assertEqual(result.stderr, "")
+        usage = subprocess.run(
+            [sys.executable, "-m", "othala", "no-such-command"],
+            cwd=self.sandbox,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(usage.returncode, 2)
 
     def test_version_help_and_zsh_completion(self):
         version = self.cli("--version")
