@@ -49,37 +49,74 @@ def in_terminal(
     os.close(slave)
     out = b""
 
-    def pump(seconds: float) -> None:
+    def drain() -> bool:
+        """Read what is there; whether the terminal is still open."""
         nonlocal out
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            if select.select([master], [], [], 0.05)[0]:
-                try:
-                    chunk = os.read(master, 4096)
-                except OSError:
-                    return
-                if not chunk:
-                    return
-                out += chunk
+        while select.select([master], [], [], 0)[0]:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                return False
+            if not chunk:
+                return False
+            out += chunk
+        return True
+
+    def settle(since: int) -> None:
+        """Return once the process exited, or sits in a read of the terminal that it
+        reached after `since` (its count of context switches when the last key went in)."""
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            before = len(out)
+            if select.select([master], [], [], 0.005)[0] and not drain():
+                return
+            if process.poll() is not None:
+                drain()
+                return
+            if len(out) == before and _waiting_for_a_key(process.pid, since):
+                drain()
+                return
 
     try:
-        pump(0.8)
+        settle(-1)
         for key in keys:
+            since = _switches(process.pid)
             os.write(master, key)
-            pump(0.3)
-        pump(0.5)
+            settle(since)
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=0.5)
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait()
             raise AssertionError(f"still waiting for a key: {out!r}") from None
+        drain()
     finally:
         if process.poll() is None:
             process.kill()
             process.wait()
         os.close(master)
     return process.returncode, out
+
+
+def _switches(pid: int) -> int:
+    """How often the process has gone to sleep: a key it has dealt with moves this on."""
+    try:
+        with open(f"/proc/{pid}/status") as status:
+            for line in status:
+                if line.startswith("voluntary_ctxt_switches"):
+                    return int(line.split()[1])
+    except OSError:
+        pass
+    return -1
+
+
+def _waiting_for_a_key(pid: int, since: int) -> bool:
+    """Asleep in a blocking read of the terminal, after going through `since`."""
+    try:
+        with open(f"/proc/{pid}/wchan") as wchan:
+            return wchan.read() == "wait_woken" and _switches(pid) > since
+    except OSError:
+        return False
 
 
 class MergePrompt(Twin):

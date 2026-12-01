@@ -8,6 +8,11 @@ afterwards, so a call leaks no environment, directory or stream into the test
 that follows. The environment passes the same checks `_guard` makes for a real
 process, so a call cannot reach the real home or a real package manager.
 
+Two things are kept between calls, because a process would pay for them once
+and a test run pays for them in every call: the argument parser (one per value
+of `OTHALA_PRESET`, the one thing it reads from the environment) and the compiled
+code of a Jinja template (one per source and environment settings).
+
 Keep a real process (`python -m othala`) where the boundary is the point: the
 `-m` entry, concurrency and locks, crashes, pseudo-terminals.
 """
@@ -23,8 +28,72 @@ from typing import Any
 from unittest.mock import patch
 
 import _guard
+import jinja2
 
 from othala import cli
+
+_ENV_SETTINGS = (
+    "block_start_string",
+    "block_end_string",
+    "variable_start_string",
+    "variable_end_string",
+    "comment_start_string",
+    "comment_end_string",
+    "line_statement_prefix",
+    "line_comment_prefix",
+    "trim_blocks",
+    "lstrip_blocks",
+    "newline_sequence",
+    "keep_trailing_newline",
+    "optimized",
+    "undefined",
+    "finalize",
+    "autoescape",
+)
+
+
+def _cache_templates() -> None:
+    compile_ = jinja2.Environment.compile
+    compiled: dict[tuple, object] = {}
+
+    def compile_cached(
+        self, source, name=None, filename=None, raw=False, defer_init=False
+    ):  # type: ignore[no-untyped-def]
+        if raw or not isinstance(source, str):
+            return compile_(self, source, name, filename, raw, defer_init)
+        key = (
+            type(self),
+            source,
+            name,
+            filename,
+            defer_init,
+            *(id(getattr(self, setting)) for setting in _ENV_SETTINGS),
+            tuple(sorted((k, id(v)) for k, v in self.filters.items())),
+            tuple(sorted((k, id(v)) for k, v in self.tests.items())),
+            tuple(sorted(self.globals)),
+        )
+        if key not in compiled:
+            compiled[key] = compile_(self, source, name, filename, raw, defer_init)
+        return compiled[key]
+
+    jinja2.Environment.compile = compile_cached  # type: ignore[method-assign,assignment]
+
+
+def _cache_parser() -> None:
+    parser = cli._parser
+    parsers: dict[str | None, object] = {}
+
+    def parser_cached():  # type: ignore[no-untyped-def]
+        preset = os.environ.get("OTHALA_PRESET")
+        if preset not in parsers:
+            parsers[preset] = parser()
+        return parsers[preset]
+
+    cli._parser = parser_cached  # type: ignore[assignment]
+
+
+_cache_templates()
+_cache_parser()
 
 
 def _stream(file) -> io.TextIOWrapper:

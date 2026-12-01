@@ -7,18 +7,16 @@ the shapes that tomlkit got wrong (a table written before the next one lost its
 blank line).
 """
 
-import contextlib
-import io
 import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import golden
+import inproc
 
-from othala import cli, theme_local
+from othala import theme_local
 
 CLI = Path(__file__).resolve().parents[1]
 FIXTURE = CLI / "tests/fixtures/config"
@@ -232,17 +230,27 @@ EDITS = (
 
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
 class RecordedEditTests(unittest.TestCase):
-    def edited(self, text: str, edit: tuple[str, ...]) -> tuple[int, str]:
-        """The exit code and the file after: an edit both refuse leaves it as it was."""
-        sandbox = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        home, repo = sandbox / "home", sandbox / "repo"
+    @classmethod
+    def setUpClass(cls):
+        """A sandbox with the preset applied, built once; each edit starts from a copy."""
+        cls.template = Path(tempfile.mkdtemp()).resolve()
+        cls.addClassCleanup(shutil.rmtree, cls.template)
+        home, repo = cls.template / "home", cls.template / "repo"
         (home / ".config/othala").mkdir(parents=True)
-        (sandbox / "bin").mkdir()
-        (sandbox / "run").mkdir()
+        (cls.template / "bin").mkdir()
+        (cls.template / "run").mkdir()
         shutil.copytree(FIXTURE, repo)
-        env = {
-            "HOME": str(home),
-            "OTHALA_ROOT": str(repo),
+        # Something to apply over: the preset is active.
+        run = inproc.run(
+            ("preset", "use", "ember"), env=cls.env(cls.template), cwd=cls.template
+        )
+        assert run.returncode == 0, run.stderr
+
+    @staticmethod
+    def env(sandbox: Path) -> dict[str, str]:
+        return {
+            "HOME": str(sandbox / "home"),
+            "OTHALA_ROOT": str(sandbox / "repo"),
             "PATH": str(sandbox / "bin"),
             "LC_ALL": "C",
             "NO_COLOR": "1",
@@ -250,22 +258,19 @@ class RecordedEditTests(unittest.TestCase):
             "TMPDIR": str(sandbox),
         }
 
-        def run(argv: tuple[str, ...]) -> int:
-            with (
-                patch.dict(os.environ, env, clear=True),
-                contextlib.redirect_stdout(io.StringIO()),
-                contextlib.redirect_stderr(io.StringIO()),
-            ):
-                try:
-                    return cli.main(list(argv))
-                except SystemExit as exit_:
-                    return exit_.code if isinstance(exit_.code, int) else 1
-
-        # Something to apply over: the preset is active.
-        run(("preset", "use", "ember"))
-        local = home / ".config/othala/local.toml"
+    def edited(self, text: str, edit: tuple[str, ...]) -> tuple[int, str]:
+        """The exit code and the file after: an edit both refuse leaves it as it was."""
+        sandbox = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        shutil.copytree(self.template, sandbox, symlinks=True, dirs_exist_ok=True)
+        # The one thing the first run wrote with the sandbox's own path in it.
+        for journal in sandbox.glob("home/.local/state/othala/txn/*/journal.json"):
+            journal.write_text(
+                journal.read_text().replace(str(self.template), str(sandbox))
+            )
+        local = sandbox / "home/.config/othala/local.toml"
         local.write_text(text)
-        return run(edit), local.read_text()
+        code = inproc.run(edit, env=self.env(sandbox), cwd=sandbox).returncode
+        return code, local.read_text()
 
     def test_every_edit_of_every_shape_matches_the_recording(self):
         self.golden = golden.Log(self)
