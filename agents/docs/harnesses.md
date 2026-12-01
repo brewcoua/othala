@@ -15,6 +15,24 @@ othala config's [`docs/24-agents.md`](https://github.com/brewcoua/othala/blob/ma
   commit message naming an assistant. Changes to the live machine (`othala link`, package installs)
   are asked.
 
+## What each harness adds
+
+`AGENTS.md` holds what is true everywhere. Each harness also gets short notes on what only it has:
+its subagents, how its sandbox or approvals answer, how it compacts. They load next to the rules,
+each through the harness's own mechanism:
+
+| Harness | Notes | Subagents | Commands |
+|---|---|---|---|
+| Claude Code | `claude/CLAUDE.md`, which imports `AGENTS.md` | `claude/agents/` | `claude/commands/` |
+| Codex | `developer_instructions` in its settings | `codex/agents/` | none: custom prompts are deprecated for skills |
+| Pi | `pi/APPEND_SYSTEM.md` | none: Paseo | `pi/prompts/` |
+| Vibe | the `othala` main agent in `vibe/agents/` | `vibe/agents/` | none: skills |
+| Antigravity | `antigravity/GEMINI.md`, loaded beside `AGENTS.md` | none: Paseo | none: workflows became skills |
+
+The four subagents (`review`, `implement`, `precedent`, `verify-claims`) do the same job in each
+harness that has them, written for its models: Codex's in plain GPT-style rules without capitals,
+Vibe's as whole system prompts, since a Vibe subagent's instructions replace Vibe's.
+
 ## Claude Code: orchestrate, hard design, review
 
 Opus 5.5 with its 1M window, at `high` effort. Claude's `auto` mode judges each action with a
@@ -26,7 +44,8 @@ and checks claims, Haiku looks for precedent.
 
 GPT-6.2-Sol at `high` reasoning, a 500k window. It writes code in the `workspace-write` sandbox.
 Requests to step outside the sandbox go to Codex's auto reviewer, with a policy in the same terms as
-the other harnesses, before they reach the user. Code mode is experimental in Codex and stays off.
+the other harnesses, before they reach the user. Code mode is experimental in Codex and stays off. Its subagents run Astra for review, Sol to
+implement and check claims, and Luna to look for precedent.
 
 ## Pi: cheap bulk work, and every provider without a harness of its own
 
@@ -47,8 +66,9 @@ The Ollama models pulled here are `:cloud` ones, served by ollama.com. They add 
 
 ## Mistral Vibe
 
-Mistral Medium 3.5 (256k, compacting at 200k), in the `accept-edits` agent: edits run, shell commands are asked, and a deny
-list refuses the rest. Vibe has no classifier.
+Mistral Medium 3.5 (256k, compacting at 200k), with the `smart-approve` policy: a classifier runs
+safe calls and asks about risky ones, and a bash deny list refuses the rest. Vibe still ships the
+policy behind `smart_approve_available`, which the settings turn on.
 
 ## Antigravity
 

@@ -6,8 +6,10 @@ linked into `~/.agents/skills/<id>`.
 ## Rules
 
 The rules carry the commit rule: no `Co-Authored-By`, no "Generated with", no mention of Claude, Pi
-or AI in a commit message. Section 10 names the delegation paths: Paseo profiles, the Claude Code
-subagents in `claude/agents/`, and the `dispatch`, `research` and `paseo-*` skills.
+or AI in a commit message. Section 10 names the delegation paths: Paseo profiles, the harness's own
+subagents, and the `dispatch`, `research` and `paseo-*` skills. What differs between harnesses
+(their subagents, sandbox, compaction, wording for their models) is in each one's harness notes;
+[`harnesses.md`](harnesses.md) lists them.
 
 ## How the harnesses read a skill
 

@@ -116,7 +116,7 @@ After two failed attempts on the same region, change strategy fundamentally or a
 
 ## 10. Delegate the reading
 
-Hand search-heavy and read-heavy work to other agents so their raw reading stays out of this context. Under Paseo, start them on whichever provider suits the work through its profiles (`explore`, `implement`, `review`, one per provider); otherwise use your harness's own subagents (in Claude Code: Explore, `review`, `implement`, `precedent` for what past changes to the same code went through, `verify-claims` to check claims before acting on them). Skills: `dispatch` before delegating anything, `research` for a broad question needing several perspectives, `paseo-handoff` to pass work to another agent, `paseo-advisor` for a second opinion, `paseo-committee` when stuck.
+Hand search-heavy and read-heavy work to other agents so their raw reading stays out of this context. Under Paseo, start them on whichever provider suits the work through its profiles (`explore`, `implement`, `review`, one per provider); otherwise use your harness's own subagents, which its harness notes list (`review`, `implement`, `precedent` for what past changes to the same code went through, `verify-claims` to check claims before acting on them, where the harness has them). Skills: `dispatch` before delegating anything, `research` for a broad question needing several perspectives, `paseo-handoff` to pass work to another agent, `paseo-advisor` for a second opinion, `paseo-committee` when stuck.
 
 ## 11. Commit messages
 
