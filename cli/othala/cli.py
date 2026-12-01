@@ -209,7 +209,7 @@ def _wallpaper_parser(group: _Parser, help_text: str) -> None:
     )
     children = group.add_subparsers(metavar="COMMAND")
     listing = children.add_parser(
-        "list", help="Every wallpaper on this machine, with its colours and tags."
+        "list", help="Every wallpaper on this machine, with its tags."
     )
     listing.intermixed = True
     listing.add_argument("words", nargs="*")

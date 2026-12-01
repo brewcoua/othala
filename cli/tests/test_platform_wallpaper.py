@@ -122,8 +122,8 @@ class WallpaperOps(unittest.TestCase):
             ["wallhaven-abc123"],
         )
 
-    def test_add_rejects_truncated_image_before_any_write(self):
-        self.replies[_DIRECT] = png()[:45]
+    def test_add_rejects_a_non_image_before_any_write(self):
+        self.replies[_DIRECT] = b"<html>not a picture</html>"
         before = (self.side.repo / _MANIFEST).read_bytes()
         with self.assertRaisesRegex(TxnError, "is not an image othala can read"):
             cmd_wallpaper.add(
@@ -203,12 +203,12 @@ class WallpaperOps(unittest.TestCase):
         self.output.truncate()
         self.assertEqual(
             cmd_wallpaper.listing(
-                self.paths, ["RED"], command, self.options, as_json=True
+                self.paths, ["ABC123"], command, self.options, as_json=True
             ),
             0,
         )
         (row,) = json.loads(self.output.getvalue())
-        self.assertEqual(row["color_names"], ["red"])
+        self.assertNotIn("color_names", row)
         self.assertEqual(cached.read_text(), "sentinel")
         self.opened.assert_not_called()
 

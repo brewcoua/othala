@@ -278,13 +278,12 @@ def _strings(row: dict, key: str) -> list[str]:
 
 def _match(row: dict, words: Sequence[str]) -> bool:
     id_ = row.get("id")
+    # `color_names` only exists in catalogues written before colours were dropped.
     text = " ".join(
         [
             id_ if isinstance(id_, str) else "",
             *_strings(row, "tags"),
-            *_strings(
-                row, "color_names"
-            ),  # only catalogues from before colours were dropped carry them
+            *_strings(row, "color_names"),
         ]
     )
     tokens = [token for token in re.split(r"[\W_]+", text.lower()) if token]

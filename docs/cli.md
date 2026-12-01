@@ -338,9 +338,7 @@ Showing what every preset would look like before any is applied must not mean re
                     "colors": { } } ],                       // role -> #rrggbb, resolved
   "wallpapers": [ { "id": "wallhaven-ml9g38", "path": "…", "thumb": "…",
                     "themes": ["nocturne"], "attribution": "…",
-                    "tags": ["clouds", "scenery"],          // the manifest's, from wallhaven
-                    "colors": ["#2a4f8c", "#e9eef5"],       // the main colours of the thumbnail
-                    "color_names": ["blue", "white", "light"] } ],
+                    "tags": ["clouds", "scenery"] } ],      // the manifest's, from wallhaven
   "presets":    [ /* each preset exactly as theme.json would hold it, minus applied_at and schema and
                      plus wallpaper.thumb, so an entry can be previewed unchanged. "preset" is the
                      entry's own name (a user preset's, not its base) and "shipped" says which kind */ ],
@@ -352,13 +350,13 @@ Showing what every preset would look like before any is applied must not mean re
 
 A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand.
 
-`colors` and `color_names` are worked out from the thumbnail as the catalogue is built: every pixel falls into one of twelve families (red, orange, yellow, green, teal, blue, purple, pink, brown, black, grey, white) by hue, or by lightness for a neutral one. A family covering at least 8% of the picture names it, the most first, and `dark` or `light` follows for a picture that is mostly either. The average of each of the five biggest is a swatch. That is what `othala wallpaper list orange dark` matches, along with the id and the tags.
+Wallpaper images are not analysed: othala downloads them, checks they start like a PNG, JPEG, GIF or WebP, and gives them to KDE. `othala wallpaper list orange` matches the id and the tags. Catalogues written before this may still carry `colors` and `color_names`; the next rebuild drops them, and until then `list` still matches on `color_names`.
 
 ### Thumbnails
 
 The Rust CLI writes `~/.cache/othala/thumbs/<wallpaper id>.png`, a 480×270 centre crop, using the `image` crate without ImageMagick. It uses the thumbnail to work out the colours without processing the original each time, and rebuilds it only when the source is newer. A thumbnail that cannot be made is not an error.
 
-Choose wallpapers in KDE System Settings. The Python CLI therefore does not generate thumbnails or write `thumb` fields in `themes.json`. It extracts `colors` and `color_names` from the original wallpaper, so they can differ from Rust's. The catalogue still records the original image `path`. Older catalogues may contain `thumb` fields; the next Python rebuild omits them and leaves existing thumbnail cache files alone.
+Choose wallpapers in KDE System Settings. The Python CLI therefore does not generate thumbnails or write `thumb` fields in `themes.json`. Nor does it extract colours from the image, so `themes.json` has no `colors` or `color_names` on a wallpaper. The catalogue still records the original image `path`. Older catalogues may contain `thumb` fields; the next Python rebuild omits them and leaves existing thumbnail cache files alone.
 
 ## Assets
 
@@ -370,17 +368,17 @@ Choose wallpapers in KDE System Settings. The Python CLI therefore does not gene
 | `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it as a package, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
 | `othala wallpaper rm <id>…` | Remove from the manifest, the machine (its package) and the thumbnail cache, then rebuild the catalogue. Refuses a wallpaper a theme names, or the one on screen. |
 | `othala wallpaper tag [id…]` | Fetch wallhaven's tags into the manifest. Defaults to every wallhaven entry. |
-| `othala wallpaper list [word…] [--json]` | The wallpapers on this machine with their colour names and tags, only those matching every word: a word matches the start of one of the id's, the tags' or the colour names' words. |
+| `othala wallpaper list [word…] [--json]` | The wallpapers on this machine with their tags, only those matching every word: a word matches the start of one of the id's or the tags' words. |
 
 Each wallpaper is a KDE wallpaper package in `~/.local/share/wallpapers/`, the directory System Settings lists, so it shows in Plasma's wallpaper page:
 
 ```text
 ~/.local/share/wallpapers/<id>/
 ├── metadata.json            # KPlugin Id, Name, Authors [{Name: attribution}]
-└── contents/images/<W>x<H>.<ext>
+└── contents/images/image.<ext>
 ```
 
-`Name` is the manifest entry's optional `name`, else its first two tags title-cased and joined with `, `, else the id. The size in the file name is read from the image. The theme's wallpaper path is the image inside the package; the `plasma-wallpaper` reload hook takes no argument and runs `plasma-apply-wallpaperimage` on the package directory of the theme's wallpaper (the image itself when it is a file of the user's own, nothing when there is none).
+`Name` is the manifest entry's optional `name`, else its first two tags title-cased and joined with `, `, else the id. The file is named `image.<ext>`; the image is not decoded, only checked for a PNG, JPEG, GIF or WebP signature. The theme's wallpaper path is the image inside the package; the `plasma-wallpaper` reload hook takes no argument and runs `plasma-apply-wallpaperimage` on the package directory of the theme's wallpaper (the image itself when it is a file of the user's own, nothing when there is none).
 
 The manifest format and the fonts file are specified in the config repository's SPECS.md section 5. `add`, `rm` and `tag` change `assets/wallpapers.json` in the config checkout, which is tracked: commit it, or the next `othala repo pull` brings back the old one.
 

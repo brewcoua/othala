@@ -869,8 +869,7 @@ class CatalogueTests(unittest.TestCase):
         )
         self.assertEqual(wallpaper["themes"], ["ember"])
         self.assertEqual(wallpaper["attribution"], "wallhaven.cc/w/ml96zk")
-        self.assertEqual(wallpaper["colors"], [])
-        self.assertEqual(wallpaper["color_names"], [])
+        self.assertNotIn("colors", wallpaper)
 
     def test_the_catalogue_is_stale_until_it_is_newer_than_what_it_derives_from(self):
         box = Sandbox(self, fixture=False)

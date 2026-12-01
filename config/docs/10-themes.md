@@ -277,7 +277,7 @@ othala assets prune          # delete local files no manifest entry describes; a
 
 Each lands as a KDE wallpaper package, so System Settings' wallpaper page lists it:
 `~/.local/share/wallpapers/<id>/metadata.json` (the id, `name` or else the first two tags
-title-cased as the title, `attribution` as the author) and `contents/images/<W>x<H>.<ext>`. An
+title-cased as the title, `attribution` as the author) and `contents/images/image.<ext>`. An
 optional `name` sets the title.
 
 A download lands in a `.part` file and moves into place only once its checksum matches, so an
@@ -294,7 +294,7 @@ othala wallpaper add https://wallhaven.cc/w/d8vg3g   # download, record, install
 othala wallpaper add https://example.com/dune.jpg    # any https image; the id is the file name, or --id
 othala wallpaper rm wallhaven-d8vg3g                  # from the manifest and the machine
 othala wallpaper tag                                  # wallhaven's tags for every wallhaven entry
-othala wallpaper list orange dark                     # search by id, tag and colour name
+othala wallpaper list orange dark                     # search by id and tag
 ```
 
 ### Several monitors
@@ -312,8 +312,7 @@ SPECS.md §5.1 has the details.
 `add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
 wallpaper a preset names, and the one on screen. `themes` is the reverse index — the presets naming
 this wallpaper — and is empty for one only ever picked with `othala theme wallpaper`. `tags` are wallhaven's.
-The colour names (`orange`, `dark`, …) are not stored: they are worked out from the thumbnail
-whenever the catalogue is built, for every wallpaper, wallhaven's or not.
+The image is not analysed: there are no colour names to search by.
 
 A wallpaper the manifest describes but the machine does not have is a warning: the theme still
 resolves and its colours still apply.

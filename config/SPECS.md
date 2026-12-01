@@ -626,7 +626,7 @@ Presets (§9) and the wallpaper modes (§5.1) are the data it presents.
 `othala setup` downloads to `~/.local/share/wallpapers/`, verifies every `sha256`, and skips
 files already present and matching. Each lands as a KDE wallpaper package, so System Settings' wallpaper page lists it:
 `~/.local/share/wallpapers/<id>/metadata.json` (the id, `name` or else the first two tags
-title-cased as the title, `attribution` as the author) and `contents/images/<W>x<H>.<ext>`. An
+title-cased as the title, `attribution` as the author) and `contents/images/image.<ext>`. An
 optional `name` sets the title. A checksum mismatch is a hard failure, not a warning: it
 means the file at the other end is not the file the manifest describes, and deciding which of
 the two is right is a person's job.
