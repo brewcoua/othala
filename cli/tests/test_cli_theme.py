@@ -9,7 +9,6 @@ import unittest
 from pathlib import Path
 
 import cli_parity
-from PIL import Image
 from test_render_parity import RUST, STUBS, catalogue_without_thumbnails
 
 
@@ -99,7 +98,7 @@ class CliThemeTests(unittest.TestCase):
         asset = self.home / ".local/share/wallpapers" / spec["wallpaper"]
         (asset / "contents/images").mkdir(parents=True)
         image = asset / "contents/images/1x1.png"
-        Image.new("RGB", (4, 4), (200, 30, 30)).save(image)
+        image.write_bytes(b"x")
         self.case.cli("preset", "use", "ember")
         state = json.loads((self.state / "theme.json").read_text())
         self.assertEqual(state["wallpaper"]["mode"], "split")
@@ -116,8 +115,8 @@ class CliThemeTests(unittest.TestCase):
         self.assertEqual(found["path"], str(image))
         self.assertNotIn("thumb", found)
         self.assertNotIn("thumb", catalogue["presets"][0]["wallpaper"])
-        self.assertEqual(found["colors"], ["#c81e1e"])
-        self.assertEqual(found["color_names"], ["red"])
+        self.assertNotIn("colors", found)
+        self.assertNotIn("color_names", found)
         self.assertFalse((self.home / ".cache/othala/thumbs").exists())
 
     def test_index_replaces_an_old_catalogue_without_touching_its_thumbnail(self):
@@ -126,12 +125,10 @@ class CliThemeTests(unittest.TestCase):
             self.home / f".local/share/wallpapers/{wallpaper}/contents/images/4x8.png"
         )
         image.parent.mkdir(parents=True)
-        original = Image.new("RGB", (4, 8), (200, 30, 30))
-        original.paste((30, 80, 220), (0, 2, 4, 6))
-        original.save(image)
+        image.write_bytes(b"x")
         thumb = self.home / f".cache/othala/thumbs/{wallpaper}.png"
         thumb.parent.mkdir(parents=True)
-        Image.new("RGB", (4, 4), (40, 170, 60)).save(thumb)
+        thumb.write_bytes(b"thumb")
         os.utime(thumb, ns=(1, 1))
         previous = thumb.read_bytes()
         self.state.mkdir(parents=True)
@@ -145,8 +142,8 @@ class CliThemeTests(unittest.TestCase):
         (listed,) = json.loads(index.read_text())["wallpapers"]
         self.assertNotIn("thumb", listed)
         self.assertEqual(listed["path"], str(image))
-        self.assertEqual(listed["colors"], ["#c81e1e", "#1e50dc"])
-        self.assertEqual(listed["color_names"], ["red", "blue"])
+        self.assertNotIn("colors", listed)
+        self.assertNotIn("color_names", listed)
         self.assertEqual(list(thumb.parent.iterdir()), [thumb])
         self.assertEqual(thumb.stat().st_mtime_ns, 1)
         self.assertEqual(thumb.read_bytes(), previous)

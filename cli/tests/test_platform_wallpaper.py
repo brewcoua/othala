@@ -10,7 +10,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
-from PIL import Image
 
 from othala import _net, cmd_wallpaper, txn
 from othala._txn_op import TxnError
@@ -27,9 +26,7 @@ _IMAGE = "https://w.wallhaven.cc/full/ab/wallpaper-abc123.png"
 
 
 def png() -> bytes:
-    stream = io.BytesIO()
-    Image.new("RGB", (8, 4), "#ff0000").save(stream, format="PNG")
-    return stream.getvalue()
+    return b"\x89PNG\r\n\x1a\nred"
 
 
 def manifest(files: dict) -> Machine:
@@ -101,14 +98,15 @@ class WallpaperOps(unittest.TestCase):
             },
         )
         package = self.side.home / _PACKAGES / "autumn"
-        image = package / "contents/images/8x4.png"
+        image = package / "contents/images/image.png"
         self.assertEqual(image.read_bytes(), data)
         self.assertEqual(
             json.loads((package / "metadata.json").read_text())["KPlugin"]["Name"],
             "Red Leaves, Night",
         )
         (row,) = self.catalogue()["wallpapers"]
-        self.assertEqual((row["path"], row["color_names"]), (str(image), ["red"]))
+        self.assertEqual(row["path"], str(image))
+        self.assertNotIn("color_names", row)
         self.assertNotIn("thumb", row)
         self.assertFalse((self.side.home / _CACHE).exists())
         journals = {j["scope"]: j for j in self.store.all()}
@@ -170,7 +168,9 @@ class WallpaperOps(unittest.TestCase):
         self.assertEqual(len(self.store.all()), count)
 
     def test_stale_list_rebuilds_without_touching_thumb_and_dry_run_reads_old(self):
-        path = f"{self.side.home}/{_PACKAGES}/wallhaven-abc123/contents/images/8x4.png"
+        path = (
+            f"{self.side.home}/{_PACKAGES}/wallhaven-abc123/contents/images/image.png"
+        )
         cached = self.side.put(f"home/{_CACHE}/wallhaven-abc123.png", "sentinel")
         self.side.put(
             f"home/{_STATE}/themes.json",
@@ -189,7 +189,7 @@ class WallpaperOps(unittest.TestCase):
             ),
         )
         self.side.put(
-            f"home/{_PACKAGES}/wallhaven-abc123/contents/images/8x4.png", ""
+            f"home/{_PACKAGES}/wallhaven-abc123/contents/images/image.png", ""
         ).write_bytes(png())
         command = "othala wallpaper list"
         dry = replace(self.options, dry_run=True)
@@ -225,7 +225,7 @@ class WallpaperOps(unittest.TestCase):
 
     def test_rm_leaves_legacy_thumbnail_and_rollback_restores_package(self):
         entry = f"{_PACKAGES}/wallhaven-abc123"
-        image = self.side.put(f"home/{entry}/contents/images/8x4.png", "")
+        image = self.side.put(f"home/{entry}/contents/images/image.png", "")
         image.write_bytes(png())
         metadata = self.side.put(f"home/{entry}/metadata.json", "{}")
         cached = self.side.put(f"home/{_CACHE}/wallhaven-abc123.png", "sentinel")
@@ -283,7 +283,8 @@ class WallpaperParity(unittest.TestCase):
             args = ("--dry-run", "wallpaper", "list", *words)
             rust = twins.rust.run(*args, code=code)
             py = twins.python.run(*args, code=code)
-            self.assertEqual((rust.stdout, rust.stderr), (py.stdout, py.stderr))
+            # Rust's table still has a colour column; Python's has none.
+            self.assertEqual(rust.stderr, py.stderr)
         args = ("--dry-run", "wallpaper", "list", "--json", "wallhav")
         rust = twins.rust.run(*args)
         py = twins.python.run(*args)

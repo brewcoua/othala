@@ -48,10 +48,15 @@ KCMINPUTRC = "[Mouse]\ncursorTheme=Mine\n"
 
 
 def catalogue_without_thumbnails(contents: bytes) -> dict:
-    """Compare all catalogue fields shared by Rust and Python."""
+    """Compare all catalogue fields shared by Rust and Python.
+
+    Rust still stores a thumbnail and the colours worked out from it; Python
+    does neither.
+    """
     document = json.loads(contents)
     for wallpaper in document["wallpapers"]:
-        wallpaper.pop("thumb", None)
+        for key in ("thumb", "colors", "color_names"):
+            wallpaper.pop(key, None)
     for preset in document["presets"]:
         preset["wallpaper"].pop("thumb", None)
     return document

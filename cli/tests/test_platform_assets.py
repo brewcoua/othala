@@ -8,7 +8,6 @@ import unittest
 from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
-from PIL import Image
 
 from othala import _net, assets, txn
 from othala._txn_op import TxnError
@@ -24,9 +23,7 @@ _LOG = Options(False, True, True, "never", lambda *args, **kwargs: None)
 
 
 def png() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (7, 2), "red").save(buffer, "PNG")
-    return buffer.getvalue()
+    return b"\x89PNG\r\n\x1a\nred"
 
 
 def meta(data: bytes) -> dict[str, object]:
@@ -62,7 +59,7 @@ class FetchOp(unittest.TestCase):
         self.assertEqual(assets.fetch(self.paths, [], "othala assets fetch", _LOG), 0)
         self.opened.assert_called_once_with(_URL, 120)
         pkg = self.side.home / _PKG
-        self.assertEqual((pkg / "contents/images/7x2.png").read_bytes(), self.body)
+        self.assertEqual((pkg / "contents/images/image.png").read_bytes(), self.body)
         self.assertEqual(
             json.loads((pkg / "metadata.json").read_text()),
             {
@@ -150,7 +147,7 @@ sys.exit(cli.main())
         self.assertEqual(
             json.loads((side.state / "setup.json").read_text())["done"], ["assets"]
         )
-        image = side.home / _PKG / "contents/images/7x2.png"
+        image = side.home / _PKG / "contents/images/image.png"
         self.assertEqual(image.read_bytes(), reply.read_bytes())
         (journal,) = side.journals()
         self.assertEqual(journal["scope"], "assets")
@@ -182,7 +179,7 @@ sys.exit(cli.main())
         twins = Twins(self, machine("fedora"))
         self.check(twins, "assets", "verify", code=1)
         for side in twins.sides:
-            side.put(f"home/{_PKG}/contents/images/7x2.png", "corrupt")
+            side.put(f"home/{_PKG}/contents/images/image.png", "corrupt")
         self.check(twins, "assets", "verify", code=1)
         self.check(
             twins,

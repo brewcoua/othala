@@ -3,8 +3,7 @@
 Every shipped and user preset resolved as though it had been applied, every
 scheme's colours, every wallpaper on this machine, and the overrides in force.
 
-`othala wallpaper list` matches on the wallpapers' colours from it, which are
-worked out from each installed image as the catalogue is built.
+`othala wallpaper list` matches on the wallpapers' ids and tags from it.
 """
 
 import json
@@ -12,11 +11,8 @@ import logging
 import os
 from collections.abc import Mapping
 from os.path import join
-from pathlib import PurePath
 from typing import Any
 
-from . import _theme_files as files
-from . import palette
 from ._theme_files import ThemeError
 from ._txn_fs import Loc
 from .paths import Paths
@@ -35,8 +31,6 @@ from .resolve import (
 from .theme import _named_files, _read_preset, _scheme
 
 _LOG = logging.getLogger(__name__)
-# The original wallpaper is the input; keep the existing encoded size limit.
-_MAX_SOURCE = 256 << 20
 
 
 def _entry(state: State) -> dict[str, Any]:
@@ -129,14 +123,6 @@ def _wallpapers(paths: Paths) -> list[dict[str, Any]]:
         if image is None:
             continue
         meta = manifest[wallpaper]
-        relative = str(PurePath(image).relative_to(paths.home))
-        colours = palette.Palette()
-        try:
-            data = files.read_capped(paths.home, relative, _MAX_SOURCE)
-            if data is not None:
-                colours = palette.of(data)
-        except (ThemeError, OSError, ValueError) as error:
-            _LOG.debug("no palette for %s: %s", wallpaper, error)
         out.append(
             {
                 "id": wallpaper,
@@ -144,8 +130,6 @@ def _wallpapers(paths: Paths) -> list[dict[str, Any]]:
                 "themes": meta.get("themes", []),
                 "attribution": meta.get("attribution", ""),
                 "tags": meta.get("tags", []),
-                "colors": colours.colors,
-                "color_names": colours.names,
             }
         )
     return out

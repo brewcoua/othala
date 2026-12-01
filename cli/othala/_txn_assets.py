@@ -1,13 +1,10 @@
 """The Rust wallpaper `fetch` journal op."""
 
 import hashlib
-import io
 import os
 import stat
 from collections.abc import Callable, Mapping
 from typing import Any, Literal
-
-from PIL import Image
 
 from . import _net, _theme_files
 from ._txn_fs import Loc, TxnFs
@@ -15,7 +12,7 @@ from ._txn_op import Action, TxnError, missing_dirs, path_undo
 from ._txn_pkg import _text
 
 PACKAGES = ".local/share/wallpapers"
-_FORMATS = ("PNG", "JPEG", "WEBP", "GIF")
+_SIGNATURES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")
 Local = Literal["missing", "ok", "corrupt"]
 
 
@@ -64,19 +61,12 @@ def corrupt(id_: str) -> str:
     )
 
 
-def image_name(id_: str, data: bytes, ext: str, *, decode: bool = False) -> str:
-    try:
-        with Image.open(io.BytesIO(data), formats=_FORMATS) as image:
-            if decode:
-                if (
-                    image.width * image.height * max(len(image.getbands()), 4)
-                    > 512 << 20
-                ):
-                    raise ValueError("image is too large to decode")
-                image.load()
-            return f"{image.width}x{image.height}.{ext}"
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
-        raise TxnError(f"{id_}: not an image: {error}") from error
+def image_name(id_: str, data: bytes, ext: str) -> str:
+    """KDE gets the bytes as they came; only refuse what is plainly not a PNG, JPEG, GIF or WebP."""
+    webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if not data.startswith(_SIGNATURES) and not webp:
+        raise TxnError(f"{id_}: not an image: unrecognised format")
+    return f"image.{ext}"
 
 
 def _locations(spec: Mapping[str, Any]) -> tuple[Loc, Loc, Loc]:

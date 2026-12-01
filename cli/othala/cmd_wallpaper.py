@@ -132,7 +132,7 @@ def add(paths: Paths, url: str, id_: str | None, command: str, options: Options)
         options.log("info", f"downloading {source.url}", scope="wallpaper")
         data = _net.get(source.url, _MAX_IMAGE, timeout=120)
         try:
-            filename = image_name(id_, data, assets._extension(source.url), decode=True)
+            filename = image_name(id_, data, assets._extension(source.url))
         except TxnError as error:
             raise TxnError(
                 f"{source.url} is not an image othala can read: {error}"
@@ -282,7 +282,9 @@ def _match(row: dict, words: Sequence[str]) -> bool:
         [
             id_ if isinstance(id_, str) else "",
             *_strings(row, "tags"),
-            *_strings(row, "color_names"),
+            *_strings(
+                row, "color_names"
+            ),  # only catalogues from before colours were dropped carry them
         ]
     )
     tokens = [token for token in re.split(r"[\W_]+", text.lower()) if token]
@@ -314,7 +316,7 @@ def listing(
         for row in matches:
             id_ = row.get("id")
             print(
-                f"{id_ if isinstance(id_, str) else '':<20} {', '.join(_strings(row, 'color_names')):<32} {', '.join(_strings(row, 'tags'))}"
+                f"{id_ if isinstance(id_, str) else '':<20} {', '.join(_strings(row, 'tags'))}"
             )
     elif words:
         raise TxnError(f"no wallpaper matches {' '.join(words)}")
