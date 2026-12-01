@@ -60,8 +60,10 @@ def fetch(
     sha256: str | None,
     size: int | None = None,
     timeout: float = 60,
+    algorithm: str = "sha256",
 ) -> str:
-    """Download `url` to `dest` atomically, verified against `sha256` and `size`."""
+    """Download `url` to `dest` atomically, verified against `sha256` (or the
+    `algorithm` digest it holds) and `size`."""
 
     def accept(digest: str, count: int) -> None:
         if size is not None and size != count:
@@ -70,4 +72,4 @@ def fetch(
             raise NetError(f"{url}: checksum mismatch: got {digest}, expected {sha256}")
 
     with _open(url, timeout) as response:
-        return fs.write_stream(dest, response, cap, mode, accept)
+        return fs.write_stream(dest, response, cap, mode, accept, algorithm)

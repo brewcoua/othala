@@ -49,7 +49,7 @@ class Package:
 class Recipe:
     """One way a module puts software on the machine.
 
-    `kind` is `pkg`, `npm`, `git`, `repo` or `release`. Only the fields of
+    `kind` is `pkg`, `npm`, `uv`, `git`, `repo` or `release`. Only the fields of
     that kind are set; `distros` is empty for every one, where it applies
     everywhere (`pkg` and `repo` decide by their own fields).
     """
@@ -61,6 +61,7 @@ class Recipe:
     packages: tuple[str, ...] = ()
     prefix: str | None = None
     manager: str = "npm"
+    python: str | None = None
     url: str | None = None
     dest: str = ""
     links: tuple[tuple[str, str], ...] = ()
@@ -392,6 +393,36 @@ def _parse_npm(raw: _Obj) -> Recipe:
     )
 
 
+def _check_uv(name: str) -> None:
+    """A PyPI project name (PEP 508), without a version or extras."""
+    if not (
+        name
+        and name[0].isalnum()
+        and name[-1].isalnum()
+        and all(c.isascii() and (c.isalnum() or c in "-._") for c in name)
+    ):
+        raise _Bad(f"uv package {name!r} is not a plain PyPI project name")
+
+
+def _parse_uv(raw: _Obj) -> Recipe:
+    packages = _strs(raw["packages"], "packages")
+    python = _opt_str(raw.get("python"), "python")
+    if not packages:
+        raise _Bad("uv recipe lists no packages")
+    for package in packages:
+        _check_uv(package)
+    if python is not None and not (
+        python and all(c.isdigit() or c == "." for c in python)
+    ):
+        raise _Bad(f"python must be a version like 3.14, not {python!r}")
+    return Recipe(
+        "uv",
+        packages=packages,
+        python=python,
+        distros=_distros(raw.get("distros", [])),
+    )
+
+
 def _parse_git(raw: _Obj) -> Recipe:
     url = _str(raw["url"], "url")
     dest = _str(raw["dest"], "dest")
@@ -435,9 +466,13 @@ def _parse_verify(value: object) -> Mapping[str, Any] | None:
 def _parse_version(value: object) -> str | Mapping[str, str]:
     if isinstance(value, str):
         return value
-    if isinstance(value, _Obj) and set(value) == {"github"} and not value.dups:
-        return {"github": _str(value["github"], "github")}
-    raise _Bad("version: expected an https URL or {github: owner/repo}")
+    if isinstance(value, _Obj) and len(value) == 1 and not value.dups:
+        (key,) = value
+        if key in ("github", "manifest"):
+            return {key: _str(value[key], key)}
+    raise _Bad(
+        "version: expected an https URL, {github: owner/repo} or {manifest: https URL}"
+    )
 
 
 def _parse_release(raw: _Obj) -> Recipe:
@@ -460,9 +495,19 @@ def _validate_release(recipe: Recipe) -> None:
     version = recipe.version
     if isinstance(version, str):
         _https("version", version)
+    elif "manifest" in version:
+        # The manifest names the version, the download and its sha512.
+        _https("manifest", version["manifest"])
+        _placeholders("manifest", version["manifest"], ("platform",))
+        if recipe.url is not None or recipe.asset is not None:
+            raise _Bad("a manifest version names the download; drop url and asset")
+        if recipe.verify is not None:
+            raise _Bad("a manifest version carries its own sha512; drop verify")
     elif not _is_repo(version["github"]):
         raise _Bad(f"github must be owner/repo, not {version['github']}")
-    if recipe.url is not None and recipe.asset is None:
+    if isinstance(version, Mapping) and "manifest" in version:
+        pass  # checked above: neither url nor asset
+    elif recipe.url is not None and recipe.asset is None:
         _https("url", recipe.url)
         _placeholders("url", recipe.url, _NAMES)
     elif recipe.url is None and recipe.asset is not None:
@@ -520,6 +565,7 @@ def _validate_release(recipe: Recipe) -> None:
 _RECIPES = {
     "pkg": (_parse_pkg, (), ("arch", "fedora")),
     "npm": (_parse_npm, ("packages",), ("prefix", "manager", "distros")),
+    "uv": (_parse_uv, ("packages",), ("python", "distros")),
     "git": (_parse_git, ("url", "dest"), ("links", "distros")),
     "repo": (_parse_repo, ("fedora",), ()),
     "release": (

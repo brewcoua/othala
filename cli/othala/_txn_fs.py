@@ -220,9 +220,10 @@ class TxnFs:
         cap: int,
         mode: int,
         accept: Callable[[str, int], None],
+        algorithm: str = "sha256",
     ) -> str:
-        """Stream `reader` into `loc` atomically, hashing as it goes; `accept(sha256, size)` may veto."""
-        digest = hashlib.sha256()
+        """Stream `reader` into `loc` atomically, hashing as it goes; `accept(digest, size)` may veto."""
+        digest = hashlib.new(algorithm)
         with (
             io_context("writing", self._path(loc)),
             self._parent(loc) as (parent, name),
@@ -338,10 +339,10 @@ class TxnFs:
         ):
             return file.read(limit)
 
-    def sha256(self, loc: Loc) -> str | None:
+    def sha256(self, loc: Loc, algorithm: str = "sha256") -> str | None:
         try:
             with self._parent(loc) as (parent, name), _file(parent, name) as file:
-                return hashlib.file_digest(file, "sha256").hexdigest()
+                return hashlib.file_digest(file, algorithm).hexdigest()
         except FileNotFoundError:
             return None
 

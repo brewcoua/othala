@@ -27,19 +27,19 @@ class ManifestTests(unittest.TestCase):
             (
                 " >= 0.23.0+build , < 1 ",
                 9,
-                "the config checkout needs othala >=0.23.0, <1; this is 0.23.0",
+                "the config checkout needs othala >=0.23.0, <1; this is 0.24.0",
                 "run othala self update",
             ),
             (
                 "999",
                 7,
-                "the config checkout needs othala ^999; this is 0.23.0",
+                "the config checkout needs othala ^999; this is 0.24.0",
                 "run othala self update",
             ),
             (
                 "x",
                 7,
-                "the config checkout is at schema 7, and othala 0.23.0 reads schema 8",
+                "the config checkout is at schema 7, and othala 0.24.0 reads schema 8",
                 "run othala repo pull",
             ),
         ]:

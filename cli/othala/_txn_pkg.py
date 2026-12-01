@@ -1,4 +1,4 @@
-"""Ops that run a package tool or git: exec, package_install, npm_install, clone_into, add_repo.
+"""Ops that run a package tool or git: exec, package_install, npm_install, uv_install, clone_into, add_repo.
 
 Wire formats and semantics are Rust's (`src/txn/ops/{exec,pkg,recipe}.rs`), so a
 journal written by either implementation rolls back with the other.
@@ -396,6 +396,83 @@ def npm_update_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     )
 
 
+# --- uv_install and uv_update -----------------------------------------------
+
+# Where `uv tool install` puts each tool, one environment per package.
+_UV_TOOLS = ".local/share/uv/tools"
+
+
+def _uv_installed(fs: TxnFs, packages: list[str]) -> list[str]:
+    return [p for p in packages if fs.exists(Loc("home", f"{_UV_TOOLS}/{p}"))]
+
+
+def _need_uv() -> None:
+    if _proc.which("uv") is None:
+        raise TxnError(
+            "uv is missing", "install it (uv on Arch and Fedora) and run again"
+        )
+
+
+def uv_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    packages = _strings(spec, "packages")
+    python = spec.get("python")
+    if python is not None and not isinstance(python, str):
+        raise ValueError("python must be a string")
+
+    def missing() -> list[str]:
+        installed = _uv_installed(fs, packages)
+        return [p for p in packages if p not in installed]
+
+    def already_done() -> bool:
+        if not missing():
+            return True
+        _need_uv()
+        return False
+
+    def apply(_: dict[str, Any]) -> None:
+        pinned = ["--python", python] if python else []
+        for package in missing():
+            _check(["uv", "tool", "install", *pinned, package], output="inherit")
+
+    def verify() -> None:
+        if left := missing():
+            raise TxnError(
+                f"{left[0]} is not under ~/{_UV_TOOLS} after uv tool install"
+            )
+
+    return Action(
+        {"op": "uv_install", "packages": packages, "python": python},
+        lambda: f"install with uv tool: {' '.join(packages)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        verify,
+    )
+
+
+def uv_update_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    packages = _strings(spec, "packages")
+
+    def already_done() -> bool:
+        if not _uv_installed(fs, packages):
+            return True
+        _need_uv()
+        return False
+
+    def apply(_: dict[str, Any]) -> None:
+        if present := _uv_installed(fs, packages):
+            _check(["uv", "tool", "upgrade", *present], output="inherit")
+
+    return Action(
+        {"op": "uv_update", "packages": packages},
+        lambda: f"update with uv tool: {' '.join(packages)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        lambda: None,
+    )
+
+
 # --- clone_into -------------------------------------------------------------
 
 
@@ -637,6 +714,8 @@ BUILDERS: dict[str, Builder] = {
     "system_upgrade": system_upgrade_action,
     "npm_install": npm_install_action,
     "npm_update": npm_update_action,
+    "uv_install": uv_install_action,
+    "uv_update": uv_update_action,
     "clone_into": clone_into_action,
     "pull_in": pull_in_action,
     "add_repo": add_repo_action,
@@ -652,6 +731,8 @@ REVERTERS: dict[str, Reverter] = {
             "system_upgrade",
             "npm_install",
             "npm_update",
+            "uv_install",
+            "uv_update",
             "pull_in",
             "add_repo",
         )

@@ -1,4 +1,4 @@
-"""Stand-ins for every program an install recipe can run: pacman, paru, dnf, rpm, sudo, npm, pnpm, git, curl, systemctl, gpg.
+"""Stand-ins for every program an install recipe can run: pacman, paru, dnf, rpm, sudo, npm, pnpm, uv, git, curl, systemctl, gpg.
 
 `install(root)` writes the stubs to `root/bin` and keeps their state under
 `root/state`; put `root/bin` alone on `PATH`. Each call is appended to
@@ -53,6 +53,12 @@ exit 0
     "pnpm": """
 shift 2; [ "$1" = --dir ] && P="$2" && shift 2
 for p; do mkdir -p "$P/node_modules/$p"; echo '{}' > "$P/node_modules/$p/package.json"; done
+exit 0
+""",
+    "uv": """
+[ "$2" = install ] || exit 0
+for p; do P="$p"; done
+mkdir -p "$HOME/.local/share/uv/tools/$P"
 exit 0
 """,
     "git": """

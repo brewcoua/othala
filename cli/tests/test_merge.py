@@ -98,6 +98,42 @@ class MergeCommands(Sandboxed):
         )
         self.assertIn("ColorScheme=Mine", rc.read_text())
 
+    def test_toml_merge_keeps_comments_and_other_tables_and_a_hand_edit_is_kept(self):
+        rel = ".app/config.toml"
+        self.fragment(
+            rel,
+            'model = "gpt"\napproval_policy = "on-request"\n\n[features]\ncode_mode = false\n',
+        )
+        target = self.home / rel
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            '# mine\nmodel = "old"\nseen = 1979-05-27\n\n[projects."/a"]\ntrust_level = "trusted"\n'
+        )
+        self.cli("link")
+        self.assertEqual(
+            target.read_text(),
+            '# mine\nmodel = "gpt"\nseen = 1979-05-27\napproval_policy = "on-request"\n\n'
+            '[projects."/a"]\ntrust_level = "trusted"\n\n[features]\ncode_mode = false\n',
+        )
+        record = json.loads((self.state / "merged.json").read_text())
+        self.assertEqual(record[rel]["features"], '{"code_mode":false}')
+        count = len(self.journals())
+        self.cli("link")
+        self.assertEqual(len(self.journals()), count)
+
+        target.write_text(target.read_text().replace('"gpt"', '"mine"'))
+        result = self.cli("link")
+        self.assertIn("model was changed by hand", result.stderr)
+        self.assertIn('model = "mine"', target.read_text())
+
+    def test_a_toml_target_that_does_not_parse_is_refused(self):
+        rel = ".app/config.toml"
+        self.fragment(rel, 'model = "gpt"\n')
+        (self.home / rel).parent.mkdir(parents=True)
+        (self.home / rel).write_text("model = \n")
+        result = self.cli("link", code=1)
+        self.assertIn("is not TOML", result.stderr)
+
     def test_a_missing_target_is_created_by_the_first_link(self):
         self.cli("link")
         self.assertEqual(

@@ -31,12 +31,15 @@ def _sibling(dest: Loc, name: str) -> Loc:
 def release_fetch_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     name, version, url = (str(spec[k]) for k in ("name", "version", "url"))
     dest = Loc.parse(spec["dest"])
+    # The digest, sha256 unless `algorithm` says sha512 (an Antigravity manifest).
     sha256 = spec.get("sha256")
+    algorithm = spec.get("algorithm", "sha256")
     fmt = spec.get("format")
     gunzip = spec.get("gunzip", False)
     needs = spec["needs"]
     if (
         not isinstance(sha256, str | None)
+        or algorithm not in ("sha256", "sha512")
         or fmt not in (None, "tar_gz", "tar_xz", "zip")
         or not isinstance(gunzip, bool)
         or not isinstance(needs, list)
@@ -52,7 +55,7 @@ def release_fetch_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         return next((n for n in needs if fs.lstat(child(base, n)) is None), None)
 
     def local() -> str:
-        digest = fs.sha256(dest)
+        digest = fs.sha256(dest, algorithm)
         if digest is None:
             return "missing"
         return "ok" if digest.lower() == str(sha256).lower() else "corrupt"
@@ -87,7 +90,16 @@ def release_fetch_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         return path_undo(missing_dirs(fs, dest))
 
     def download(target: Loc, mode: int) -> None:
-        _net.fetch(fs, url, target, CAP, mode, sha256=sha256, timeout=TIMEOUT)
+        _net.fetch(
+            fs,
+            url,
+            target,
+            CAP,
+            mode,
+            sha256=sha256,
+            timeout=TIMEOUT,
+            algorithm=algorithm,
+        )
 
     def via_cache(finish: Callable[[Loc], None]) -> None:
         temporary = Loc("cache", f"release/download-{os.getpid()}")
@@ -122,7 +134,7 @@ def release_fetch_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
             raise TxnError(
                 f"downloading {name} {version} from {url}: {error}"
             ) from error
-        return f"sha256 {sha256} verified" if sha256 else None
+        return f"{algorithm} {sha256} verified" if sha256 else None
 
     def verify() -> None:
         if (left := missing_need(dest)) is not None:
@@ -145,6 +157,7 @@ def release_fetch_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
             "url": url,
             "dest": dest.wire(),
             "sha256": sha256,
+            **({"algorithm": algorithm} if algorithm != "sha256" else {}),
             "format": fmt,
             "gunzip": gunzip,
             "needs": needs,

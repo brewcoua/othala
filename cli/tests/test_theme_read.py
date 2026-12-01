@@ -239,7 +239,7 @@ class ThemeReadTests(unittest.TestCase):
             with self.subTest(command=cmd):
                 self.assertEqual(
                     self.run_cli(cmd, code=1).stderr,
-                    b"error: the config checkout is at schema 7, and othala 0.23.0 reads schema 8\n"
+                    b"error: the config checkout is at schema 7, and othala 0.24.0 reads schema 8\n"
                     b"hint: run othala repo pull\n",
                 )
         self.assertFalse(self.state.exists())

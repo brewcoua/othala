@@ -273,6 +273,14 @@ def recipe_ops(
                         "manager": recipe.manager,
                     }
                 )
+            case "uv":
+                ops.append(
+                    {
+                        "op": "uv_install",
+                        "packages": list(recipe.packages),
+                        "python": recipe.python,
+                    }
+                )
             case "git":
                 ops.append(
                     {
@@ -353,6 +361,8 @@ class Release:
     gunzip: bool
     dest: Loc
     links: tuple[tuple[Loc, str], ...]
+    # What `digest` is: sha256, or sha512 from a manifest.
+    algorithm: str = "sha256"
 
     def fill(self, text: str) -> str:
         return _fill(text, self.version, self.tag, self.platform)
@@ -431,6 +441,38 @@ def _github_latest(repo: str) -> tuple[str, list[dict[str, Any]]]:
     return tag, assets
 
 
+def _from_manifest(url: str, assets: list[dict[str, Any]]) -> str:
+    """The version in the JSON manifest at `url`; its download and sha512 go to `assets`."""
+    try:
+        body = _net.get(url, API_CAP)
+    except OSError as error:
+        raise ModuleError(f"asking {url} for the latest release: {error}") from error
+    try:
+        doc = json.loads(body)
+    except ValueError as error:
+        raise ModuleError(f"{url} did not answer JSON: {error}") from error
+    fields = {
+        k: doc.get(k) if isinstance(doc, dict) else None
+        for k in ("version", "url", "sha512")
+    }
+    if not all(isinstance(v, str) for v in fields.values()):
+        raise ModuleError(f"{url} must give a version, a url and a sha512")
+    version, download, sha512 = fields["version"], fields["url"], fields["sha512"]
+    assert (
+        isinstance(version, str)
+        and isinstance(download, str)
+        and isinstance(sha512, str)
+    )
+    if not _is_version(version):
+        raise ModuleError(
+            f'{url} answered the version "{version[:40]}", which is not like 1.2.3'
+        )
+    if not modules._is_hex(sha512, 128):
+        raise ModuleError(f"{url} gives a sha512 that is not 128 hex digits")
+    assets.append({"name": "", "url": download, "digest": sha512.lower()})
+    return version
+
+
 def resolve(recipe: Recipe) -> Release:
     """The version to install and where it goes, for this machine."""
     arch = host_platform.machine()
@@ -454,6 +496,9 @@ def resolve(recipe: Recipe) -> Release:
                 f'{recipe.version} answered "{text[:40]}", which is not a version like 1.2.3'
             )
         tag = version = text
+    elif "manifest" in recipe.version:
+        manifest = _fill(recipe.version["manifest"], "", "", platform)
+        tag = version = _from_manifest(manifest, assets)
     else:
         github = recipe.version["github"]
         tag, assets = _github_latest(github)
@@ -464,7 +509,10 @@ def resolve(recipe: Recipe) -> Release:
             )
     fill = lambda text: _fill(text, version, tag, platform)
     digest = None
-    if recipe.url is not None:
+    algorithm = "sha256"
+    if isinstance(recipe.version, Mapping) and "manifest" in recipe.version:
+        url, digest, algorithm = assets[0]["url"], assets[0]["digest"], "sha512"
+    elif recipe.url is not None:
         url = fill(recipe.url)
         digest = next((a["digest"] for a in assets if a["url"] == url), None)
     else:
@@ -500,6 +548,7 @@ def resolve(recipe: Recipe) -> Release:
         gunzip=_archive.is_gz(asset),
         dest=_home("dest", fill(recipe.dest)),
         links=tuple(links),
+        algorithm=algorithm,
     )
 
 
@@ -655,6 +704,8 @@ def release_ops(paths: Paths, module: Module, recipe: Recipe, log: Log) -> list[
     verify = recipe.verify
     if verify is not None:
         method = "signed manifest" if "manifest" in verify else "checksum file"
+    elif release.algorithm == "sha512":
+        method = "the sha512 in its unsigned manifest, from the same host"
     elif release.digest is not None:
         method = "GitHub digest"
     else:
@@ -680,7 +731,7 @@ def release_ops(paths: Paths, module: Module, recipe: Recipe, log: Log) -> list[
         return _release_ops(paths, name, release, None)
     sha256 = found.sha256
     if sha256 is not None:
-        log("info", f"{name}: {release.asset} has sha256 {sha256}")
+        log("info", f"{name}: {release.asset} has {release.algorithm} {sha256}")
     else:
         why = found.missing
         question = f"{name}: {why}. Install {release.version} without that check?"
@@ -704,6 +755,11 @@ def _release_ops(
             "url": release.url,
             "dest": release.dest.wire(),
             "sha256": sha256,
+            **(
+                {"algorithm": release.algorithm}
+                if release.algorithm != "sha256"
+                else {}
+            ),
             "format": release.format,
             "gunzip": release.gunzip,
             "needs": needs,

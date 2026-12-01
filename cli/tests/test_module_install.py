@@ -249,6 +249,35 @@ class Recipes(Machine):
         )
         self.assertEqual(sum("clone" in c for c in self.stubs.calls()), 1)
 
+    def test_a_uv_tool_is_installed_once_pinned_to_its_python(self):
+        self.module(
+            "vibe",
+            install=[{"kind": "uv", "packages": ["mistral-vibe"], "python": "3.14"}],
+        )
+        err = self.run_cli("module", "add", "vibe")
+        self.assertIn("ok: install with uv tool: mistral-vibe\n", err)
+        self.assertIn(
+            "uv tool install --python 3.14 mistral-vibe", "\n".join(self.stubs.calls())
+        )
+        self.assertTrue((self.home / ".local/share/uv/tools/mistral-vibe").is_dir())
+        before = len(self.stubs.calls())
+        self.run_cli("module", "add", "vibe")
+        self.assertEqual(
+            [c for c in self.stubs.calls()[before:] if c.startswith("uv")], []
+        )
+
+    def test_a_uv_recipe_refuses_a_version_or_an_empty_list(self):
+        for i, (raw, said) in enumerate(
+            (
+                ({"kind": "uv", "packages": ["vibe==1.0"]}, "not a plain PyPI"),
+                ({"kind": "uv", "packages": []}, "lists no packages"),
+                ({"kind": "uv", "packages": ["x"], "python": "latest"}, "python must"),
+            )
+        ):
+            self.module(f"bad{i}", install=[raw])
+            self.assertIn(said, self.run_cli("module", "show", f"bad{i}", code=1))
+            shutil.rmtree(self.repo / f"modules/tools/bad{i}")
+
     def test_a_clone_shared_by_two_modules_is_made_once_and_two_urls_clash(self):
         git = lambda url: [{"kind": "git", "url": url, "dest": "~/z"}]
         self.module("a", install=git("https://h/z.git"))
@@ -522,6 +551,41 @@ class Releases(Machine):
             [],
         )
         self.assertFalse((self.home / ".local/share/t").exists())
+
+    def test_a_manifest_names_the_version_download_and_sha512(self):
+        body = b"#!/bin/sh\necho agy\n"
+        manifest = "https://m.test/manifests/{platform}.json"
+        self.urls["https://m.test/manifests/x.json"] = json.dumps(
+            {
+                "version": "1.5.21",
+                "url": "https://dl.test/agy",
+                "sha512": hashlib.sha512(body).hexdigest(),
+            }
+        ).encode()
+        self.urls["https://dl.test/agy"] = body
+        self.release(version={"manifest": manifest}, asset=None)
+        err = self.run_cli("module", "add", "rel")
+        self.assertIn("verified by the sha512 in its unsigned manifest", err)
+        self.assertIn(f"(sha512 {hashlib.sha512(body).hexdigest()} verified)", err)
+        self.assertEqual((self.home / ".local/share/t/1.5.21").read_bytes(), body)
+        fetch = self.journals()[0]["entries"][2]["op"]
+        self.assertEqual(fetch["algorithm"], "sha512")
+
+    def test_a_manifest_sha512_that_does_not_match_installs_nothing(self):
+        self.urls["https://m.test/x.json"] = json.dumps(
+            {"version": "1.0.0", "url": "https://dl.test/agy", "sha512": "0" * 128}
+        ).encode()
+        self.urls["https://dl.test/agy"] = b"tampered"
+        self.release(version={"manifest": "https://m.test/{platform}.json"}, asset=None)
+        err = self.run_cli("module", "add", "rel", code=1)
+        self.assertIn("checksum mismatch", err)
+        self.assertFalse((self.home / ".local/share/t/1.0.0").exists())
+
+    def test_a_manifest_version_refuses_url_asset_and_verify(self):
+        self.release(version={"manifest": "https://m.test/{platform}.json"})
+        self.assertIn(
+            "drop url and asset", self.run_cli("module", "show", "rel", code=1)
+        )
 
     def test_a_newer_version_replaces_the_one_the_links_pointed_at(self):
         self.serve("t-1.2.3", b"old")

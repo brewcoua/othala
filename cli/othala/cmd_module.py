@@ -102,6 +102,9 @@ def _recipe_line(recipe: Recipe, machine: Distro) -> str:
         case "npm":
             dest = f" into {recipe.prefix}" if recipe.prefix is not None else ""
             return f"{recipe.manager}: {' '.join(recipe.packages)}{dest}"
+        case "uv":
+            python = f" (python {recipe.python})" if recipe.python else ""
+            return f"uv tool: {' '.join(recipe.packages)}{python}"
         case "git":
             return f"git: {recipe.url} into {recipe.dest}"
         case "repo":
@@ -110,6 +113,9 @@ def _recipe_line(recipe: Recipe, machine: Distro) -> str:
             if isinstance(recipe.version, str):
                 latest = recipe.version
                 origin = recipe.url or latest
+            elif "manifest" in recipe.version:
+                latest = origin = recipe.version["manifest"]
+                return f"release: from {origin}, version from its manifest, verified by the manifest's sha512 (unsigned)"
             else:
                 github = recipe.version["github"]
                 latest = f"latest release of {github}"

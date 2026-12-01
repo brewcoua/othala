@@ -1,5 +1,5 @@
-"""Merged files: `modules/<layer>/<name>/merge/<path>` sets top-level keys (JSON)
-or keys in their groups (KConfig, any name not ending in `.json`) of `~/<path>`.
+"""Merged files: `modules/<layer>/<name>/merge/<path>` sets top-level keys (JSON,
+TOML) or keys in their groups (KConfig, any other name) of `~/<path>`.
 
 A program rewrites that file as it runs, so it cannot be a link into the
 checkout. `plan` reads the targets and returns the writes; it changes nothing.
@@ -14,6 +14,9 @@ from decimal import Decimal
 from pathlib import PurePath
 from typing import Any, Literal
 
+import tomlkit
+from tomlkit.exceptions import ParseError
+
 from . import _fsread, _prompt, kconfig, local_toml, modules, theme
 from . import _theme_files as files
 from ._txn_fs import Loc, TxnFs
@@ -22,6 +25,7 @@ from .paths import PathError, Paths, display_path
 from .txn import TxnError
 
 Choice = Literal["keep", "always", "take"]
+Format = Literal["json", "toml", "kconfig"]
 
 # What othala last wrote for each merged key, by target path under $HOME.
 Record = dict[str, dict[str, str]]
@@ -46,7 +50,7 @@ def compact(value: Any, *, sort_keys: bool = False) -> str:
                 format(Decimal(text), "f") if power == -5 else f"{mantissa}e{power:+d}"
             )
         return text
-    return json.dumps(value, ensure_ascii=False)
+    return json.dumps(value, ensure_ascii=False, default=str)
 
 
 def pretty(value: Any, depth: int = 0) -> str:
@@ -113,6 +117,8 @@ class _Target:
     now: str | dict
     merged: str | dict
     mode: int
+    # The TOML target as parsed, which keeps its comments and layout.
+    doc: Any = None
 
 
 def read_record(paths: Paths) -> Record:
@@ -150,11 +156,24 @@ def _object(shown: str, text: str) -> dict:
     return value
 
 
-def _read_target(fs: TxnFs, loc: Loc, is_json: bool) -> tuple[str | dict, int]:
+def _format(rel: str) -> Format:
+    suffix = PurePath(rel).suffix
+    return "json" if suffix == ".json" else "toml" if suffix == ".toml" else "kconfig"
+
+
+def _toml(shown: str, text: str) -> Any:
+    try:
+        return tomlkit.parse(text)
+    except ParseError as error:
+        raise PathError(f"{shown} is not TOML: {error}") from error
+
+
+def _read_target(fs: TxnFs, loc: Loc, fmt: Format) -> tuple[Any, int]:
     """The target as it is now: empty when missing, a refusal for a link."""
     meta = fs.lstat(loc)
     if meta is None:
-        return ({} if is_json else ""), 0o644
+        empty = {"json": {}, "toml": tomlkit.document(), "kconfig": ""}
+        return empty[fmt], 0o644
     shown = fs.show(loc)
     if stat.S_ISLNK(meta.st_mode):
         raise PathError(
@@ -169,7 +188,8 @@ def _read_target(fs: TxnFs, loc: Loc, is_json: bool) -> tuple[str | dict, int]:
         raise PathError(
             f"reading {shown}: stream did not contain valid UTF-8"
         ) from error
-    return (_object(shown, text) if is_json else text), stat.S_IMODE(meta.st_mode)
+    parsed = {"json": _object, "toml": _toml}.get(fmt)
+    return (parsed(shown, text) if parsed else text), stat.S_IMODE(meta.st_mode)
 
 
 def _current(lines: list[str], entry: kconfig.Entry) -> str | None:
@@ -232,15 +252,22 @@ def plan(
                 )
                 or ""
             )
-            is_json = PurePath(rel).suffix == ".json"
+            fmt = _format(rel)
             ours = (
-                _object(source, content) if is_json else kconfig.parse(source, content)
+                _object(source, content)
+                if fmt == "json"
+                else _toml(source, content).unwrap()
+                if fmt == "toml"
+                else kconfig.parse(source, content)
             )
             if rel not in found:
                 loc = Loc("home", rel)
-                now, mode = _read_target(fs, loc, is_json)
+                now, mode = _read_target(fs, loc, fmt)
+                doc = None
+                if fmt == "toml":
+                    doc, now = now, now.unwrap()
                 found[rel] = _Target(
-                    loc, now, dict(now) if isinstance(now, dict) else now, mode
+                    loc, now, dict(now) if isinstance(now, dict) else now, mode, doc
                 )
             target = found[rel]
             shown = fs.show(target.loc)
@@ -286,6 +313,8 @@ def plan(
                     yours = compact(target.now[key]) if key in target.now else None
                     if decide(key, compact(value), yours):
                         target.merged[key] = value
+                        if target.doc is not None:
+                            target.doc[key] = value
             elif (
                 isinstance(ours, list)
                 and isinstance(target.now, str)
@@ -311,11 +340,12 @@ def plan(
             target.merged, sort_keys=True
         ):
             continue
-        text = (
-            pretty(target.merged) + "\n"
-            if isinstance(target.merged, dict)
-            else target.merged
-        )
+        if target.doc is not None:
+            text = tomlkit.dumps(target.doc)
+        elif isinstance(target.merged, dict):
+            text = pretty(target.merged) + "\n"
+        else:
+            text = target.merged
         result.files.append((target.loc, text, target.mode))
     if record != old:
         # The record is a BTreeMap of BTreeMaps in Rust: sorted at both levels.

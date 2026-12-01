@@ -123,7 +123,7 @@ class Base(unittest.TestCase):
 
 class CheckTests(Base):
     def test_json_shape_and_latest_from_upstream_tags(self):
-        for tag in ("v0.9.0", "v0.24.0", "v0.10.0", "v1.0.0-rc1", "nightly"):
+        for tag in ("v0.9.0", "v0.99.0", "v0.10.0", "v1.0.0-rc1", "nightly"):
             sh(self.work, "git", "tag", tag)
         sh(self.work, "git", "push", "-q", "--tags", "origin")
         found = self.updater.check()
@@ -132,8 +132,8 @@ class CheckTests(Base):
             found.to_json(),
             {
                 "current": __version__,
-                "latest": "0.24.0",
-                "tag": "v0.24.0",
+                "latest": "0.99.0",
+                "tag": "v0.99.0",
                 "newer": True,
             },
         )

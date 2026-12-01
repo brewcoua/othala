@@ -291,6 +291,8 @@ def _recipes(paths: Paths, command: str, options: Options) -> None:
                         "prefix": prefix,
                     }
                 )
+            elif spec.kind == "uv":
+                ops.append({"op": "uv_update", "packages": list(spec.packages)})
             elif spec.kind == "git":
                 dest = recipe._home("dest", spec.dest)
                 if dest not in pulled:
