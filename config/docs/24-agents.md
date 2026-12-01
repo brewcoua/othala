@@ -39,8 +39,9 @@ Three choices run through every harness:
 The `agents` module clones the agents repository to `~/.local/share/othala/agents` (`othala update`
 fast-forwards it), links each skill to `~/.agents/skills/<name>`, and installs the command-line
 tools agents call (`ast-grep`, `difftastic`, `ruff`, `uv`…). Codex, Pi and Vibe read
-`~/.agents/skills`; Claude and Antigravity get the skills directory linked whole into their own
-tree. To add a skill, add it to the agents repository and its link to `agents/module.json`; a link
+`~/.agents/skills`; Claude gets one link per skill in `~/.claude/skills`, beside the `synced/`
+skills Claude Code keeps there, and Antigravity the skills directory linked whole. To add a skill, add it to the agents repository and its links to `agents/module.json` and
+`claude/module.json`; a link
 whose skill the clone does not have yet is skipped with a warning.
 
 The harness modules each name the same clone in a `git` recipe with their own links; it is cloned
@@ -58,7 +59,7 @@ verifies in a temporary keyring. `othala update` installs the latest and removes
 
 ```
 ~/.claude/CLAUDE.md  -> AGENTS.md
-~/.claude/skills     -> skills/
+~/.claude/skills/<name>  -> skills/<name>, one link per skill
 ~/.claude/agents     -> claude/agents/     review (Opus), implement and verify-claims (Sonnet), precedent (Haiku)
 ~/.claude/commands   -> claude/commands/   /simplify, /writing-skills
 ```

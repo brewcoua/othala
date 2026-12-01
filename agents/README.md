@@ -19,9 +19,9 @@ and each harness module links what that harness reads:
 
 | Here | Linked to |
 |---|---|
-| `skills/<id>/` | `~/.agents/skills/<id>` (Codex, Pi, Vibe) |
+| `skills/<id>/` | `~/.agents/skills/<id>` (Codex, Pi, Vibe), `~/.claude/skills/<id>` |
 | `AGENTS.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md` |
-| `skills/` | `~/.claude/skills`, `~/.gemini/config/skills` |
+| `skills/` | `~/.gemini/config/skills` |
 | `claude/agents/`, `claude/commands/` | `~/.claude/agents`, `~/.claude/commands` |
 | `pi/prompts/` | `~/.pi/agent/prompts` |
 | `pi/extensions/<name>/` | `~/.pi/agent/extensions/<name>`, where Pi finds extensions |
