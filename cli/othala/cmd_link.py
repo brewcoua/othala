@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from . import cmd_module, emit_ops, link, merge, modules, txn
+from . import cmd_module, link, merge, modules, txn
 from .cmd_txn import Options, mutating
 from .paths import Paths
 
@@ -36,7 +36,6 @@ def run(
             for message in plan.conflicts(paths, dry_run=options.dry_run):
                 options.log("warn", message, scope="link")
             ops = plan.ops()
-            ops.extend(emit_ops.fallback_ops(paths, selected))
             ops.extend(
                 merge.plan(
                     paths,

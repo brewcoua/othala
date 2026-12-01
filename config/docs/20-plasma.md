@@ -1,10 +1,9 @@
 # Plasma
 
 The `plasma` module configures KDE Plasma and adds nothing to it: stock Plasma 6.8 from the
-official repositories, a handful of settings in KDE's own file formats, and a layout package for the
-panels. The look (colours, fonts, cursor) comes from the theme ([`10-themes.md`](10-themes.md)); the
-`kde` emitter writes the colour schemes and merges the fonts, icon theme and cursor into
-`kdeglobals` and `kcminputrc`. `othala module show plasma` lists the packages.
+official repositories, a handful of settings in KDE's own file formats, four Global Themes with the
+shared panel layout, and the `othala-update.desktop` launcher. The look (colours, fonts, cursor) is
+Plasma's: you choose it in System Settings, below. `othala module show plasma` lists the packages.
 
 ## What the module sets
 
@@ -88,7 +87,66 @@ othala setup --only themes
 ```
 
 `othala update` does the same while the `plasma` module is enabled. Neither changes the theme in
-use.
+use. The same step removes the `othala-preset-<name>.desktop` launchers an older Othala generated,
+when their content is still exactly what it generated; `othala txn rollback` restores them.
+
+## The update launcher
+
+`othala-update.desktop` is a static file the module links into `~/.local/share/applications/`. It
+runs `othala update` in a terminal (`Exec=othala update`, `Terminal=true`), so the update is in
+the application launcher. A machine that had the launcher from an older Othala has a regular file
+there: the first `othala link` backs it up and replaces it, as for any conflict
+([`02-stow.md`](02-stow.md)).
+
+## Wallpapers
+
+`assets/wallpapers.json` describes the whole collection, each entry a wallhaven id or another
+image, with its checksum, its tags and `themes`, the Global Themes that use it (`aurora`,
+`daybreak`, `ember`, `nocturne`). SPECS.md §5.1 has the format.
+
+```sh
+othala assets fetch          # download what is missing, verify every checksum
+othala assets verify         # change nothing, report problems, non-zero exit
+othala assets prune          # delete local files no manifest entry describes; asks first
+```
+
+`othala setup`'s `themes` step fetches only the four Global Themes' wallpapers; `othala assets
+fetch` installs the whole library. Each lands as a KDE wallpaper package, so System Settings'
+wallpaper page lists it: `~/.local/share/wallpapers/<id>/metadata.json` (the id, `name` or else the
+first two tags title-cased as the title, `attribution` as the author) and
+`contents/images/<W>x<H>.<ext>`. An optional `name` sets the title.
+
+A download lands in a `.part` file and moves into place only once its checksum matches, so an
+interrupted fetch leaves nothing that looks installed. A local file present but not matching is
+never silently replaced: `fetch` stops and says so. A **checksum mismatch is a hard failure**:
+the file at the other end is not the file the manifest describes, and deciding which is right
+is a person's job.
+
+`prune` deletes data that may exist nowhere else, so it lists every file and asks. With no
+terminal to ask, it refuses; `--yes` is how a script means it.
+
+```sh
+othala wallpaper add https://wallhaven.cc/w/d8vg3g   # download, record, install; brings wallhaven's tags
+othala wallpaper add https://example.com/dune.jpg    # any https image; the id is the file name, or --id
+othala wallpaper rm wallhaven-d8vg3g                  # from the manifest and the machine
+othala wallpaper tag                                  # wallhaven's tags for every wallhaven entry
+othala wallpaper list orange dark                     # installed wallpapers, by id and tag
+```
+
+`add`, `rm` and `tag` edit `assets/wallpapers.json`; commit it to keep the change. `rm` refuses a
+wallpaper a Global Theme names and one Plasma shows on the desktop or the lock screen. The image is
+not analysed: there are no colour names to search by. A wallpaper the manifest describes but the
+machine does not have is a warning from `othala doctor`.
+
+Pick a wallpaper per monitor in the desktop's wallpaper settings. `othala display primary <output>`
+sets the primary output through `kscreen-doctor` and does nothing else.
+
+`assets/fonts.json` lists the fonts the configuration names, keyed by family name, with `used_for`
+recording the slot. Fonts are installed as packages by the `theme` module (labelled "Fonts"), not
+fetched.
+
+`othala assets fetch`, `othala wallpaper add` and `othala wallpaper tag` are the only commands
+in othala that reach the network.
 
 ## A merged key reverts
 

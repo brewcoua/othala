@@ -35,7 +35,7 @@ class ModuleTests(unittest.TestCase):
         self.put(
             "tools",
             "nvim",
-            '{"label":"Editor","description":"d","requires":["theme"],"emit":["nvim"],'
+            '{"label":"Editor","description":"d","requires":["theme"],'
             '"service":"x.service","install":[{"kind":"pkg","arch":["neovim",{"name":"qs","aur":true}]}]}',
         )
         self.simple("desktop", "plasma")
@@ -48,7 +48,6 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual([m.name for m in found], ["nvim", "plasma", "theme"])
         nvim = modules.find(found, "nvim")
         self.assertEqual(nvim.layer, "tools")
-        self.assertEqual(nvim.emit, ("nvim",))
         self.assertEqual(nvim.service, "x.service")
         self.assertEqual([p.name for p in nvim.packages("arch")], ["neovim", "qs"])
         self.assertTrue(nvim.home.endswith("nvim/home"))

@@ -1,7 +1,4 @@
 {
   "label": "bat",
-  "description": "fixture",
-  "emit": [
-    "bat"
-  ]
+  "description": "fixture"
 }

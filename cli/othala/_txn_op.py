@@ -12,6 +12,7 @@ from ._txn_fs import Loc, TxnFs, same_target
 # snapper pre/post pair, `none` ops (reloads, exec) have nothing to undo.
 Reversibility = Literal["full", "snapshot", "none"]
 _NOT_FULL: dict[str, Reversibility] = {
+    # Only older journals hold reloads; they stay listed so rollback can pass them.
     "reload": "none",
     "exec": "none",
     "package_install": "snapshot",

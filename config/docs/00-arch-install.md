@@ -600,7 +600,7 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
 offers to run `othala bootstrap`, which builds the AUR helper, clones the config repository to `~/.local/share/othala/config`,
 installs this machine's hardware support and the root-owned files, and ends by naming `othala setup`. `othala setup` then asks which
-modules the machine uses and installs them, with the wallpapers, the theme and the Plasma layout. Both are
+modules the machine uses and installs them, with the Plasma Global Themes and their wallpapers. Both are
 documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
 Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper

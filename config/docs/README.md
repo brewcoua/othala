@@ -1,6 +1,6 @@
 # othala documentation
 
-How to install a machine, how the theme engine works, and what to do when something breaks. The
+How to install a machine, how Plasma's Global Themes are installed, and what to do when something breaks. The
 data contract these describe is specified in [`../SPECS.md`](../SPECS.md); these are the guides for
 using it. The CLI is documented in `othala/cli` (`docs/cli.md`).
 
@@ -13,24 +13,17 @@ Start at [00-arch-install.md](00-arch-install.md) for a new machine, or
 |---|---|
 | [00-arch-install.md](00-arch-install.md) | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line |
 | [01-bootstrap.md](01-bootstrap.md) | What that script, `othala bootstrap` and `othala setup` do, environment variables, re-running, recovery |
-| [02-stow.md](02-stow.md) | The link layer: a module's `home/`, the three file categories, conflicts and backups, adding and removing a module |
+| [02-stow.md](02-stow.md) | The link layer: a module's `home/`, conflicts and backups, adding and removing a module |
 
 The greeter — greetd and tuigreet, the one thing othala installs outside `$HOME` — is covered in
 [01-bootstrap.md](01-bootstrap.md), and its failure modes in
 [91-troubleshooting.md](91-troubleshooting.md).
 
-## Themes
-
-| Document | Covers |
-|---|---|
-| [10-themes.md](10-themes.md) | Theme schema, role vocabulary, adding a preset, scheme or emitter, several monitors |
-| [11-settings.md](11-settings.md) | Changing the look from the terminal, and where an apply lands in each application |
-
 ## Per-component
 
 | Document | Covers |
 |---|---|
-| [20-plasma.md](20-plasma.md) | What the plasma module sets, the binds, floating and tiling, re-applying the layout, a merged key that reverts |
+| [20-plasma.md](20-plasma.md) | What the plasma module sets, the binds, floating and tiling, the Global Themes, a merged key that reverts |
 | [21-shell-env.md](21-shell-env.md) | zsh layout, starship, foot, tmux, the toolbelt |
 | [22-neovim.md](22-neovim.md) | Structure, plugin set, LSP servers, keymaps |
 | [23-browser.md](23-browser.md) | LibreWolf preferences and their rationale, extensions, theming |

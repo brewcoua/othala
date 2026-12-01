@@ -28,26 +28,17 @@ class LinkCommands(unittest.TestCase):
         self.source.parent.mkdir(parents=True)
         self.source.write_text("ours\n")
         (module / "module.json").write_text(
-            '{"label":"Editor","description":"example","emit":["editor"]}'
+            '{"label":"Editor","description":"example"}'
         )
-        emitter = module / "emit/editor"
-        emitter.mkdir(parents=True)
-        (emitter / "emit.toml").write_text(
-            '[[output]]\npath = "{{ paths.generated }}/editor"\n'
-            'template = "editor.j2"\nfallback = "default"\n'
-        )
-        (emitter / "editor.j2").write_text("template\n")
-        (emitter / "default").write_text("fallback\n")
         self.target = self.home / ".config/editor"
         self.target.parent.mkdir()
-        self.generated = self.state / "generated/editor"
 
     def cli(self, *args, code=0):
         result = inproc.run(args, env=self.env, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 
-    def test_conflict_backup_fallback_and_owned_unlink(self):
+    def test_conflict_backup_and_owned_unlink(self):
         self.target.write_text("mine\n")
         result = self.cli("link", "--dry-run")
         self.assertIn("plan: link ~/.config/editor", result.stderr)
@@ -60,11 +51,8 @@ class LinkCommands(unittest.TestCase):
         )
         (backup,) = (self.state / "backup").glob("*/.config/editor")
         self.assertEqual(backup.read_text(), "mine\n")
-        self.assertEqual(self.generated.read_text(), "fallback\n")
 
-        self.generated.write_text("rendered\n")
         self.cli("link", "editor")
-        self.assertEqual(self.generated.read_text(), "rendered\n")
         self.cli("unlink", "--all", "editor", code=2)
         result = self.cli("unlink", code=1)
         self.assertIn("unlink needs module names, or --all", result.stderr)

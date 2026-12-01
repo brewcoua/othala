@@ -33,12 +33,4 @@ jobs:
         working-directory: cli
       - run: uv run --locked python tests/run.py
         working-directory: cli
-      # The theme checks need an othala binary; the Python CLI stands in for it, as on Arch:
-      # it renders the emitters of the modules that run on the machine's distribution.
-      - name: othala wrapper
-        run: |
-          printf '#!/bin/sh\nOTHALA_OS_ID=arch PYTHONPATH=%s/cli exec uv run --locked --project %s/cli python -m othala "$@"\n' "$PWD" "$PWD" > "$RUNNER_TEMP/othala"
-          chmod +x "$RUNNER_TEMP/othala"
-          echo "OTHALA_BIN=$RUNNER_TEMP/othala" >> "$GITHUB_ENV"
-          echo "OTHALA_ROOT=$PWD/config" >> "$GITHUB_ENV"
       - run: .ci/check.sh --show-diff-on-failure

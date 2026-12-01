@@ -1,7 +1,4 @@
 {
   "label": "task",
-  "description": "fixture",
-  "emit": [
-    "task"
-  ]
+  "description": "fixture"
 }

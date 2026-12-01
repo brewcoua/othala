@@ -1,7 +1,4 @@
 {
   "label": "librewolf",
-  "description": "fixture",
-  "emit": [
-    "librewolf"
-  ]
+  "description": "fixture"
 }

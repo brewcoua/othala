@@ -1,7 +1,4 @@
 {
   "label": "mpv",
-  "description": "fixture",
-  "emit": [
-    "mpv"
-  ]
+  "description": "fixture"
 }

@@ -1,7 +1,4 @@
 {
   "label": "btop",
-  "description": "fixture",
-  "emit": [
-    "btop"
-  ]
+  "description": "fixture"
 }

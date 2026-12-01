@@ -6,7 +6,7 @@ import re
 import sys
 from collections.abc import Sequence
 from functools import partial
-from typing import Any, NoReturn
+from typing import NoReturn
 
 from . import (
     __version__,
@@ -20,7 +20,6 @@ from . import (
     cmd_setup,
     cmd_steps,
     cmd_sync,
-    cmd_theme,
     cmd_txn,
     cmd_update,
     cmd_wallpaper,
@@ -41,26 +40,7 @@ from .paths import PathError, Paths, display_path
 from .txn import TxnError
 
 _COLORS = ("auto", "always", "never")
-_THEME_CHANGES = (
-    "theme_reapply",
-    "theme_wallpaper",
-    "theme_set",
-    "theme_unset",
-    "theme_index",
-    "theme_check",
-    "preset_save",
-    "preset_use",
-    "preset_rm",
-    "scheme_copy",
-    "scheme_set",
-    "scheme_rm",
-)
 _SYNC_ALIASES = {"pkgs": "pkg", "packages": "pkg"}
-_THEME_COMMANDS = {
-    "theme": theme.show,
-    "preset": theme.list_presets,
-    "scheme": theme.list_schemes,
-}
 
 
 class _Parser(argparse.ArgumentParser):
@@ -168,16 +148,12 @@ def _module_name(value: str) -> str:
     return value
 
 
-def _theme_name(value: str, *, kind: str) -> str:
+def _wallpaper_id(value: str) -> str:
     try:
-        theme._check_name(value, kind)
+        theme._check_name(value, "wallpaper")
     except ValueError as error:
         raise argparse.ArgumentTypeError(str(error)) from error
     return value
-
-
-def _wallpaper_id(value: str) -> str:
-    return _theme_name(value, kind="wallpaper")
 
 
 def _assets_parser(group: _Parser, help_text: str) -> None:
@@ -276,93 +252,10 @@ def _module_parser(group: _Parser, help_text: str) -> None:
         _global_options(command)
 
 
-def _theme_children(group: str, children: Any) -> None:
-    """The commands that change the look, after the read one, in the order `--help` lists them."""
-
-    def add(command: str, name: str, help_text: str) -> argparse.ArgumentParser:
-        child = children.add_parser(name, help=help_text)
-        child.set_defaults(command=f"{group}_{command}")
-        _global_options(child)
-        return child
-
-    def named(kind: str, **options: Any) -> dict[str, Any]:
-        return {"type": partial(_theme_name, kind=kind), **options}
-
-    if group == "theme":
-        add(
-            "reapply",
-            "reapply",
-            "Apply the current look again, keeping a wallpaper set with `theme wallpaper`.",
-        )
-        wallpaper = add(
-            "wallpaper",
-            "wallpaper",
-            "Apply the current look with another wallpaper, or with `--own` the preset's own again.",
-        )
-        wallpaper.add_argument("path", nargs="?")
-        wallpaper.add_argument(
-            "--screen",
-            metavar="MONITOR",
-            help="Only on this monitor, when the wallpaper mode is split.",
-        )
-        wallpaper.add_argument(
-            "--own",
-            action="store_true",
-            help="Drop the wallpaper set by hand for the base preset's own; the overrides stay.",
-        )
-        override = add(
-            "set",
-            "set",
-            "Set overrides in local.toml, then reapply: `theme set shape.radius 4`.",
-        )
-        override.add_argument("pairs", nargs="+", metavar="KEY VALUE")
-        unset = add("unset", "unset", "Remove overrides from local.toml, then reapply.")
-        unset.add_argument("keys", nargs="*")
-        unset.add_argument("--all", action="store_true", help="Every override.")
-        add("index", "index", "Rebuild the catalogue, themes.json.")
-        add(
-            "check",
-            "check",
-            "Check that presets, schemes and the wallpaper manifest agree.",
-        )
-    elif group == "preset":
-        add(
-            "save",
-            "save",
-            "Save the base preset, the overrides and the wallpapers as they are now.",
-        ).add_argument("name", **named("preset", metavar="NAME"))
-        add(
-            "use",
-            "use",
-            "Apply a preset: a shipped one clears the overrides, one of yours brings back its own.",
-        ).add_argument("name", **named("preset", metavar="NAME"))
-        add("rm", "rm", "Delete one of your presets.").add_argument(
-            "name", **named("preset", metavar="NAME")
-        )
-    else:
-        copy = add(
-            "copy",
-            "copy",
-            "Copy a scheme, shipped or yours, to a new name of yours.",
-        )
-        copy.add_argument("source", **named("scheme", metavar="SRC"))
-        copy.add_argument("new", **named("scheme", metavar="NEW"))
-        role = add(
-            "set",
-            "set",
-            "Point roles of one of your schemes at a palette key or a #rrggbb, and apply it if it is the one in use: `scheme set mine primary '#ff0066'`.",
-        )
-        role.add_argument("name", **named("scheme", metavar="NAME"))
-        role.add_argument("pairs", nargs="+", metavar="ROLE VALUE")
-        add(
-            "rm", "rm", "Delete one of your schemes. Refuses the one in use."
-        ).add_argument("name", **named("scheme", metavar="NAME"))
-
-
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="othala",
-        description="Dotfiles, configuration and themes for Arch + KDE Plasma.",
+        description="Dotfiles and configuration for Arch + KDE Plasma.",
     )
     _global_options(parser)
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
@@ -402,20 +295,8 @@ def _parser() -> argparse.ArgumentParser:
     doctor_command.set_defaults(command="doctor")
     _global_options(doctor_command)
 
-    emit = commands.add_parser(
-        "emit", help="Render one emitter against the current look."
-    )
-    emit.add_argument("app", type=partial(_theme_name, kind="emitter"), metavar="APP")
-    emit.add_argument(
-        "--stdout",
-        action="store_true",
-        help="Print what it would write, and write nothing.",
-    )
-    emit.set_defaults(command="emit")
-    _global_options(emit)
-
     diff = commands.add_parser(
-        "diff", help="What othala would change: links and the theme's generated files."
+        "diff", help="What othala would change: links and merged keys."
     )
     diff.add_argument("--json", action="store_true", help="Print JSON.")
     diff.set_defaults(command="diff")
@@ -539,9 +420,9 @@ def _parser() -> argparse.ArgumentParser:
     for name, description, verb, verb_help, argument in (
         (
             "display",
-            "Monitors: keep the layout Plasma is running now.",
+            "Monitors: choose the primary output.",
             "primary",
-            "Make one output the primary: under `split`, the wallpaper colours come from it.",
+            "Make one output the primary.",
             "output",
         ),
         (
@@ -614,37 +495,6 @@ def _parser() -> argparse.ArgumentParser:
     history.set_defaults(command="txn", txn_command="list")
     _global_options(history)
 
-    for name, description, default, read_help in (
-        (
-            "theme",
-            "The current look (default: show).",
-            "show",
-            "The current look, resolved.",
-        ),
-        (
-            "preset",
-            "Presets: the looks that ship, and yours saved under a name (default: list).",
-            "list",
-            "Every preset, shipped and yours; the active one is starred.",
-        ),
-        (
-            "scheme",
-            "Colour schemes: the ones that ship, and your copies of them (default: list).",
-            "list",
-            "Every scheme, shipped and yours; the one in use is starred.",
-        ),
-    ):
-        group = commands.add_parser(name, help=description)
-        group.set_defaults(command=name, json=False)
-        children = group.add_subparsers(metavar="COMMAND")
-        read = children.add_parser(default, help=read_help, description=read_help)
-        read.add_argument("--json", action="store_true", help="Print JSON.")
-        _theme_children(name, children)
-        child_help = children.add_parser("help", help=help_text, allow_abbrev=False)
-        child_help.add_argument("topic", nargs="*")
-        child_help.set_defaults(topic_prefix=[name])
-        for command in (group, read):
-            _global_options(command)
     for command in (root, cd, snap, complete, own, version, update):
         _global_options(command)
     return parser
@@ -775,24 +625,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--all cannot be used with module names")
     if args.command == "self_update" and args.json and not args.check:
         parser.error("--json requires --check")
-    if args.command == "theme_wallpaper":
-        if args.own and (args.path is not None or args.screen is not None):
-            parser.error(
-                "the argument '--own' cannot be used with a path or '--screen'"
-            )
-        if not args.own and args.path is None:
-            parser.error("the following required arguments were not provided: <PATH>")
-    if args.command == "scheme_set" and len(args.pairs) < 2:
-        parser.error(
-            f"2 values required by '<ROLE VALUE> <ROLE VALUE>...'; only {len(args.pairs)} was provided"
-        )
-    if args.command == "theme_unset":
-        if args.all and args.keys:
-            parser.error("the argument '--all' cannot be used with keys")
-        if not args.all and not args.keys:
-            parser.error(
-                "the following required arguments were not provided: <KEYS>..."
-            )
 
     color = getattr(args, "color", os.environ.get("OTHALA_COLOR", "auto"))
     if color not in _COLORS:
@@ -827,21 +659,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 quiet=getattr(args, "quiet", False),
             )
         return doctor.command(paths, as_json=args.json, color=color)
-    elif args.command in _THEME_COMMANDS:
-        quiet = getattr(args, "quiet", False)
-        if os.getuid() == 0:
-            return _fail(
-                "othala does not run as root; it asks for sudo when it needs it",
-                "run it as your own user",
-                color,
-                quiet=quiet,
-            )
-        try:
-            compat.require(paths)
-            text = _THEME_COMMANDS[args.command](paths, as_json=args.json)
-        except PathError as error:
-            return _fail(str(error), error.hint, color, quiet=quiet)
-        sys.stdout.buffer.write(text.encode())
     elif args.command == "cd":
         return _fail(
             "othala cd changes directory through a zsh function this shell does not have",
@@ -879,7 +696,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         "bootstrap",
         "setup",
         "update",
-        "emit",
         "diff",
         "assets",
         "wallpaper",
@@ -887,42 +703,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "hardware",
         "display_primary",
         "kde_capture",
-        *_THEME_CHANGES,
     ):
         return _managed(args, paths, color, " ".join(["othala", *argv]))
     return 0
-
-
-def _theme_change(
-    args: argparse.Namespace, paths: Paths, command: str, options: cmd_txn.Options
-) -> None:
-    match args.command:
-        case "theme_reapply":
-            cmd_theme.reapply(paths, command, options)
-        case "theme_wallpaper":
-            cmd_theme.wallpaper(
-                paths, args.path, args.screen, args.own, command, options
-            )
-        case "theme_set":
-            cmd_theme.set_overrides(paths, args.pairs, command, options)
-        case "theme_unset":
-            cmd_theme.unset_overrides(paths, args.keys, args.all, command, options)
-        case "theme_index":
-            cmd_theme.write_index(paths, command, options)
-        case "theme_check":
-            cmd_theme.check(paths, options)
-        case "preset_save":
-            cmd_theme.preset_save(paths, args.name, command, options)
-        case "preset_use":
-            cmd_theme.preset_use(paths, args.name, command, options)
-        case "preset_rm":
-            cmd_theme.preset_rm(paths, args.name, command, options)
-        case "scheme_copy":
-            cmd_theme.scheme_copy(paths, args.source, args.new, command, options)
-        case "scheme_set":
-            cmd_theme.scheme_set(paths, args.name, args.pairs, command, options)
-        case "scheme_rm":
-            cmd_theme.scheme_rm(paths, args.name, command, options)
 
 
 def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -> int:
@@ -968,7 +751,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
             if args.command == "update":
                 return cmd_update.run(paths, command, options)
             if args.command == "display_primary":
-                return display.primary(paths, args.output, command, options)
+                return display.primary(args.output, options)
             if args.command != "self_update":
                 compat.require(paths)
             if args.command == "sync":
@@ -1003,15 +786,6 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                         return cmd_wallpaper.rm(paths, args.ids, command, options)
                     case _:
                         return cmd_wallpaper.tag(paths, args.ids, command, options)
-            if args.command == "emit":
-                if args.stdout:
-                    sys.stdout.buffer.write(cmd_theme.emit_stdout(paths, args.app))
-                else:
-                    cmd_theme.emit(paths, args.app, command, options)
-                return 0
-            if args.command in _THEME_CHANGES:
-                _theme_change(args, paths, command, options)
-                return 0
             if args.command in ("link", "unlink"):
                 cmd_link.run(
                     paths,

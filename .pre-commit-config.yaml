@@ -11,7 +11,6 @@
 #
 # The hooks that come from other repositories are pinned by revision and are
 # pure Python, so pre-commit builds their environments without a toolchain.
-# The config theme hooks use OTHALA_BIN, or othala on PATH.
 
 default_install_hook_types: [pre-commit, pre-push]
 minimum_pre_commit_version: "4.0.0"
@@ -66,13 +65,6 @@ repos:
         files: ^config/
         types: [zsh]
 
-      - id: categories-consistent
-        name: every application is in exactly one SPECS.md 2.2 category
-        entry: config/.ci/check-categories.sh
-        language: script
-        pass_filenames: false
-        files: ^config/(SPECS\.md$|modules/)
-
       - id: module-readmes
         name: every module has a README that opens with its description
         entry: config/.ci/check-readmes.sh
@@ -86,17 +78,3 @@ repos:
         language: script
         pass_filenames: false
         files: ^(config|docs)/.*\.md$
-
-      - id: themes-consistent
-        name: schemes, presets and wallpaper manifest agree
-        entry: config/.ci/check-themes.sh
-        language: script
-        pass_filenames: false
-        files: ^config/(presets|schemes|assets)/
-
-      - id: render-themes
-        name: every emitter renders every preset
-        entry: config/.ci/render-themes.sh
-        language: script
-        pass_filenames: false
-        files: ^config/(presets|schemes|assets|modules)/

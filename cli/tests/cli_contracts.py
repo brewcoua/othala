@@ -19,31 +19,7 @@ from subprocess import CompletedProcess
 import inproc
 
 CLI = Path(__file__).resolve().parents[1]
-# Programs a reload hook may reach: stubs earlier on PATH keep the session untouched.
-STUBS = (
-    "gsettings",
-    "makoctl",
-    "pkill",
-    "bat",
-    "tmux",
-    "nvim",
-    "plasma-apply-colorscheme",
-    "plasma-apply-wallpaperimage",
-    "qdbus6",
-    "kwriteconfig6",
-)
 FIXTURE = Path(__file__).resolve().parent / "fixtures/config"
-
-
-def catalogue_fields(contents: bytes) -> dict:
-    """The catalogue as the recorded runs wrote it: those had thumbnail and colour fields, this one has none."""
-    document = json.loads(contents)
-    for wallpaper in document["wallpapers"]:
-        for key in ("thumb", "colors", "color_names"):
-            wallpaper.pop(key, None)
-    for preset in document["presets"]:
-        preset["wallpaper"].pop("thumb", None)
-    return document
 
 
 class CliContracts(unittest.TestCase):
@@ -218,23 +194,6 @@ class CliContracts(unittest.TestCase):
         self.assertIs(modules["starship"]["runs_here"], True)
         self.assertIs(modules["bat"]["enabled"], False)
 
-    def test_preset_and_scheme_catalogs_without_an_active_theme(self):
-        presets = {row["preset"]: row for row in self.json_list("preset", "list")}
-        schemes = {row["scheme"]: row for row in self.json_list("scheme", "list")}
-        self.assertEqual(presets["ember"]["scheme"], "ember-dark")
-        self.assertEqual(presets["ember"]["wallpaper"], "wallhaven-ml96zk")
-        self.assertIs(presets["ember"]["shipped"], True)
-        self.assertIs(presets["ember"]["active"], False)
-        self.assertEqual(schemes["ember-dark"]["variant"], "dark")
-        self.assertEqual(schemes["daybreak-light"]["variant"], "light")
-        self.assertIs(schemes["ember-dark"]["user"], False)
-        self.assertIs(schemes["ember-dark"]["active"], False)
-        show = self.cli("theme", "show", "--json", code=1)
-        self.assertEqual(show.stdout, "")
-        self.assertEqual(
-            show.stderr, "error: no preset is active; run othala preset use <name>\n"
-        )
-
     def test_diff_reports_missing_link_and_conflict_without_writing(self):
         path = self.home / ".config/starship.toml"
         row = {
@@ -263,16 +222,6 @@ class CliContracts(unittest.TestCase):
         plan = self.cli("link", "--dry-run")
         self.assertEqual(plan.stdout, "")
         self.assertIn("plan: link ~/.config/starship.toml", plan.stderr)
-        self.assertEqual(self.sandbox_contents(), before)
-
-    def test_preset_dry_run_plans_emitter_output_without_writing(self):
-        before = self.sandbox_contents()
-        plan = self.cli("preset", "use", "ember", "--dry-run")
-        self.assertEqual(plan.stdout, "")
-        self.assertIn(
-            "plan: write ~/.local/state/othala/generated/foot.ini", plan.stderr
-        )
-        self.assertIn("info: would apply preset ember", plan.stderr)
         self.assertEqual(self.sandbox_contents(), before)
 
     def test_snapshot_dry_run_prints_plan_without_running_commands(self):

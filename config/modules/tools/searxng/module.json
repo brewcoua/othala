@@ -17,6 +17,5 @@
       ]
     }
   ],
-  "emit": [],
   "service": "searxng.socket"
 }

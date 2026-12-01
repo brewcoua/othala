@@ -21,7 +21,7 @@ othala sync pkg           # install anything the repository has started declarin
                           # then: npm update and git pull for the npm and git recipes
 othala hardware           # this machine's CPU and GPU: packages, /etc drop-ins, session env
 othala link               # link anything new, relink anything moved
-othala theme reapply       # regenerate fragments against the current theme
+othala setup --only themes  # refresh Plasma's Global Themes (while the plasma module is enabled)
 othala system             # copy any changed root-owned file, enable any missing unit
 othala doctor             # confirm the result
 ```
@@ -62,7 +62,7 @@ othala repo pull
 othala sync pkg        # a module gained a package
 othala hardware        # modules/system/hardware/hardware.json changed, or the GPU did
 othala link            # a new module, or a file that moved between modules
-othala theme reapply    # an emitter or a scheme changed
+othala setup --only themes  # a Global Theme package changed
 othala system          # a root-owned file under system/ changed
 ```
 
@@ -81,10 +81,10 @@ wastes time rather than causing harm:
   a file added upstream has no link until `link` runs again, and a link whose file moved away is
   removed by the same run. Running it when nothing changed costs a directory walk and nothing
   else; `othala diff` shows what it would do first.
-- **`othala theme reapply`** matters when the *generated* content would change: an emitter was
-  edited, a scheme's colours were adjusted, a role was added. It re-runs every emitter against the
-  state already in `~/.local/state/othala/theme.json` and fires the reload hooks — it does not
-  re-resolve the theme, so overrides set with `othala theme set` survive.
+- **`othala setup --only themes`** matters when a Global Theme under
+  `modules/desktop/plasma/look-and-feel/` or one of the four wallpapers changed. It reinstalls the
+  packages and leaves identical files alone. It does not change the theme in use: pick one in
+  System Settings → Global Theme ([20-plasma.md](20-plasma.md)).
 - **`othala hardware`** matters when `modules/system/hardware/hardware.json` changed, and after a GPU is
   swapped. It re-detects the CPU and GPU, installs the matching groups, rewrites
   `/etc/mkinitcpio.conf.d/00-othala-hardware.conf` and `/etc/default/grub.hardware` when
@@ -299,8 +299,7 @@ What it checks, in order:
 | Hardware | — | nothing detected; a hardware package missing; an `/etc` drop-in missing or stale; an initramfs older than the drop-in |
 | Links | a link points at a missing file; a path is occupied by something othala does not own | files not linked yet |
 | Installer damage | — | a stray `~/.zshrc`; uncommitted changes under `modules/` |
-| Theme | the active theme no longer exists; a fragment is missing; the theme does not render | no theme applied |
-| Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font the themes name is missing |
+| Assets | a wallpaper is not the size the manifest records | wallpapers not installed; a font in the manifest is missing |
 | System files | — | a file under `system/` is not installed or differs; one of the units is absent or not enabled |
 | Boot | `/boot` is a separate filesystem; `grub.cfg` is missing or older than a kernel | `/` is not btrfs; `/.snapshots` missing or unreadable; snapshots piling up |
 | State | a transaction did not finish | no `local.toml` yet |
@@ -368,8 +367,8 @@ The repository is machine-agnostic; per-machine facts live in one untracked file
 
 1. Follow [00-arch-install.md](00-arch-install.md) to a booted system.
 2. Bootstrap it and set it up with `othala setup` ([01-bootstrap.md](01-bootstrap.md)).
-3. Write `~/.config/othala/local.toml` — hostname, profile (`laptop` / `desktop`), the active theme,
-   any overrides, extra packages. It is gitignored; nothing in it is ever committed.
+3. Write `~/.config/othala/local.toml` — hostname, profile (`laptop` / `desktop`),
+   extra packages. It is gitignored; nothing in it is ever committed.
 4. Set the monitor layout, keyboard and pointer in System Settings ([20-plasma.md](20-plasma.md)):
    they are true of a desk, not of a repository.
 5. `othala doctor`.
@@ -377,24 +376,15 @@ The repository is machine-agnostic; per-machine facts live in one untracked file
 Nothing else is per-machine. If you find yourself wanting an `if hostname == …` in a tracked file,
 that is a sign the value belongs in `local.toml` and the tracked file should read it.
 
-## Changing the theme, permanently
+## Changing the theme
 
-`othala theme set` writes overrides into `local.toml` and applies them, so an override survives a
-reboot and a scheme or wallpaper change:
+Pick a Global Theme in System Settings → Global Theme ([20-plasma.md](20-plasma.md)); othala has
+no command for it. Each application's colours and fonts are in its linked config, so change them
+in the file under `modules/`, which `git diff` shows, and commit it.
 
-```sh
-othala theme set shape.radius 12 fonts.size 14
-othala theme unset shape.radius
-othala theme unset --all
-```
-
-The commands are listed in [11-settings.md](11-settings.md).
-Choosing a shipped preset clears the overrides; otherwise they outlive a change of scheme or wallpaper, which is occasionally surprising —
-`othala theme show` prints the resolved state, and `othala theme unset --all` returns to the preset as
-its author wrote it.
-
-To change a shipped preset *for everyone*, edit `presets/<name>/preset.json` or `schemes/<name>.json` in the
-repository and run `othala theme reapply`. Commit it; that is the durable form.
+To change a Global Theme *for everyone*, edit its package under
+`modules/desktop/plasma/look-and-feel/` and run `othala setup --only themes`. Commit it; that is
+the durable form.
 
 ## Housekeeping
 
@@ -403,12 +393,10 @@ repository and run `othala theme reapply`. Commit it; that is the durable form.
 cleans that directory up — a backup that vanishes on a schedule is not a backup. Check it after a
 first bootstrap, keep what matters, and delete the directories by hand.
 
-**Generated files.** `~/.local/state/othala/generated/` is disposable: `othala theme reapply`
-rebuilds all of it. Deleting it is a valid way to confirm every emitter still runs.
-
-**Thumbnails.** `~/.cache/othala/thumbs/` is rebuilt by `othala theme index`, keyed by wallpaper
-path, mtime and size, so a stale thumbnail regenerates itself. Deleting the cache costs one slow
-opening of the Appearance page.
+**Theme-engine leftovers.** `~/.local/state/othala/theme.json`, `themes.json`, `generated/`,
+`~/.cache/othala/thumbs/`, `~/.config/othala/presets/` and `schemes/`, and the `preset` key and
+`[overrides]` tables of `local.toml` are no longer read. Delete them by hand when you no longer
+want them; tmux and Neovim still read their old fragment under `generated/` as a fallback.
 
 **Logs and transactions.** `bootstrap`, `setup` and `update` also write a plain log to
 `~/.local/state/othala/logs/`, and keep the last 10. Transaction journals under
@@ -438,12 +426,6 @@ than the gate uses. A single hook can be run on its own: `.ci/check.sh shellchec
 
 The CLI's own gate runs from `cli/`: `uv run --locked ruff check othala tests`, `ruff format --check`, `ty check` and the tests: `python tests/run.py` runs them in parallel (a few seconds), `python -m unittest discover -s tests` serially, as CI does.
 
-The heaviest check is `.ci/render-themes.sh`, which renders every emitter against every theme and
-fails on a missing role, an unparseable fragment or a wallpaper with no local file. It is why a
-broken emitter cannot reach a commit. In CI it skips themes that derive their colours from a
-wallpaper, loudly: the collection is not tracked, so the container has no image to derive them
-from.
-
 Commit messages use conventional-commit prefixes: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`.
 
 ## Undoing a change: transactions
@@ -460,17 +442,18 @@ othala txn rollback <id>       # undo it
 
 A rollback undoes files, links, backups, gsettings, units and the login shell. It does not undo
 packages: a pacman transaction is covered by snap-pac's pre/post snapshot pair, whose numbers the
-transaction logs, and rolling back is `snapper undochange` by hand. Reload hooks cannot be undone
-and do not need to be.
+transaction logs, and rolling back is `snapper undochange` by hand. A journal an older
+version wrote may hold `reload` entries; they load and show, and a rollback treats them as
+irreversible, with nothing to undo.
 
 A transaction a crash or a `kill -9` cut short stays *in progress*. The next mutating command
 notices it and offers to roll it back, or, when it cannot ask, refuses to run and says
 `run othala txn rollback <id>`; `othala doctor` reports it too. Only one mutating command runs at
 a time: a second one waits on `~/.local/state/othala/othala.lock` for a few seconds and then gives
-up, which is what keeps the Settings app and a `preset use` in a terminal from racing.
+up, which is what keeps two othala commands from racing.
 
-To see what a command would do without doing it, `othala diff` compares the links, the generated
-files and the system files with what they would be, and `--dry-run` works on every mutating
+To see what a command would do without doing it, `othala diff` shows the pending links and
+KConfig and TOML merges, and `--dry-run` works on every mutating
 command.
 
 ## Updating othala itself

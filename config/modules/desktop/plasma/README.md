@@ -1,7 +1,8 @@
 # plasma
 
-The KDE Plasma session: its colour scheme and fonts from the theme, KWin settings, keybinds and window rules, the panel layout, and the applications the session uses.
+The KDE Plasma session: KWin settings, keybinds and window rules, four Global Themes with the shared panel layout, and the applications the session uses.
 
+- [Plasma: the settings, binds and Global Themes](../../../docs/20-plasma.md)
 - [The symlink layer: Module layout](../../../docs/02-stow.md#module-layout)
 
-`othala module show plasma` lists what it installs and links.
+`othala module show plasma` lists what it installs and links. The module merges KConfig fragments into `~/.config`, installs the Global Themes from `look-and-feel/`, and links the static `othala-update.desktop` launcher.

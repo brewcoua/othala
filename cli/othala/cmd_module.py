@@ -10,13 +10,11 @@ from tomlkit.toml_document import TOMLDocument
 from . import (
     _proc,
     _prompt,
-    emit_ops,
     link,
     local_toml,
     merge,
     modules,
     recipe,
-    render,
     txn,
 )
 from ._theme_files import UsageError
@@ -24,7 +22,6 @@ from .cmd_txn import Options, interactive, mutating
 from .link import StowDir
 from .modules import Distro, Module, ModuleError, Recipe
 from .paths import Paths
-from .resolve import read_state
 
 
 def name_error(name: str) -> str:
@@ -184,7 +181,6 @@ def show_module(paths: Paths, name: str) -> str:
             f"status:    {state}",
             f"requires:  {' '.join(needs) or 'none'}",
             f"service:   {module.service if module.service is not None else 'none'}",
-            f"emitters:  {' '.join(module.emit) or 'none'}",
             f"install:   {'' if recipes else 'none'}",
             *(f"  {line}" for line in recipes),
             f"links:     {'' if links else 'none'}",
@@ -302,7 +298,7 @@ def _enable(
     command: str,
     options: Options,
 ) -> None:
-    """One module, in one transaction: the list in local.toml, its links, merges and emitters."""
+    """One module, in one transaction: the list in local.toml, its links and merges."""
     on.append(module.name)
     merged = merge.plan(
         paths,
@@ -345,21 +341,6 @@ def _enable(
     ops.extend(plan.ops())
     ops.extend(merged.ops())
 
-    if module.emit:
-        state = read_state(paths)
-        if state is not None:
-            ops.extend(
-                emit_ops.render_ops(
-                    paths, state, [render.find(paths, name) for name in module.emit]
-                )
-            )
-        else:
-            ops.extend(emit_ops.fallback_ops(paths, [module.name]))
-            options.log(
-                "info",
-                f"no preset is active, so {module.name} gets its fallback files; run othala preset use <name>",
-                scope="module",
-            )
     _run_txn(paths, command, ops, options)
     if not options.dry_run:
         options.log("info", f"enabled {module.name}", scope="module")

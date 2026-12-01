@@ -9,10 +9,7 @@ from . import _theme_files
 from .modules import ModuleError
 from .paths import Paths
 
-HEADER = (
-    "# othala machine configuration (config repo SPECS.md §9).\n"
-    '# The [overrides] sections below are written by "othala theme set".\n'
-)
+HEADER = "# othala machine configuration (config repo SPECS.md §9).\n"
 
 
 def read(paths: Paths) -> tuple[TOMLDocument, bool]:

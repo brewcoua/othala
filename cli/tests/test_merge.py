@@ -20,7 +20,6 @@ class Sandboxed(unittest.TestCase):
         self.home = self.root / "home"
         self.repo = self.root / "repo"
         self.bin = self.root / "bin"
-        self.calls = self.root / "calls.log"
         self.state = self.home / ".local/state/othala"
         self.local = self.home / ".config/othala/local.toml"
         self.bin.mkdir()
@@ -46,11 +45,6 @@ class Sandboxed(unittest.TestCase):
         path = self.module / "merge" / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-
-    def stub(self, name):
-        path = self.bin / name
-        path.write_text(f'#!/bin/sh\necho "{name} $*" >> {self.calls}\n')
-        path.chmod(0o755)
 
     def cli(self, *args, code=0):
         result = inproc.run(args, env=self.env, cwd=self.root)
@@ -233,26 +227,6 @@ class MergeCommands(Sandboxed):
         self.assertFalse((self.home / RC).exists())
         self.assertFalse((self.home / SETTINGS).exists())
         self.assertFalse((self.state / "merged.json").exists())
-
-    def test_fallback_hooks_run_once_after_the_files(self):
-        self.stub("bat")
-        for name in ("one", "two"):
-            emitter = self.module / "emit" / name
-            emitter.mkdir(parents=True)
-            (emitter / "emit.toml").write_text(
-                f'[[output]]\npath = "{{{{ paths.generated }}}}/{name}"\ntemplate = "t"\n'
-                'fallback = "plain"\n\n[[reload]]\nhook = "bat-cache"\n'
-            )
-            (emitter / "t").write_text("t\n")
-            (emitter / "plain").write_text(f"{name}\n")
-        (self.module / "module.json").write_text(
-            '{"label":"App","description":"example","emit":["one","two"]}'
-        )
-        self.cli("link")
-        self.assertEqual(self.calls.read_text(), "bat cache --build\n")
-        self.assertEqual((self.state / "generated/two").read_text(), "two\n")
-        self.cli("link")
-        self.assertEqual(self.calls.read_text(), "bat cache --build\n")
 
 
 class MergePlan(unittest.TestCase):

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=othala update
-Comment=Update the system, the modules and the theme
-Exec={{ paths.home }}/.local/bin/othala update
+Comment=Update the system and the modules
+Exec=othala update
 Icon=system-software-update
 Terminal=true
 Categories=Settings;

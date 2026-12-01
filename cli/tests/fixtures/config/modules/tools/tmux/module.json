@@ -1,7 +1,4 @@
 {
   "label": "tmux",
-  "description": "fixture",
-  "emit": [
-    "tmux"
-  ]
+  "description": "fixture"
 }

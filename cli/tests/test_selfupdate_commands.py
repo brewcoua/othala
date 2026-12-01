@@ -39,7 +39,7 @@ class SelfUpdateCommands(unittest.TestCase):
         (self.upstream / "agents/README").touch()
         (self.upstream / "config").mkdir()
         (self.upstream / "config/othala.toml").write_text(
-            'cli = ">=0.1.0"\nschema = 8\n'
+            'cli = ">=0.1.0"\nschema = 9\n'
         )
         self.git(self.upstream, "init", "-q", "-b", "master")
         self.git(self.upstream, "add", "-A")

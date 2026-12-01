@@ -1,7 +1,4 @@
 {
   "label": "starship",
-  "description": "fixture",
-  "emit": [
-    "starship"
-  ]
+  "description": "fixture"
 }

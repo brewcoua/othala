@@ -144,3 +144,34 @@ class PlasmaThemes(unittest.TestCase):
         self.assertEqual(installed.read_bytes(), old + b"\n")
         txn.rollback(self.paths, self.store.all()[-1]["id"])
         self.assertEqual(installed.read_bytes(), old)
+
+    def test_removes_preset_launchers_only_as_othala_wrote_them(self):
+        apps = self.side.home / ".local/share/applications"
+        apps.mkdir(parents=True)
+
+        def launcher(name: str) -> str:
+            return (
+                f"[Desktop Entry]\nType=Application\nName=othala {name}\n"
+                f"Comment=Switch to the {name} preset\n"
+                f"Exec={self.side.home}/.local/bin/othala preset use {name}\n"
+                "Icon=preferences-desktop-color\nTerminal=false\n"
+                "Categories=Settings;\nKeywords=othala;theme;preset;"
+            )
+
+        ember = apps / "othala-preset-ember.desktop"
+        ember.write_text(launcher("ember"))
+        aurora = apps / "othala-preset-aurora.desktop"
+        aurora.write_text(launcher("aurora") + "\n")
+        edited = apps / "othala-preset-nocturne.desktop"
+        edited.write_text(launcher("nocturne").replace("=false", "=true"))
+        mine = apps / "othala-preset-mine.desktop"
+        mine.write_text(launcher("mine"))
+
+        self.install()
+        self.assertEqual(
+            sorted(p.name for p in apps.iterdir()),
+            ["othala-preset-mine.desktop", "othala-preset-nocturne.desktop"],
+        )
+        txn.rollback(self.paths, self.store.all()[-1]["id"])
+        self.assertEqual(ember.read_text(), launcher("ember"))
+        self.assertEqual(aurora.read_text(), launcher("aurora") + "\n")

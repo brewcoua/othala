@@ -1,13 +1,8 @@
 """KScreen command argv and capture output compared with the recording."""
 
 import unittest
-from unittest.mock import patch
 
-from _twin import Machine, Side, Twins, needs_twin
-
-from othala import display
-from othala.cmd_txn import Options
-from othala.paths import Paths
+from _twin import Machine, Twins, needs_twin
 
 
 @needs_twin
@@ -74,35 +69,3 @@ class DesktopParity(unittest.TestCase):
         )
         self.assertEqual(twins.recorded.tree(), before)
         self.assertEqual(twins.python.tree(), before)
-
-
-class SplitDisplay(unittest.TestCase):
-    def test_split_reapply_sees_primary_change_and_dry_run_leaves_it_alone(self):
-        for dry_run in (True, False):
-            with self.subTest(dry_run=dry_run):
-                side = Side(self, [], Machine())
-                side.monitors("DP-2", "HDMI-A-1")
-                options = Options(
-                    dry_run, False, True, "never", lambda *args, **kw: None
-                )
-                with (
-                    patch.dict("os.environ", side.env, clear=True),
-                    patch.object(
-                        display.resolve,
-                        "read_state",
-                        return_value={"wallpaper": {"mode": "split"}},
-                    ),
-                    patch.object(display.cmd_theme, "reapply") as reapply,
-                ):
-                    paths = Paths.from_env()
-                    command = "othala display primary HDMI-A-1"
-                    expect = ["kscreen-doctor -j"]
-                    if not dry_run:
-                        expect.append("kscreen-doctor output.HDMI-A-1.priority.1")
-                    reapply.side_effect = lambda *_, side=side, expect=expect: (
-                        self.assertEqual(side.calls(), expect)
-                    )
-                    self.assertEqual(
-                        display.primary(paths, "HDMI-A-1", command, options), 0
-                    )
-                    reapply.assert_called_once_with(paths, command, options)

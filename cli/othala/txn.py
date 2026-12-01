@@ -53,7 +53,6 @@ from ._txn_op import (
     restore,
     reversibility,
 )
-from ._txn_reload import Reload
 from .paths import Paths
 
 _LOG = logging.getLogger(__name__)
@@ -64,7 +63,7 @@ _MAX_BYTES = 16 << 20
 _FILE = "journal.json"
 _TOUCHED = {"applying", "applied", "failed", "reverting", "revert-failed"}
 _FILESYSTEM_OPS = ("write_file", "mkdir", "symlink", "remove", "move")
-# Op kinds with nothing to undo (Rust's Reversibility::None, such as reloads). A
+# Op kinds with nothing to undo (Rust's Reversibility::None, such as exec). A
 # failed apply is a warning, and rollback only marks them reverted.
 _BUILDERS = {
     **_txn_checkout.BUILDERS,
@@ -846,23 +845,13 @@ def _move_action(fs: TxnFs, source: Loc, dest: Loc) -> Action:
 def _action(fs: TxnFs, scope: str, spec: Mapping[str, object]) -> Action:
     kind = spec.get("op")
     _reject_binary_replace(kind)
-    if kind != "reload" and kind not in _FILESYSTEM_OPS and kind not in _BUILDERS:
+    if kind not in _FILESYSTEM_OPS and kind not in _BUILDERS:
         raise TxnError(
             f"{scope}: unsupported apply operation {kind!r}; nothing was changed"
         )
     try:
         if isinstance(kind, str) and kind in _BUILDERS:
             return _BUILDERS[kind](fs, spec)
-        if kind == "reload":
-            reload = Reload(fs.paths, spec)
-            return Action(
-                reload.wire(),
-                lambda: reload.description,
-                reload.already_done,
-                lambda _id, _index: {"undo": "nothing"},
-                lambda _: reload.apply(),
-                lambda: None,
-            )
         if kind in ("write_file", "mkdir"):
             loc = Loc.parse(spec["loc"])
             mode = spec["mode"]

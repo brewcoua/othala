@@ -90,7 +90,6 @@ class Module:
     description: str
     requires: tuple[str, ...] = ()
     install: tuple[Recipe, ...] = field(default=())
-    emit: tuple[str, ...] = ()
     service: str | None = None
 
     @property
@@ -597,7 +596,7 @@ def _manifest(text: str, name: str, layer: Layer, directory: str) -> Module:
         doc,
         "manifest",
         ("label", "description"),
-        ("requires", "install", "emit", "service"),
+        ("requires", "install", "service"),
     )
     return Module(
         name=name,
@@ -607,7 +606,6 @@ def _manifest(text: str, name: str, layer: Layer, directory: str) -> Module:
         description=_str(raw["description"], "description"),
         requires=_names(raw.get("requires", []), "module"),
         install=tuple(_recipe(r) for r in _list(raw.get("install", []), "install")),
-        emit=_names(raw.get("emit", []), "emitter"),
         service=_opt_str(raw.get("service"), "service"),
     )
 

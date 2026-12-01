@@ -23,16 +23,3 @@ die() {
 
 ensure_cmd() { command -v "$1" >/dev/null 2>&1; }
 require_cmd() { ensure_cmd "$1" || die "required command missing: $1"; }
-
-# The othala binary the checks run: OTHALA_BIN, else the one on PATH. This
-# repository holds data only, so there is nothing here to build one from.
-find_othala() {
-    if [ -n "${OTHALA_BIN:-}" ]; then
-        [ -x "$OTHALA_BIN" ] || die "OTHALA_BIN is not executable: $OTHALA_BIN"
-        printf '%s\n' "$OTHALA_BIN"
-    elif ensure_cmd othala; then
-        command -v othala
-    else
-        die "no othala binary: set OTHALA_BIN or put othala on PATH"
-    fi
-}

@@ -25,7 +25,7 @@ from . import (
     theme,
 )
 from ._txn_fs import Loc, TxnFs, show_path
-from .cmd_diff import _merge_rows, _theme_rows
+from .cmd_diff import _merge_rows
 from .cmd_txn import _MARKS
 from .paths import PathError, Paths
 from .snapshot import _display, _which
@@ -362,51 +362,6 @@ def _module_enabled(section: Section, name: str, enabled: list[str]) -> bool:
     return False
 
 
-def _theme(paths: Paths, section: Section) -> None:
-    _, enabled, _ = _enabled(paths)
-    if not _module_enabled(section, "theme", enabled):
-        return
-    raw = theme._state_value(paths)
-    if raw is theme._MISSING:
-        section.add("warn", "no preset applied yet; run othala preset use <name>")
-        return
-    recorded = theme._object(raw)
-    active, applied = (recorded.get(key) for key in ("preset", "applied_at"))
-    active = active if isinstance(active, str) else "?"
-    applied = applied if isinstance(applied, str) else "?"
-    if not modules.valid_name(active) or not _theme_files.exists(
-        paths.root, f"presets/{active}/preset.json", required=True
-    ):
-        section.add(
-            "problem",
-            f"preset {active} is active but presets/{active} no longer exists; run othala preset use <name>",
-        )
-        return
-    section.add("ok", f"preset {active} applied {applied}")
-    try:
-        pending = list(
-            _theme_rows(TxnFs(paths), enabled, lambda _level, _message: None)
-        )
-    except (PathError, OSError, ValueError) as error:
-        section.add("problem", f"the theme does not render: {error}")
-        return
-    stale = []
-    for row in pending:
-        shown = show_path(Path(row.data["path"] or ""), paths.home)
-        if row.data["change"] == "create":
-            section.add("problem", f"{shown} is missing; run othala theme reapply")
-        else:
-            stale.append(shown)
-    if stale:
-        section.add(
-            "warn",
-            f"{len(stale)} generated file(s) differ from what the theme renders now; run othala theme reapply",
-            details=stale,
-        )
-    if not pending:
-        section.add("ok", "every generated file is present and current")
-
-
 def _assets(paths: Paths, section: Section) -> None:
     if not _module_enabled(section, "theme", _enabled(paths)[1]):
         return
@@ -486,7 +441,7 @@ def _plasma(paths: Paths, section: Section) -> None:
     else:
         section.add(
             "warn",
-            "no Plasma session is running; the reload hooks and display commands skip Plasma until one is",
+            "no Plasma session is running; display commands skip Plasma until one is",
         )
 
 
@@ -517,7 +472,6 @@ def run(paths: Paths, *, executable: Path | None = None) -> Report:
         ("hardware", _doctor_host.hardware),
         ("links", _links),
         ("installer", _installer),
-        ("theme", _theme),
         ("assets", _assets),
         ("plasma", _plasma),
         ("system", _doctor_host.system),

@@ -40,7 +40,7 @@ class DoctorTests(unittest.TestCase):
         self.case.env.update(
             PATH=str(self.commands), OTHALA_OS_ID="arch", OTHALA_HARDWARE=","
         )
-        self.put("othala.toml", 'cli = ">=0.23.0"\nschema = 8\n')
+        self.put("othala.toml", 'cli = ">=0.23.0"\nschema = 9\n')
         self.stub("git", 'printf " M modules/tools/starship/module.json\\n"')
         self.stub("findmnt", 'printf "ext4\\n"')
         self.stub("sudo", 'printf "unexpected sudo probe" > "$HOME/sudo-ran"; exit 1')
@@ -94,7 +94,6 @@ class DoctorTests(unittest.TestCase):
                 "hardware",
                 "links",
                 "installer",
-                "theme",
                 "assets",
                 "plasma",
                 "system",
@@ -229,7 +228,7 @@ class DoctorTests(unittest.TestCase):
             sections["installer"][0]["details"], ["?? config/modules/new.json"]
         )
 
-    def test_theme_assets_links_and_transaction_findings_match_the_recording(self):
+    def test_assets_links_and_transaction_findings_match_the_recording(self):
         (self.repo / ".git").mkdir()
         self.put(
             "modules/tools/theme/module.json", '{"label":"Theme","description":"d"}'
@@ -244,10 +243,7 @@ class DoctorTests(unittest.TestCase):
         launcher = self.commands / "othala-reference"
         shutil.copy2(shutil.which("true") or "/usr/bin/true", launcher)
         self.launcher = launcher
-        self.case.cli("preset", "use", "ember")
         state = self.home / ".local/state/othala"
-        (state / "generated/foot.ini").unlink()
-        (state / "generated/starship.toml").write_text("edited")
         store = JournalStore(state)
         store.save(new_journal("link", "othala link", []), new=True)
         package = ".local/share/wallpapers/wallhaven-ml96zk"
@@ -258,9 +254,6 @@ class DoctorTests(unittest.TestCase):
         sections = self.sections(1)
         self.assertIn(
             "a module's keys are not merged in", sections["links"][-1]["message"]
-        )
-        self.assertEqual(
-            [f["level"] for f in sections["theme"]], ["ok", "problem", "warn"]
         )
         self.assertEqual(sections["assets"][0]["level"], "problem")
         self.assertEqual(sections["state"][-1]["level"], "problem")

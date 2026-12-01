@@ -179,24 +179,13 @@ class ModuleServices(Sandboxed):
         self.assertFalse((unit_dir / "editor.service").is_symlink())
         self.assertIn("enabled = []", self.enabled())
 
-    def test_add_applies_merges_and_fallbacks_in_the_one_transaction(self):
-        directory = self.module("app", emit=["app"])
+    def test_add_applies_merges_in_the_one_transaction(self):
+        directory = self.module("app")
         merge = directory / "merge/.config/apprc"
         merge.parent.mkdir(parents=True)
         merge.write_text("[General]\nTheme=Dark\n")
-        emitter = directory / "emit/app"
-        emitter.mkdir(parents=True)
-        (emitter / "emit.toml").write_text(
-            '[[output]]\npath = "{{ paths.generated }}/app"\ntemplate = "t"\nfallback = "plain"\n'
-        )
-        (emitter / "t").write_text("t\n")
-        (emitter / "plain").write_text("plain\n")
-        result = self.cli("module", "add", "app")
-        self.assertIn(
-            "no preset is active, so app gets its fallback files", result.stderr
-        )
+        self.cli("module", "add", "app")
         self.assertEqual((self.home / ".config/apprc").read_text(), merge.read_text())
-        self.assertEqual((self.state / "generated/app").read_text(), "plain\n")
         self.assertIn('enabled = ["app"]', self.enabled())
         journals = [p for p in (self.state / "txn").iterdir()]
         self.assertEqual(len(journals), 1)

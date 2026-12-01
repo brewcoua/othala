@@ -223,11 +223,10 @@ file older than the checkout's is the other: `othala system` installs the curren
 
 To get in while fixing it, `Ctrl+Alt+F2` reaches a getty; greetd only takes tty1.
 
-### The greeter is fine but does not follow the theme
+### The greeter is fine but does not follow the Global Theme
 
 That is correct, and not fixable by design. greetd runs as root before any user session exists, so
-it has no access to `~/.local/state/othala/theme.json`, nothing to include a fragment from, and no
-process to reload when a theme changes. `system/etc/greetd/config.toml` is hand-written and contains
+it starts before Plasma, so no Global Theme reaches it. `system/etc/greetd/config.toml` is hand-written and contains
 no colour at all ([SPECS.md](../SPECS.md) §2.4). tuigreet's own flags — `--time`, `--asterisks`,
 `--remember` — are the whole of its appearance, and they live in that file.
 
@@ -253,48 +252,11 @@ Nothing is lost, but the change does not survive, which is the point of tracking
 ## Linking
 
 
-## Themes
-
-### A theme switch changed nothing visible
-
-Check what is actually applied:
-
-```sh
-othala theme show
-```
-
-If the state is right and the screen is wrong, a reload hook did not fire. Emitters are
-individually runnable, and running one by hand with `-v` shows the error the switch reduced to a
-warning:
-
-```sh
-othala emit kde --stdout   # what it would write, and where; writes nothing
-othala -v emit kde         # write it from the current state and run its reload hooks
-```
-
-If the state is *also* wrong, an override is winning. `othala theme set` writes into `local.toml`
-and those overrides outlive the theme they were set under, which is the intended behaviour and the
-most common surprise:
-
-```sh
-othala theme unset --all
-othala preset use <name>
-```
-
-### One application kept its old colours
-
-Expected for some, by design. The per-application table in [11-settings.md](11-settings.md) says
-where each one lands; the ones that are not immediate:
-
-| Application | When the theme arrives |
-|---|---|
-| Qt applications | next start |
-
-If it is *not* in that table and it did not change, the emitter failed. Run it by hand as above.
+## Fonts and wallpapers
 
 ### A font renders as boxes or the wrong family
 
-The theme names a font the machine does not have. `othala doctor` warns per family, with the package
+The configuration names a font the machine does not have. `othala doctor` warns per family, with the package
 to install:
 
 ```sh
@@ -302,8 +264,8 @@ othala assets verify   # every family in assets/fonts.json, via fc-list
 fc-list | grep -i inter
 ```
 
-Bootstrap installs the union of every theme's fonts precisely so no theme can render with fallback
-glyphs. A missing one means the package list and the font manifest have drifted apart.
+The `theme` module (labelled "Fonts") installs the fonts the configuration names, so nothing renders
+with fallback glyphs. A missing one means the package list and the font manifest have drifted apart.
 
 ### A wallpaper is missing or corrupt
 
@@ -475,32 +437,13 @@ uv tool install pre-commit
 pre-commit install
 ```
 
-### `.ci/render-themes.sh` fails
-
-It renders every emitter against every theme, and fails on a missing role, a fragment that does not
-parse, or a wallpaper whose manifest entry has no local file. The output names the emitter and the
-theme. It applies each theme with `othala preset use` in a throwaway `$HOME`, so reproducing a failure
-never changes the theme you are looking at; to see one emitter's output against your own theme:
-
-```sh
-othala emit <app> --stdout
-```
-
-A template that uses a value the theme does not have fails with the template's file and line,
-rather than writing an empty string. `OTHALA_BIN` points the script at a release binary instead of
-the debug build it compiles by default.
-
-A missing role means a scheme is incomplete: every scheme must supply the full role vocabulary from
-[10-themes.md](10-themes.md). This check exists so a broken emitter cannot reach a commit.
-
 ## Last resort
 
 Nothing in othala is stateful in a way that resists being rebuilt. In escalating order:
 
 ```sh
-othala theme reapply                       # regenerate every fragment
-rm -rf ~/.local/state/othala/generated    # then reapply: proves every emitter runs
 othala link                               # relink everything
+othala setup --only themes                # reinstall the Global Themes
 ```
 
 If the checkout itself is suspect, `git status` then `git checkout -- .`, remembering that a dirty

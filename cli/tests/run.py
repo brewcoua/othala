@@ -30,9 +30,6 @@ SHARDS = {
     "test_repo_commands": 3,
     "test_selfupdate": 2,
     "test_migration": 2,
-    "test_theme_apply": 2,
-    "test_theme_local": 3,
-    "test_theme_commands": 2,
 }
 SUMMARY = re.compile(r"^Ran (\d+) tests? in", re.MULTILINE)
 SKIPPED = re.compile(r"skipped=(\d+)")

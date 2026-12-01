@@ -60,7 +60,7 @@ What replaced what:
 was the best idea in the old repository, and othala keeps the indirection while widening the scope:
 a theme now carries wallpaper, shape, layout and fonts as well as colours, and the resolver writes
 one state file that both the shell and the CLI read. The role names were renamed along Material 3
-lines specifically so matugen output drops in unchanged ([10-themes.md](10-themes.md)).
+lines specifically so matugen output drops in unchanged.
 
 ### Decommissioning chezmoi
 
@@ -231,12 +231,55 @@ Check the new machine end to end:
 ```sh
 othala doctor
 othala assets verify
-othala preset list
 ```
 
 Then read [90-maintenance.md](90-maintenance.md) for the upkeep loop, and keep the old chezmoi
 checkout around for a month. Migrations are never quite finished the first time, and the thing you
 will miss is always a two-line function you forgot was there.
+
+## 2026-12-01: Presets and the theme engine to Plasma Global Themes
+
+Othala no longer has an appearance engine. Plasma owns the desktop's look through four Global
+Themes (Aurora, Daybreak, Ember, Nocturne), and each application's linked config carries its own
+colours and fonts. This needs a CLI that reads config schema 9.
+
+| Before | After |
+|---|---|
+| `othala preset use <name>` | System Settings → Global Theme; **Choose what to apply**: Colors alone keeps your panels, Desktop layout replaces them with Othala's ([20-plasma.md](20-plasma.md)) |
+| `othala theme set`, `theme unset`, `theme wallpaper`, `theme reapply`, `theme index`, `theme check` | none; the desktop's wallpaper settings change the wallpaper |
+| `othala scheme set`, `scheme copy`, `preset save`, `preset rm` | none |
+| `othala emit <app>` and the per-application emitters (`emit/<app>/`, `emit` in `module.json`) | the application's own linked config under the module's `home/` |
+| the `kde` emitter: `Othala.colors`, fonts and cursor merged into `kdeglobals` and `kcminputrc` | the Global Themes' colour schemes, installed by `othala setup --only themes` |
+| `othala-update.desktop` and `othala-preset-<name>.desktop`, generated | `othala-update.desktop`, a static file linked from the `plasma` module; the preset launchers are removed |
+| `othala display primary` re-applied wallpapers | it only sets the primary output |
+| `othala diff` and `doctor`: generated files and theme drift | `diff` shows pending links and merges; `doctor` has no theme section, and keeps its assets section (wallpapers and fonts) |
+| `othala setup --preset`, `OTHALA_PRESET`, the `preset` setup step | none; the `themes` step installs the Global Themes |
+| config schema 8 | config schema 9 |
+
+To upgrade:
+
+1. Run `othala self update`. A schema 8 CLI refuses a schema 9 checkout and says so. Then run
+   `othala repo pull`: a schema 9 CLI refuses a schema 8 checkout and says that.
+2. Run `othala update`, or `othala link` and `othala setup --only themes`. The first `othala link`
+   finds the old generated `~/.local/share/applications/othala-update.desktop` as a regular
+   file, backs it up under `~/.local/state/othala/backup/<timestamp>/` and links the new one. The
+   themes step installs the Global Themes and removes each old `othala-preset-<name>.desktop`
+   whose content is still exactly what Othala generated, in one transaction, so
+   `othala txn rollback` restores them.
+3. Pick a theme in System Settings → Global Theme.
+
+`othala history` and `othala txn show` still show a journal that holds `reload` entries; a
+rollback or `othala heal` treats them as irreversible, with nothing to undo.
+
+Left on disk as your data, and no longer read:
+
+- `~/.local/state/othala/theme.json`, `themes.json` and `generated/*`; tmux and Neovim still read
+  their old fragment as a fallback, and each module's README says what to do about the others
+- the `preset` key and the `[overrides]` tables of `~/.config/othala/local.toml`
+- `~/.config/othala/presets/` and `~/.config/othala/schemes/`
+- `~/.cache/othala/thumbs/`
+
+Delete them when you no longer want them.
 
 ## 2026-11-26: Hyprland and the shell to Plasma
 
@@ -247,7 +290,7 @@ needs othala 0.21.0 or later (schema 8).
 |---|---|
 | `modules/desktop/hyprland`, `~/.config/hypr` | the `plasma` module, with KDE's own config files merged by `othala link` ([20-plasma.md](20-plasma.md)) |
 | `modules/desktop/shell`, `othala shell use`, `OTHALA_SHELL_ROOT` | none: the panels come from the `dev.othala.desktop` look-and-feel package, applied by `othala setup --only layout` |
-| the Settings app | `othala preset use`, `othala theme set` and `othala scheme set` ([11-settings.md](11-settings.md)), and System Settings |
+| the Settings app | `othala preset use`, `othala theme set` and `othala scheme set`, and System Settings |
 | `hypr`, `hyprpaper`, `hyprlock`, `mako`, `fuzzel`, `gtk` and `qt` emitters | the `kde` emitter, and kde-gtk-config for GTK |
 | `~/.config/hypr/local.lua` for monitors | System Settings |
 | `[input]` and `[idle]` in `local.toml` | System Settings; othala warns about the keys and ignores them |

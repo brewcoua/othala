@@ -184,7 +184,7 @@ if [ "$1" = clone ]; then
     mkdir -p "$2/.git" "$2/cli/othala" "$2/config" "$2/agents"
     printf '%s\\n' '{_COMMIT}' > "$2/.git/HEAD"
     touch "$2/cli/othala/__main__.py"
-    printf 'cli = ">=0.1.0"\\nschema = 8\\n' > "$2/config/othala.toml"
+    printf 'cli = ">=0.1.0"\\nschema = 9\\n' > "$2/config/othala.toml"
     exit 0
 fi
 shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac

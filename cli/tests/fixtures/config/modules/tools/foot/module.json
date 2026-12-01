@@ -1,7 +1,4 @@
 {
   "label": "foot",
-  "description": "fixture",
-  "emit": [
-    "foot"
-  ]
+  "description": "fixture"
 }

@@ -3,6 +3,5 @@
   "description": "CPU microcode and GPU drivers chosen from detection by othala hardware.",
   "requires": [],
   "install": [],
-  "emit": [],
   "service": null
 }

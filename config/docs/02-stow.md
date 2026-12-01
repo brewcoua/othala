@@ -9,7 +9,7 @@ nothing redone.
 ## Module layout
 
 A module is a directory `modules/<layer>/<name>/` holding a `module.json` and a `README.md`, and
-optionally a `home/` and an `emit/` ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
+optionally a `home/` and a `merge/` ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
 *package*: its contents mirror `$HOME` exactly. The CLI names no module, so a new directory with
 a `module.json` is a new module.
 
@@ -20,9 +20,9 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
 Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
-`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `paseo` (the daemon's user unit and the desktop entry; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
-while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). The others (`base`,
-`greeter`, `snapper`, `hardware`, `plasma`, `theme`, `yazi`, `btop`, `documents`) have nothing to link, and `agents`, `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone instead.
+`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `btop`, `paseo` (the daemon's user unit and the desktop entry; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
+while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). `plasma` links one file, the `othala-update.desktop` launcher ([`20-plasma.md`](20-plasma.md)). The others (`base`,
+`greeter`, `snapper`, `hardware`, `theme`, `yazi`, `documents`) have nothing to link, and `agents`, `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone instead.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 ([`01-bootstrap.md`](01-bootstrap.md)).
 
@@ -30,11 +30,11 @@ The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 `~/.config/othala/local.toml`; while that key is absent, every module the platform runs.
 `othala module list` shows which are enabled.
 
-## The four rules
+## The rules
 
 **Never fold.** Stow's default "tree folding" replaces a missing target directory with a single
 symlink, so `~/.config/foot` becomes a link *into the repository*. Anything written there
-afterwards — including a generated fragment — lands in the working tree and turns up as an
+afterwards lands in the working tree and turns up as an
 untracked file. `othala link` creates real directories and links individual files, each link
 relative, as stow wrote them.
 
@@ -47,34 +47,21 @@ it either.
 is skipped, which is what makes `othala link` idempotent. `othala unlink` removes the links that
 point into a module's `home/` and nothing else, which is what makes a backend swap leave no orphans.
 
-**Never link a generated file.** See the categories below.
-
 Stow's default ignore list still applies: `.git` and the other version-control names, editor
 backups (`*~`, `#*#`, `.#*`) anywhere, and `README*`, `LICENSE*` and `COPYING` at a `home/`'s
 top level are never linked.
 
-## Three categories
+## Linked config
 
-Every managed application is in exactly one. The category follows what the application's own
-config format can do — not what would be tidy — and putting one in the wrong category either
-breaks theme switching or clobbers a tracked file.
+Every module's `home/` is hand-written and linked; othala never rewrites a linked file. The
+application's own config carries its fonts and colours, so it looks right before any othala command
+runs. Programs that rewrite their own settings files get a `merge/` instead of a link
+([SPECS.md](../SPECS.md) §2.2).
 
-| Category | Meaning | Applications |
-|---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents`, `searxng`, `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `btop` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | none |
-| **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | none |
-
-`.ci/check-categories.sh` reads that table out of SPECS.md §2.2 and holds the repository to it:
-an application in two categories, a stowed or hybrid one with no module that has a `home/`, a
-`home/` the table does not name, or a generated one that has a `home/` — which would mean an
-emitter writing straight through a symlink into this repository.
-
-Files under `system/` are in none of the three and are not stow's business. They live outside
-`$HOME`, are owned by root, and `othala system` copies rather than links them — a root daemon
-must not read its configuration out of a directory the user can write (SPECS.md §2.4). Today
-that is the greeter's config and nothing else. Do not add them to the table; the check above
-would fail, correctly, on a category with no module `home/`.
+Files under `system/` are not stow's business. They live outside `$HOME`, are owned by root, and
+`othala system` copies rather than links them — a root daemon must not read its configuration
+out of a directory the user can write (SPECS.md §2.4). Today that is the greeter's config and
+the other root-owned files listed there.
 
 Two entries are worth knowing individually:
 
@@ -110,33 +97,27 @@ for that — `~/.config/zsh/conf.d/99-local.zsh`,
 othala link                  # every enabled module, backing up what is in the way
 othala link foot tmux        # only these
 othala link --dry-run        # says what it would do, touches nothing
-othala diff                  # the same, for links and the theme's generated files together
+othala diff                  # the same, for links and merges
 othala unlink foot           # names are required
 othala unlink --all          # every enabled module
 ```
 
-`unlink` leaves generated files and state alone. It removes symlinks, not the theme.
+`unlink` leaves state alone. It removes symlinks.
 
 ## Adding a module
 
-1. Decide the category above. If the config format has no include directive, it is generated and
-   gets no `home/`: write an emitter instead ([`10-themes.md`](10-themes.md)).
-2. Create `modules/<layer>/<name>/module.json` with a `label`, a `description`, the `requires`
-   (not `theme`, even with an emitter; add a `fallback` to the output if the app includes the generated file
-   unconditionally, SPECS.md §3.5) and an `install` recipe for its packages.
-3. Write `modules/<layer>/<name>/README.md`: the `description` again, and links to the docs that
+1. Create `modules/<layer>/<name>/module.json` with a `label`, a `description`, the `requires`
+   and an `install` recipe for its packages.
+2. Write `modules/<layer>/<name>/README.md`: the `description` again, and links to the docs that
    cover the module.
-4. Create `modules/<layer>/<name>/home/` mirroring the target path from `$HOME` down.
-5. Put **no colour, radius or font** in it. If it needs them, add the include line pointing at
-   `~/.local/state/othala/generated/<app>.<ext>` and write the emitter.
-6. Add the application to the SPECS.md §2.2 table, in its category. `.ci/check-categories.sh`
-   fails until you do.
-7. `othala module add <name>`, which enables, installs and links it, and starts its `service`.
+3. Create `modules/<layer>/<name>/home/` mirroring the target path from `$HOME` down. For a
+   program that rewrites its own config, use `merge/` instead.
+4. Put the application's fonts and colours in that config.
+5. `othala module add <name>`, which enables, installs and links it, and starts its `service`.
 
 ## Removing one
 
 Use `othala module rm <name> --dry-run` to see which modules are affected. Then run
 `othala module rm <name>` to disable and unlink the named module and its enabled dependents.
 Packages stay installed. If you are deleting the module from the checkout, update the dependents'
-`requires` lists before deleting `modules/<layer>/<name>/` and removing its row from SPECS.md §2.2.
-To remove any generated files it left in `~/.config`, delete them by hand.
+`requires` lists before deleting `modules/<layer>/<name>/`.

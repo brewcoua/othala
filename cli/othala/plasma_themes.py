@@ -10,6 +10,16 @@ from .cmd_txn import Options
 from .paths import PathError, Paths
 
 _LAYOUT = "contents/layouts/org.kde.plasma.desktop-layout.js"
+# What the retired `actions` emitter wrote for each shipped preset.
+_PRESET_LAUNCHER = """[Desktop Entry]
+Type=Application
+Name=othala {name}
+Comment=Switch to the {name} preset
+Exec={home}/.local/bin/othala preset use {name}
+Icon=preferences-desktop-color
+Terminal=false
+Categories=Settings;
+Keywords=othala;theme;preset;"""
 
 
 class ThemePackage(NamedTuple):
@@ -73,14 +83,26 @@ def install(paths: Paths, command: str, options: Options) -> None:
         options,
         check_fonts=False,
     )
+    ops: list[dict[str, object]] = [
+        {"op": "write_file", "loc": loc.wire(), "mode": 0o644, "content": content}
+        for loc, content in files_to_install.items()
+    ]
+    for package in packages:
+        name = package.directory.name.removeprefix("dev.othala.").removesuffix(
+            ".desktop"
+        )
+        loc = Loc("home", f".local/share/applications/othala-preset-{name}.desktop")
+        launcher = Path(paths.home, loc.rel)
+        # A launcher someone edited is theirs, so only an untouched one goes.
+        if launcher.is_file() and launcher.read_text(errors="replace").removesuffix(
+            "\n"
+        ) == _PRESET_LAUNCHER.format(name=name, home=paths.home):
+            ops.append({"op": "remove", "loc": loc.wire(), "prune_up_to": None})
     txn.run(
         paths,
         "themes",
         command,
-        [
-            {"op": "write_file", "loc": loc.wire(), "mode": 0o644, "content": content}
-            for loc, content in files_to_install.items()
-        ],
+        ops,
         dry_run=options.dry_run,
         locked=not options.dry_run,
         report=True,

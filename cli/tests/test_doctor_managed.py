@@ -14,7 +14,7 @@ class ManagedLauncher(unittest.TestCase):
         (self.checkout / "config").mkdir(parents=True)
         (self.checkout / ".git").mkdir()
         (self.checkout / "config/othala.toml").write_text(
-            'cli = ">=0.23.0"\nschema = 8\n'
+            'cli = ">=0.23.0"\nschema = 9\n'
         )
         self.main = self.checkout / "cli/othala/__main__.py"
         self.main.parent.mkdir(parents=True)

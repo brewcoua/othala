@@ -147,9 +147,8 @@ Four consequences worth knowing before the first reboot:
   file. `/var/cache/tuigreet`, where `--remember` stores the last user, is created by the
   `greetd-tuigreet` package's own tmpfiles entry, so nothing here has to make it.
 
-The greeter is the one screen that cannot follow the theme. It runs before any user session
-exists, so it has no access to the resolved state and no way to be reloaded when a theme
-changes — which is why its config is hand-written and contains no colour.
+The greeter is the one screen that cannot follow a Global Theme. It runs before any user session
+exists, so Plasma has not started — which is why its config is hand-written and contains no colour.
 
 ## The boot and snapshot stack
 
@@ -280,7 +279,7 @@ followed by a `hint:` line naming the command to run next.
 
 A checksum mismatch during `assets fetch` is a hard stop, not something to retry past: the file
 at the other end is not the file the manifest describes, and which of the two is wrong is a
-decision for a person ([`10-themes.md`](10-themes.md)).
+decision for a person ([`20-plasma.md`](20-plasma.md#wallpapers)).
 
 ## By hand
 
@@ -293,13 +292,12 @@ othala bootstrap --only helper     # paru
 othala bootstrap --only checkout   # clone the repository
 othala hardware                    # this machine's CPU and GPU
 othala system                      # /etc/ files, and enable the system units
-othala module add nvim zsh         # the modules you choose: packages, other recipes, links, emitters
+othala module add nvim zsh         # the modules you choose: packages, other recipes and links
 othala sync pkg                    # whatever the enabled modules declare and is still missing
-othala assets fetch                # wallpapers, verified against assets/wallpapers.json
+othala assets fetch                # the whole wallpaper library, verified against assets/wallpapers.json
 othala link                        # symlink the enabled modules' home/ into $HOME
 othala sync plugins                # lazy.nvim from the lockfile, tmux plugins with tpm
-othala theme index                  # the catalogue of presets and its thumbnails
-othala preset use nocturne           # render every fragment, fire every reload hook
+othala setup --only themes         # the Global Themes and their wallpapers; then pick one in System Settings
 othala doctor                      # confirm the result
 
 chsh -s /bin/zsh

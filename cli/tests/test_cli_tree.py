@@ -8,8 +8,6 @@ Python's own spelling of `--help` and are left out of both. What clap hid (`mod`
 
 import argparse
 import ast
-import contextlib
-import io
 import unittest
 from pathlib import Path
 
@@ -122,16 +120,6 @@ class CommandTree(unittest.TestCase):
         for path, node in self.recorded.items():
             if path in self.python:
                 self.assertEqual(self.python[path]["args"], node["args"], _name(path))
-
-    def test_scheme_set_needs_a_role_and_a_value(self):
-        # clap refuses it while parsing, before the scheme is looked up.
-        with (
-            contextlib.redirect_stderr(io.StringIO()) as err,
-            self.assertRaises(SystemExit) as raised,
-        ):
-            cli.main(["scheme", "set", "x", "y"])
-        self.assertEqual(raised.exception.code, 2)
-        self.assertIn("2 values required", err.getvalue())
 
     def test_hidden_aliases_parse(self):
         parser = cli._parser()

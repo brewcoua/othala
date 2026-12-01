@@ -1,6 +1,6 @@
 {
   "label": "Plasma desktop",
-  "description": "The KDE Plasma session: its colour scheme and fonts from the theme, KWin settings, keybinds and window rules, the panel layout, and the applications the session uses.",
+  "description": "The KDE Plasma session: KWin settings, keybinds and window rules, four Global Themes with the shared panel layout, and the applications the session uses.",
   "requires": [
     "theme"
   ],
@@ -67,10 +67,6 @@
         "xdg-utils"
       ]
     }
-  ],
-  "emit": [
-    "kde",
-    "actions"
   ],
   "service": null
 }

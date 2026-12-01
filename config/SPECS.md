@@ -4,7 +4,7 @@
 dotfiles, configuration, scripts and documentation across every machine its owner runs. Machines
 are named for runes (`thurisaz` is the laptop); othala is the estate they are provisioned from.
 
-This repository is the data half: the dotfiles, package lists, presets, schemes, emitters, assets
+This repository is the data half: the dotfiles, package lists, assets
 and root-owned files that the `othala` binary applies, and the documentation of them. It is
 `OTHALA_ROOT`. Two repositories make up othala, one owner each, and each document below lives in
 the repository that owns the thing it describes:
@@ -14,11 +14,11 @@ the repository that owns the thing it describes:
 | [`othala/cli`](https://gitlab.com/futharkd/othala/cli) | the Rust binary and `install.sh` | [docs/cli.md](https://github.com/brewcoua/othala/blob/master/docs/cli.md) |
 | `othala/config` (this one) | the data, at `~/.local/share/othala/config` | this file |
 
-**Status: implemented.** The binary, the linker, the shell environment, the theme engine and its
-emitters, the Plasma module, the preset library, the documentation, the static checks and
+**Status: implemented.** The binary, the linker, the shell environment, the Plasma module and its
+four Global Themes, the documentation, the static checks and
 `install.sh` all exist and work: `install.sh` puts one binary on a fresh Arch or Fedora install,
 `othala bootstrap` prepares an Arch machine's system layer, and `othala setup` takes it from there
-to a Plasma desktop whose entire theme changes with one command. §13 tracks what is done. Read this document before adding a file to this repository.
+to a Plasma desktop with its Global Themes installed. §13 tracks what is done. Read this document before adding a file to this repository.
 
 Sections that moved to another repository keep their number here, as a one-line link, so a
 reference such as "§2.2" means the same thing everywhere.
@@ -33,31 +33,28 @@ is referenced throughout; it is not a supported target.
 othala exists to do two things well:
 
 1. take a bare Arch install to a complete, personal working environment with one command;
-2. let the entire desktop theme change at runtime, from one command, with no flicker and no
-   provisioning step.
+2. keep that environment current with one more, without a step that can leave it half applied.
 
-Nine rules follow from that. They are enforceable, and a change that breaks one is a bug.
+Eight rules follow from that. They are enforceable, and a change that breaks one is a bug.
 
 **Standalone.** No upstream rice framework. Every dependency must be replaceable without touching
 an unrelated component.
 
-**Modular.** Components swap independently. The preset, the terminal and the editor
+**Modular.** Components swap independently. The desktop, the terminal and the editor
 are separate axes.
 
 **Applications carry their own appearance.** Each application's linked config holds its fonts
-and colours, so it works before any othala command runs. See §2.2.
-
-**One resolved theme state.** See §3.
+and colours, so it works before any othala command runs. See §2.2. The desktop's own appearance is
+Plasma's: see §3.
 
 **Idempotent.** Every command is safe to re-run. Re-running with nothing drifted changes
 nothing and exits zero.
 
-**Declarative data, dumb templates.** Behaviour lives in JSON under `presets/`, `schemes/`,
-`assets/` and `modules/`, and what each application is told lives in a template under a module's `emit/`.
-The binary only applies them: no preset, package or application is named in its code.
+**Declarative data.** Behaviour lives in JSON under `assets/` and `modules/`.
+The binary only applies it: no package or application is named in its code.
 
-**Everything preinstalled.** `othala setup` installs every preset, scheme, wallpaper and font. A preset
-switch never downloads, installs, or waits.
+**Everything preinstalled.** `othala setup` installs the four Global Themes, their wallpapers and
+the fonts. Picking a Global Theme never downloads, installs, or waits.
 
 **Bootstrappable.** One `curl … | sh` on a bare Arch install, then `othala bootstrap` and `othala setup`
 (on Fedora, `othala setup` alone), with no toolchain prerequisite beyond what the distribution's
@@ -76,14 +73,10 @@ config/                          # OTHALA_ROOT
 ├── SPECS.md  README.md
 ├── othala.toml              # which binary versions this checkout needs
 ├── modules/<layer>/<name>/  # the unit a user selects; layers: system, desktop, tools
-│   ├── module.json          # label, description, requires, install recipes, emitters, service
+│   ├── module.json          # label, description, requires, install recipes, service
 │   ├── README.md            # the description, and links to the docs that cover the module
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
-│   ├── merge/               # JSON, TOML and KConfig files merged into $HOME's, key by key, for programs that rewrite their own
-│   └── emit/<app>/          # emitters, rendered only while the module is enabled
-├── presets/<name>/preset.json   # the switchable unit
-├── presets/defaults.json     # optional: keys every preset shares (§3.1)
-├── schemes/<name>.json      # colour schemes, shared between presets
+│   └── merge/               # JSON, TOML and KConfig files merged into $HOME's, key by key, for programs that rewrite their own
 ├── assets/
 │   ├── wallpapers.json
 │   └── fonts.json
@@ -106,7 +99,7 @@ The binary is not in the checkout and is not
 linked from it: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. The checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`, now 6); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 9); every command checks it, and the mechanics are in the
 [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 A module is one directory holding everything one piece of configuration needs. The layer is a
@@ -122,7 +115,7 @@ modules/tools/nvim/
 └── home/.config/nvim/…
 ```
 
-`module.json` has these fields; `home/` and `emit/` are optional:
+`module.json` has these fields; `home/` and `merge/` are optional:
 
 | Field | Meaning |
 |---|---|
@@ -130,7 +123,6 @@ modules/tools/nvim/
 | `description` | Shown by `othala module show` |
 | `requires` | Other modules; enabling a module enables what it requires |
 | `install` | Recipes. Every one that applies on the machine runs, in list order; the kinds are below |
-| `emit` | The emitters under `emit/` this module owns, by directory name |
 | `service` | A user unit the module ships, or `null` |
 
 **Recipes.** An `install` entry is an object with a `kind`; unknown fields are refused. `distros`
@@ -184,59 +176,46 @@ The real file spells the URLs out and pins Anthropic's fingerprint.
 
 The enabled modules are `[modules] enabled` in `~/.config/othala/local.toml` (§9). While it is
 absent, every module the platform runs is enabled. `othala module list|show|add|rm` manages it;
-`link`, `unlink`, `sync pkg` and `theme reapply` act on the enabled modules, and `link` and
+`link`, `unlink` and `sync pkg` act on the enabled modules, and `link` and
 `sync pkg` also take module names.
 
-The checks under `.ci/` need an `othala` binary: set `OTHALA_BIN` or put one on `PATH`. They print
+The checks under `.ci/` print
 the same `info:`, `warn:` and `error:` prefixes as the binary, through `.ci/lib.sh`.
 
 ### 2.1 How linking works
 
 How `othala link` links each enabled module's `home/` into `$HOME` (never folding, never adopting, idempotent,
 `unlink` removing exactly its own links) is specified in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#the-linker).
-What this repository owes the linker is §2.2: every application in exactly one category.
+What this repository owes the linker is §2.2: hand-written config under each module's `home/`.
 
-### 2.2 Three categories of config file
+### 2.2 Linked config
 
-Every managed application falls into exactly one category. Placing an application in the wrong
-one either breaks theme switching or clobbers a tracked file, so the classification is part of
-the contract.
+Every module's `home/` is hand-written and symlinked into `$HOME`; othala never rewrites a linked
+file. Each application carries its own appearance defaults there, so it looks right before any
+othala command runs. Applications whose programs rewrite their own config are merged key by key
+from `merge/` instead (§2).
 
-| Category | Meaning | Applications |
-|---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `paseo`, `searxng`, `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `btop` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | none |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | none |
+`home/` is in the module of the same name as the application: `git`, `zsh`, `paseo`, `searxng`,
+`wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` and `btop`.
+`plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
+its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents` and the `system` layer have
+no `home/`. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`)
+have none either: they link from the agents repository's clone and merge into the settings files
+their programs rewrite.
 
-The table names applications, not modules. An application's `home/` is in the module of the same
-name, and its emitters are in the module that lists them under `emit`: the `kde` emitter is in
-`plasma`, every other one in the module of its application. `yazi`, `theme`, `documents`,
-`plasma` and the `system` layer have no `home/`; `plasma` merges into its rc files and copies its
-look-and-feel package (Plasma refuses one made of links). `agents` and the agent harnesses
-(`claude`, `codex`, `pi`, `vibe`, `antigravity`) have no `home/` either: they link from the agents
-repository's clone and merge into the settings files their programs rewrite.
-
-Several entries have moved since this table was first written, all for the same reason — the
-category follows what the application's own configuration can do, not what would be tidy.
-`.ci/check-categories.sh` holds the repository to the table: it fails when an application
-appears twice, when a stowed or hybrid one has no module with a `home/`, when a module's
-`home/` is not named here, or when a generated one has a `home/` — which would mean an emitter writing
-straight through a symlink into this repository.
-
-Each stowed application carries its own appearance defaults in its linked config. Files a
-theme once generated under `~/.local/state/othala/generated/` stay on disk as user data: tmux
-and Neovim still read theirs as a fallback, and the module READMEs say how to keep the others.
+Files a theme once generated under `~/.local/state/othala/generated/` stay on disk as user data:
+tmux and Neovim still read theirs as a fallback, and the module READMEs say how to keep the others.
 
 `librewolf` links `~/.librewolf/chrome.css`, which a profile's own `userChrome.css` may
 `@import`; a profile directory is named `<random>.<profile>`, so nothing inside it has a path a
 `home/` could target. `btop` links only `themes/othala-default.theme`, never `btop.conf`,
 because btop rewrites its entire configuration file when it exits.
 
-`yazi` was listed as stowed and is not managed. It runs on its defaults; the only thing othala
+`yazi` is not managed. It runs on its defaults; the only thing othala
 supplies is the `y` shell function that changes directory on exit (§8).
 
-Root-owned files are outside this classification too, for a different reason: they are not in
-`$HOME` and are not symlinks at all (§2.4).
+Root-owned files are outside this section: they are not in `$HOME` and are not symlinks at all
+(§2.4).
 
 ### 2.3 Conflicts and backups
 
@@ -286,16 +265,12 @@ those packages, not a conflict to resolve. The rest are not any package's file:
 owned by this repository, and the pacman hook, the module list and the firewalld zones and
 service are othala's own.
 
-The greeter is also the one screen that cannot follow the theme. It runs before any user
-session exists, so it has no access to the resolved state, no fragments to include, and no way
-to be reloaded when a theme changes — which is why `system/etc/greetd/config.toml` is
-hand-written, contains no colour, and is not a category in §2.2.
+The greeter is also the one screen that cannot follow a Global Theme. It runs before any user
+session exists, so Plasma has not started and nothing can reload it — which is why
+`system/etc/greetd/config.toml` is hand-written and contains no colour.
 
-Nothing in `system/` is a §2.2 category, and that is deliberate rather than an omission.
-`.ci/check-categories.sh` cross-checks every row of that table against the modules' `home/` directories, so
-a category for the boot stack would fail the check, correctly: these files are not linked, do
-not live in `$HOME`, and are not generated from a theme. They are a fourth kind, and this section
-is the whole specification of it.
+Nothing in `system/` is linked config (§2.2): these files are not linked, do not live in
+`$HOME`, and are not generated from a theme. This section is the whole specification of them.
 
 Two files under `/etc` are **generated** rather than tracked, because what they say depends on
 the machine rather than on the repository, and `othala hardware` owns both (§9):
@@ -360,225 +335,18 @@ unfillable — a bucket can only hold a snapshot taken in that hour.
 [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots). The snapper policy they rely on is
 `system/etc/snapper/configs/root` (§2.4).
 
-## 3. The theme model
+## 3. Appearance
 
-The look of the machine is one resolved state built from a **preset** plus individually set
-**scheme**, **wallpaper**, **shape** and **fonts**. Four presets ship in `presets/`, read-only;
-a user's own presets (§9) hold a look saved from the current state. Switching a preset is meant
-to read as a different rice, not a recolour. Panel layout is not part of the model: it is the
-Plasma look-and-feel package's (§8).
+Appearance belongs to Plasma's four Global Themes (Aurora, Daybreak, Ember, Nocturne), which
+`othala setup` installs and the user picks in System Settings, and to each application's own
+linked config (§2.2). othala holds no resolved theme state and has no command that changes the
+look. [`docs/20-plasma.md`](docs/20-plasma.md) covers the Global Themes.
 
-### 3.1 Preset schema
+## 4. Removed
 
-```jsonc
-// presets/nocturne/preset.json
-{
-  "name": "Nocturne",
-  "scheme": "nocturne-dark",        // schemes/nocturne-dark.json; carries the light/dark variant
-    "wallpaper": "wallhaven-og3p6m",  // id in assets/wallpapers.json
-  "shape": {
-    "radius": 14,                   // px, corner rounding
-    "gap": 8,                       // px, window and widget gaps
-    "border": 2,                    // px, border width
-    "blur": true,
-    "opacity": 0.94
-  },
-  "fonts": {
-    "ui": "Inter",
-    "size": 13                      // "mono" comes from presets/defaults.json
-  }
-}
-```
-
-`presets/defaults.json`, when present, is a partial preset merged *under* every `preset.json`:
-objects merge key by key, the preset wins, and anything else is replaced. Everything downstream
-sees the merged result, so a key that every preset repeats lives there once (today
-`fonts.mono`); a preset that differs sets it again. The file is not a preset, and
-`othala theme check` still requires each preset to be complete once merged.
-
-`shape` and `fonts` are not decoration. They reach Plasma (window corner rounding, the UI
-font), the terminal (font family and size) and the other emitters that read them. An emitter that
-ignores them produces a look that only half applies.
-
-### 3.2 Colour schemes and the role vocabulary
-
-`schemes/<name>.json` carries a `variant` (`dark` or `light`), a raw `palette` and a `roles`
-map, where a role references a palette key rather than repeating a hex value. A role may also
-carry a literal `#rrggbb`, for the one-off colour that belongs to no palette entry. This indirection is inherited from
-`home/.chezmoidata/20-themes.yaml` in the previous repository and is kept because it makes a
-scheme editable in one place.
-
-The role vocabulary is fixed. Every scheme defines all of it, and every emitter may rely on all
-of it. Names follow Material 3.
-
-| Role | Use |
-|---|---|
-| `base` | Deepest background, behind everything |
-| `surface` | Panel and widget background |
-| `surface_alt` | Raised or alternate surface |
-| `overlay` | Popups, tooltips, modal scrims |
-| `on_surface` | Primary text on `surface` |
-| `on_surface_dim` | Secondary text, disabled states |
-| `primary` | Main accent: focus, selection, active workspace |
-| `on_primary` | Text on `primary` |
-| `secondary` | Secondary accent |
-| `on_secondary` | Text on `secondary` |
-| `tertiary` | Third accent, sparing use |
-| `accent` | Highlight distinct from `primary` |
-| `success` `warning` `error` | Status |
-| `on_error` | Text on `error` |
-| `border` | Inactive border |
-| `border_active` | Focused border |
-| `ansi0`–`ansi15` | Terminal palette |
-
-A scheme missing a role fails CI (§12.2) rather than falling back silently. A silent fallback
-produces an unreadable widget somewhere nobody looks.
-
-### 3.3 Resolution
-
-```
-presets/defaults.json, under presets/<name>/preset.json
-  → [overrides] from ~/.config/othala/local.toml, merged over the preset
-    → schemes/<scheme>.json
-      → [overrides.colors] from local.toml
-        → ~/.local/state/othala/theme.json      (canonical resolved state)
-```
-
-Overrides are merged into the preset *before* the scheme is read, so `[overrides] scheme = …`
-picks a different scheme and `[overrides.shape] radius = 4` reshapes every preset on this
-machine. `[overrides.colors]` is applied afterwards, since it overrides the scheme's output
-rather than the preset's input.
-
-`theme.json` in the state directory is the only thing downstream consumers read:
-
-```jsonc
-{
-  "schema": 2,
-  "preset": "nocturne", "name": "Nocturne",
-  "scheme": "nocturne-dark", "variant": "dark",
-  "wallpaper": { "id": "wallhaven-og3p6m", "path": "/…/wallhaven-og3p6m.jpg", "override": false,
-                 "mode": "duplicate", "screens": {} },
-  "colors": { "base": "#0e1119", … , "ansi15": "#eef1fa" },   // every role, resolved to hex
-  "shape": { … }, "fonts": { … },
-  "applied_at": "2026-09-23T13:11:35Z"
-}
-```
-
-`schema` versions the file for its readers, so a reader can tell a state file it does not
-understand from one it does; `themes.json` carries the same field. It is not `schema` in
-`othala.toml`, which versions this repository's layout.
-
-`wallpaper.override` records that the path came from `othala theme wallpaper <file>` rather than
-from the preset, so `othala theme reapply` keeps it instead of snapping back. `wallpaper.mode` and
-`wallpaper.screens` say what each monitor shows (§5.1).
-
-Resolution fails loudly. A scheme missing a role, a role naming a palette key that does not
-exist, a resolved colour that is not `#rrggbb`, a wallpaper id absent from the manifest, or a
-preset missing `shape` or `fonts` each abort before anything is written.
-
-### 3.4 Emitters
-
-`modules/<layer>/<module>/emit/<app>/` holds one emitter: an `emit.toml` naming the files it writes and how the running
-application is told, and the minijinja templates those files are rendered from, with the
-resolved state as their context. Required emitters:
-
-| Emitter | Output | Reload |
-|---|---|---|
-| `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors` (one template, two names), and the fonts, icon theme, cursor and foot as the terminal merged into `~/.config/kdeglobals` and `kcminputrc` (`merge = "kconfig"`) | `plasma-colorscheme`, then `kwin-reconfigure`: running Qt applications repaint; GTK ones follow through kde-gtk-config |
-
-There is deliberately no emitter for hardware. It changes when the machine's GPU does, not when
-the theme does, and emitters run on every theme switch; `othala hardware` writes it (§2.4, §9).
-
-A tools module does not `requires` `theme`: it works on a machine without the theme module, where
-nothing renders its emitter. For the four whose generated file the application includes
-or selects unconditionally (`foot`, `task`, `mpv`, `bat`), an `[[output]]` may name a `fallback`, a file in the
-same `emit/<app>/` directory. When `link` or `module add` finds the output path missing, it writes
-the fallback there and runs the emitter's reload hooks; a rendered theme overwrites it, and an
-existing output is never touched. The fallbacks are the default preset's (`nocturne`) rendering,
-committed with a header comment saying so. Regenerate one by hand: `othala preset use nocturne` in a
-throwaway HOME with that module enabled, copy the output over the fallback, and swap the generated
-header for the fallback's comment.
-
-Applications that cannot live-reload are listed as such deliberately. Do not claim a theme
-switch is instant for them; document the restart.
-
-An emitter may own several files, one `[[output]]` each. It may also own none: the `librewolf`
-emitter writes one file per profile (`each = "librewolf-profile"`), and has nothing to write until
-LibreWolf has created a profile, which on a fresh machine is not a failure.
-
-The spec is data, and a typo in it is an error rather than a default:
-
-```toml
-[[input]]                                  # optional: a repository file the templates read
-name = "base"
-path = "modules/tools/starship/home/.config/starship.toml"
-until = "# othala:palette"                 # only the lines before this one
-
-[[output]]
-path = "{{ paths.generated }}/foot.ini"    # itself a template; must be absolute
-template = "foot.ini.j2"
-each = "librewolf-profile"                 # optional: one output per profile, or "preset"
-vars = { tool = "foot" }                   # optional: extra template values
-
-[[reload]]
-hook = "tmux"                              # a built-in hook, never a command
-```
-
-Templates see the resolved state (§3.3) as it is, plus `c` (the colours), `alpha`,
-`icon_theme`, `gtk_prefer_dark`, `color_scheme`, `paths` (`generated`, `config_home`, `home`)
-and `input`; the `hex` filter drops a colour's `#`, `rgb` writes it as decimal `r,g,b`, and `header(prefix)` writes the "generated by
-othala" banner. Undefined values are errors, so a missing role fails the render instead of
-writing an empty string, and templates can neither read files nor run anything. An output may
-not land in the checkout or `/etc`.
-
-Reloads are built into the CLI, never a command from the spec: `tmux`, `nvim`, `bat-cache`, `kwin-reconfigure`, `plasma-colorscheme`
-(alternates the `Othala` and `OthalaAlt` schemes, since re-applying the active name does nothing),
-`plasma-wallpaper` (the theme's wallpaper: its package, or the image when it is in none), and
-`signal` with a `process`
-and a `signal`. A reload hook must succeed when the application is not running: a theme switch cannot
-fail because nothing was listening. Every output of every emitter is rendered before anything is
-written, and then all of them are written in one transaction, so a template that fails leaves
-every file as it was. `othala emit <app>` renders one emitter on its own.
-
-### 3.5 The library
-
-Four presets ship, chosen to span the axes the schema exposes rather than to be four variations on
-one idea. A fifth should earn its place the same way: by being the first preset to demonstrate
-something.
-
-| Preset | Scheme | Shape |
-|---|---|---|
-| `nocturne` | `nocturne-dark` | radius 14, gap 8, border 2, blurred |
-| `daybreak` | `daybreak-light` | radius 10, gap 10, border 1, opaque |
-| `aurora` | `nocturne-dark` | radius 25, gap 10, no border, blurred |
-| `ember` | `ember-dark` | radius 4, gap 4, border 1, blurred |
-
-Between them they cover both variants, radii from nearly square to fully rounded, and light and
-dark surfaces, so a change to the engine that breaks one of those paths breaks a preset somebody
-would notice, and `.ci/render-themes.sh` renders every one of them on every commit.
-
-### 3.6 Checklists
-
-**Add a scheme.** Create `schemes/<name>.json` with the full palette and every role. Run
-`othala theme reapply`. Run the CI role check locally.
-
-**Add a preset.** Create `presets/<name>/preset.json`; keys it shares with every other preset come from
-`presets/defaults.json` and need not be repeated. Reference an existing scheme. Reference a wallpaper id that
-exists in `assets/wallpapers.json`, and add the preset to that entry's `themes`. Every font it
-names must be in `assets/fonts.json`. Run `othala preset use <name>`.
-
-**Add an application.** Decide its category (§2.2). If hybrid, add the include line to the
-linked config in the application's module (`modules/<layer>/<module>/home/`). Write `emit/<app>/emit.toml` in that module, list the emitter under `emit` in its `module.json`, and give it outputs and, if
-the application can be told, a built-in reload hook, and the templates it names; a reload the binary
-does not have yet is a change to `src/emit/` in the cli repository. Check the result with `othala emit <app>`. Add
-it to the emitter table above and to `docs/10-themes.md`.
-
-## 4. Presets from the terminal
-
-The look changes with `othala preset use`, `othala theme set` and `othala scheme set`
-([`docs/11-settings.md`](docs/11-settings.md)). The catalogue the CLI writes is specified in the
-[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#the-catalogue).
-Presets (§9) and the wallpaper modes (§5.1) are the data it presents.
+The theme engine, its presets and schemes, and the `othala theme`, `preset`, `scheme` and `emit`
+commands are gone. The section number stays so that a reference such as "§5" means the same thing
+everywhere. [`docs/99-migration.md`](docs/99-migration.md) records the change.
 
 ## 5. Assets
 
@@ -608,32 +376,23 @@ means the file at the other end is not the file the manifest describes, and deci
 the two is right is a person's job.
 
 The manifest covers the whole collection — all 75 files, every one a wallhaven id, which is why
-it is keyed that way. `themes` is the reverse index: the presets that name this wallpaper, empty
-for one that is only ever picked with `othala theme wallpaper`. `tags` are the source's own, wallhaven's,
+it is keyed that way. `themes` is the reverse index: the Global Themes that use this wallpaper
+(`aurora`, `daybreak`, `ember`, `nocturne`), empty for one no theme uses. `tags` are the source's own, wallhaven's,
 for `othala wallpaper list <word>`; absent for an image from anywhere else. The checksums were computed
 from the local files rather than taken from the remote, which is also how `othala wallpaper add`
 records a new entry: download it, hash what arrived, record the URL it came from.
 
-A wallpaper the manifest describes but the machine does not have is a warning, not a failure.
-The preset still resolves and its colours still apply; only the image is missing.
+A wallpaper the manifest describes but the machine does not have is a warning, not a failure:
+`othala doctor` lists it under assets.
 
-**Several monitors.** `wallpaper_mode` in `[overrides]` says how the wallpaper covers them:
-
-| Mode | What each monitor shows | `wallpaper.screens` |
-|---|---|---|
-| `duplicate` (default) | the wallpaper | empty |
-| `split` | its own pick; every monitor without one starts on the wallpaper | monitor name → picture |
-
-Monitors are read from `kscreen-doctor -j`. The primary is the one System Settings marks as
-priority 1. Under `split`, `othala theme wallpaper <path> --screen <monitor>` changes one monitor,
-and without `--screen` every monitor gets the picture. The primary's pick is `wallpaper.path`.
-A monitor unplugged keeps its pick for when it returns. `othala preset use` starts every monitor
-on the preset's own wallpaper again.
+`othala assets fetch` installs the whole library. `othala setup`'s `themes` step fetches only the four
+Global Themes' wallpapers. Plasma applies a wallpaper from a Global Theme or the desktop's wallpaper
+settings, per monitor; `othala display primary` only sets the primary output.
 
 ### 5.2 Fonts
 
-`assets/fonts.json` lists the union of every preset's font stack, keyed by the family name as a
-preset writes it, so no preset can render with fallback glyphs:
+`assets/fonts.json` lists the fonts the configuration names, keyed by the family name as the
+configuration writes it, so nothing renders with fallback glyphs:
 
 ```jsonc
 {
@@ -641,16 +400,12 @@ preset writes it, so no preset can render with fallback glyphs:
 }
 ```
 
-Fonts are installed by the `theme` module's recipes, which `othala setup` runs long before it
-applies a theme. So the manifest records where a family comes from, and the check that matters is
+Fonts are installed by the `theme` module's recipes, labelled "Fonts". The manifest records where a family comes from, and the check that matters is
 whether fontconfig can see it — not whether a package is recorded as installed. Every font in
 use is packaged for Arch. On Fedora, which does not package the JetBrains Mono Nerd Font, a
 `release` recipe unpacks Nerd Fonts' own archive and links it into `~/.local/share/fonts`.
 
-A font a preset names and the manifest does not list is a check failure (§12.2), because the
-symptom on a fresh machine is a preset quietly rendering in the wrong face. `used_for` is checked
-against the slot a preset actually puts the family in, since swapping `ui` and `mono` is a typo
-that yields a valid config and an unreadable terminal.
+`othala doctor` reports a font in the manifest that fontconfig cannot see.
 
 ### 5.3 Command
 
@@ -673,9 +428,10 @@ compatibility check are in the [CLI specification](https://github.com/brewcoua/o
 ### Plasma
 The `plasma` module configures stock KDE Plasma and adds nothing to it. Settings go into KDE's own
 files: `merge/.config/` holds KConfig fragments that `othala link` merges key by key into
-`~/.config`, and the `kde` emitter writes the colour schemes and merges the fonts, icon theme and
-cursor. The panels come from a look-and-feel package, `home/.local/share/plasma/look-and-feel/dev.othala.desktop/`,
-which `othala setup` installs as a copy and applies. Keyboard, pointer, idle and displays belong to
+`~/.config`. The appearance comes from four Global Themes, the look-and-feel packages under
+`look-and-feel/`, which `othala setup` installs as copies and `othala update` refreshes; each
+carries the shared panel layout, applied only when the user ticks **Desktop layout**. The module's
+one linked file is the static `othala-update.desktop` launcher. Keyboard, pointer, idle and displays belong to
 System Settings. [`docs/20-plasma.md`](docs/20-plasma.md) lists what the module sets.
 
 Keybind migration reference:
@@ -819,17 +575,6 @@ amdgpu is in-tree, loads itself and needs no parameter; what matters there is `a
 ```toml
 hostname = "thurisaz"
 profile  = "laptop"          # laptop | desktop
-preset    = "nocturne"        # the preset to apply when none is active yet
-
-[overrides]                  # merged over the active preset (§3.3)
-scheme = "daybreak-light"
-
-[overrides.shape]            # `othala theme set shape.*`
-radius = 4
-blur   = false
-
-[overrides.colors]           # forces one role, whatever the scheme says
-primary = "#ff0066"
 
 [modules]                    # absent: every module this platform runs
 enabled = ["zsh", "nvim", "theme"]
@@ -841,31 +586,12 @@ enabled = ["zsh", "nvim", "theme"]
 extra = []
 ```
 
-`othala theme set` and `othala theme unset` own the `[overrides]` and `[overrides.<table>]`
-sections, `othala desktop set` and `desktop unset` own `[input]`, `[input.touchpad]` and `[idle]`,
-the "keep yours always" answer of `othala link` adds to `[merge.keep]` (cli docs/cli.md, Hand edits
-of merged keys), and none touches anything else in the file. A file from before presets reads `theme = "…"` as
-`preset`, and its `[overrides.layout]` is dropped with a warning. The file is edited in place with `toml_edit`, so comments
+The "keep yours always" answer of `othala link` adds to `[merge.keep]` (cli docs/cli.md, Hand edits
+of merged keys) and touches nothing else in the file. The file is edited in place with `toml_edit`, so comments
 and ordering survive everywhere, inside those sections included.
 
-Presets live beside it, one file each in `~/.config/othala/presets/<name>.toml`, written by
-`othala preset save` and outside the repository, because they name pictures on this machine.
-A preset holds the look in full: its base preset, the `[overrides]` sections as they were, the
-wallpaper set with `othala theme wallpaper`, and under `split` each monitor's pick.
-
-```toml
-preset = "aurora"
-wallpaper = "/home/me/.local/share/wallpapers/wallhaven-ml3prm/contents/images/3840x2160.jpg"  # when overridden
-
-[screens]                    # under split
-DP-2 = "/home/me/.local/share/wallpapers/wallhaven-3qkggv/contents/images/3840x2160.jpg"
-
-[overrides]
-wallpaper_mode = "split"
-
-[overrides.shape]
-radius = 16
-```
+A `preset` key, `[overrides]` tables, and the files in `~/.config/othala/presets/` and
+`~/.config/othala/schemes/` from the theme engine stay on disk as user data and are no longer read.
 
 This replaces the per-machine facts previously derived in `.chezmoi.yaml.tmpl`. Monitor
 layouts, keyboard and pointer are the exceptions: they are System Settings', not othala's (§8).
@@ -897,17 +623,15 @@ runs five steps, each a command that exists on its own: `base` (`git`, `base-dev
 fast-forward it), `hardware` (what this machine's CPU and GPU need, §9) and `system` (the root-owned files and
 system units, §2.4). It ends by naming `othala setup`.
 
-`othala setup` runs on Arch and Fedora. It runs ten steps, each only while the module it serves is
+`othala setup` runs on Arch and Fedora. It runs seven steps, each only while the module it serves is
 enabled: `checkout`, `modules` (the picker, then `module add` for the choice, which installs each
-module's recipes and links its `home/`), `assets` (every wallpaper and font), `index` (resolve
-every preset into the catalogue) and `theme` (the default preset or the chosen one) for the `theme`
-module, `layout` (install and apply the look-and-feel package) for `plasma`, `plugins` (Neovim and tmux)
-for `nvim`, `services` (user units) and `defaults` (the default applications for pictures and
-video, in `~/.config/mimeapps.list`) for `plasma`, and `login-shell` (`chsh` to zsh, last, so a failure
-never leaves an account with an unusable shell) for `zsh`. On a terminal the picker asks which
-modules to use, with the enabled ones ticked, and shows what each will install and link before
-asking to go ahead; `--modules a,b` names them instead, and `--preset` and `--yes` answer
-the other questions.
+module's recipes and links its `home/`), `themes` (install the four Global Themes and fetch their
+wallpapers) for `plasma`, `plugins` (Neovim and tmux) for `nvim`, `services` (user units) and
+`defaults` (the default applications for pictures and video, in `~/.config/mimeapps.list`) for
+`plasma`, and `login-shell` (`chsh` to zsh, last, so a failure never leaves an account with an
+unusable shell) for `zsh`. On a terminal the picker asks which modules to use, with the enabled
+ones ticked, and shows what each will install and link before asking to go ahead; `--modules a,b`
+names them instead, and `--yes` answers the other questions.
 
 Progress is kept in `~/.local/state/othala/bootstrap.json` and `setup.json`, so running either
 again resumes at the first step that has not finished; `--from <step>` and `--only <step>` override
@@ -929,10 +653,8 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 |---|---|
 | `docs/00-arch-install.md` | Installing Arch from the ISO through to first boot, ending at the single `curl … \| sh` line. |
 | `docs/01-bootstrap.md` | What `install.sh`, `othala bootstrap` and `othala setup` do, environment variables, re-running, recovery. |
-| `docs/02-stow.md` | The link layer: a module's `home/`, the three file categories, conflicts and backups, adding and removing a module. |
-| `docs/10-themes.md` | Preset schema, role vocabulary, adding a preset, scheme or emitter, several monitors. |
-| `docs/11-settings.md` | Changing the look from the terminal, and where an apply lands in each application. |
-| `docs/20-plasma.md` | What the plasma module sets, the binds, re-applying the layout, a merged key that reverts. |
+| `docs/02-stow.md` | The link layer: a module's `home/`, conflicts and backups, adding and removing a module. |
+| `docs/20-plasma.md` | What the plasma module sets, the binds, the Global Themes, a merged key that reverts. |
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
@@ -974,9 +696,7 @@ checkout can be checked with nothing but `uv` present.
 
 Hooks from other repositories are pinned by revision and are pure Python, so pre-commit builds
 their environments without a toolchain: whitespace and JSON hygiene, broken and destroyed
-symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`. The theme hooks
-run the `othala` binary, so they need `OTHALA_BIN` or `othala` on `PATH`; the pipeline installs
-the latest release with `install.sh`, which has to satisfy the `cli` requirement in `othala.toml`.
+symlinks, shebang and executable-bit agreement, `shellcheck -x`, `shfmt -i 4`.
 
 ### 12.2 The repository's own checks
 
@@ -984,16 +704,8 @@ the latest release with `install.sh`, which has to satisfy the `cli` requirement
 |---|---|
 | `.ci/check-zsh.sh` | zsh parses, since shellcheck and shfmt cannot read it |
 | `.ci/check-lua.sh` | Lua parses. Neovim only reports a syntax error when the session or the editor next starts, which is the worst possible moment |
-| `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every preset names a scheme, a wallpaper and fonts that exist; the manifest and the presets agree about each other |
-| `.ci/render-themes.sh` | Every emitter renders every preset, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
-| `.ci/check-categories.sh` | §2.2's table and the modules' `home/` directories agree: no application in two categories, every stowed or hybrid one has a module with a `home/`, every `home/` is named by the table, and no generated one has a `home/`. A stowed file an emitter also writes is a theme switch clobbering tracked content |
+| `.ci/check-readmes.sh` | Every module has a README whose first paragraph is its `module.json` description |
 | `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists, and so does every link to the cli docs when that checkout sits next to this one. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
-
-`.ci/render-themes.sh` is the smoke test. It applies every preset in a throwaway `HOME` and checks
-that both Plasma colour schemes are written, carry the same colours in `r,g,b` form, and that
-`kdeglobals` and `kcminputrc` are written. Both `check-themes.sh` and `render-themes.sh` drive the
-binary itself (`OTHALA_BIN`, else `PATH`), so they check the engine that ships rather than a copy of
-its rules.
 
 ## 13. Roadmap
 
@@ -1003,14 +715,12 @@ Each phase has an explicit completion condition.
 |---|---|---|
 | 0. Scaffold and CLI | `othala link`, `unlink`, `doctor` work against one trivial module | done |
 | 1. Shell environment | zsh, starship, tmux, git, Neovim and the toolbelt usable on a fresh machine | done |
-| 2. Theme engine | `othala preset use` changes colours across the desktop, foot, tmux and Neovim | done |
-| 5. Preset library | Three or four complete presets over the existing wallpaper collection | done |
-| 6. Browser, GTK, Qt | Application chrome follows the active preset | done |
+| 2. Appearance | Plasma's four Global Themes and each application's own config carry the look (§3); replaced the theme engine and preset library | done |
 | 8. Docs and CI | Every file in §11 exists; CI gates every rule in §12 | done |
 | 9. Bootstrap | `install.sh` takes a fresh Arch install to a working desktop unattended | done |
-| 10. Rust CLI | One binary replaces `bin/`, `lib/` and the emitter scripts, with the same contracts, transactional changes, self-update and `othala diff` | done |
+| 10. Rust CLI | One binary replaces `bin/` and `lib/`, with the same contracts, transactional changes, self-update and `othala diff` | done |
 | 11. Repository split | The binary and the data are two repositories with a written compatibility check between them; `othala update` migrates `~/.local/share/othala/repo` | done |
-| 12. Plasma | KDE Plasma is the only desktop; the earlier compositor and shell modules, their emitters and the `gtk` and `qt` emitters are removed | done |
+| 12. Plasma | KDE Plasma is the only desktop; the earlier compositor and shell modules are removed | done |
 
 Every command in the CLI specification, and every file listed in §11 and §12.2, exists. Phase 9 was not in the original plan:
 it is the work §10 always specified, split out once phase 8 made clear that the documentation
@@ -1025,5 +735,4 @@ own rather than a line in §10.
 Phase 10 replaced the bash CLI once it had outgrown what bash does safely: hooks ran through
 `sh -c`, a `die` inside `$(…)` only ended a subshell, the `local.toml` writer dropped comments,
 and updating the CLI meant pulling the checkout it ran from. The Rust CLI was built beside the
-bash one and held to it — the linker against stow's own plan, every emitter byte for byte against
-its script for every theme — before the scripts were deleted.
+bash one and held to it — the linker against stow's own plan — before the scripts were deleted.

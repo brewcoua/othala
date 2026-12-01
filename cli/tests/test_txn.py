@@ -1,5 +1,4 @@
 import json
-import os
 import signal
 import stat
 import subprocess
@@ -10,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from othala._txn_fs import Loc, TxnFs
+from othala.cmd_txn import show_transaction
 from othala.paths import Paths
 from othala.txn import Journal, JournalStore, TxnError, lock, new_journal, rollback, run
 
@@ -53,65 +53,31 @@ class Apply(unittest.TestCase):
             )
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_reload_runs_after_writes_and_is_not_replayed_on_rollback(self):
-        bin_dir = self.home / "bin"
-        bin_dir.mkdir()
-        called = self.home / "called"
-        bat = bin_dir / "bat"
-        bat.write_text(
-            "#!/bin/sh\n"
-            'test -f "$HOME/parent/new" || exit 99\n'
-            'printf "%s\\n" "$@" >> "$HOME/called"\n'
-            "exit 1\n"
+    def test_reload_from_an_older_journal_shows_and_rolls_back_as_nothing(self):
+        reload = {"op": "reload", "hook": "bat-cache"}
+        with self.assertRaisesRegex(TxnError, "unsupported apply operation 'reload'"):
+            run(self.paths, "theme", "othala theme", [self.write, reload])
+        txn_id = run(self.paths, "theme", "othala theme", [self.write]).id
+        assert txn_id is not None
+        journal = self.store.load(txn_id)
+        journal["entries"].append(
+            {
+                "op": reload,
+                "what": "rebuild bat's theme cache",
+                "status": "applied",
+                "undo": {"undo": "nothing"},
+            }
         )
-        bat.chmod(0o755)
-        ops = [self.write, {"op": "reload", "hook": "bat-cache"}]
-        with patch.dict(os.environ, {"HOME": str(self.home), "PATH": str(bin_dir)}):
-            plan = run(self.paths, "theme", "othala theme", ops, dry_run=True)
-            self.assertEqual(
-                plan.plan, ("write ~/parent/new", "rebuild bat's theme cache")
-            )
-            self.assertFalse(called.exists())
-            with self.assertLogs("othala.txn", "WARNING"):
-                summary = run(self.paths, "theme", "othala theme", ops)
-            txn_id = summary.id
-            assert txn_id is not None
-            journal = self.store.load(txn_id)
-            self.assertEqual(journal["status"], "committed")
-            self.assertEqual(
-                journal["entries"][-1],
-                {
-                    "op": {"op": "reload", "hook": "bat-cache"},
-                    "what": "rebuild bat's theme cache",
-                    "status": "applied",
-                    "undo": {"undo": "nothing"},
-                    "error": "bat cache --build failed; bat keeps its previous colours",
-                },
-            )
-            rollback(self.paths, txn_id)
-        self.assertEqual(called.read_text(), "cache\n--build\n")
+        self.store.save(journal)
+        shown = show_transaction(self.paths, txn_id, as_json=False, color="never")
+        self.assertIn("rebuild bat's theme cache\n", shown)
+        self.assertEqual(
+            rollback(self.paths, txn_id, dry_run=True),
+            ["rebuild bat's theme cache", "write ~/parent/new"],
+        )
+        rollback(self.paths, txn_id)
         self.assertFalse((self.home / "parent").exists())
-
-    def test_invalid_reload_rejects_entire_plan_before_creating_lock(self):
-        for hook in (
-            {},
-            {"hook": "unknown"},
-            {"hook": "signal", "process": "--inverse", "signal": "USR2"},
-            {"hook": "signal", "process": "foo", "signal": "USR2\0"},
-        ):
-            with (
-                self.subTest(hook=hook),
-                self.assertRaisesRegex(
-                    TxnError, "invalid reload operation.*nothing was changed"
-                ),
-            ):
-                run(
-                    self.paths,
-                    "theme",
-                    "othala theme",
-                    [self.write, {"op": "reload", **hook}],
-                )
-        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertEqual(self.store.load(txn_id)["status"], "rolled-back")
 
     def test_blocked_precheck_leaves_earlier_ready_op_untouched(self):
         (self.home / "blocked").mkdir()
