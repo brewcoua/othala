@@ -1,0 +1,22 @@
+{
+  "automode": true,
+  "classify": "asks",
+  "threshold": 0.8,
+  "maxDenials": 3,
+  "classifier": [
+    {
+      "provider": "github-copilot",
+      "id": "gpt-6-luna-decisions"
+    },
+    {
+      "provider": "opencode",
+      "id": "jev-1.13"
+    }
+  ],
+  "chat": [
+    {
+      "provider": "opencode-go",
+      "id": "qwen3.8-flash"
+    }
+  ]
+}

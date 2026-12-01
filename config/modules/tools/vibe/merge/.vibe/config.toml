@@ -1,0 +1,23 @@
+# Merged into ~/.vibe/config.toml by othala; Vibe keeps its own keys beside these.
+active_model = "mistral-large-4-0"
+default_agent = "accept-edits"
+# Mistral Large 4 has a 512k window; compacting at 300k keeps long sessions cheap.
+# A model with a smaller window needs its own auto_compact_threshold in [[models]].
+auto_compact_threshold = 300000
+outside_workdir = "ask"
+enable_telemetry = false
+
+[tools.bash]
+# Always refused, whatever the agent. Replaces Vibe's default list, so it repeats the obvious ones.
+denylist = [
+  "rm -rf /",
+  "rm -rf ~",
+  "sudo",
+  "git push --force",
+  "git push -f",
+  "git reset --hard",
+  "git clean -f",
+  "git stash clear",
+  "git checkout -b",
+  "git switch -c",
+]

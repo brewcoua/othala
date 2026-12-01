@@ -17,15 +17,6 @@ export LC_ALL=en_US.UTF-8
 # Proton Pass talks to the keyring over dbus rather than libsecret directly.
 export PROTON_PASS_LINUX_KEYRING=dbus
 
-# The gateway plan allows three concurrent requests in total. Backgrounding
-# subagents stacks a second round on slots the first round still holds, and
-# every request then retries with backoff until it times out.
-export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=false
-
-# Skills come from ~/.agents/skills only. The opencode server, and the shared
-# one it starts in the background, read this; so does openchamber.service.
-export OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1
-
 # PATH, in precedence order: the last directory prepended wins.
 typeset -U path PATH
 

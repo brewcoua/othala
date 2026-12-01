@@ -1,8 +1,7 @@
 {
   "label": "Agents",
-  "description": "OpenCode and the OpenChamber web UI, run as a user service on 127.0.0.1:3000, with the tools agents call and the rules, skills, subagents, commands and plugins of the agents repository.",
+  "description": "The rules, skills, subagents, prompts and Pi extensions of the agents repository, cloned once and linked into each harness by its own module, with the tools agents call. The harnesses are the claude, codex, pi, vibe and antigravity modules; paseo orchestrates them.",
   "requires": [
-    "claude",
     "zsh"
   ],
   "install": [
@@ -15,25 +14,13 @@
         "difftastic",
         "hyperfine",
         "nodejs",
-        "opencode",
-        "pnpm",
         "ruff",
         "shellcheck",
         "shfmt",
         "tokei",
         "ty",
+        "uv",
         "yq"
-      ]
-    },
-    {
-      "kind": "npm",
-      "manager": "pnpm",
-      "packages": [
-        "@openchamber/web"
-      ],
-      "prefix": "~/.local/share/openchamber",
-      "distros": [
-        "arch"
       ]
     },
     {
@@ -53,6 +40,12 @@
         "~/.agents/skills/handoff": "skills/handoff",
         "~/.agents/skills/improve": "skills/improve",
         "~/.agents/skills/library-docs": "skills/library-docs",
+        "~/.agents/skills/paseo": "skills/paseo",
+        "~/.agents/skills/paseo-advisor": "skills/paseo-advisor",
+        "~/.agents/skills/paseo-committee": "skills/paseo-committee",
+        "~/.agents/skills/paseo-handoff": "skills/paseo-handoff",
+        "~/.agents/skills/paseo-help": "skills/paseo-help",
+        "~/.agents/skills/paseo-plugin": "skills/paseo-plugin",
         "~/.agents/skills/repo-orient": "skills/repo-orient",
         "~/.agents/skills/research": "skills/research",
         "~/.agents/skills/review-diff": "skills/review-diff",
@@ -65,17 +58,10 @@
         "~/.agents/skills/terse-output": "skills/terse-output",
         "~/.agents/skills/verify": "skills/verify",
         "~/.agents/skills/writing-skills": "skills/writing-skills",
-        "~/.agents/skills/zotero-cli": "skills/zotero-cli",
-        "~/.config/opencode/AGENTS.md": "AGENTS.md",
-        "~/.config/opencode/agents": "agents",
-        "~/.config/opencode/commands": "commands",
-        "~/.config/opencode/plugins": "plugins"
-      },
-      "distros": [
-        "arch"
-      ]
+        "~/.agents/skills/zotero-cli": "skills/zotero-cli"
+      }
     }
   ],
   "emit": [],
-  "service": "openchamber.service"
+  "service": null
 }

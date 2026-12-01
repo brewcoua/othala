@@ -1,0 +1,34 @@
+{
+  "label": "Antigravity",
+  "description": "Google's Antigravity CLI (agy) from its updater's manifest, with the shared rules and skills linked into ~/.gemini and its settings merged: auto mode in the terminal sandbox, with deny and ask lists. Paseo runs it through its antigravity plugin (agy acp).",
+  "requires": [
+    "agents"
+  ],
+  "install": [
+    {
+      "kind": "release",
+      "version": {
+        "manifest": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json"
+      },
+      "platforms": {
+        "x86_64": "linux_amd64",
+        "aarch64": "linux_arm64"
+      },
+      "dest": "~/.local/share/antigravity/versions/{version}",
+      "links": {
+        "~/.local/bin/agy": "{dir}/antigravity"
+      }
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.gemini/AGENTS.md": "AGENTS.md",
+        "~/.gemini/config/skills": "skills"
+      }
+    }
+  ],
+  "emit": [],
+  "service": null
+}

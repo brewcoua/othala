@@ -1,94 +1,193 @@
 # Agents
 
-The `agents` module runs OpenCode and its web UI, OpenChamber, and links the rules, skills,
-subagents, commands and plugins of the [agents repository](https://github.com/brewcoua/agents)
-for OpenCode. The `claude` module installs the Claude Code binary, which OpenCode's Claude bridge
-runs, and nothing else.
+Five coding-agent harnesses, each in its own opt-in module, and Paseo to run them side by side:
 
-## OpenCode and OpenChamber
+| Module | Harness | Models | Install |
+|---|---|---|---|
+| `claude` | Claude Code | Claude (Opus 5.5, 1M) | Anthropic's signed release |
+| `codex` | Codex CLI | GPT (GPT-6.2-Sol) | GitHub release, digest checked |
+| `pi` | Pi | GitHub Copilot, OpenCode Go, Ollama | GitHub release, digest checked |
+| `vibe` | Mistral Vibe | Mistral (Large 4) | `uv tool install mistral-vibe` |
+| `antigravity` | Antigravity CLI (`agy`) | Gemini | the updater's manifest, sha512 checked |
+| `paseo` | Paseo | runs the five above | GitHub release, digest checked |
 
-The `agents` module installs OpenCode, the OpenChamber web UI on top of it, the command-line
-tools agents call, and the agents repository's configuration for OpenCode. It runs on Arch only,
-and requires `claude`, whose binary OpenCode's Claude bridge runs, and `zsh`, whose packages
-include `fd` and `ripgrep`.
+Each requires `agents`, the shared base. What the harnesses share comes from the
+[agents repository](https://github.com/brewcoua/agents): the working rules (`AGENTS.md`), the skills,
+Claude's subagents and commands, Pi's prompts and extensions. Each module links what its harness
+reads. Each harness rewrites its own settings file, so the settings are never linked: a module's
+`merge/` sets its keys in the file and leaves the harness's own keys alone (see
+[Merged files](https://github.com/brewcoua/othala/blob/master/docs/cli.md#modules) in the CLI
+specification). A key changed by hand is asked about at the next `othala link`.
 
-```
-modules/tools/agents/module.json   # packages, a pnpm recipe, and a git recipe: the clone and its links
-  ~/.config/opencode/AGENTS.md   -> AGENTS.md, the working rules
-  ~/.config/opencode/agents      -> agents/, the subagents
-  ~/.config/opencode/commands    -> commands/
-  ~/.config/opencode/plugins     -> plugins/
-  ~/.agents/skills/<name>        -> skills/<name>, one link per skill
+Three choices run through every harness:
 
-modules/tools/agents/home/
-├── .config/systemd/user/openchamber.service
-└── .local/bin/openchamber        # runs node_modules/.bin/openchamber from the install
-```
+- **Compaction at 300k tokens.** Past that, a long session gets expensive and returns less. Claude:
+  `autoCompactWindow`. Codex: `model_auto_compact_token_limit`. Pi: `compaction.modelOverrides`,
+  a reserve of the window minus 300k per model. Vibe: `auto_compact_threshold`. Antigravity has no
+  setting; `/compact` by hand.
+- **An auto mode that asks only when it should.** Claude's `auto` mode and its classifier; Codex's
+  `auto_review` reviewer; Pi's `guardrails` extension, written for it in the agents repository;
+  Antigravity's `auto` mode in its terminal sandbox. Vibe has no classifier: edits are accepted and
+  shell commands asked, with a deny list. Every harness refuses the same things: force-pushes and
+  history rewrites, `sudo`, branches other than master, and a commit message that names an
+  assistant (the commit rule in `AGENTS.md`).
+- **Code mode where it is built in.** Pi's `codemode` tool, which lets the model call tools from a
+  script instead of one call at a time, is on. Codex's is experimental and stays off.
 
-OpenCode is the `opencode` package. OpenChamber is not packaged: an `npm` recipe with
-`"manager": "pnpm"` installs `@openchamber/web` into `~/.local/share/openchamber/node_modules`, and
-`othala update` updates it with `pnpm update --latest`. `~/.local/bin/openchamber` is a script that runs it, so the
-`openchamber` command is on `PATH`. pnpm does not run the build scripts of
-`node-pty` and `@parcel/watcher`, and neither needs them on Linux: both ship prebuilt binaries.
+## The shared base
 
-The directories are linked whole, so a subagent, command or plugin added to the agents repository
-appears after the next `othala update`. Skills are linked one at a time: to add one, add it to the
-agents repository and its link to the module's `module.json`. A link whose skill the clone does not
-have yet is skipped, with a warning from `othala link`.
+The `agents` module clones the agents repository to `~/.local/share/othala/agents` (`othala update`
+fast-forwards it), links each skill to `~/.agents/skills/<name>`, and installs the command-line
+tools agents call (`ast-grep`, `difftastic`, `ruff`, `uv`…). Codex, Pi and Vibe read
+`~/.agents/skills`; Claude and Antigravity get the skills directory linked whole into their own
+tree. To add a skill, add it to the agents repository and its link to `agents/module.json`; a link
+whose skill the clone does not have yet is skipped with a warning.
 
-OpenCode also loads skills from `~/.claude/skills` and from every `.claude/skills` above a
-project. `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` turns that off, so `~/.agents/skills` is the only
-skills directory. `openchamber.service` sets it, and so does `~/.zshenv` (in the `zsh` module) for
-`opencode` run from a shell and the shared server it starts. It covers skills only: `CLAUDE.md`
-still stands in for a missing `~/.config/opencode/AGENTS.md`, which this module links. A server
-started before the variable was set keeps loading the skills until it restarts.
-
-`openchamber.service` runs `openchamber serve --foreground --port 3000 --host 127.0.0.1`, the same
-command `openchamber startup enable` writes into its own unit, and `module add agents` enables and
-starts it. Open `http://127.0.0.1:3000`. OpenChamber starts and stops its own OpenCode server, as a
-child in the unit. That server is separate from the one the `opencode` command starts, which is
-`opencode serve --service`, launched in the background the first time `opencode` runs and shared by
-every later `opencode`. To use one server for both, turn on **Use shared OpenCode service** in
-OpenChamber's settings, under General, OpenCode Server. If no `opencode` has started that service
-yet, OpenChamber starts it as a child in the unit, and stopping the unit stops it.
-
-```sh
-othala module status agents          # systemctl --user status openchamber.service
-journalctl --user -u openchamber     # its log
-```
-
-## Rules, skills and subagents
-
-The links point into the clone at `~/.local/share/othala/agents`, which `othala update`
-fast-forwards.
-
-**Rules.** `AGENTS.md` carries the commit rule: no `Co-Authored-By`, no "Generated with", no
-mention of Claude, Pi or AI in a commit message.
+The harness modules each name the same clone in a `git` recipe with their own links; it is cloned
+once.
 
 **Documents.** The `documents` skill tells an agent which tool to use for a file that is not text
-([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools are large, LibreOffice above all, so they come with
-the opt-in `documents` module, which installs packages and links nothing; without it the skill says
-which module is missing.
+([`skills.md`](https://github.com/brewcoua/agents/blob/master/docs/skills.md#documents)). The tools
+come with the opt-in `documents` module.
 
 ## Claude Code
 
-Claude Code is not a package. The `claude` module's `release` recipe downloads Anthropic's own
-build, on Arch and Fedora alike, and checks its sha256 against a manifest that Anthropic signs; the
-module pins the signing key's fingerprint, and gpg verifies in a temporary keyring, so yours is
-never touched. The binary lands in `~/.local/share/claude/versions/<version>` and `~/.local/bin/claude`
-points at it. Nothing is pinned to a version: `othala update` installs the latest and removes the
-previous one. `othala module show claude` prints the method and the fingerprint.
+The `release` recipe downloads Anthropic's own build, on Arch and Fedora alike, and checks its
+sha256 against a manifest Anthropic signs; the module pins the signing key's fingerprint, and gpg
+verifies in a temporary keyring. `othala update` installs the latest and removes the previous one.
+
+```
+~/.claude/CLAUDE.md  -> AGENTS.md
+~/.claude/skills     -> skills/
+~/.claude/agents     -> claude/agents/     review (Opus), implement and verify-claims (Sonnet), precedent (Haiku)
+~/.claude/commands   -> claude/commands/   /simplify, /writing-skills
+```
+
+`merge/.claude/settings.json` sets `model: "opus"` (Opus 5.5 with its 1M window), `effortLevel:
+"high"`, `autoCompactWindow: 300000`, empty commit and PR `attribution`, `permissions.defaultMode:
+"auto"` with a deny list, and `autoMode` rules that add this machine's habits to Claude's defaults
+(`"$defaults"`): commits and pushes to master are expected, `othala link` and package installs are
+asked, history rewrites and other branches are refused. Claude honours `defaultMode: "auto"` only
+in `~/.claude/settings.json`, which is the file merged.
+
+## Codex
+
+The release is `codex-<target>.tar.gz` from `openai/codex`, checked against the digest GitHub
+records; `~/.local/bin/codex` points at the binary inside. `~/.codex/AGENTS.md` links the rules.
+
+`merge/.codex/config.toml`: `gpt-6.2-sol` at `high` effort, compaction at 300000 (its window is
+500k), `approval_policy = "on-request"` in the `workspace-write` sandbox, and
+`approvals_reviewer = "auto_review"` with an `[auto_review] policy` in the same terms as the other
+harnesses. `features.code_mode` stays off.
+
+## Pi
+
+Pi replaces OpenCode: one harness for GitHub Copilot, OpenCode Go and Ollama. The release is
+`pi-linux-<arch>.tar.gz` from `earendil-works/pi`; `~/.local/bin/pi` points at `pi/pi` inside.
+
+```
+~/.pi/agent/AGENTS.md              -> AGENTS.md
+~/.pi/agent/prompts                -> pi/prompts/        /simplify, /writing-skills
+~/.pi/agent/extensions/guardrails  -> pi/extensions/guardrails/
+~/.pi/agent/extensions/failover    -> pi/extensions/failover/
+```
+
+The merged files under `~/.pi/agent/`:
+
+- `settings.json`: OpenCode Go's Kimi K3.1 Pro at start, the models `Ctrl+P` cycles through, code
+  mode (`"defaultTools": ["+codemode"]`), and a compaction reserve per model so each compacts at
+  300k tokens.
+- `models.json`: the Ollama provider at `http://localhost:11434/v1` with the models pulled here.
+  They are `:cloud` models, which ollama.com serves: not private, not offline.
+- `guardrails.json`: Pi has no auto mode. The `guardrails` extension is one: rules first (deny
+  lists, read before edit, the commit rule, a read-only fast path), then a decision model
+  (Copilot's `gpt-6-luna-decisions`, OpenCode's `jev-1.13`) for what the rules leave open, then the
+  user. Its [README](https://github.com/brewcoua/agents/blob/master/pi/extensions/guardrails/README.md)
+  has the details.
+- `failover.json`: chains of equivalent models on different providers. When a run stops on a usage
+  limit, the `failover` extension switches to the next model of the chain and continues the
+  session ([README](https://github.com/brewcoua/agents/blob/master/pi/extensions/failover/README.md)).
+
+Sign in once with `/login` for GitHub Copilot and OpenCode Go.
+
+## Mistral Vibe
+
+A `uv` recipe installs `mistral-vibe` with Python 3.14 into `~/.local/share/uv/tools`; `vibe` and
+`vibe-acp` land in `~/.local/bin`, and `othala update` runs `uv tool upgrade`.
+`merge/.vibe/config.toml`: `mistral-large-4-0`, the `accept-edits` agent, compaction at 300000,
+`outside_workdir = "ask"`, telemetry off, and a `[tools.bash]` deny list. A model added later with
+a window under 300k needs its own `auto_compact_threshold` in its `[[models]]` entry.
+
+## Antigravity
+
+No GitHub release: the CLI's updater publishes a manifest per platform with the version, the
+download and its sha512. The `release` recipe reads it (`{"manifest": …}`) and checks the sha512,
+which comes unsigned from the same host, so it catches a broken download rather than a malicious
+one; othala says so when it installs. `~/.local/bin/agy` points at the `antigravity` binary.
+
+`~/.gemini/AGENTS.md` links the rules and `~/.gemini/config/skills` the skills.
+`merge/.gemini/antigravity-cli/settings.json`: `agentMode: "auto"` with `enableTerminalSandbox`
+(auto mode needs the sandbox), no access outside the workspace, and `permissions` deny and ask lists.
+The model is the one picked with `/model`; the file stores its label, so it is not set here.
+
+## Paseo
+
+Paseo runs agents from every harness in one place, and lets one agent start others on any provider:
+an Opus orchestrator hands an implementation to Codex and a review to Pi. The release is the
+desktop app's `Paseo-<version>-x64.tar.gz` (x86_64 only), which bundles the `paseo` CLI and daemon:
+
+```
+~/.local/bin/paseo           -> resources/bin/paseo in the release
+~/.local/bin/paseo-desktop   -> Paseo, the desktop app
+~/.local/share/icons/hicolor/512x512/apps/paseo.png
+
+modules/tools/paseo/home/
+├── .config/systemd/user/paseo.service      # paseo daemon run, through zsh for PATH
+└── .local/share/applications/paseo.desktop
+```
+
+`module add paseo` enables `paseo.service`, which runs the daemon in the graphical session on
+`127.0.0.1:6767`. After `othala update` installs a new release, `systemctl --user restart paseo`
+moves the daemon to it.
+
+`merge/.paseo/config.json` enables the MCP server, sets each harness as a provider (Vibe over ACP
+with `vibe-acp`, Antigravity through Paseo's plugin, OpenCode off), and defines the agent profiles.
+There is one profile per role and provider, named `<role> · <provider>`: `orchestrate`,
+`implement`, `review`, `explore` and `local`. Each role lists its providers in order of
+preference. The `dispatch` skill tells an agent to pick a role, check `paseo usage`, and take the
+first profile whose provider has quota left. When a provider runs out mid-task, it hands the work
+to the next profile with `paseo-handoff`. Pi sessions move along their own chain without a new
+agent. The profiles are one array: a profile added in the app is replaced at the next
+`othala link`, after the hand-edit question. To keep one, add it to the module.
+
+The `paseo-*` skills come from Paseo's repository, vendored into the agents repository. Plugins are
+installed from the app or with `paseo plugin add`; none is declared here.
+
+```sh
+othala module status paseo          # systemctl --user status paseo.service
+paseo daemon status
+journalctl --user -u paseo
+```
+
+## Removed: OpenCode and OpenChamber
+
+The `agents` module no longer installs OpenCode or OpenChamber; Pi does what OpenCode did, and
+Paseo replaces the web UI. `othala update` removes the `~/.config/opencode` links,
+`~/.local/bin/openchamber` and the `openchamber.service` file. Neither the unit's state nor what
+was installed goes away by itself:
+
+```sh
+systemctl --user disable --now openchamber.service
+rm -rf ~/.local/share/openchamber ~/.config/opencode ~/.local/share/opencode
+sudo pacman -Rns opencode pnpm      # if nothing else needs pnpm
+```
+
+A Paseo installed from the AUR (`paseo-bin`) ships its own `paseo.service` in
+`/usr/lib/systemd/user`; the module's unit in `~/.config/systemd/user` takes precedence. Remove the
+package once the module's release is installed.
 
 ## Removed modules
 
-`agents-common` became part of `claude`, `opencode` was removed, and `pi` became `agents`.
-`othala update` rewrites a `local.toml` that names them. Its pull removes the links into the `pi`
-module's `home/`; nothing removes Pi's install in `~/.local/share/pi`, its state in `~/.pi`, or
-`~/.pi/agent/AGENTS.md`, a link into the agents clone. `rm -rf ~/.local/share/pi ~/.pi` removes
-them, Pi's sessions and its `auth.json` with them.
-
-The `claude` module no longer links the agents repository into `~/.claude`. Its old links,
-`~/.claude/CLAUDE.md`, `~/.claude/skills/<name>` and `~/.claude/agents/<name>.md`, stay until you
-remove them. Its `settings.json` left the repository too; the pull removes the
-`~/.claude/settings.json` link. Claude Code is the `claude` module's
-`release` recipe, not the AUR's `claude-code`; a machine that still has that package keeps it too.
+`agents-common` became part of `claude`, and `opencode` was removed; `othala update` rewrites a
+`local.toml` that names them. `pi` is a module again: a `local.toml` that still names it from
+before it became `agents` now enables Pi.

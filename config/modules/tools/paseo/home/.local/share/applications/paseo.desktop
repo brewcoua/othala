@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Paseo
+Comment=Orchestrate the coding agents: Claude Code, Codex, Pi, Vibe and Antigravity
+Exec=sh -c 'exec "$HOME/.local/bin/paseo-desktop" "$@"' paseo %U
+Icon=paseo
+Terminal=false
+StartupWMClass=Paseo
+Categories=Development;

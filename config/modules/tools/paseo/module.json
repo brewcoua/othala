@@ -1,0 +1,28 @@
+{
+  "label": "Paseo",
+  "description": "Paseo, the orchestrator for the agent harnesses, from its GitHub release: the desktop app and the bundled paseo CLI, with the daemon as a user service on 127.0.0.1:6767. Its config is merged: the MCP server, every harness as a provider, and one agent profile per role and provider so work moves to another provider when one runs out.",
+  "requires": [
+    "agents",
+    "git"
+  ],
+  "install": [
+    {
+      "kind": "release",
+      "version": {
+        "github": "getpaseo/paseo"
+      },
+      "asset": "Paseo-{version}-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "x64"
+      },
+      "dest": "~/.local/share/paseo/versions/{version}",
+      "links": {
+        "~/.local/bin/paseo": "{dir}/Paseo-{version}-{platform}/resources/bin/paseo",
+        "~/.local/bin/paseo-desktop": "{dir}/Paseo-{version}-{platform}/Paseo",
+        "~/.local/share/icons/hicolor/512x512/apps/paseo.png": "{dir}/Paseo-{version}-{platform}/resources/icon.png"
+      }
+    }
+  ],
+  "emit": [],
+  "service": "paseo.service"
+}

@@ -1,0 +1,20 @@
+[Unit]
+Description=Paseo daemon, the agent orchestrator, on 127.0.0.1:6767
+Documentation=https://paseo.sh
+After=graphical-session.target network-online.target
+PartOf=graphical-session.target
+
+[Service]
+# Through zsh, so the daemon and the agents it starts get the PATH .zshenv
+# builds (~/.local/bin and the rest). `daemon run` stays in the foreground.
+# The bundled launcher runs the app binary as Node; it follows the link
+# back into the current version's directory.
+ExecStart=/usr/bin/zsh -c 'exec "$HOME/.local/bin/paseo" daemon run'
+WorkingDirectory=%h
+# Closing the desktop app asks the daemon to shut down; the service keeps it up.
+Restart=always
+RestartSec=5
+
+[Install]
+# In the graphical session, so the agents' browser tools see the display.
+WantedBy=graphical-session.target

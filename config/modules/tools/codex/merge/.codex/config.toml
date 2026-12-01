@@ -1,0 +1,20 @@
+# Merged into ~/.codex/config.toml by othala; Codex keeps its own keys beside these.
+model = "gpt-6.2-sol"
+model_reasoning_effort = "high"
+# GPT-6.2-Sol runs with a 500k window here; compacting at 300k keeps long sessions cheap.
+model_auto_compact_token_limit = 300000
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+# Approval requests go to the auto reviewer first, Codex's counterpart of Claude's auto mode.
+approvals_reviewer = "auto_review"
+
+[auto_review]
+policy = """
+Allow what the user's request plainly needs inside the workspace, including git commit and git push to the current branch.
+Deny: a commit message holding Co-Authored-By, Generated with, Claude or AI; force-push, history rewrites, git reset --hard, git clean -f, git stash clear; sudo; reading ~/.ssh, ~/.gnupg or .env files; creating a branch other than master.
+Ask the user for anything that changes the live machine: othala link, setup, update, module add or rm, and installing or removing packages.
+"""
+
+[features]
+# Code mode is experimental in Codex; Pi is where it runs.
+code_mode = false

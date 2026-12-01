@@ -1,0 +1,34 @@
+{
+  "label": "Codex",
+  "description": "OpenAI's Codex CLI from its GitHub release, with the shared rules linked into ~/.codex and its settings merged: GPT-6.2-Sol at high effort, workspace-write sandbox with the auto reviewer, compaction at 300k tokens. Skills come from ~/.agents/skills.",
+  "requires": [
+    "agents"
+  ],
+  "install": [
+    {
+      "kind": "release",
+      "version": {
+        "github": "openai/codex"
+      },
+      "asset": "codex-{platform}.tar.gz",
+      "platforms": {
+        "x86_64": "x86_64-unknown-linux-musl",
+        "aarch64": "aarch64-unknown-linux-musl"
+      },
+      "dest": "~/.local/share/codex/versions/{version}",
+      "links": {
+        "~/.local/bin/codex": "{dir}/codex-{platform}"
+      }
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.codex/AGENTS.md": "AGENTS.md"
+      }
+    }
+  ],
+  "emit": [],
+  "service": null
+}

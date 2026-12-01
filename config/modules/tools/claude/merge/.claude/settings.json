@@ -1,0 +1,48 @@
+{
+  "model": "opus",
+  "effortLevel": "high",
+  "autoCompactWindow": 300000,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "defaultMode": "auto",
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git stash clear:*)",
+      "Bash(rm -rf /:*)",
+      "Bash(sudo:*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(**/.env)",
+      "Read(**/.env.*)"
+    ]
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "A personal Arch Linux workstation managed by othala. Repositories under ~/cwd are the user's own; work commits straight to master and pushes after each step, and that is expected.",
+      "~/.local/share/othala/checkout is a managed checkout: edit the working copy under ~/cwd instead."
+    ],
+    "allow": [
+      "$defaults",
+      "git commit and git push to the current branch of a repository under ~/cwd",
+      "othala commands that only read: status, diff, doctor, module show, module list"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "othala link, setup, update, module add or module rm, which change the live machine",
+      "Installing or removing system packages"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "A commit message holding Co-Authored-By, Generated with, Claude or AI",
+      "Rewriting published history: force-push, rebase or amend of pushed commits",
+      "Creating a branch other than master in a repository under ~/cwd"
+    ]
+  }
+}

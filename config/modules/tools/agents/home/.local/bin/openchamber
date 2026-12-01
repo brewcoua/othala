@@ -1,3 +1,0 @@
-#!/bin/sh
-# The pnpm recipe installs OpenChamber outside PATH, in its own project.
-exec "$HOME/.local/share/openchamber/node_modules/.bin/openchamber" "$@"

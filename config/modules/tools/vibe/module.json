@@ -1,0 +1,18 @@
+{
+  "label": "Mistral Vibe",
+  "description": "Mistral's Vibe CLI, installed with uv, and its settings merged: Mistral Large 4, edits accepted and shell commands asked, compaction at 300k tokens. Skills come from ~/.agents/skills; Paseo runs it over ACP (vibe-acp).",
+  "requires": [
+    "agents"
+  ],
+  "install": [
+    {
+      "kind": "uv",
+      "packages": [
+        "mistral-vibe"
+      ],
+      "python": "3.14"
+    }
+  ],
+  "emit": [],
+  "service": null
+}

@@ -1,0 +1,79 @@
+{
+  "defaultProvider": "opencode-go",
+  "defaultModel": "kimi-k3.1-pro",
+  "defaultThinkingLevel": "medium",
+  "enabledModels": [
+    "github-copilot/claude-opus-5.5",
+    "github-copilot/claude-sonnet-5.5",
+    "github-copilot/claude-haiku-5.5",
+    "github-copilot/gpt-6.2-sol",
+    "github-copilot/gemini-4-argon",
+    "opencode-go/kimi-k3.1-pro",
+    "opencode-go/glm-5.3",
+    "opencode-go/qwen4-max",
+    "opencode-go/deepseek-v4-pro",
+    "opencode-go/minimax-m3",
+    "opencode-go/qwen3.8-flash",
+    "ollama/kimi-k3.1-pro:cloud",
+    "ollama/glm-5.3-flash:cloud",
+    "ollama/deepseek-v4-pro:cloud",
+    "ollama/minimax-m3.1-flash:cloud"
+  ],
+  "defaultTools": [
+    "+codemode"
+  ],
+  "codemode": {
+    "mode": "on"
+  },
+  "compaction": {
+    "enabled": true,
+    "modelOverrides": {
+      "github-copilot/claude-opus-5.5": {
+        "reserveTokens": 700000
+      },
+      "github-copilot/claude-sonnet-5.5": {
+        "reserveTokens": 700000
+      },
+      "github-copilot/claude-haiku-5.5": {
+        "reserveTokens": 700000
+      },
+      "github-copilot/gpt-6.2-sol": {
+        "reserveTokens": 750000
+      },
+      "github-copilot/gemini-4-argon": {
+        "reserveTokens": 748576
+      },
+      "opencode-go/kimi-k3.1-pro": {
+        "reserveTokens": 748576
+      },
+      "opencode-go/glm-5.3": {
+        "reserveTokens": 700000
+      },
+      "opencode-go/qwen4-max": {
+        "reserveTokens": 700000
+      },
+      "opencode-go/deepseek-v4-pro": {
+        "reserveTokens": 700000
+      },
+      "opencode-go/minimax-m3": {
+        "reserveTokens": 700000
+      },
+      "opencode-go/qwen3.8-flash": {
+        "reserveTokens": 700000
+      },
+      "ollama/kimi-k3.1-pro:cloud": {
+        "reserveTokens": 748576
+      },
+      "ollama/glm-5.3-flash:cloud": {
+        "reserveTokens": 700000
+      },
+      "ollama/deepseek-v4-pro:cloud": {
+        "reserveTokens": 700000
+      },
+      "ollama/minimax-m3.1-flash:cloud": {
+        "reserveTokens": 700000
+      }
+    }
+  },
+  "defaultProjectTrust": "ask"
+}

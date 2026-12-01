@@ -1,0 +1,157 @@
+{
+  "daemon": {
+    "listen": "127.0.0.1:6767",
+    "mcp": {
+      "enabled": true
+    },
+    "agentProfiles": [
+      {
+        "id": "orchestrate-claude",
+        "name": "orchestrate · claude",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "Planning, design, splitting work and integrating results. First choice."
+      },
+      {
+        "id": "orchestrate-codex",
+        "name": "orchestrate · codex",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "notes": "Orchestrate when Claude is out of usage."
+      },
+      {
+        "id": "orchestrate-pi",
+        "name": "orchestrate · pi",
+        "provider": "pi",
+        "model": "github-copilot/claude-opus-5.5",
+        "notes": "Opus through Copilot when Claude and Codex are both out. Fails over to OpenCode Go, then Ollama, by itself."
+      },
+      {
+        "id": "implement-codex",
+        "name": "implement · codex",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "notes": "One well-specified change, verified with the narrowest check. First choice."
+      },
+      {
+        "id": "implement-claude",
+        "name": "implement · claude",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "auto",
+        "thinkingOptionId": "medium",
+        "notes": "Implement when Codex is out of usage."
+      },
+      {
+        "id": "implement-pi",
+        "name": "implement · pi",
+        "provider": "pi",
+        "model": "opencode-go/kimi-k3.1-pro",
+        "notes": "Implement on OpenCode Go; fails over to Copilot, then Ollama, by itself."
+      },
+      {
+        "id": "implement-mistral-vibe",
+        "name": "implement · mistral-vibe",
+        "provider": "mistral-vibe",
+        "model": "mistral-large-4-0",
+        "notes": "Implement on Mistral when the others are out."
+      },
+      {
+        "id": "review-codex",
+        "name": "review · codex",
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "notes": "Independent review of a diff: correctness, missing tests, needless code. Prefer the provider that did not write the code."
+      },
+      {
+        "id": "review-claude",
+        "name": "review · claude",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "modeId": "auto",
+        "thinkingOptionId": "high",
+        "notes": "Review when Codex wrote the code or is out of usage."
+      },
+      {
+        "id": "review-pi",
+        "name": "review · pi",
+        "provider": "pi",
+        "model": "github-copilot/gpt-6.2-sol",
+        "notes": "Review through Copilot; fails over to OpenCode Go, then Ollama, by itself."
+      },
+      {
+        "id": "review-antigravity",
+        "name": "review · antigravity",
+        "provider": "antigravity",
+        "notes": "Review with Gemini when the others are out; uses the model chosen in agy."
+      },
+      {
+        "id": "explore-pi",
+        "name": "explore · pi",
+        "provider": "pi",
+        "model": "opencode-go/qwen3.8-flash",
+        "notes": "Search-heavy reading, bulk summarising, mechanical edits. First choice: cheap and fast."
+      },
+      {
+        "id": "explore-claude",
+        "name": "explore · claude",
+        "provider": "claude",
+        "model": "claude-haiku-5-5",
+        "modeId": "auto",
+        "thinkingOptionId": "low",
+        "notes": "Explore when Pi's providers are out."
+      },
+      {
+        "id": "explore-codex",
+        "name": "explore · codex",
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "notes": "Explore on Codex's small model."
+      },
+      {
+        "id": "explore-antigravity",
+        "name": "explore · antigravity",
+        "provider": "antigravity",
+        "notes": "Explore with Gemini; uses the model chosen in agy."
+      },
+      {
+        "id": "local-pi",
+        "name": "local · pi",
+        "provider": "pi",
+        "model": "ollama/kimi-k3.1-pro:cloud",
+        "notes": "Ollama. The installed models are :cloud ones, served by ollama.com: use this for Ollama's quota, not for private or offline work, until a local model is pulled."
+      }
+    ]
+  },
+  "pluginsEnabled": true,
+  "agents": {
+    "providers": {
+      "claude": {
+        "enabled": true
+      },
+      "codex": {
+        "enabled": true
+      },
+      "pi": {
+        "enabled": true
+      },
+      "antigravity": {
+        "enabled": true
+      },
+      "mistral-vibe": {
+        "extends": "acp",
+        "label": "Mistral Vibe",
+        "description": "Mistral's open-source coding assistant",
+        "command": [
+          "vibe-acp"
+        ],
+        "env": {}
+      },
+      "opencode": {
+        "enabled": false
+      }
+    }
+  }
+}

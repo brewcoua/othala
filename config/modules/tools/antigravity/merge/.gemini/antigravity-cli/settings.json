@@ -1,0 +1,32 @@
+{
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
+  "allowNonWorkspaceAccess": false,
+  "showFeedbackSurvey": false,
+  "permissions": {
+    "deny": [
+      "command(sudo)",
+      "command(rm -rf /)",
+      "command(rm -rf ~)",
+      "command(git push --force)",
+      "command(git push -f)",
+      "command(git reset --hard)",
+      "command(git clean -f)",
+      "command(git stash clear)",
+      "command(git checkout -b)",
+      "command(git switch -c)",
+      "read_file(~/.ssh)",
+      "read_file(~/.gnupg)",
+      "read_file(.env)"
+    ],
+    "ask": [
+      "command(othala link)",
+      "command(othala setup)",
+      "command(othala update)",
+      "command(othala module add)",
+      "command(othala module rm)",
+      "command(pacman)",
+      "command(paru)"
+    ]
+  }
+}

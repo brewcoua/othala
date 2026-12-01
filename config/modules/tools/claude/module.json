@@ -1,7 +1,9 @@
 {
   "label": "Claude Code",
-  "description": "Claude Code from Anthropic's signed release, the binary only; OpenCode's Claude bridge runs it.",
-  "requires": [],
+  "description": "Claude Code from Anthropic's signed release, with the shared rules, skills, subagents and commands of the agents repository linked into ~/.claude, and its settings merged: Opus, auto mode, compaction at 300k tokens.",
+  "requires": [
+    "agents"
+  ],
   "install": [
     {
       "kind": "release",
@@ -23,6 +25,17 @@
           "fingerprint": "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE",
           "checksum": "platforms.{platform}.checksum"
         }
+      }
+    },
+    {
+      "kind": "git",
+      "url": "https://github.com/brewcoua/agents.git",
+      "dest": "~/.local/share/othala/agents",
+      "links": {
+        "~/.claude/CLAUDE.md": "AGENTS.md",
+        "~/.claude/skills": "skills",
+        "~/.claude/agents": "claude/agents",
+        "~/.claude/commands": "claude/commands"
       }
     }
   ],

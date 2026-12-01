@@ -79,7 +79,7 @@ config/                          # OTHALA_ROOT
 │   ├── module.json          # label, description, requires, install recipes, emitters, service
 │   ├── README.md            # the description, and links to the docs that cover the module
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
-│   ├── merge/               # JSON files merged into $HOME's, key by key, for programs that rewrite their own
+│   ├── merge/               # JSON, TOML and KConfig files merged into $HOME's, key by key, for programs that rewrite their own
 │   └── emit/<app>/          # emitters, rendered only while the module is enabled
 ├── presets/<name>/preset.json   # the switchable unit
 ├── presets/defaults.json     # optional: keys every preset shares (§3.1)
@@ -143,6 +143,7 @@ everywhere. How each runs, and what is verified, is in the
 |---|---|
 | `pkg` | `arch` and `fedora`, each a list of a package name or `{"name": "…", "aur": true}`. Applies where its list for the machine's distribution is not empty. `aur` is Arch only; on a `fedora` entry the manifest is refused (§9) |
 | `npm` | `packages`: npm package names, no version. `prefix`: where to install, under `~/`, default `~/.local`. `manager`: `npm` (the default) installs them as npm's global packages under `prefix`; `pnpm` makes `prefix` a pnpm project and installs them into its `node_modules`, without running dependency build scripts, so only a package whose native parts ship prebuilt works. `distros` |
+| `uv` | `packages`: PyPI project names, no version, installed with `uv tool install`. `python`: the version to install them with, such as `3.14`. `distros` |
 | `git` | `url` (https) and `dest` (under `~/`): a shallow clone. `distros` |
 | `repo` | `fedora`: the https URL of a dnf `.repo` file. Fedora only |
 | `release` | A binary or archive from its publisher; fields below |
@@ -151,12 +152,12 @@ A `release` names the latest version, the download, where it lands and what poin
 
 | Field | Meaning |
 |---|---|
-| `version` | An https URL whose body is the version, or `{"github": "owner/repo"}` for that repository's latest release |
-| `url` or `asset` | Exactly one. `url` is the download; `asset`, with a GitHub `version`, names an asset of the release. Templates over `{version}` (without a leading `v`), `{tag}` and `{platform}` |
+| `version` | An https URL whose body is the version, `{"github": "owner/repo"}` for that repository's latest release, or `{"manifest": "<https URL>"}`, a JSON document `{version, url, sha512}` that names the download and its checksum (the URL may use `{platform}`) |
+| `url` or `asset` | Exactly one, or neither with a `manifest` version. `url` is the download; `asset`, with a GitHub `version`, names an asset of the release. Templates over `{version}` (without a leading `v`), `{tag}` and `{platform}` |
 | `platforms` | `uname -m` to the publisher's name for it: `{"x86_64": "linux-x64", "aarch64": "linux-arm64"}` |
 | `dest` | Under `~/`, ending in a name that contains `{version}`: one directory (an unpacked `.tar.gz`, `.tar.xz` or `.zip`) or file (a plain download, or a gzipped binary `.gz`) per version |
 | `links` | Path under `~/` to what it points at, `{dir}` (`dest`) or `{dir}/path` in an archive; at least one. The previous version is removed once they point at the new one |
-| `verify` | Where the sha256 comes from; omit it for a GitHub release that publishes a `digest`, which is then used |
+| `verify` | Where the sha256 comes from; omit it for a GitHub release that publishes a `digest`, which is then used, and with a `manifest` version, whose sha512 is used |
 | `distros` | As above |
 
 `verify` is `{"manifest": {"url", "signature", "key", "fingerprint", "checksum"}}`, a JSON manifest
@@ -204,7 +205,7 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents`, `searxng`, `wireplumber` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `paseo`, `searxng`, `wireplumber` |
 | **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
 | **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `btop` |
 
@@ -212,7 +213,9 @@ The table names applications, not modules. An application's `home/` is in the mo
 name, and its emitters are in the module that lists them under `emit`: the `kde` emitter is in
 `plasma`, every other one in the module of its application. `yazi`, `theme`, `documents`,
 `plasma` and the `system` layer have no `home/`; `plasma` merges into its rc files and copies its
-look-and-feel package (Plasma refuses one made of links).
+look-and-feel package (Plasma refuses one made of links). `agents` and the agent harnesses
+(`claude`, `codex`, `pi`, `vibe`, `antigravity`) have no `home/` either: they link from the agents
+repository's clone and merge into the settings files their programs rewrite.
 
 Several entries have moved since this table was first written, all for the same reason — the
 category follows what the application's own configuration can do, not what would be tidy.
@@ -961,7 +964,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/21-shell-env.md` | zsh layout, starship, foot, tmux, the toolbelt. |
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
-| `docs/24-agents.md` | OpenCode and OpenChamber, the agents repository's links, and the Claude Code release. |
+| `docs/24-agents.md` | The agent harnesses, Paseo, and the agents repository's links. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
