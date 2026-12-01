@@ -228,7 +228,7 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
             for _ in range(2):
                 result = side.run("update", "-y")
                 self.assertIn("[10/10] doctor", result.err)
-                self.assertIn("theme module is not enabled", result.err)
+                self.assertIn("the Plasma module is disabled", result.err)
             relevant = [j for j in side.journals() if j["scope"] in {"pkg", "recipe"}]
             self.assertCountEqual(
                 [[e[0]["op"] for e in j["entries"]] for j in relevant],

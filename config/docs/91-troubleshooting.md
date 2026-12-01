@@ -448,14 +448,10 @@ a bug in the config rather than working around it.
 
 ### The panels are not othala's layout
 
-The layout step was skipped, or ran outside a Plasma session. Rebuild the panels from inside the
-session ([20-plasma.md](20-plasma.md)):
-
-```sh
-othala setup --only layout
-```
-
-This replaces the current panels, including any widget added by hand.
+Setup installs the layout but never applies it. In **System Settings → Global Theme**, choose an
+Othala theme, open **Choose what to apply** and tick **Desktop layout**
+([20-plasma.md](20-plasma.md)). This replaces the current panels, including any widget added by
+hand. If no Othala theme is listed, run `othala setup --only themes` first.
 
 ### A setting I changed in System Settings went back
 

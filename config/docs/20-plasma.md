@@ -66,25 +66,29 @@ KWin's stock features:
 - **Custom Tiling:** `Meta+T` opens the tile editor to draw a layout for the screen. Hold `Shift`
   while dragging a window to drop it into a tile.
 
-## Re-apply the layout
+## Global Themes
 
-The panels come from the look-and-feel package `dev.othala.desktop`, in the plasma module's
-`look-and-feel/`. It makes one floating panel, 32 px high, at the top of the primary screen. From
-left to right: the application launcher, the system tray (icons scaled to fit, in reverse order),
-the task manager, the clock centred between two spacers (holidays in its calendar), the pager
-(desktop numbers, this screen only), and lock, switch user and shut down.
+`othala setup` installs four Global Themes: Aurora, Daybreak, Ember and Nocturne. Each pairs a
+colour scheme with a wallpaper and carries the shared panel layout. Setup only installs them;
+choose one in **System Settings → Global Theme**.
 
-After a panel has been moved, resized or removed, or the package has changed, rebuild them:
+To take the colours and keep your panels, open **Choose what to apply**, tick **Colors** and leave
+**Desktop layout** unticked. Ticking **Desktop layout** replaces the current panels and widgets,
+including any added by hand, with Othala's: one floating panel, 32 px high, at the top of the
+primary screen. From left to right: the application launcher, the system tray, the task manager,
+the clock centred between two spacers, the pager, and lock, switch user and shut down.
+
+Change the wallpaper on its own from the desktop's wallpaper settings. The four themes' wallpapers
+are installed with them.
+
+After the packages change in the checkout, reinstall them:
 
 ```sh
-othala setup --only layout
+othala setup --only themes
 ```
 
-This copies the package into `~/.local/share/plasma/look-and-feel/` and applies it. The package is
-copied, not linked, because Plasma ignores package files that are links out of the package.
-
-`--resetLayout` replaces the current panels, including any widget added by hand. Panels added in
-System Settings or by editing the desktop are lost.
+`othala update` does the same while the `plasma` module is enabled. Neither changes the theme in
+use.
 
 ## A merged key reverts
 

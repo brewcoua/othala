@@ -128,7 +128,7 @@ class FetchOp(unittest.TestCase):
 
 @needs_twin
 class AssetParity(unittest.TestCase):
-    def test_setup_downloads_via_registered_fetch_and_reverts_it(self):
+    def test_assets_download_via_registered_fetch_and_revert_it(self):
         twins = Twins(self, machine())
         side = twins.python
         reply = side.root / "reply.png"
@@ -145,13 +145,8 @@ def open_reply(url, timeout):
 _net._open = open_reply
 sys.exit(cli.main())
 """
-        result = side.run(
-            "setup", "--only", "assets", launcher=[sys.executable, "-c", fake]
-        )
+        result = side.run("assets", "fetch", launcher=[sys.executable, "-c", fake])
         self.assertIn("0 already installed, 0 moved, 1 fetched", result.stderr)
-        self.assertEqual(
-            json.loads((side.state / "setup.json").read_text())["done"], ["assets"]
-        )
         image = side.home / _PKG / "contents/images/7x2.png"
         self.assertEqual(image.read_bytes(), reply.read_bytes())
         (journal,) = side.journals()

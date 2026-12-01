@@ -1,25 +1,4 @@
-{'test_setup_pickers.SetupPickers.test_a_preset_is_chosen:0': {'pty': [(0,
-                                                                        b'info: [1/0] theme\r\n\x1b[?2004h\x1b[?25l? w'
-                                                                        b'hich preset?  \r\n  daybreak\r\n  ember\r'
-                                                                        b'\n> nocturne\r\n[\xe2\x86\x91\xe2\x86\x93 to '
-                                                                        b'move, enter to select, type to filter]\r\x1b'
-                                                                        b'[4A\x1b[16C\x1b[?25h\x1b[?25l\x1b[16D\r\n>'
-                                                                        b' daybreak\x1b[K\r\n\r\n  nocturne\x1b[K\r\n\r'
-                                                                        b'\x1b[4A\x1b[16C\x1b[?25h\x1b[?25l\x1b[16D? '
-                                                                        b'which preset? daybreak\x1b[K\r\n\x1b[2K\r'
-                                                                        b'\n\x1b[2K\r\n\x1b[2K\r\n\x1b[2K\r\n\x1b[?25'
-                                                                        b'h\x1b[4A\x1b[?25h\x1b[?2004lwarn: wallpaper w'
-                                                                        b'allhaven-1qkod1 is not installed under ~/.lo'
-                                                                        b'cal/share/wallpapers; colours still appl'
-                                                                        b'y\r\nok: write ~/.local/state/othala/theme'
-                                                                        b'.json\r\nok: write ~/.local/state/othala/g'
-                                                                        b'enerated/foot.ini\r\nok: write ~/.local/st'
-                                                                        b'ate/othala/themes.json\r\ninfo: theme: 3 o'
-                                                                        b'k, 0 skipped, 0 failed (txn 20261201-115523-'
-                                                                        b'fc9b)\r\ninfo: preset daybreak applied\r\nin'
-                                                                        b'fo: setup complete; othala doctor checks the'
-                                                                        b' result\r\n')]},
- 'test_setup_pickers.SetupPickers.test_ctrl_c:0': {'pty': [(1,
+{'test_setup_pickers.SetupPickers.test_ctrl_c:0': {'pty': [(1,
                                                             b'info: [1/1] modules\r\n\x1b[?2004h\x1b[?25l? which modul'
                                                             b'es does this machine use?  \r\n> [ ] bat        bat\r\n '
                                                             b' [ ] btop       btop\r\n  [x] foot       foot\r\n  [ ] l'
@@ -486,20 +465,4 @@
                                                                                                            b'r othala'
                                                                                                            b' setup -'
                                                                                                            b'-from mo'
-                                                                                                           b'dules)\r\n')]},
- 'test_setup_pickers.SetupPickers.test_the_preset_picker:0': {'pty': [(1,
-                                                                       b'info: [1/0] theme\r\n\x1b[?2004h\x1b[?25l? w'
-                                                                       b'hich preset?  \r\n  daybreak\r\n  ember\r\n> n'
-                                                                       b'octurne\r\n[\xe2\x86\x91\xe2\x86\x93 to move'
-                                                                       b', enter to select, type to filter]\r\x1b'
-                                                                       b'[4A\x1b[16C\x1b[?25h\x1b[?25l\x1b[16D\r\n> day'
-                                                                       b'break\x1b[K\r\n\r\n  nocturne\x1b[K\r\n\r'
-                                                                       b'\x1b[4A\x1b[16C\x1b[?25h\x1b[?25l\x1b[16D? '
-                                                                       b'which preset? <canceled>\x1b[K\r\n\x1b[2'
-                                                                       b'K\r\n\x1b[2K\r\n\x1b[2K\r\n\x1b[2K\r\n\x1b[?'
-                                                                       b'25h\x1b[4A\x1b[?25h\x1b[?2004linfo: the full '
-                                                                       b'log is in /tmp/tmpfzz58suq/rust/home/.local/'
-                                                                       b'state/othala/logs/setup-20261201-115542.log\r'
-                                                                       b'\nerror: Operation was canceled by the us'
-                                                                       b'er\r\nhint: fix it, then run othala setup (or '
-                                                                       b'othala setup --from theme)\r\n')]}}
+                                                                                                           b'dules)\r\n')]}}

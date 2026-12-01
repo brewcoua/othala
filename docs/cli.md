@@ -62,7 +62,7 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | Command | Contract |
 |---|---|
 | `othala bootstrap [--from S\|--only S]` | Arch only: from an installed binary to a machine ready for `setup`, the system layer. Composition only; see Bootstrap below. |
-| `othala setup [--modules M,…] [--preset P] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
+| `othala setup [--modules M,…] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
 | `othala module [list [--json]]` | Show prerequisites above their dependents. `*` marks enabled modules. `--json` returns one row per module. Alias `mod`. See Modules. |
 | `othala module show <name>` | A module's description, status, requirements, service, emitters, how it installs on this machine (one line per recipe that applies) and the files it would link. |
 | `othala module add [name…]` | Enable prerequisites first. For each module, write `[modules] enabled`, run the install recipes, link `home/`, render the emitters, then enable and start its `service`. Refuses a module or prerequisite that does not run here. |
@@ -96,7 +96,7 @@ The binary knows one schema (`CONFIG_SCHEMA = 8` in `src/compat.rs`), and every 
 | `othala display primary <output>` | Make the output KScreen's primary (`kscreen-doctor output.<output>.priority.1`). KScreen keeps the layout, set in System Settings; the wallpaper modes read the monitors and the primary from `kscreen-doctor -j`, and a `split` wallpaper is reapplied. |
 | `othala sync [pkg\|plugins\|all] [module…]` | Reconcile declared against installed. `pkg` runs the install recipes (see Recipes) of the named modules and what they require, plus `[packages] extra`; with no names, of every enabled module. It never removes. |
 | `othala snapshot <command…>` | Take a snapper `pre` snapshot, run the command, take the `post` snapshot, exit with the command's status. Aliased to `snp`. See Snapshots. |
-| `othala update` | Update the checkout → migrate `[modules]` → system upgrade → declared packages → recipe updates → `hardware` → `link` → `theme reapply` → `system` → `doctor`. See The maintenance loop. |
+| `othala update` | Update the checkout → migrate `[modules]` → system upgrade → declared packages → recipe updates → `hardware` → `link` → Plasma Global Themes → `system` → `doctor`. See The maintenance loop. |
 | `othala doctor [--json]` | Verify the binary, the checkout, links, dependencies, services, fragments and unfinished transactions. The theme and assets sections are skipped while the `theme` module is not enabled. The plasma section warns when the `plasma` module is enabled and no `plasmashell` runs. Non-zero exit on problems; warnings do not count. |
 | `othala self version` | Print `othala <version>`. |
 | `othala self update [--check] [--to X.Y.Z]` | Update the managed checkout in Python, or install a release over the Rust binary. `--check` only asks. |
@@ -405,13 +405,12 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 ## The maintenance loop
 
-`othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in six places:
+`othala update` is the maintenance loop of the config repository's `docs/90-maintenance.md` as one command, and is composition only: every step is a command that exists on its own. The order matters in five places:
 
 - Python updates the CLI, config and agents together in one pull. The running process uses its current code; re-run `othala update` from the new checkout if the new config schema requires it. Rust updates the binary first, then hands off to it before pulling the separate config checkout;
 - the `[modules]` migration (see Modules) follows the checkout compatibility check, so later steps act on the enabled modules;
 - the upgrade (`-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora) comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
 - recipe updates come after `sync pkg`: `sync` reinstalls a `release` at the publisher's latest version, which prunes the old one, but leaves an installed `npm` or `git` recipe alone, so this step runs `npm update` and `git pull --ff-only` for the enabled modules' recipes that apply here;
-- `link` comes before the theme, because fragments are only read through configs that are already linked;
 - `doctor` is last and its status is the command's: an update that leaves the machine in a state doctor calls a problem has not succeeded.
 
 ## Bootstrap, installer and releases
@@ -438,16 +437,13 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 
 ### Setup
 
-`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs ten steps in this order, each a command that exists on its own:
+`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs seven steps in this order, each a command that exists on its own:
 
 | Step | Runs only while enabled | Does |
 |---|---|---|
 | `checkout` | always | As bootstrap's. The modules are listed in the checkout, so it comes first. |
 | `modules` | always | The picker, then `module add` for the choice. |
-| `assets` | `theme` | `assets fetch`. The wallpaper is part of the look the theme applies, so it comes before the theme. |
-| `index` | `theme` | `theme index`. |
-| `layout` | `plasma` | Copies the plasma module's `look-and-feel/dev.othala.desktop` into `~/.local/share/plasma/look-and-feel/` with `kpackagetool6 -t Plasma/LookAndFeel` (`-i`, or `-u` once installed), then runs `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout`. The package is copied, not linked, because Plasma refuses package files that resolve outside the package. Applying replaces the panels, so the step runs once: only a success is recorded. It needs a running Plasma session (`plasmashell`); from a TTY, without `kpackagetool6` or `plasma-apply-lookandfeel`, or when either command fails, it warns, `run othala setup again from a Plasma session`, and the step stays unfinished so the next plain `othala setup` retries it. Before `theme`, because the look-and-feel's defaults override colours. `othala setup --only layout` installs and applies it again. |
-| `theme` | `theme` | Applies a preset, keeping the overrides a re-run should keep (not `preset use`, which clears them). |
+| `themes` | `plasma` | Installs the plasma module's Global Themes (`look-and-feel/dev.othala.*.desktop`) into `~/.local/share/plasma/look-and-feel/`, each with the shared panel layout script, and their colour schemes into `~/.local/share/color-schemes/`. Fetches the wallpapers they reference first, through `assets fetch`. Writes files in one transaction, so it needs neither a Plasma session nor `kpackagetool6`, and applies nothing: choose a theme in System Settings → Global Theme. A rerun leaves identical files alone. Progress recorded by an older setup under `assets`, `index`, `layout` or `theme` is dropped, so the first run after an upgrade reaches this step. `othala update` runs it again while `plasma` is enabled. |
 | `plugins` | `nvim` | `sync plugins`. |
 | `services` | `plasma` | Enables the user units the desktop needs (`foot-server.socket`, `pipewire.socket`, `pipewire-pulse.socket`, `wireplumber.service`, `gpg-agent.socket`) that this machine has. Enabled, not started. |
 | `defaults` | `plasma` | Default applications for pictures and video in `mimeapps.list`: `org.kde.gwenview.desktop` for pictures, `mpv.desktop` for video. |
@@ -465,8 +461,6 @@ nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
 ```
 
 `install` rows match the ones in `module show`. `requires` lists prerequisites to enable. Setup disables modules outside the desired set and its prerequisites. Their packages stay installed. On a machine with no `[modules]` table, setup writes an empty list first so it installs and links every selected module.
-
-`--preset` (`OTHALA_PRESET`) names the preset for the `theme` step; without it the preset in `local.toml`, else a choice on a terminal, else `nocturne` with a warning.
 
 Progress is kept in `~/.local/state/othala/setup.json`, the same shape as `bootstrap.json` and handled the same way: a re-run resumes at the first unfinished step, `--from` and `--only` override, and a file another version wrote is discarded. It ends with `setup complete; othala doctor checks the result`.
 

@@ -1,4 +1,4 @@
-"""`setup`'s module and preset pickers in a pseudo-terminal: what Python draws is what the Rust CLI drew (recorded)."""
+"""`setup`'s module picker in a pseudo-terminal, compared with the recorded Rust CLI."""
 
 import re
 
@@ -48,13 +48,6 @@ class SetupPickers(Twin):
     def test_enter_ends_the_picker_and_the_summary_is_declined(self):
         out, _ = self.ask("modules", DOWN, b" ", ENTER, b"n", ENTER)
         self.assertIn(b"go ahead?", out)
-
-    def test_the_preset_picker(self):
-        out, _ = self.ask("theme", DOWN, ESC)
-        self.assertIn(b"? which preset?", out)
-
-    def test_a_preset_is_chosen(self):
-        self.ask("theme", DOWN, ENTER)
 
     def test_ctrl_c(self):
         self.ask("modules", CTRL_C)

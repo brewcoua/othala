@@ -495,11 +495,6 @@ def _parser() -> argparse.ArgumentParser:
                 action="extend",
                 default=[],
             )
-            workflow.add_argument(
-                "--preset",
-                type=partial(_theme_name, kind="preset"),
-                default=os.environ.get("OTHALA_PRESET"),
-            )
         workflow.set_defaults(command=name)
         _global_options(workflow)
     maintenance = commands.add_parser("update", help="Run the maintenance loop.")
@@ -966,7 +961,6 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                     command,
                     options,
                     names=args.modules,
-                    preset=args.preset,
                     start=args.start,
                     only=args.only,
                 )

@@ -190,7 +190,14 @@ def _apply(
     )
 
 
-def fetch(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int:
+def fetch(
+    paths: Paths,
+    ids: Sequence[str],
+    command: str,
+    options: Options,
+    *,
+    check_fonts: bool = True,
+) -> int:
     manifest = resolve.read_manifest(paths)
     named = _ids(manifest, ids)
     fs = TxnFs(paths)
@@ -209,7 +216,8 @@ def fetch(paths: Paths, ids: Sequence[str], command: str, options: Options) -> i
             f"wallpapers: {plan.present} already installed, {plan.moved} {moved}, {plan.fetched} {fetched}",
             scope="assets",
         )
-        _check_fonts(paths, options)
+        if check_fonts:
+            _check_fonts(paths, options)
     return 0
 
 

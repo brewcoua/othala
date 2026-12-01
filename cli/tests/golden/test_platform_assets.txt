@@ -172,4 +172,4 @@
                                                                                               'home/.local/state/othala': (448,
                                                                                                                            None)},
                                                                                              [])]},
- 'test_platform_assets.AssetParity.test_setup_downloads_via_registered_fetch_and_reverts_it:0': {}}
+ 'test_platform_assets.AssetParity.test_assets_download_via_registered_fetch_and_revert_it:0': {}}

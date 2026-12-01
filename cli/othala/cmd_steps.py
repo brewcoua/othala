@@ -97,6 +97,8 @@ def selected(
     start: str | None,
     only: str | None,
     options: Options,
+    *,
+    obsolete: Sequence[str] = (),
 ) -> tuple[list[str], list[str]]:
     fs = TxnFs(paths)
     loc = Loc("state", f"{name}.json")
@@ -113,9 +115,10 @@ def selected(
             if (
                 not isinstance(version, str)
                 or not isinstance(done, list)
-                or any(step not in order for step in done)
+                or any(step not in order and step not in obsolete for step in done)
             ):
                 raise ValueError("invalid version or completed steps")
+            done = [step for step in done if step in order]
         except (TypeError, ValueError, RecursionError) as error:
             version, done = "", []
             options.log("warn", f"ignoring {fs.show(loc)}: {error}", scope=name)

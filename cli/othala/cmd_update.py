@@ -10,13 +10,13 @@ from . import (
     cmd_module,
     cmd_repo,
     cmd_steps,
-    cmd_theme,
     compat,
     doctor,
     hardware,
     link,
     local_toml,
     modules,
+    plasma_themes,
     recipe,
     system,
     txn,
@@ -75,18 +75,18 @@ def run(paths: Paths, command: str, options: Options) -> int:
                 all_enabled=False,
             ),
         )
-        steps.next("theme")
-        if "theme" in cmd_module.enabled(
+        steps.next("themes")
+        if "plasma" in cmd_module.enabled(
             paths, modules.load_all(paths), modules.distro()
         ):
             steps.must(
-                "run othala theme reapply",
-                partial(cmd_theme.reapply, paths, command, options),
+                "run othala setup --only themes",
+                partial(plasma_themes.install, paths, command, options),
             )
         else:
             options.log(
                 "info",
-                "the theme module is not enabled; nothing to reapply",
+                "the Plasma module is disabled; skipping Global Themes",
                 scope="update",
             )
         steps.next("system files")

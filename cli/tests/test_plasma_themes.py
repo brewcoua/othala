@@ -1,0 +1,146 @@
+"""Install and upgrade native packages without a desktop session."""
+
+import io
+import json
+import shutil
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from _twin import Machine, Side
+from test_platform_assets import meta, png
+
+from othala import __version__, _net, cli, cmd_setup, cmd_steps, plasma_themes, txn
+from othala.cmd_txn import Options, mutating
+from othala.paths import Paths
+
+
+class PlasmaThemes(unittest.TestCase):
+    def setUp(self):
+        names = {
+            "wallhaven-rrl8rw",
+            "wallhaven-1qkod1",
+            "wallhaven-ml96zk",
+            "wallhaven-og3p6m",
+        }
+        wallpapers = {name: meta(png()) for name in sorted(names | {"spare"})}
+        self.side = Side(
+            self,
+            [],
+            Machine(files={"repo/assets/wallpapers.json": json.dumps(wallpapers)}),
+        )
+        self.plasma = self.side.repo / "modules/desktop/plasma"
+        self.plasma.mkdir(parents=True)
+        (self.plasma / "module.json").write_text(
+            '{"label":"Plasma","description":"Plasma"}'
+        )
+        repository = Path(__file__).resolve().parents[2]
+        shutil.copytree(
+            repository / "config/modules/desktop/plasma/look-and-feel",
+            self.plasma / "look-and-feel",
+        )
+        self.xdg = self.side.home / "xdg"
+        env = {**self.side.env, "XDG_DATA_HOME": str(self.xdg)}
+        self.enterContext(patch.dict("os.environ", env, clear=True))
+        self.paths = Paths.from_env()
+        self.opened = self.enterContext(
+            patch.object(_net, "_open", side_effect=lambda *_: io.BytesIO(png()))
+        )
+        self.store = txn.JournalStore(self.paths.state)
+        self.live = self.xdg / "plasma/look-and-feel"
+        self.wallpapers = self.side.home / ".local/share/wallpapers"
+
+    def install(self, *, dry_run=False):
+        options = Options(dry_run, True, True, "never", lambda *args, **kwargs: None)
+        with mutating(self.paths, options):
+            plasma_themes.install(self.paths, "othala setup --only themes", options)
+
+    def test_setup_command_and_legacy_progress(self):
+        state = Path(self.paths.state)
+        state.mkdir(parents=True, exist_ok=True)
+        progress = state / "setup.json"
+        progress.write_text(
+            json.dumps(
+                {
+                    "version": __version__,
+                    "done": [
+                        "checkout",
+                        "modules",
+                        "assets",
+                        "index",
+                        "layout",
+                        "theme",
+                    ],
+                }
+            )
+        )
+        options = Options(True, True, True, "never", lambda *args, **kwargs: None)
+        todo, _ = cmd_steps.selected(
+            self.paths,
+            "setup",
+            cmd_setup.ORDER,
+            None,
+            None,
+            options,
+            obsolete=("assets", "index", "layout", "theme"),
+        )
+        self.assertEqual(todo[0], "themes")
+        args = ["setup", "--only", "themes", "--yes"]
+        with patch("sys.stderr", new_callable=io.StringIO) as error:
+            self.assertEqual(cli.main(args), 0, error.getvalue())
+        self.assertEqual(
+            json.loads(progress.read_text())["done"], ["checkout", "modules", "themes"]
+        )
+
+    def test_dry_run_fetch_install_retry_and_rollback(self):
+        self.install(dry_run=True)
+        self.opened.assert_not_called()
+        self.assertFalse(self.xdg.exists())
+        self.assertFalse(self.store.all())
+
+        self.install()
+        self.assertEqual(self.opened.call_count, 4)
+        packages = sorted(p.name for p in self.live.iterdir())
+        self.assertEqual(
+            packages,
+            [
+                f"dev.othala.{n}.desktop"
+                for n in ("aurora", "daybreak", "ember", "nocturne")
+            ],
+        )
+        self.assertTrue(
+            (self.wallpapers / "wallhaven-og3p6m/contents/images/7x2.png").is_file()
+        )
+        self.assertFalse((self.wallpapers / "spare").exists())
+        self.assertFalse((self.side.home / ".config/kdeglobals").exists())
+        self.assertEqual(
+            sorted(p.name for p in (self.xdg / "color-schemes").iterdir()),
+            ["OthalaDaybreak.colors", "OthalaEmber.colors", "OthalaNocturne.colors"],
+        )
+        fetch, install = self.store.all()
+
+        self.install()
+        self.assertEqual(self.opened.call_count, 4)
+        self.assertEqual(self.store.all(), [fetch, install])
+
+        txn.rollback(self.paths, install["id"])
+        txn.rollback(self.paths, fetch["id"])
+        self.assertEqual(list(self.live.iterdir()), [])
+        self.assertFalse(self.wallpapers.exists())
+
+    def test_upgrade_repairs_partial_install_and_preserves_package_id(self):
+        package = "dev.othala.ember.desktop"
+        filename = "contents/colors"
+        installed = self.live / package / filename
+        installed.parent.mkdir(parents=True)
+        installed.write_text("partial")
+
+        self.install()
+        source = self.plasma / "look-and-feel" / package / filename
+        self.assertEqual(installed.read_bytes(), source.read_bytes())
+        old = source.read_bytes()
+        source.write_bytes(old + b"\n")
+        self.install()
+        self.assertEqual(installed.read_bytes(), old + b"\n")
+        txn.rollback(self.paths, self.store.all()[-1]["id"])
+        self.assertEqual(installed.read_bytes(), old)

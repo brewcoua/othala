@@ -10,41 +10,30 @@ from . import (
     _proc,
     _prompt,
     _txn_login,
-    assets,
     cmd_bootstrap,
     cmd_module,
     cmd_steps,
-    cmd_theme,
     link,
     local_toml,
     modules,
-    render,
-    theme,
-    theme_apply,
+    plasma_themes,
     txn,
 )
 from ._txn_fs import Loc, TxnFs
 from .cmd_txn import Options, _confirm, interactive, mutating
 from .paths import PathError, Paths
-from .resolve import read_local
 
 ORDER = (
     "checkout",
     "modules",
-    "assets",
-    "index",
-    "layout",
-    "theme",
+    "themes",
     "plugins",
     "services",
     "defaults",
     "login-shell",
 )
 _GATES = {
-    "assets": "theme",
-    "index": "theme",
-    "theme": "theme",
-    "layout": "plasma",
+    "themes": "plasma",
     "services": "plasma",
     "defaults": "plasma",
     "plugins": "nvim",
@@ -82,12 +71,19 @@ def run(
     options: Options,
     *,
     names: Sequence[str],
-    preset: str | None,
     start: str | None,
     only: str | None,
 ) -> None:
     with mutating(paths, options):
-        todo, done = cmd_steps.selected(paths, "setup", ORDER, start, only, options)
+        todo, done = cmd_steps.selected(
+            paths,
+            "setup",
+            ORDER,
+            start,
+            only,
+            options,
+            obsolete=("assets", "index", "layout", "theme"),
+        )
         with cmd_steps.open_log(paths, "setup", options) as log:
             on = None
             if "modules" not in todo:
@@ -128,18 +124,13 @@ def run(
                             resume, partial(_modules, paths, names, command, options)
                         )
                         steps.total = steps.number + sum(
-                            _GATES.get(item) in on for item in todo[index + 1 :]
+                            item not in _GATES or _GATES[item] in on
+                            for item in todo[index + 1 :]
                         )
-                    elif step == "layout":
-                        if not _layout(paths, options):
-                            if step in done:
-                                done.remove(step)
-                            cmd_steps.record(paths, "setup", done, options)
-                            continue
                     else:
                         steps.must(
                             resume,
-                            partial(_run_step, step, paths, preset, command, options),
+                            partial(_run_step, step, paths, command, options),
                         )
                 if step not in done:
                     done.append(step)
@@ -275,20 +266,10 @@ def _txn(
     )
 
 
-def _run_step(
-    step: str, paths: Paths, preset: str | None, command: str, options: Options
-) -> None:
+def _run_step(step: str, paths: Paths, command: str, options: Options) -> None:
     match step:
-        case "assets":
-            if assets.fetch(paths, (), command, options):
-                raise PathError("the step did not succeed")
-        case "index":
-            cmd_theme.write_index(paths, command, options)
-        case "theme":
-            name = _preset(paths, preset, options)
-            cmd_theme._apply(
-                paths, theme_apply.Request(name, theme_apply.OWN), command, options
-            )
+        case "themes":
+            plasma_themes.install(paths, command, options)
         case "plugins":
             plugins(paths, command, options)
         case "services":
@@ -297,74 +278,6 @@ def _run_step(
             _defaults(paths, command, options)
         case "login-shell":
             _login_shell(paths, command, options)
-
-
-def _preset(paths: Paths, preset: str | None, options: Options) -> str:
-    if preset:
-        return preset
-    if existing := theme._local_preset(read_local(paths)):
-        return existing
-    directory = Path(paths.root, "presets")
-    names = render.shipped_names(paths)
-    if not names:
-        raise PathError(f"no presets in {link.show(str(directory), paths.home)}")
-    fallback = "nocturne" if "nocturne" in names else names[0]
-    if interactive(options) and not options.yes:
-        try:
-            return names[_prompt.select("which preset?", names, names.index(fallback))]
-        except _prompt.PromptError as error:
-            raise PathError(str(error)) from None
-    options.log(
-        "warn",
-        f"local.toml names no preset; applying {fallback} (othala preset use <name> changes it)",
-        scope="setup",
-    )
-    return fallback
-
-
-def _layout(paths: Paths, options: Options) -> bool:
-    def warn(message: str) -> bool:
-        options.log("warn", message, scope="layout")
-        return False
-
-    try:
-        plasma = _proc.run(["pgrep", "-x", "plasmashell"])
-        running = plasma.code == 0 and plasma.stdout.strip()
-    except _proc.ProcError:
-        running = False
-    if not running:
-        return warn("no Plasma session; run othala setup again from a Plasma session")
-    for tool in ("kpackagetool6", "plasma-apply-lookandfeel"):
-        if _proc.which(tool) is None:
-            return warn(
-                f"{tool} is missing; run othala setup again once Plasma is installed"
-            )
-    try:
-        plasma = modules.find(modules.load_all(paths), "plasma")
-        src = Path(plasma.dir, "look-and-feel/dev.othala.desktop")
-        installed = Path(
-            paths.home,
-            ".local/share/plasma/look-and-feel/dev.othala.desktop/metadata.json",
-        )
-        for argv in (
-            [
-                "kpackagetool6",
-                "-t",
-                "Plasma/LookAndFeel",
-                "-u" if installed.exists() else "-i",
-                str(src),
-            ],
-            ["plasma-apply-lookandfeel", "-a", "dev.othala.desktop", "--resetLayout"],
-        ):
-            if options.dry_run:
-                options.log("plan", _proc.display(argv), scope="layout")
-            else:
-                _proc.check(argv)
-    except cmd_steps.STEP_ERRORS as error:
-        return warn(
-            f"applying dev.othala.desktop failed ({error}); run othala setup again"
-        )
-    return True
 
 
 def plugins(paths: Paths, command: str, options: Options) -> None:

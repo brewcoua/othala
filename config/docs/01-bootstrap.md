@@ -78,10 +78,7 @@ step whatever is enabled.
 |---|---|---|---|
 | `checkout` | always | `git clone`, or `othala repo pull` | As bootstrap's; here too because a Fedora machine never ran bootstrap |
 | `modules` | always | the picker, then `othala module add <choice>` | On a terminal, a list of the modules that run on this machine with the enabled ones ticked. Then a summary per module — what it installs, how many files it links, what else it requires — and one confirmation. A module that was enabled and is left out is `module rm`'d: unlinked, its packages stay. `--modules a,b` names the choice, and without a terminal the enabled ones are kept. Installing is each module's `install` recipes ([SPECS.md](../SPECS.md) §2): packages, then `npm`, `git` and `release` recipes. A password is asked for here |
-| `assets` | `theme` | `othala assets fetch` | Every wallpaper, checksummed. The only network step after the clone and the installs |
-| `index` | `theme` | `othala theme index` | Resolves every preset; builds thumbnails |
-| `layout` | `plasma` | `kpackagetool6`, then `plasma-apply-lookandfeel -a dev.othala.desktop --resetLayout` | Installs the look-and-feel as a copy, because Plasma refuses package files that resolve outside the package, and applies it, which replaces the panels. Needs a Plasma session and both tools: outside one it warns and you run `othala setup --only layout` from inside the session ([20-plasma.md](20-plasma.md)) |
-| `theme` | `theme` | applies the preset | Renders fragments, fires reload hooks. Keeps the overrides already in `local.toml` |
+| `themes` | `plasma` | writes the Global Themes into `~/.local/share/plasma/look-and-feel/` | Aurora, Daybreak, Ember and Nocturne, with their colour schemes, the wallpapers they name (`othala assets fetch` for those four) and the shared panel layout. Installs only; choose one in System Settings → Global Theme ([20-plasma.md](20-plasma.md)). Works from a TTY |
 | `plugins` | `nvim` | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
 | `services` | `plasma` | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
 | `defaults` | `plasma` | writes `~/.config/mimeapps.list` | Pictures open in Gwenview; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept |
@@ -89,17 +86,9 @@ step whatever is enabled.
 
 The step names in the first column are what `--from` and `--only` take.
 
-The order matters in three places. The checkout comes first because the modules are listed in it,
-and the modules come before everything gated on them. Assets come before the theme, because a
-preset that matches its colours to a wallpaper cannot resolve without the image. The theme comes
-after the modules, because the fragments it writes are only read through configs that are already
-linked, and lazy.nvim is only reachable through a symlinked `~/.config/nvim`. `chsh` comes last,
-for the reason in the table.
-
-One of the steps decides something for itself, and says so in the log: **the preset.** `--preset`
-or `OTHALA_PRESET` wins, then `local.toml`'s `preset` key, then a choice on a terminal. A machine
-with no `local.toml` and no terminal, such as an unattended first boot, has none of those, so setup
-warns and applies `nocturne` rather than stopping.
+The order matters in two places. The checkout comes first because the modules are listed in it,
+and the modules come before everything gated on them; lazy.nvim, for one, is only reachable through
+a symlinked `~/.config/nvim`. `chsh` comes last, for the reason in the table.
 
 ### Installs that are not packages
 
@@ -228,7 +217,6 @@ Until you do, t3code is reachable over NetBird only.
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
 | `OTHALA_OS_ID` | Overrides the `ID` read from `/etc/os-release` (`arch` or `fedora`). For testing: `fedora` shows which modules run there, and any other value shows the refusal |
 | `OTHALA_REPO` | What bootstrap and setup clone for the config checkout. Defaults to the https URL, so no key is needed |
-| `OTHALA_PRESET` | The preset setup applies, over anything `local.toml` says. Same as `--preset` |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
 | `OTHALA_LOG` | A log filter for `-v`-level detail, e.g. `debug` |
@@ -281,9 +269,7 @@ followed by a `hint:` line naming the command to run next.
 | No microcode, or a software-rendered desktop | The `hardware` step skipped | `othala hardware` |
 | Packages installed, nothing linked | Before `othala link` | `othala link` |
 | Modules not installed | The `modules` step | `othala setup --only modules` |
-| Links present, everything unstyled | Before `othala preset use` | `othala preset use nocturne` |
-| A theme fails on a missing wallpaper | Assets step skipped or interrupted | `othala assets fetch` |
-| Plasma shows its stock panels, not othala's layout | Layout step skipped, or run outside a Plasma session | `othala setup --only layout`, from a Plasma session |
+| No Othala theme in System Settings → Global Theme | Themes step skipped or interrupted | `othala setup --only themes` |
 | Boot lands on a TTY, no login prompt | System files step skipped | `othala system`, then reboot |
 | A new kernel is missing from the boot menu | System files step skipped, so the pacman hook is absent | `othala system`, then `sudo grub-mkconfig -o /boot/grub/grub.cfg` |
 | `pacman` aborts before doing anything | snapper's `root` config is missing or broken | `snapper -c root list`; see [`91-troubleshooting.md`](91-troubleshooting.md) |

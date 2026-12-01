@@ -58,7 +58,18 @@ class Loc:
     def parse(cls, value: object, *, allow_root: bool = False) -> "Loc":
         match value:
             case {"root": str(root), "rel": str(rel)} if (
-                root in ("home", "repo", "state", "config", "data", "cache", "etc")
+                root
+                in (
+                    "home",
+                    "repo",
+                    "state",
+                    "config",
+                    "data",
+                    "cache",
+                    "etc",
+                    "plasma_themes",
+                    "plasma_colors",
+                )
                 and "\0" not in rel
                 and (
                     (not rel and allow_root)
@@ -138,6 +149,10 @@ class TxnFs:
         # The checkout is `paths.root`; every other root is a field of the same name.
         if loc.root == "etc":
             return Path(ETC)
+        if loc.root == "plasma_themes":
+            return Path(self.paths.data).parent / "plasma/look-and-feel"
+        if loc.root == "plasma_colors":
+            return Path(self.paths.data).parent / "color-schemes"
         return Path(
             self.paths.root if loc.root == "repo" else getattr(self.paths, loc.root)
         )
