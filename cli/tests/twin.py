@@ -208,6 +208,8 @@ class Side:
         text = text.replace(str(self.stubs.bin), "<bin>").replace(
             str(self.base), "<sb>"
         )
+        # The recording ran as uid 1000; the CLI asks `getent passwd` about the uid it runs as.
+        text = text.replace(f"getent passwd {os.getuid()}", "getent passwd 1000")
         text = _TXN.sub("<txn>", text)
         text = _ISO.sub("<iso>", text)
         return _STAMP.sub("<stamp>", _TIME.sub("<time>", text))

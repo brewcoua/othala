@@ -81,6 +81,8 @@ class CliContracts(unittest.TestCase):
             "PATH": os.pathsep.join((str(commands), os.defpath)),
             "LC_ALL": "C",
             "NO_COLOR": "1",
+            # The host's /etc/os-release must not decide which modules run here.
+            "OTHALA_OS_ID": "arch",
             "TMPDIR": str(runtime),
             "TMUX_TMPDIR": str(runtime),
             "XDG_RUNTIME_DIR": str(runtime),
