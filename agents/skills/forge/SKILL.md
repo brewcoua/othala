@@ -1,6 +1,6 @@
 ---
 name: forge
-description: GitHub from the shell with gh: PRs, issues, reviews, CI runs and logs, releases, the API. Read-only unless asked; output trimmed with --json and --jq.
+description: "GitHub from the shell with gh: PRs, issues, reviews, CI runs and logs, releases, the API. Read-only unless asked; output trimmed with --json and --jq."
 license: MIT
 ---
 

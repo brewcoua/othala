@@ -1,6 +1,6 @@
 ---
 name: structured-data
-description: Query or edit JSON, YAML, TOML or XML from the shell: jq, and yq, tomlq, xq (jq syntax). Read a config value, filter API output, change one key.
+description: "Query or edit JSON, YAML, TOML or XML from the shell: jq, and yq, tomlq, xq (jq syntax). Read a config value, filter API output, change one key."
 license: MIT
 ---
 

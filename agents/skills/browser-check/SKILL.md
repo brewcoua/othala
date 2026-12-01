@@ -1,6 +1,6 @@
 ---
 name: browser-check
-description: Check a web page or UI change in a browser: does it render, console errors, click through a flow, screenshot. Paseo's browser tools first; headless Playwright otherwise.
+description: "Check a web page or UI change in a browser: does it render, console errors, click through a flow, screenshot. Paseo's browser tools first; headless Playwright otherwise."
 license: MIT
 ---
 

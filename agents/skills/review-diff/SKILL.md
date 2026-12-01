@@ -1,6 +1,6 @@
 ---
 name: review-diff
-description: Read a diff for review: a branch, a commit, a PR, uncommitted work. Uses difftastic (difft) so reformatting hides and real syntax changes stand out.
+description: "Read a diff for review: a branch, a commit, a PR, uncommitted work. Uses difftastic (difft) so reformatting hides and real syntax changes stand out."
 license: MIT
 ---
 

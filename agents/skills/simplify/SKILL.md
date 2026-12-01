@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: Simplify, trim or de-bloat a diff: find code that need not exist and propose cuts. Use before a commit or PR, or when a change outgrew the request.
+description: "Simplify, trim or de-bloat a diff: find code that need not exist and propose cuts. Use before a commit or PR, or when a change outgrew the request."
 license: MIT
 ---
 

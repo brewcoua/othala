@@ -1,6 +1,6 @@
 ---
 name: repo-orient
-description: Orient in an unfamiliar repo: languages and size, layout, entry points, where symbols are defined. tokei, tree, ctags, rg --files.
+description: "Orient in an unfamiliar repo: languages and size, layout, entry points, where symbols are defined. tokei, tree, ctags, rg --files."
 license: MIT
 ---
 

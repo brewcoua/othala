@@ -1,6 +1,6 @@
 ---
 name: structural-search
-description: Find or rewrite code by syntax, not text: every call of a function, a pattern across files, a codemod. Uses ast-grep; rewrites only after a dry run.
+description: "Find or rewrite code by syntax, not text: every call of a function, a pattern across files, a codemod. Uses ast-grep; rewrites only after a dry run."
 license: MIT
 ---
 

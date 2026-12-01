@@ -1,6 +1,6 @@
 ---
 name: run-tests
-description: Run a test suite or one test with quiet output: pytest, cargo, go, vitest, jest, node. Long suites run in the background.
+description: "Run a test suite or one test with quiet output: pytest, cargo, go, vitest, jest, node. Long suites run in the background."
 license: MIT
 ---
 

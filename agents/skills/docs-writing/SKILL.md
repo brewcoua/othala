@@ -1,6 +1,6 @@
 ---
 name: docs-writing
-description: Write or revise documentation: README, guide, runbook, API reference. Also after a code change that could make existing docs wrong.
+description: "Write or revise documentation: README, guide, runbook, API reference. Also after a code change that could make existing docs wrong."
 license: MIT
 ---
 

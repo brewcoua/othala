@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: Create or edit a skill (SKILL.md), an agent file or AGENTS.md: frontmatter, description, invocation, layout, testing.
+description: "Create or edit a skill (SKILL.md), an agent file or AGENTS.md: frontmatter, description, invocation, layout, testing."
 license: MIT AND Apache-2.0
 disable-model-invocation: true
 ---
@@ -38,6 +38,8 @@ disable-model-invocation: true   # only for a skill the user invokes by name
 ---
 ```
 
+- Quote a `description` that holds `: ` (`description: "Debug: …"`). Pi parses the frontmatter as
+  strict YAML and skips the skill otherwise; Claude Code is lenient, so it would go unnoticed there.
 - The skill ID is the directory name: `skills/<id>/SKILL.md`. Keep `name` equal to it; Pi and Codex
   refuse or rename a skill whose name differs or breaks the naming rule.
 - Write only the keys of the Agent Skills format: `name`, `description`, `license`, `metadata`,

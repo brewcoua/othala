@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Handoff: write HANDOFF.md so a fresh session can continue the work. Use when context runs low, work pauses, or the user asks to save progress.
+description: "Handoff: write HANDOFF.md so a fresh session can continue the work. Use when context runs low, work pauses, or the user asks to save progress."
 license: MIT
 ---
 

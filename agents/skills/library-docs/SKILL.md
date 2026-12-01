@@ -1,6 +1,6 @@
 ---
 name: library-docs
-description: Current docs for a library, framework or SDK: API usage, version differences, upgrade guides. Uses Context7 (npx ctx7), falls back to webfetch.
+description: "Current docs for a library, framework or SDK: API usage, version differences, upgrade guides. Uses Context7 (npx ctx7), falls back to webfetch."
 license: MIT
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Grill or stress-test a plan, design or decision: interview the user round by round until every branch is settled. Use before large or costly work.
+description: "Grill or stress-test a plan, design or decision: interview the user round by round until every branch is settled. Use before large or costly work."
 license: MIT
 ---
 

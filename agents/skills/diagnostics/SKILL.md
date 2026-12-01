@@ -1,6 +1,6 @@
 ---
 name: diagnostics
-description: After editing code: type-check and lint only the changed files, per language (ruff, ty, pyright, tsc, biome, shellcheck, cargo, go vet), as compact JSON. Never auto-fixes.
+description: "After editing code: type-check and lint only the changed files, per language (ruff, ty, pyright, tsc, biome, shellcheck, cargo, go vet), as compact JSON. Never auto-fixes."
 license: MIT
 ---
 

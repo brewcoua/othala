@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Before claiming work is done, fixed or passing, or before a commit or PR: run the command that proves it and read the output. Evidence before claims.
+description: "Before claiming work is done, fixed or passing, or before a commit or PR: run the command that proves it and read the output. Evidence before claims."
 license: MIT
 ---
 

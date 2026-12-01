@@ -1,6 +1,6 @@
 ---
 name: documents
-description: PDF, Word (.docx, .odt), Excel (.xlsx, .ods, .csv), PowerPoint (.pptx, .odp): read, extract, create, edit, convert, fill forms, render to check the look.
+description: "PDF, Word (.docx, .odt), Excel (.xlsx, .ods, .csv), PowerPoint (.pptx, .odp): read, extract, create, edit, convert, fill forms, render to check the look."
 license: MIT
 ---
 
