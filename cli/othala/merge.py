@@ -5,6 +5,7 @@ A program rewrites that file as it runs, so it cannot be a link into the
 checkout. `plan` reads the targets and returns the writes; it changes nothing.
 """
 
+import copy
 import json
 import os
 import stat
@@ -119,6 +120,48 @@ class _Target:
     mode: int
     # The TOML target as parsed, which keeps its comments and layout.
     doc: Any = None
+
+
+_MISSING = object()
+
+
+def leaves(ours: dict, path: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], Any]]:
+    """Each value the fragment sets, by its path: objects and tables are walked
+    into, anything else (an array included) is one value, set whole."""
+    out: list[tuple[tuple[str, ...], Any]] = []
+    for key, value in ours.items():
+        if isinstance(value, dict) and value:
+            out.extend(leaves(value, (*path, key)))
+        else:
+            out.append(((*path, key), value))
+    return out
+
+
+def key_id(path: tuple[str, ...]) -> str:
+    """How merged.json, `[merge.keep]` and the prompts name a key: `a.b.c`, or
+    the path as a JSON array when a part holds a dot."""
+    if any("." in part for part in path):
+        return compact(list(path))
+    return ".".join(path)
+
+
+def _at(tree: Any, path: tuple[str, ...]) -> Any:
+    for part in path:
+        if not isinstance(tree, dict) or part not in tree:
+            return _MISSING
+        tree = tree[part]
+    return tree
+
+
+def _put(
+    tree: Any, path: tuple[str, ...], value: Any, table: Callable[[], Any]
+) -> None:
+    """Set `value` at `path`, making (or replacing with) a `table()` on the way."""
+    for part in path[:-1]:
+        if not isinstance(tree.get(part), dict):
+            tree[part] = table()
+        tree = tree[part]
+    tree[path[-1]] = value
 
 
 def read_record(paths: Paths) -> Record:
@@ -267,7 +310,11 @@ def plan(
                 if fmt == "toml":
                     doc, now = now, now.unwrap()
                 found[rel] = _Target(
-                    loc, now, dict(now) if isinstance(now, dict) else now, mode, doc
+                    loc,
+                    now,
+                    copy.deepcopy(now) if isinstance(now, dict) else now,
+                    mode,
+                    doc,
                 )
             target = found[rel]
             shown = fs.show(target.loc)
@@ -309,12 +356,13 @@ def plan(
                 and isinstance(target.now, dict)
                 and isinstance(target.merged, dict)
             ):
-                for key, value in ours.items():
-                    yours = compact(target.now[key]) if key in target.now else None
-                    if decide(key, compact(value), yours):
-                        target.merged[key] = value
+                for path, value in leaves(ours):
+                    found_now = _at(target.now, path)
+                    yours = None if found_now is _MISSING else compact(found_now)
+                    if decide(key_id(path), compact(value), yours):
+                        _put(target.merged, path, value, dict)
                         if target.doc is not None:
-                            target.doc[key] = value
+                            _put(target.doc, path, value, tomlkit.table)
             elif (
                 isinstance(ours, list)
                 and isinstance(target.now, str)

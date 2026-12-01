@@ -116,7 +116,7 @@ class MergeCommands(Sandboxed):
             '[projects."/a"]\ntrust_level = "trusted"\n\n[features]\ncode_mode = false\n',
         )
         record = json.loads((self.state / "merged.json").read_text())
-        self.assertEqual(record[rel]["features"], '{"code_mode":false}')
+        self.assertEqual(record[rel]["features.code_mode"], "false")
         count = len(self.journals())
         self.cli("link")
         self.assertEqual(len(self.journals()), count)
@@ -125,6 +125,57 @@ class MergeCommands(Sandboxed):
         result = self.cli("link")
         self.assertIn("model was changed by hand", result.stderr)
         self.assertIn('model = "mine"', target.read_text())
+
+    def test_objects_merge_deeply_and_keep_what_the_program_wrote_beside_them(self):
+        rel = ".app/config.json"
+        self.fragment(
+            rel,
+            json.dumps(
+                {
+                    "daemon": {"listen": "127.0.0.1:6767", "mcp": {"enabled": True}},
+                    "models": {"a/b.c": {"reserve": 7}},
+                    "list": [1, 2],
+                }
+            ),
+        )
+        target = self.home / rel
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            json.dumps(
+                {
+                    "daemon": {"password": "hash", "listen": "0.0.0.0:1", "mcp": 3},
+                    "list": [9],
+                }
+            )
+        )
+        self.cli("link")
+        self.assertEqual(
+            json.loads(target.read_text()),
+            {
+                "daemon": {
+                    "password": "hash",
+                    "listen": "127.0.0.1:6767",
+                    "mcp": {"enabled": True},
+                },
+                "list": [1, 2],
+                "models": {"a/b.c": {"reserve": 7}},
+            },
+        )
+        record = json.loads((self.state / "merged.json").read_text())
+        self.assertEqual(
+            sorted(record[rel]),
+            [
+                '["models","a/b.c","reserve"]',
+                "daemon.listen",
+                "daemon.mcp.enabled",
+                "list",
+            ],
+        )
+        doc = json.loads(target.read_text())
+        doc["daemon"]["password"] = "changed by the program"
+        target.write_text(json.dumps(doc))
+        result = self.cli("link")
+        self.assertNotIn("changed by hand", result.stderr)
 
     def test_a_toml_target_that_does_not_parse_is_refused(self):
         rel = ".app/config.toml"
