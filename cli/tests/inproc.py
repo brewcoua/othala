@@ -89,7 +89,7 @@ def _cache_parser() -> None:
             parsers[preset] = parser()
         return parsers[preset]
 
-    cli._parser = parser_cached  # type: ignore[assignment]
+    setattr(cli, "_parser", parser_cached)  # noqa: B010
 
 
 _cache_templates()

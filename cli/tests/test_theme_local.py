@@ -228,6 +228,10 @@ EDITS = (
 )
 
 
+# The three tests below are what was recorded as one.
+RECORDED_AS = "test_theme_local.RecordedEditTests.test_every_edit_of_every_shape_matches_the_recording"
+
+
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
 class RecordedEditTests(unittest.TestCase):
     @classmethod
@@ -272,10 +276,23 @@ class RecordedEditTests(unittest.TestCase):
         code = inproc.run(edit, env=self.env(sandbox), cwd=sandbox).returncode
         return code, local.read_text()
 
-    def test_every_edit_of_every_shape_matches_the_recording(self):
-        self.golden = golden.Log(self)
-        for text in SHAPES:
+    def check(self, part: int, of: int) -> None:
+        """Every edit of this part of the shapes; the parts together are what was recorded as one test."""
+        self.golden = golden.Log(self, RECORDED_AS)
+        first = len(SHAPES) * part // of
+        last = len(SHAPES) * (part + 1) // of
+        self.golden.skip("edit", first * len(EDITS))
+        for text in SHAPES[first:last]:
             for edit in EDITS:
                 with self.subTest(text=text, edit=edit):
                     recorded = self.golden.take("edit")
                     self.assertEqual(self.edited(text, edit), tuple(recorded))
+
+    def test_every_edit_of_every_shape_matches_the_recording_1(self):
+        self.check(0, 3)
+
+    def test_every_edit_of_every_shape_matches_the_recording_2(self):
+        self.check(1, 3)
+
+    def test_every_edit_of_every_shape_matches_the_recording_3(self):
+        self.check(2, 3)

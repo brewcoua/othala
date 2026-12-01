@@ -39,8 +39,13 @@ uv run --locked python -m othala --version
 uv run --locked ruff check othala tests
 uv run --locked ruff format --check othala tests
 uv run --locked ty check othala tests
-uv run --locked python -m unittest discover -s tests
+uv run --locked python tests/run.py
 ```
+
+`tests/run.py` runs the suite in parallel, one test module per process: a few seconds
+on a multi-core machine. `-j N` sets the workers, `-v` times each module, and module
+names select some (`tests/run.py test_merge`). `python -m unittest discover -s tests`
+runs the same tests serially and is what CI uses.
 
 GitHub Actions (`.github/workflows/ci.yml`) runs ruff check and format, ty, the unittest
 suite, then `.ci/check.sh`.

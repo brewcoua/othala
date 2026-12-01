@@ -2,12 +2,12 @@
 
 import json
 import os
-import time
 import unittest
+from unittest.mock import patch
 
 import cli_contracts
 
-from othala.resolve import now_utc
+from othala import catalogue, resolve
 
 
 @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
@@ -90,6 +90,10 @@ class CliDiffTests(unittest.TestCase):
         )
 
     def test_split_wallpaper_tracks_an_added_monitor(self):
+        # The clock is the test's: it stands still until the test moves it on.
+        now = ["2026-01-01T00:00:00Z"]
+        self.enterContext(patch.object(resolve, "now_utc", lambda: now[0]))
+        self.enterContext(patch.object(catalogue, "now_utc", lambda: now[0]))
         self.case.cli("link")
         self.case.cli("preset", "use", "ember")
         doctor = self.case.sandbox / "bin/kscreen-doctor"
@@ -129,12 +133,9 @@ class CliDiffTests(unittest.TestCase):
 
         # A changed state is stamped with the time, and the generated files
         # print that stamp ("# written: ..."): they drift once the clock has
-        # moved on from the last apply and not before. Wait for it, or the
-        # rows depend on which second each run lands in.
+        # moved on from the last apply and not before.
         state = self.case.home / ".local/state/othala"
-        applied = json.loads((state / "theme.json").read_text())["applied_at"]
-        while now_utc() == applied:
-            time.sleep(0.01)
+        now[0] = "2026-01-01T00:00:01Z"
 
         monitors("DP-1", "DP-2")
         self.assertEqual(

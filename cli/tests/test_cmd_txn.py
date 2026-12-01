@@ -69,7 +69,9 @@ class Sandboxed(unittest.TestCase):
             patch.dict(os.environ, self.env, clear=True),
             patch.object(txn.time, "time_ns", return_value=second),
         ):
-            return txn.run(Paths.from_env(), "link", "othala link", OPS).id
+            summary = txn.run(Paths.from_env(), "link", "othala link", OPS)
+        assert summary.id is not None
+        return summary.id
 
     def set_status(self, txn_id, status):
         path = self.txns / txn_id / "journal.json"

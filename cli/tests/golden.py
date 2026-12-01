@@ -47,15 +47,15 @@ class Digest(tuple):
     __hash__ = tuple.__hash__
 
 
-def _key(test: unittest.TestCase) -> str:
+def _key(test: unittest.TestCase, recorded_as: str | None) -> str:
     """One per recorded side a test builds: a test may build several."""
     n = getattr(test, "_golden_sides", 0)
     setattr(test, "_golden_sides", n + 1)  # noqa: B010
-    return f"{test.id()}:{n}"
+    return f"{recorded_as or test.id()}:{n}"
 
 
-def _log(test: unittest.TestCase) -> tuple[str, dict]:
-    key = _key(test)
+def _log(test: unittest.TestCase, recorded_as: str | None) -> tuple[str, dict]:
+    key = _key(test, recorded_as)
     path = DIR / f"{type(test).__module__}.txt"
     log = ast.literal_eval(path.read_text()).get(key) if path.is_file() else None
     if log is None:
@@ -77,12 +77,20 @@ def _undelta(value, previous):
 
 
 class Log:
-    """Values a test takes, in order, from the recording."""
+    """Values a test takes, in order, from the recording.
 
-    def __init__(self, test: unittest.TestCase):
-        self._key, self._log = _log(test)
+    `recorded_as` is the id the recording was made under, for a test that is one
+    part of what was recorded as a single test; `skip` then passes the values of
+    the parts before it.
+    """
+
+    def __init__(self, test: unittest.TestCase, recorded_as: str | None = None):
+        self._key, self._log = _log(test, recorded_as)
         self._used: dict[str, int] = {}
         self._previous: dict[str, object] = {}
+
+    def skip(self, name: str, count: int) -> None:
+        self._used[name] = self._used.get(name, 0) + count
 
     def take(self, name: str, tree: bool = False):
         index = self._used.get(name, 0)
