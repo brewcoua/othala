@@ -31,7 +31,7 @@ jobs:
         working-directory: cli
       - run: uv run --locked ty check othala tests
         working-directory: cli
-      - run: uv run --locked python -m unittest discover -s tests
+      - run: uv run --locked python tests/run.py
         working-directory: cli
       # The theme checks need an othala binary; the Python CLI stands in for it, as on Arch:
       # it renders the emitters of the modules that run on the machine's distribution.
