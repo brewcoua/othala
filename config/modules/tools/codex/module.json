@@ -10,14 +10,14 @@
       "version": {
         "github": "openai/codex"
       },
-      "asset": "codex-{platform}.tar.gz",
+      "asset": "codex-package-{platform}.tar.gz",
       "platforms": {
         "x86_64": "x86_64-unknown-linux-musl",
         "aarch64": "aarch64-unknown-linux-musl"
       },
       "dest": "~/.local/share/codex/versions/{version}",
       "links": {
-        "~/.local/bin/codex": "{dir}/codex-{platform}"
+        "~/.local/bin/codex": "{dir}/bin/codex"
       }
     },
     {

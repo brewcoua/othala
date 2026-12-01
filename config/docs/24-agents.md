@@ -75,10 +75,10 @@ in `~/.claude/settings.json`, which is the file merged.
 
 ## Codex
 
-The release is `codex-<target>.tar.gz` from `openai/codex`, checked against the digest GitHub
-records; `~/.local/bin/codex` points at the binary inside. `~/.codex/AGENTS.md` links the rules and
-`~/.codex/agents` the subagents (`review` on GPT-6.2-Astra, `implement` and `verify-claims` on Sol,
-`precedent` on Luna).
+The release is `codex-package-<target>.tar.gz` from `openai/codex`, checked against the digest
+GitHub records; `~/.local/bin/codex` points at `bin/codex` inside, beside `bin/codex-code-mode-host`.
+`~/.codex/AGENTS.md` links the rules and `~/.codex/agents` the subagents (`review` on
+GPT-6.2-Astra, `implement` and `verify-claims` on Sol, `precedent` on Luna).
 
 `merge/.codex/config.toml`: `gpt-6.2-sol` at `high` effort, compaction at 300000 (its window is
 500k), `approval_policy = "on-request"` in the `workspace-write` sandbox, and
