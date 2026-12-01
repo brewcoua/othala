@@ -58,6 +58,9 @@ from `~/.agents/skills`, Claude Code from `~/.claude/skills`, Antigravity from
 | `paseo-help` | getpaseo/paseo | Questions about Paseo itself |
 | `paseo-plugin` | getpaseo/paseo | Writing Paseo plugins; user-invoked |
 
+The `paseo-*` copies here are for Claude Code only: the Paseo daemon installs its own into
+`~/.agents/skills`, at its version, for every other harness.
+
 A vendored skill keeps the upstream license file and a `VENDOR` file with the URL, the commit and
 the local edits. The pinned commits:
 

@@ -161,7 +161,9 @@ to the next profile with `paseo-handoff`. Pi sessions move along their own chain
 agent. The profiles are one array: a profile added in the app is replaced at the next
 `othala link`, after the hand-edit question. To keep one, add it to the module.
 
-The `paseo-*` skills come from Paseo's repository, vendored into the agents repository. Plugins are
+The daemon installs its own `paseo-*` skills into `~/.agents/skills` and keeps them at its
+version, so the `agents` module does not link those; Claude Code, which reads only
+`~/.claude/skills`, gets the copies vendored in the agents repository. Plugins are
 installed from the app or with `paseo plugin add`; none is declared here.
 
 ```sh
