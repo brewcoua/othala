@@ -7,17 +7,18 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import _net, assets, catalogue, cmd_theme, modules, resolve, theme
+from . import _net, _theme_files, assets, modules, resolve, theme, txn
 from ._theme_files import UsageError
 from ._txn_assets import PACKAGES, image_name, package, package_image
 from ._txn_fs import Loc, TxnFs
 from ._txn_op import TxnError
 from .cmd_txn import Options, mutating
 from .paths import Paths
-from .render import Write
 
 _MANIFEST = "assets/wallpapers.json"
 _MAX_IMAGE = 128 << 20
+# Where Plasma records the desktop and lock screen wallpapers, under $XDG_CONFIG_HOME.
+_PLASMA_WALLPAPERS = ("plasma-org.kde.plasma.desktop-appletsrc", "kscreenlockerrc")
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,10 @@ def _id(id_: str) -> str:
         raise UsageError(str(error)) from error
 
 
+def _write(loc: Loc, content: bytes) -> dict[str, object]:
+    return {"op": "write_file", "loc": loc.wire(), "content": content, "mode": 0o644}
+
+
 def _write_manifest(
     paths: Paths,
     command: str,
@@ -110,9 +115,15 @@ def _write_manifest(
 
     document = {id_: fields(manifest[id_]) for id_ in sorted(manifest)}
     content = (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode()
-    loc = Loc("repo", _MANIFEST)
-    ops = cmd_theme._ops([Write(loc, TxnFs(paths).abs(loc), content, 0o644)], [])
-    cmd_theme._run_ops(paths, "wallpaper", command, [*ops, *extra], options)
+    txn.run(
+        paths,
+        "wallpaper",
+        command,
+        [_write(Loc("repo", _MANIFEST), content), *extra],
+        dry_run=options.dry_run,
+        locked=not options.dry_run,
+        report=True,
+    )
 
 
 def add(paths: Paths, url: str, id_: str | None, command: str, options: Options) -> int:
@@ -147,38 +158,26 @@ def add(paths: Paths, url: str, id_: str | None, command: str, options: Options)
         }
         manifest[id_] = meta
         dest = package(id_)
-        fs = TxnFs(paths)
         image = Loc.parse(
             {"root": dest.root, "rel": f"{dest.rel}/contents/images/{filename}"}
         )
         metadata = Loc(dest.root, f"{dest.rel}/metadata.json")
-        ops = cmd_theme._ops(
-            [
-                Write(
-                    metadata,
-                    fs.abs(metadata),
-                    assets._metadata(id_, meta).encode(),
-                    0o644,
-                ),
-                Write(image, fs.abs(image), data, 0o644),
-            ],
-            [],
-        )
+        ops = [
+            _write(metadata, assets._metadata(id_, meta).encode()),
+            _write(image, data),
+        ]
         _write_manifest(paths, command, manifest, ops, options)
         options.log(
             "info",
             f"added {id_} to {_MANIFEST}; commit it to keep it",
             scope="wallpaper",
         )
-        cmd_theme._write_index(paths, command, options)
     return 0
 
 
 def rm(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int:
     with mutating(paths, options):
         manifest = resolve.read_manifest(paths)
-        active = resolve.read_state(paths)
-        current = active["wallpaper"]["id"] if active is not None else None
         fs = TxnFs(paths)
         ops: list[dict[str, object]] = []
         for id_ in ids:
@@ -186,11 +185,9 @@ def rm(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int:
             if id_ not in manifest:
                 raise TxnError(f"no wallpaper {id_} in {_MANIFEST}")
             meta = manifest[id_]
-            if presets := meta.get("themes"):
-                raise TxnError(
-                    f"{id_} is the wallpaper of {', '.join(presets)}; point the preset at another first"
-                )
-            if id_ == current:
+            if themes := meta.get("themes"):
+                raise TxnError(f"{id_} is the wallpaper of {', '.join(themes)}")
+            if _in_plasma(paths, id_):
                 raise TxnError(f"{id_} is the current wallpaper; pick another first")
             dest = package(id_)
             if (image := package_image(fs, dest)) is not None:
@@ -213,8 +210,21 @@ def rm(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int:
                 f"removed {len(ids)}; commit {_MANIFEST} to keep it that way",
                 scope="wallpaper",
             )
-        cmd_theme._write_index(paths, command, options)
     return 0
+
+
+def _in_plasma(paths: Paths, id_: str) -> bool:
+    """Whether Plasma shows the wallpaper; an unreadable config raises rather than guessing."""
+    for name in _PLASMA_WALLPAPERS:
+        text = _theme_files.read(paths.config_home, name) or ""
+        for line in text.splitlines():
+            key, _, value = line.partition("=")
+            image = value.strip().removeprefix("file://").rstrip("/")
+            if key.strip() == "Image" and (
+                image == id_ or f"/wallpapers/{id_}/" in f"{image}/"
+            ):
+                return True
+    return False
 
 
 def tag(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int:
@@ -263,60 +273,37 @@ def tag(paths: Paths, ids: Sequence[str], command: str, options: Options) -> int
                 f"{changed} wallpaper(s) retagged; commit {_MANIFEST} to keep it",
                 scope="wallpaper",
             )
-        cmd_theme._write_index(paths, command, options)
     return 0
 
 
-def _strings(row: dict, key: str) -> list[str]:
-    values = row.get(key)
-    return (
-        [value for value in values if isinstance(value, str)]
-        if isinstance(values, list)
-        else []
-    )
-
-
 def _match(row: dict, words: Sequence[str]) -> bool:
-    id_ = row.get("id")
-    # `color_names` only exists in catalogues written before colours were dropped.
-    text = " ".join(
-        [
-            id_ if isinstance(id_, str) else "",
-            *_strings(row, "tags"),
-            *_strings(row, "color_names"),
-        ]
-    )
+    text = " ".join([row["id"], *row["tags"]])
     tokens = [token for token in re.split(r"[\W_]+", text.lower()) if token]
     return all(any(token.startswith(word) for token in tokens) for word in words)
 
 
-def listing(
-    paths: Paths, words: Sequence[str], command: str, options: Options, *, as_json: bool
-) -> int:
-    if not options.dry_run and catalogue.stale(paths):
-        cmd_theme.write_index(paths, command, options)
-    document = theme._read_json(paths.state, "themes.json")
-    if document is theme._MISSING:
-        raise TxnError("no catalogue; run othala theme index")
-    rows = document.get("wallpapers") if isinstance(document, dict) else None
+def listing(paths: Paths, words: Sequence[str], *, as_json: bool) -> int:
+    manifest = resolve.read_manifest(paths)
+    fs = TxnFs(paths)
     queries = [word.lower() for word in words]
-    matches = (
-        [
-            {key: value for key, value in row.items() if key != "thumb"}
-            for row in rows
-            if isinstance(row, dict) and _match(row, queries)
-        ]
-        if isinstance(rows, list)
-        else []
-    )
+    # Only installed wallpapers: nothing listed that Plasma could not show at once.
+    rows = [
+        {
+            "id": id_,
+            "path": fs.abs(image),
+            "themes": meta.get("themes", []),
+            "attribution": meta.get("attribution", ""),
+            "tags": meta.get("tags", []),
+        }
+        for id_, meta in sorted(manifest.items())
+        if (image := package_image(fs, package(id_))) is not None
+    ]
+    matches = [row for row in rows if _match(row, queries)]
     if as_json:
         print(json.dumps(matches, indent=2, ensure_ascii=False))
     elif matches:
         for row in matches:
-            id_ = row.get("id")
-            print(
-                f"{id_ if isinstance(id_, str) else '':<20} {', '.join(_strings(row, 'tags'))}"
-            )
+            print(f"{row['id']:<20} {', '.join(row['tags'])}")
     elif words:
         raise TxnError(f"no wallpaper matches {' '.join(words)}")
     return 0

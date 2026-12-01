@@ -993,7 +993,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 match args.wallpaper_command:
                     case "list":
                         return cmd_wallpaper.listing(
-                            paths, args.words, command, options, as_json=args.json
+                            paths, args.words, as_json=args.json
                         )
                     case "add":
                         return cmd_wallpaper.add(

@@ -357,7 +357,7 @@ Showing what every preset would look like before any is applied must not mean re
 
 A preset that does not resolve is listed in `broken` rather than aborting the build: one unusable preset must not cost the others. The catalogue is derived data, so every apply rebuilds it when anything it derives from (`presets/`, `schemes/`, `assets/wallpapers.json`, `local.toml`, `~/.config/othala/presets/`, `~/.config/othala/schemes/`, or the installed wallpapers) is newer, and `othala theme index` rebuilds it by hand.
 
-Wallpaper images are not analysed: othala downloads them, checks they start like a PNG, JPEG, GIF or WebP, and gives them to KDE. `othala wallpaper list orange` matches the id and the tags. Catalogues written before this may still carry `colors` and `color_names`; the next rebuild drops them, and until then `list` still matches on `color_names`.
+Wallpaper images are not analysed: othala downloads them, checks they start like a PNG, JPEG, GIF or WebP, and gives them to KDE. `othala wallpaper list orange` matches the id and the tags.
 
 ### Thumbnails
 
@@ -372,10 +372,10 @@ Choose wallpapers in KDE System Settings. The Python CLI therefore does not gene
 | `othala assets fetch [id…]` | Install what is missing as a wallpaper package, verify every checksum, report the fonts. A file from the old `~/.local/share/othala/wallpapers/` whose checksum matches is moved into its package instead of downloaded again, and the old directory goes once it is empty. Defaults to the whole manifest. Re-runnable; called by `othala setup`. |
 | `othala assets verify [id…]` | Change nothing. Report what is missing, corrupt or unrenderable. Non-zero exit on problems. |
 | `othala assets prune [--yes]` | Delete files left in the old wallpaper directory that no manifest entry describes, and thumbnails whose wallpaper is gone. Packages are never listed: their directory is System Settings' too. |
-| `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it as a package, then rebuild the catalogue. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
-| `othala wallpaper rm <id>…` | Remove from the manifest, the machine (its package) and the thumbnail cache, then rebuild the catalogue. Refuses a wallpaper a theme names, or the one on screen. |
+| `othala wallpaper add <url> [--id <id>]` | Download an image, check it decodes, record it in the manifest with its checksum and install it as a package. A wallhaven page (`wallhaven.cc/w/<id>`, `whvn.cc/<id>`) or full-size link resolves through wallhaven's API, which also gives the id and the tags; any other https link must end in `.png`, `.jpg` or `.webp` and is named after its file. Refuses an id already recorded. |
+| `othala wallpaper rm <id>…` | Remove from the manifest and the machine (its package). Refuses a wallpaper a Global Theme names (the manifest entry's `themes`), one Plasma shows on the desktop or the lock screen (`Image=` in `plasma-org.kde.plasma.desktop-appletsrc` or `kscreenlockerrc`), and any removal while either file cannot be read. |
 | `othala wallpaper tag [id…]` | Fetch wallhaven's tags into the manifest. Defaults to every wallhaven entry. |
-| `othala wallpaper list [word…] [--json]` | The wallpapers on this machine with their tags, only those matching every word: a word matches the start of one of the id's or the tags' words. |
+| `othala wallpaper list [word…] [--json]` | The manifest's wallpapers that are installed on this machine, with their tags, only those matching every word: a word matches the start of one of the id's or the tags' words. `--json` prints rows of `id`, `path`, `themes`, `attribution` and `tags`. |
 
 Each wallpaper is a KDE wallpaper package in `~/.local/share/wallpapers/`, the directory System Settings lists, so it shows in Plasma's wallpaper page:
 
