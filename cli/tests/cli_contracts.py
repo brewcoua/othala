@@ -8,11 +8,14 @@ a `cli()` runner; its own cases run from tests/test_cli_contracts.py.
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from subprocess import CompletedProcess
+
+import inproc
 
 CLI = Path(__file__).resolve().parents[1]
 # Programs a reload hook may reach: stubs earlier on PATH keep the session untouched.
@@ -43,10 +46,10 @@ def catalogue_fields(contents: bytes) -> dict:
 
 
 class CliContracts(unittest.TestCase):
-    launcher: list[str]
+    # Stands in for `cli.main` where a test wraps the CLI (a clock that moves on every run).
+    main: Callable[[Sequence[str]], int] | None = None
 
     def setUp(self):
-        self.launcher = [sys.executable, "-m", "othala"]
         sandbox = tempfile.TemporaryDirectory(prefix="othala-cli-")
         self.addCleanup(sandbox.cleanup)
         self.sandbox = Path(sandbox.name).resolve()
@@ -85,17 +88,8 @@ class CliContracts(unittest.TestCase):
         # The tests run from the sandbox, so the package is found by absolute path.
         self.env["PYTHONPATH"] = str(CLI)
 
-    def cli(self, *args: str, code: int = 0) -> subprocess.CompletedProcess[str]:
-        result = subprocess.run(
-            [*self.launcher, *args],
-            cwd=self.sandbox,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=False,
-            encoding="utf-8",
-            timeout=15,
-        )
+    def cli(self, *args: str, code: int = 0) -> CompletedProcess[str]:
+        result = inproc.run(args, env=self.env, cwd=self.sandbox, main=self.main)
         self.assertEqual(
             result.returncode,
             code,

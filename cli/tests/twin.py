@@ -24,6 +24,7 @@ from pathlib import Path
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
 import golden
+import inproc
 import stubs
 
 CLI = Path(__file__).resolve().parents[1]
@@ -102,6 +103,8 @@ class Side:
     ):
         self.name = name
         self.launcher = launcher
+        # A test that needs the CLI as it is found by its own interpreter and PYTHONPATH sets this false.
+        self.in_process = True
         self.base = (
             Path(test.enterContext(tempfile.TemporaryDirectory())).resolve() / name
         )
@@ -182,6 +185,9 @@ class Side:
     # -- running -----------------------------------------------------------
 
     def run(self, *args: str, stdin: str | None = None) -> Result:
+        if self.in_process and self.launcher == PYTHON:
+            done = inproc.run(args, env=self.env, cwd=self.base, input=stdin)
+            return Result(done.returncode, done.stdout, done.stderr)
         done = subprocess.run(
             [*self.launcher, *args],
             cwd=self.base,

@@ -45,6 +45,7 @@ class ManagedRepo(Twin):
             ignore=shutil.ignore_patterns("__pycache__"),
         )
         self.python.env["PYTHONPATH"] = str(launcher)
+        self.python.in_process = False
 
     def build(self, side: Side) -> None:
         side.repo = side.data / "checkout"

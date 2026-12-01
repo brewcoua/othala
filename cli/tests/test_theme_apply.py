@@ -11,14 +11,18 @@ import os
 import re
 import stat
 import struct
-import sys
 import unittest
 import zlib
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 import cli_contracts
 import golden
 from cli_contracts import STUBS, catalogue_fields
+
+from othala import catalogue, cli, resolve
 
 CLI = Path(__file__).resolve().parents[1]
 STAMP = re.compile(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
@@ -43,34 +47,36 @@ def picture(width: int, height: int, color: str) -> bytes:
     )
 
 
-# `python -c` with a clock that moves a second on every run, so a command that
-# would rewrite its output when the second changes is never held back by the
-# test waiting for the real one.
-CLOCK = """
-import sys
-from pathlib import Path
-from datetime import UTC, datetime, timedelta
-from othala import catalogue, cli, resolve
+def clock_main(sandbox: Path) -> Callable[[Sequence[str]], int]:
+    """`cli.main` with a clock that moves a second on every run, so a command that
+    would rewrite its output when the second changes is never held back by the
+    test waiting for the real one."""
+    ticks = sandbox / "clock"
 
-ticks = Path("clock")
-n = int(ticks.read_text() or 0) + 1 if ticks.exists() else 1
-ticks.write_text(str(n))
-stamp = (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
-resolve.now_utc = catalogue.now_utc = lambda: stamp
-sys.exit(cli.main())
-"""
-PYTHON = [sys.executable, "-c", CLOCK]
+    def main(argv: Sequence[str]) -> int:
+        n = int(ticks.read_text()) + 1 if ticks.exists() else 1
+        ticks.write_text(str(n))
+        stamp = (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=n)).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        with (
+            patch.object(resolve, "now_utc", lambda: stamp),
+            patch.object(catalogue, "now_utc", lambda: stamp),
+        ):
+            return cli.main(argv)
+
+    return main
 
 
 class Side:
-    """One sandbox: a HOME and a checkout, driven by one launcher."""
+    """One sandbox: a HOME and a checkout."""
 
-    def __init__(self, test: unittest.TestCase, launcher: list[str]):
+    def __init__(self, test: unittest.TestCase):
         self.case = cli_contracts.CliContracts()
         test.addCleanup(self.case.doCleanups)
         self.case.setUp()
-        self.launcher = launcher
         self.sandbox = self.case.sandbox
+        self.case.main = clock_main(self.sandbox)
         self.home = self.case.home
         self.state = self.home / ".local/state/othala"
         self.case.env["PYTHONPATH"] = str(CLI)
@@ -86,8 +92,7 @@ class Side:
         (self.sandbox / "mine.png").write_bytes(picture(300, 200, "#1e50dc"))
         (self.sandbox / "other.png").write_bytes(picture(500, 300, "#28aa3c"))
 
-    def cli(self, *args: str, code: int = 0, using: list[str] | None = None):
-        self.case.launcher = using or self.launcher
+    def cli(self, *args: str, code: int = 0):
         return self.case.cli(*args, code=code)
 
     def monitors(self, *names: str) -> None:
@@ -181,7 +186,7 @@ class Side:
 class ThemeApplyTests(unittest.TestCase):
     def setUp(self):
         self.golden = golden.Log(self)
-        self.python = Side(self, PYTHON)
+        self.python = Side(self)
 
     def setup_state(self, *args: str) -> None:
         self.python.cli(*args)

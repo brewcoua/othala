@@ -12,7 +12,6 @@ import json
 import os
 import re
 import shutil
-import sys
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -127,7 +126,6 @@ class DoctorTests(unittest.TestCase):
     @unittest.skipIf(os.geteuid() == 0, "the CLI refuses to run as root")
     def test_cli_reports_an_incompatible_checkout_instead_of_refusing_it(self):
         self.put("othala.toml", 'cli = ">=0.99.0"\nschema = 99\n')
-        self.case.launcher = [sys.executable, "-m", "othala"]
         self.case.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
         before = self.case.sandbox_contents()
         result = self.case.cli("doctor", "--json", code=1)

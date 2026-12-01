@@ -175,6 +175,7 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             ignore=shutil.ignore_patterns("__pycache__"),
         )
         side.env["PYTHONPATH"] = str(launcher)
+        side.in_process = False
         side.stubs.replace(
             "git",
             f"""shift 2

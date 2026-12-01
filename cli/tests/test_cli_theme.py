@@ -18,7 +18,6 @@ class CliThemeTests(unittest.TestCase):
         self.case = cli_contracts.CliContracts()
         self.addCleanup(self.case.doCleanups)
         self.case.setUp()
-        self.case.launcher = [sys.executable, "-m", "othala"]
         self.case.env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
         self.bin = self.case.sandbox / "bin"
         self.case.env["PATH"] = str(self.bin)
