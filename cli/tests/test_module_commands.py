@@ -95,12 +95,18 @@ class ModuleCommands(unittest.TestCase):
         )
 
     def test_list_validates_disabled_modules_in_both_formats(self):
-        self.put_module("cycle", requires=["cycle"])
         self.local.write_text('[modules]\nenabled = ["base"]\n')
-        for flags in ((), ("--json",)):
-            with self.subTest(flags=flags):
-                result = self.cli("module", "list", *flags, code=1)
-                self.assertIn("modules require each other in a cycle", result.stderr)
+        cycle = self.put_module("cycle", requires=["cycle"])
+        missing = self.put_module("orphan", requires=["nowhere"])
+        for broken, message in (
+            (cycle, "modules require each other in a cycle"),
+            (missing, "no module named nowhere"),
+        ):
+            for flags in ((), ("--json",)):
+                with self.subTest(message=message, flags=flags):
+                    result = self.cli("module", "list", *flags, code=1)
+                    self.assertIn(message, result.stderr)
+            shutil.rmtree(broken)
 
     def test_dry_run_add_and_rollback_preserve_local_configuration(self):
         before = '# mine\npreset = "ember"\n\n[modules]\nenabled = [] # chosen\n\n[update]\nrequire_signed = true\n'
@@ -188,13 +194,14 @@ class ModuleCommands(unittest.TestCase):
         shutil.copytree(self.repo, side.repo)
         side.write(".config/othala/local.toml", '[modules]\nenabled = ["base"]\n')
         for verb, name in (("add", "editor"), ("rm", "base")):
-            for flags, expected_code in (
-                ((name, "--dry-run"), 0),
-                (("--no-input",), 2),
-                (("--yes",), 2),
+            for flags, ci, expected_code in (
+                ((name, "--dry-run"), False, 0),
+                (("--no-input",), False, 2),
+                (("--yes",), False, 2),
+                ((), True, 2),
             ):
-                with self.subTest(verb=verb, flags=flags):
-                    code, out = in_terminal(side, [], ("module", verb, *flags))
+                with self.subTest(verb=verb, flags=flags, ci=ci):
+                    code, out = in_terminal(side, [], ("module", verb, *flags), ci=ci)
                     self.assertEqual(code, expected_code, out)
                     self.assertNotIn(b"which modules should be", out)
             self.cli("module", verb, code=2)

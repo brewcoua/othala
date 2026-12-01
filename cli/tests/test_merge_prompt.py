@@ -28,13 +28,17 @@ UP, DOWN, ENTER, ESC, CTRL_C = b"\x1b[A", b"\x1b[B", b"\r", b"\x1b", b"\x03"
 
 
 def in_terminal(
-    side: Side | golden.Replay, keys: list[bytes], args: tuple[str, ...] = ("link",)
+    side: Side | golden.Replay,
+    keys: list[bytes],
+    args: tuple[str, ...] = ("link",),
+    *,
+    ci: bool = False,
 ) -> tuple[int, bytes]:
     """`link` (or `args`) with a terminal for stdin and stderr; the keys sent after each pause."""
     if isinstance(side, golden.Replay):
         code, out = side.take("pty")
         return code, out
-    env = {k: v for k, v in side.env.items() if k != "CI"}
+    env = {k: v for k, v in side.env.items() if ci or k != "CI"}
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
     process = subprocess.Popen(

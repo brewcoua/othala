@@ -175,3 +175,31 @@ class PlasmaThemes(unittest.TestCase):
         txn.rollback(self.paths, self.store.all()[-1]["id"])
         self.assertEqual(ember.read_text(), launcher("ember"))
         self.assertEqual(aurora.read_text(), launcher("aurora") + "\n")
+
+
+class ShippedPackages(unittest.TestCase):
+    """The packages in the config checkout, against its wallpaper manifest."""
+
+    def test_ids_files_and_wallpapers_agree_with_the_manifest(self):
+        config = Path(__file__).resolve().parents[2] / "config"
+        paths = Paths.from_env({"HOME": "/nonexistent", "OTHALA_ROOT": str(config)})
+        wallpapers = {}
+        for package in plasma_themes.sources(paths):
+            directory = package.directory
+            with self.subTest(package=directory.name):
+                metadata = json.loads((directory / "metadata.json").read_text())
+                self.assertEqual(metadata["KPlugin"]["Id"], directory.name)
+                self.assertEqual(metadata["KPackageStructure"], "Plasma/LookAndFeel")
+                for name in ("contents/colors", "contents/previews/preview.png"):
+                    self.assertTrue((directory / name).is_file(), name)
+            theme = directory.name.removeprefix("dev.othala.").removesuffix(".desktop")
+            wallpapers[theme] = package.wallpaper
+        manifest = json.loads((config / "assets/wallpapers.json").read_text())
+        self.assertEqual(
+            {
+                theme: id_
+                for id_, meta in manifest.items()
+                for theme in meta.get("themes", [])
+            },
+            wallpapers,
+        )

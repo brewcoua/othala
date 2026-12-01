@@ -114,6 +114,7 @@ othala unlink --all          # every enabled module
    program that rewrites its own config, use `merge/` instead.
 4. Put the application's fonts and colours in that config.
 5. `othala module add <name>`, which enables, installs and links it, and starts its `service`.
+   The modules in its `requires` that are not enabled yet go first, each in its own transaction.
 
 ## Removing one
 

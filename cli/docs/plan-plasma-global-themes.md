@@ -1,7 +1,7 @@
 # Native Plasma themes and module dependencies
 
-Proposed. This replaces the appearance and theme-switching design in the
-earlier Plasma plan. The module dependency work can land independently. [Earlier
+Implemented, except the checks that need a live Plasma session (see Open checks).
+This replaces the appearance and theme-switching design in the earlier Plasma plan. The module dependency work can land independently. [Earlier
 Plasma plan](plan-plasma.md)
 
 ## End state
@@ -159,3 +159,20 @@ active theme in System Settings.
 Update the CLI reference, config specification, Plasma and bootstrap guides, and
 app module READMEs with the observed behavior before release. [Configuration
 specification](../../config/SPECS.md) · [Plasma guide](../../config/docs/20-plasma.md) · [Bootstrap guide](../../config/docs/01-bootstrap.md)
+
+## Open checks
+
+Step 1.3 and the Plasma session row of step 5 need a disposable Plasma account and were not run:
+
+- Colors alone keeps a custom wallpaper, the panels, fonts, cursor and icons.
+- Which wallpaper Plasma picks from `[Wallpaper] Image` on a fresh account, on an existing
+  desktop with a custom wallpaper, and on a second monitor. Write the result into the Plasma guide.
+- Desktop layout replaces the panels with the shared layout.
+- The four packages show their label and preview in System Settings, and their schemes appear
+  in the standalone Colors picker before first use.
+- A first `othala update` on an existing installation reaches `themes`, removes the untouched
+  preset launchers, and leaves the selected appearance alone.
+
+`kpackagetool6 -i`, `-u` and `-l` accept all four packages in an isolated `XDG_DATA_HOME` with
+no session bus. The minimum CLI version in `config/othala.toml` stays `>=0.24.0`: the schema
+bump to 9 already sends an older binary to `othala self update`.
