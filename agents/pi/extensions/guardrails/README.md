@@ -5,7 +5,7 @@ design draws on the community packages that do the same (czottmann/pi-automode,
 pi-auto-permission-gate, pi-permission-classifier, pi-auto-mode), written here so nothing outside
 this repository runs with Pi's permissions.
 
-The config module lists `pi/extensions/guardrails` under `extensions` in `~/.pi/agent/settings.json`.
+The config module links this directory to `~/.pi/agent/extensions/guardrails`, where Pi finds it.
 
 ## The chain
 

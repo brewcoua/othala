@@ -47,7 +47,7 @@ start is your subagent: its result comes back to you when it finishes.
 | `implement` | One well-specified change, verified with the narrowest check | Codex (GPT) |
 | `review` | Independent review of a diff: correctness, missing tests, needless code | Codex, or whichever provider did not write the code |
 | `explore` | Search-heavy reading, bulk summarising, mechanical edits | Pi on OpenCode Go or Copilot |
-| `local` | Private or offline work | Pi on Ollama |
+| `local` | Work on Ollama's quota (its `:cloud` models are served by ollama.com: private or offline work needs a model pulled locally) | Pi on Ollama |
 
 A reviewer from another provider than the author catches different mistakes: prefer it.
 

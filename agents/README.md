@@ -24,7 +24,7 @@ and each harness module links what that harness reads:
 | `skills/` | `~/.claude/skills`, `~/.gemini/config/skills` |
 | `claude/agents/`, `claude/commands/` | `~/.claude/agents`, `~/.claude/commands` |
 | `pi/prompts/` | `~/.pi/agent/prompts` |
-| `pi/extensions/*` | listed by path under `extensions` in `~/.pi/agent/settings.json` |
+| `pi/extensions/<name>/` | `~/.pi/agent/extensions/<name>`, where Pi finds extensions |
 
 Each harness's settings are not here: the config modules merge them into the harness's own settings
 file, which the harness also writes. [`docs/harnesses.md`](docs/harnesses.md) says what each one is
