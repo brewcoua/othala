@@ -37,15 +37,8 @@ a preset is chosen again.
 |---|---|---|
 | Plasma | `plasma-colorscheme` and `kwin-reconfigure` | immediately |
 | Wallpaper | `plasma-wallpaper` | immediately |
-| tmux | `tmux source-file` on every server | immediately |
-| Neovim | `--remote-expr` to each listening instance | immediately |
 | Qt applications | the Plasma colour scheme | immediately, where the toolkit listens |
 | GTK applications | kde-gtk-config, following Plasma | immediately, where the toolkit listens |
-| foot | nothing | next window |
-| starship | nothing | next prompt |
-| bat | `bat cache --build` | next invocation |
-| btop | nothing | next start |
-| LibreWolf | nothing | next start |
 
 ## Everything is local
 

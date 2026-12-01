@@ -1,8 +1,7 @@
 # starship
 
-The starship prompt, themed by othala.
+The Starship prompt with styles that follow the terminal palette.
 
 - [Shell environment: starship](../../../docs/21-shell-env.md#starship)
-- [Themes and presets: Emitters](../../../docs/10-themes.md#emitters)
 
 `othala module show starship` lists what it installs and links.

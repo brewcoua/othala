@@ -1,7 +1,0 @@
-{{ header("#") }}
-
-osd-font={{ fonts.mono }}
-osd-color="#{{ c.on_surface|hex }}"
-osd-outline-color="#{{ c.base|hex }}"
-script-opts-append=uosc-border_radius={{ (shape.radius / 2)|round|int }}
-script-opts-append=uosc-color=foreground={{ c.primary|hex }},foreground_text={{ c.on_primary|hex }},background={{ c.base|hex }},background_text={{ c.on_surface|hex }},window_border={{ c.border|hex }},curtain={{ c.base|hex }},success={{ c.success|hex }},error={{ c.error|hex }},match={{ c.secondary|hex }},heatmap={{ c.primary|hex }}

@@ -1,9 +1,5 @@
-# starship prompt: two lines, sparse, with a dotted connection to the right
-# side. Shape lives here; colour comes from the palette at the bottom of the
-# file, which the theme engine replaces (SPECS.md §2.2, §3.5).
-#
-# Style strings may only name roles from the §3.2 vocabulary, never a hex
-# value, so that replacing the palette is enough to retheme the prompt.
+# Two lines with a dotted connection to the right side. The palette below
+# maps styles to terminal colours.
 
 "$schema" = 'https://starship.rs/config-schema.json'
 
@@ -95,10 +91,6 @@ symbol = ' '
 style = 'error'
 format = '[$symbol($version )]($style)'
 
-# othala:palette
-# Everything below this marker is replaced by emit/starship/ with the active
-# theme's colours. The fallback maps each role to a terminal colour, so the
-# prompt is themed by the terminal palette until a theme is applied.
 [palettes.othala]
 primary = 'blue'
 on_primary = 'black'

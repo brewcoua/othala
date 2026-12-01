@@ -1,6 +1,6 @@
 {
   "label": "Tasks",
-  "description": "Taskwarrior, themed by othala.",
+  "description": "Taskwarrior with its built-in colours.",
   "install": [
     {
       "kind": "pkg",
@@ -12,8 +12,6 @@
       ]
     }
   ],
-  "emit": [
-    "task"
-  ],
+  "emit": [],
   "service": null
 }

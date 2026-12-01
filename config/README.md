@@ -78,11 +78,9 @@ Each module's `module.json` lists what it needs — Arch packages across all mod
 shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
-No tracked config holds a colour. `othala preset use <name>` resolves the look into
-`~/.local/state/othala/theme.json` and renders it into `~/.local/state/othala/generated/`, where
-every config picks it up: Plasma and tmux reload in place, a running Neovim repaints, foot
-applies to the next window. Until a preset is applied, everything falls back to the terminal's own
-colours.
+Each application's linked config carries its own fonts and colours. `othala preset use <name>`
+resolves the look into `~/.local/state/othala/theme.json` and renders Plasma's colour schemes,
+which Plasma applies in place.
 
 Four presets ship — `nocturne` (navy, dark), `daybreak` (light), `aurora` (the nocturne scheme, blurred) and `ember` (charcoal and firelight) — chosen to cover both
 variants, both colour sources, three bar edges and both densities, so nothing in the engine goes
@@ -97,8 +95,7 @@ active preset ([`docs/20-plasma.md`](docs/20-plasma.md)).
 
 Static checks run before a commit rather than after a push: `uv tool install pre-commit &&
 pre-commit install` wires them into git, and `.ci/check.sh` runs the lot by hand. They cover
-shellcheck, shfmt, and zsh and Lua syntax, plus five rules this repository lives by: no
-colour literal in a tracked config, schemes and presets that agree with the wallpaper manifest,
+shellcheck, shfmt, and zsh and Lua syntax, plus four rules this repository lives by: schemes and presets that agree with the wallpaper manifest,
 every emitter rendering every preset, every application in exactly one of the three file
 categories, and no dead link in the documentation. The `check` job of `.github/workflows/ci.yml` runs the same entry point on a
 clean runner — a second opinion, not the gate.

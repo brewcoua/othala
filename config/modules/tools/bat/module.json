@@ -1,6 +1,6 @@
 {
   "label": "Pager",
-  "description": "bat, a cat with syntax highlighting, themed by othala.",
+  "description": "bat, a cat with syntax highlighting.",
   "install": [
     {
       "kind": "pkg",
@@ -12,8 +12,6 @@
       ]
     }
   ],
-  "emit": [
-    "bat"
-  ],
+  "emit": [],
   "service": null
 }

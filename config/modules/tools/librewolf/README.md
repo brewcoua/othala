@@ -1,6 +1,6 @@
 # librewolf
 
-LibreWolf with a themed userChrome.
+LibreWolf with shared preferences and an optional browser chrome stylesheet.
 
 - [Browser](../../../docs/23-browser.md)
 

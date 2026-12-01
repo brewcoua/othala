@@ -1,8 +1,5 @@
 # theme
 
-The fonts the generated themes use.
-
-- [Themes and presets](../../../docs/10-themes.md)
-- [Troubleshooting: Themes](../../../docs/91-troubleshooting.md#themes)
+Inter, JetBrains Mono Nerd Font, and Noto CJK fonts for desktop apps and terminals.
 
 `othala module show theme` lists what it installs and links.

@@ -7,8 +7,8 @@ drives the rest of othala: a distribution owns the structure, and every deviatio
 fight. Nine plugin specs and four core files are small enough to read end to end, which means a
 surprising behaviour can always be traced to a line someone wrote on purpose.
 
-The config is the `nvim` module's `home/` (`modules/tools/nvim/home/.config/nvim/`) in the *hybrid* category: everything is
-hand-written except the colours, which arrive from the active theme through a generated Lua file.
+The `nvim` module links the Lua config from `modules/tools/nvim/home/.config/nvim/`. Neovim
+uses its normal colourscheme or an app-local palette.
 
 ## Layout
 
@@ -21,7 +21,7 @@ modules/tools/nvim/home/.config/nvim/
     │   ├── options.lua       # vim.opt
     │   ├── keymaps.lua       # mappings that need no plugin
     │   └── autocmds.lua      # the four autocommands worth having
-    ├── theme.lua              # applies the generated othala theme
+    ├── theme.lua              # applies an optional app-local palette
     └── plugins/
         ├── lsp.lua           # nvim-lspconfig + server list
         ├── completion.lua    # nvim-cmp + LuaSnip
@@ -65,7 +65,7 @@ defaults-with-extra-steps:
 | `expandtab`, `shiftwidth`/`tabstop`/`softtabstop` | `4` | matches `shfmt -i 4` and the repo's shell style; per-language overrides come from the formatter, not from Neovim |
 | `ignorecase` + `smartcase` | on | lowercase searches are case-insensitive, a capital makes the search exact |
 | `splitright`, `splitbelow` | on | new splits appear where the eye already is |
-| `termguicolors` | on | required: the theme's colours are 24-bit hex |
+| `termguicolors` | on | supports 24-bit colours |
 | `undofile` | on | undo survives closing the buffer; the history lives under `XDG_STATE_HOME` |
 | `swapfile` | off | with `undofile` on and files under git, the swap prompts are pure noise |
 | `updatetime` | `250` | gitsigns and diagnostics feel immediate instead of lagging |
@@ -125,9 +125,7 @@ replaces a thing whose default is genuinely worse.
 | `nvim-colorizer.lua` | renders colour literals inline |
 
 `nvim-colorizer` is configured with `user_default_options = { names = false, css = true }`.
-Disabling `names` matters when editing this repository: with names on, the word `base` in an
-emitter or a scheme file gets painted as the X11 colour, and role names are exactly the vocabulary
-othala uses everywhere.
+Disabling `names` keeps words such as `base` in a palette from being painted as X11 colours.
 
 ## LSP
 
@@ -199,31 +197,16 @@ editor adds is per-hunk work while the cursor is already there.
 | `<leader>hr` | reset the hunk |
 | `<leader>hb` | blame the line, full commit message |
 
-## How the theme reaches Neovim
+## Colours
 
-The `nvim` emitter writes a Lua file into `~/.local/state/othala/generated/`, containing the resolved
-palette as a plain table — role names to hex strings, plus the sixteen terminal slots. It is data,
-not code that sets highlights.
+Use Neovim's `:colorscheme` command on a clean installation. To set specific highlights and
+the sixteen `:terminal` colours, use `appearance.lua` in `:echo stdpath('config')`. It returns
+a table with `variant` and `roles`, as shown in `lua/theme.lua`.
 
-`lua/theme.lua` reads it and does the highlighting:
-
-- `M.apply()` loads the generated table, defines the highlight groups from it, and sets
-  `vim.g.terminal_color_0` through `terminal_color_15` so `:terminal` matches foot.
-- `:OthalaTheme` re-reads it in a running Neovim and warns if no generated theme exists yet.
-- A `ColorScheme` autocommand re-applies the theme whenever anything sets a colorscheme. This is
-  the piece that took a debugging session to find: plugins that define highlights lazily — on
-  their first load, well after startup — would otherwise overwrite the theme and leave one window
-  in default colours. Re-applying on `ColorScheme` means the theme always wins.
-- `M.setup()` registers the command and the autocommand, then calls `M.apply()` once.
-
-Because the file is read at startup and on command, a running Neovim picks up a theme switch
-without restarting: `othala preset use <name>` rewrites the generated file, and the reload hook in
-The emitter sends `:OthalaTheme` to every listening instance through `--remote-expr`. A Neovim
-that was not listening on a socket picks the new theme up the next time it starts.
-
-No colorscheme plugin is installed. There is nothing for tokyonight or catppuccin to do here —
-the theme *is* the colorscheme, and adding one would mean two sources of truth for every highlight
-group.
+An upgraded home uses `$XDG_STATE_HOME/othala/generated/theme.lua` if `appearance.lua` is
+absent. Copy that file to `appearance.lua` to edit the palette independently. Run `:OthalaTheme`
+to reload it in the current editor. Neovim reapplies the palette after changing colourschemes so
+the configured highlights stay in use.
 
 ## Adding a language
 
@@ -234,5 +217,4 @@ group.
 4. Treesitter grammars install on demand; add the language to `ensure_installed` in
    `lua/plugins/treesitter.lua` only if you want it present after a cold reset.
 
-Nothing in `theme.lua` or the emitters needs touching — a new filetype inherits the theme through
-the same highlight groups as everything else.
+A new filetype inherits the editor's appearance through the same highlight groups.

@@ -1,8 +1,0 @@
-# tmux's status line, borders and messages; tmux.conf sources it.
-
-[[output]]
-path = "{{ paths.generated }}/tmux.conf"
-template = "tmux.conf.j2"
-
-[[reload]]
-hook = "tmux"

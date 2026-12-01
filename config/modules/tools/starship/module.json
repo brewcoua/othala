@@ -1,6 +1,6 @@
 {
   "label": "Prompt",
-  "description": "The starship prompt, themed by othala.",
+  "description": "The Starship prompt with styles that follow the terminal palette.",
   "install": [
     {
       "kind": "pkg",
@@ -30,8 +30,6 @@
       ]
     }
   ],
-  "emit": [
-    "starship"
-  ],
+  "emit": [],
   "service": null
 }

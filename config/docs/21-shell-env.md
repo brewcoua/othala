@@ -96,12 +96,12 @@ gets a working shell.
 | Tool | Integration |
 |---|---|
 | `eza` | the `ls` family above |
-| `bat` | `cat`, and the pager for `--help` output. Themed by the theme ([`10-themes.md`](10-themes.md)) |
+| `bat` | `cat`, and the pager for `--help` output. Choose a palette with `BAT_THEME` |
 | `fzf` | `source <(fzf --zsh)`, guarded on a terminal — its widgets warn when there is none, as in `zsh -ic …` from a script |
 | `zoxide` | `eval "$(zoxide init zsh)"`, after fzf because interactive `zi` needs it |
 | `yazi` | the `y` function: runs yazi, then `cd`s to wherever it exited |
 | `ripgrep` `fd` `jq` `croc` `pass` | no shell integration; they are just on PATH |
-| `task` | no shell integration. the `task` module's `home/` holds its `taskrc`: data under `~/.local/share/task`, ISO dates, Monday weeks, case-insensitive search, and the theme's `dark-16` or `light-16` colours |
+| `task` | `taskrc` sets data under `~/.local/share/task`, ISO dates, Monday weeks and case-insensitive search. Taskwarrior draws with its built-in colours |
 
 `y` is the only thing othala supplies for yazi. yazi itself runs on its defaults and is not a
 managed package.
@@ -118,32 +118,30 @@ added to `~/.gnupg/sshcontrol` is then an ssh key with no second agent involved.
 Replaces tide. Two lines, sparse, with a dotted connection to a right-hand side carrying the
 language versions and a 12-hour clock. Finished prompts redraw in their short form, as tide did.
 
-Style strings name **roles**, never colours. The linked `starship.toml` ends with a fallback
-`[palettes.othala]` mapping each role to a terminal colour, so the prompt is themed by the
-terminal's own palette before any theme is applied. From the `# othala:palette` marker down is
-what the emitter replaces: the `starship` emitter copies everything above the marker into
-`~/.local/state/othala/generated/starship.toml` and appends the active theme's palette, and
-`50-prompt.zsh` points `STARSHIP_CONFIG` at that file when it exists.
-
-starship has no include mechanism, which is why the whole config is regenerated rather than a
-fragment. Edit the linked file, not the generated one.
+The linked `starship.toml` maps named styles to terminal colours in `[palettes.othala]`.
+Starship loads it from `$XDG_CONFIG_HOME`, which defaults to `~/.config`. To keep a previous
+palette, copy the complete `starship.toml` from `$XDG_STATE_HOME/othala/generated/` to a local
+file and point `STARSHIP_CONFIG` there in `~/.zshenv`. For a shell that inherited the previous
+generated path, run `unset STARSHIP_CONFIG` to switch to the default path.
 
 ## Terminal
 
-foot is primary, including the `--server` plus systemd socket arrangement. `foot.ini` carries
-behaviour only — scrollback, key bindings, cursor, mouse — and `include=`s the generated
-fragment for font and colours. foot only accepts `include=` in the top-level section, so it sits
-above the first header.
+foot is primary, including the `--server` plus systemd socket arrangement. `foot.ini` holds
+the font, colours, scrollback and key bindings. To reuse an older palette, copy the previous
+`foot.ini` fragment from `~/.local/state/othala/generated/` to `~/.config/foot/appearance.ini`
+and create a personal config such as `~/.config/foot/local.ini` with these lines:
 
-An absent include file is a hard error in foot, which is why `othala link` is expected to be
-followed by `othala preset use`. foot rereads on `SIGUSR1`, but colour changes only reach windows
-opened afterwards, so othala fires no reload hook for it.
+```ini
+include=~/.config/foot/foot.ini
+include=~/.config/foot/appearance.ini
+```
+
+Run `foot --check-config --config ~/.config/foot/local.ini` to check it, then use
+`foot --config ~/.config/foot/local.ini` for that palette.
 
 Notable bindings: `Control+Shift+r` starts a search, `Control+Shift+y`/`o` launch and copy URLs
 (`Control+Shift+u` is foot's own unicode input, so URL mode moves one key over), and the usual
 `Control+Shift+c`/`v` for the clipboard.
-
-ghostty is a documented drop-in: only the generated fragment differs.
 
 ## tmux
 
@@ -160,9 +158,10 @@ as a meta prefix makes Neovim's mode switches lag.
 | `prefix r` | Reload the configuration |
 | `v` / `C-v` / `y` in copy mode | Begin selection, rectangle toggle, copy and cancel |
 
-Status bar at the top, `#S` on the left. Colour arrives from the fragment sourced at the end of
-the file, and the `tmux` emitter reloads it with `tmux source-file` on every running server — so a
-theme switch repaints tmux immediately.
+The status bar sits at the top and uses the terminal's palette. For custom colours, save
+tmux style commands in `~/.config/tmux/appearance.conf` and reload with `prefix r`. An upgraded
+home uses `~/.local/state/othala/generated/tmux.conf` when there is no app-local override.
+An empty `appearance.conf` selects the shipped palette.
 
 Plugins live at `~/.config/tmux/plugins` via tpm — `sensible`, `resurrect` and `continuum`, with
 restore on and pane contents captured. tpm defaults to `~/.tmux/plugins`, so

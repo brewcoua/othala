@@ -1,6 +1,6 @@
 {
   "label": "Terminal multiplexer",
-  "description": "tmux, themed by othala.",
+  "description": "tmux with a status bar that uses terminal colours and an optional local palette.",
   "install": [
     {
       "kind": "pkg",
@@ -12,8 +12,6 @@
       ]
     }
   ],
-  "emit": [
-    "tmux"
-  ],
+  "emit": [],
   "service": null
 }

@@ -1,6 +1,4 @@
-# Taskwarrior 3: behaviour only. The colour theme comes from the theme engine
-# through the include at the end (SPECS.md §2.2): Taskwarrior's own 16-colour
-# theme for the theme's variant, so tasks draw in the terminal's palette.
+# Taskwarrior 3 draws with its built-in colours in the terminal's palette.
 
 # XDG locations rather than ~/.task.
 data.location=~/.local/share/task
@@ -17,5 +15,3 @@ dateformat.annotation=Y-M-D
 search.case.sensitive=no
 # One pending instance of a recurring task at a time, not one per period.
 recurrence.limit=1
-
-include ~/.local/state/othala/generated/taskrc

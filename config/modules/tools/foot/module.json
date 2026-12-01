@@ -1,6 +1,6 @@
 {
   "label": "Terminal",
-  "description": "The foot terminal, themed by othala.",
+  "description": "The foot terminal with fonts, colours and key bindings in foot.ini.",
   "install": [
     {
       "kind": "pkg",
@@ -12,8 +12,6 @@
       ]
     }
   ],
-  "emit": [
-    "foot"
-  ],
+  "emit": [],
   "service": null
 }

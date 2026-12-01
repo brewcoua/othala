@@ -1,7 +1,0 @@
-# foot's colours, font and padding; foot.ini includes it. SPECS.md §3.5.
-# foot reads colours at start; running terminals keep theirs.
-
-[[output]]
-path = "{{ paths.generated }}/foot.ini"
-template = "foot.ini.j2"
-fallback = "foot.ini"

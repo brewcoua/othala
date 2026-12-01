@@ -1,10 +1,8 @@
 /*
  * LibreWolf browser chrome.
  *
- * Every colour, radius and font here is a custom property defined by
- * userChrome.css, which othala generates into each profile from the active
- * theme (SPECS.md §3.5). This file is the shape; it holds no value of its own,
- * and switching a theme never rewrites it.
+ * Import this stylesheet from a profile's userChrome.css to use the browser's
+ * system colours and these shape defaults. Profile variables take precedence.
  *
  * Requires toolkit.legacyUserProfileCustomizations.stylesheets, set in
  * librewolf.overrides.cfg beside this file.
@@ -12,70 +10,69 @@
 
 :root {
   /* The window-wide theme Firefox derives most surfaces from. */
-  --lwt-accent-color: var(--othala-base) !important;
-  --lwt-accent-color-inactive: var(--othala-base) !important;
-  --lwt-text-color: var(--othala-on-surface) !important;
-  --lwt-tab-line-color: var(--othala-primary) !important;
+  --lwt-accent-color: var(--othala-base, Canvas) !important;
+  --lwt-accent-color-inactive: var(--othala-base, Canvas) !important;
+  --lwt-text-color: var(--othala-on-surface, CanvasText) !important;
+  --lwt-tab-line-color: var(--othala-primary, AccentColor) !important;
 
-  --toolbar-bgcolor: var(--othala-surface) !important;
-  --toolbar-color: var(--othala-on-surface) !important;
-  --toolbar-field-background-color: var(--othala-overlay) !important;
-  --toolbar-field-color: var(--othala-on-surface) !important;
-  --toolbar-field-focus-background-color: var(--othala-overlay) !important;
-  --toolbar-field-focus-color: var(--othala-on-surface) !important;
-  --toolbar-field-border-color: var(--othala-border) !important;
-  --toolbar-field-focus-border-color: var(--othala-border-active) !important;
+  --toolbar-bgcolor: var(--othala-surface, Canvas) !important;
+  --toolbar-color: var(--othala-on-surface, CanvasText) !important;
+  --toolbar-field-background-color: var(--othala-overlay, Field) !important;
+  --toolbar-field-color: var(--othala-on-surface, FieldText) !important;
+  --toolbar-field-focus-background-color: var(--othala-overlay, Field) !important;
+  --toolbar-field-focus-color: var(--othala-on-surface, FieldText) !important;
+  --toolbar-field-border-color: var(--othala-border, ButtonBorder) !important;
+  --toolbar-field-focus-border-color: var(--othala-border-active, AccentColor) !important;
 
-  --tab-selected-bgcolor: var(--othala-surface-alt) !important;
-  --tab-selected-textcolor: var(--othala-on-surface) !important;
-  --button-hover-bgcolor: var(--othala-overlay) !important;
-  --button-active-bgcolor: var(--othala-surface-alt) !important;
+  --tab-selected-bgcolor: var(--othala-surface-alt, ButtonFace) !important;
+  --tab-selected-textcolor: var(--othala-on-surface, ButtonText) !important;
+  --button-hover-bgcolor: var(--othala-overlay, ButtonFace) !important;
+  --button-active-bgcolor: var(--othala-surface-alt, ButtonFace) !important;
 
-  --arrowpanel-background: var(--othala-surface-alt) !important;
-  --arrowpanel-color: var(--othala-on-surface) !important;
-  --arrowpanel-border-color: var(--othala-border) !important;
-  --panel-separator-color: var(--othala-border) !important;
+  --arrowpanel-background: var(--othala-surface-alt, Canvas) !important;
+  --arrowpanel-color: var(--othala-on-surface, CanvasText) !important;
+  --arrowpanel-border-color: var(--othala-border, ButtonBorder) !important;
+  --panel-separator-color: var(--othala-border, ButtonBorder) !important;
 
-  --sidebar-background-color: var(--othala-surface) !important;
-  --sidebar-text-color: var(--othala-on-surface) !important;
-  --sidebar-border-color: var(--othala-border) !important;
+  --sidebar-background-color: var(--othala-surface, Canvas) !important;
+  --sidebar-text-color: var(--othala-on-surface, CanvasText) !important;
+  --sidebar-border-color: var(--othala-border, ButtonBorder) !important;
 
-  --focus-outline-color: var(--othala-primary) !important;
-  --link-color: var(--othala-primary) !important;
-  --link-color-visited: var(--othala-accent) !important;
+  --focus-outline-color: var(--othala-primary, AccentColor) !important;
+  --link-color: var(--othala-primary, LinkText) !important;
+  --link-color-visited: var(--othala-accent, VisitedText) !important;
 }
 
-/* Corners and spacing follow the theme, so a browser window is shaped like
- * every other window on the desktop. */
+/* Preserve font and shape values set in an existing profile stylesheet. */
 #navigator-toolbox {
   font-family: var(--othala-font-ui) !important;
   font-size: var(--othala-font-size) !important;
-  border-bottom: var(--othala-border-width) solid var(--othala-border) !important;
+  border-bottom: var(--othala-border-width, 0) solid var(--othala-border, ButtonBorder) !important;
 }
 
 .tab-background {
-  border-radius: var(--othala-radius) var(--othala-radius) 0 0 !important;
+  border-radius: var(--othala-radius, 4px) var(--othala-radius, 4px) 0 0 !important;
 }
 
 #urlbar,
 #searchbar,
 #urlbar > .urlbar-input-container {
-  border-radius: var(--othala-radius) !important;
+  border-radius: var(--othala-radius, 4px) !important;
 }
 
 .panel-arrowcontent,
 #appMenu-popup .panel-arrowcontent {
-  border-radius: var(--othala-radius) !important;
-  padding: var(--othala-gap) !important;
+  border-radius: var(--othala-radius, 4px) !important;
+  padding: var(--othala-gap, 4px) !important;
 }
 
 #findbar,
 findbar {
-  background-color: var(--othala-surface) !important;
-  color: var(--othala-on-surface) !important;
-  border-top: var(--othala-border-width) solid var(--othala-border) !important;
+  background-color: var(--othala-surface, Canvas) !important;
+  color: var(--othala-on-surface, CanvasText) !important;
+  border-top: var(--othala-border-width, 0) solid var(--othala-border, ButtonBorder) !important;
 }
 
 #urlbar input[type="text"]::placeholder {
-  color: var(--othala-on-surface-dim) !important;
+  color: var(--othala-on-surface-dim, GrayText) !important;
 }

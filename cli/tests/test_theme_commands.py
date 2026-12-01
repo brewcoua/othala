@@ -87,7 +87,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
                     self.assertEqual(self.snapshot(), before)
 
     def test_emit_stdout_reports_an_inactive_theme(self):
-        done = self.cli("emit", "bat", "--stdout")
+        done = self.cli("emit", "kde", "--stdout")
         self.assertEqual(done.returncode, 1)
         with self.assertRaises(ThemeError) as caught:
             emit_stdout(self.paths, "bat")
@@ -103,9 +103,9 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         state = json.loads(state_file.read_bytes())
         del state["applied_at"], state["wallpaper"]["screens"]
         state_file.write_text(json.dumps(state))
-        done = self.cli("emit", "bat", "--stdout")
+        done = self.cli("emit", "kde", "--stdout")
         self.assertEqual(done.returncode, 0, done.stderr.decode())
-        self.assertEqual(emit_stdout(self.paths, "bat"), done.stdout)
+        self.assertEqual(emit_stdout(self.paths, "kde"), done.stdout)
 
     def compare_dry_run(self, preset):
         before = self.snapshot()
@@ -226,12 +226,9 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         self.assertFalse((self.home / "reloaded").exists())
         (journal,) = JournalStore(self.paths.state).all()
         self.assertEqual(journal["status"], "rolled-back")
-        self.assertTrue(
-            any(
-                e["op"].get("hook") == "bat-cache" and e["status"] == "pending"
-                for e in journal["entries"]
-            )
-        )
+        hooks = [e["status"] for e in journal["entries"] if e["op"]["op"] == "reload"]
+        self.assertTrue(hooks)
+        self.assertNotIn("applied", hooks)
 
     def test_saved_preset_plans_the_files_it_writes(self):
         self.local.write_text(

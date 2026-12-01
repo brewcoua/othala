@@ -66,13 +66,6 @@ repos:
         files: ^config/
         types: [zsh]
 
-      - id: no-colour-literals
-        name: no colour literals in tracked configuration
-        entry: config/.ci/check-colours.sh
-        language: script
-        pass_filenames: false
-        files: ^config/
-
       - id: categories-consistent
         name: every application is in exactly one SPECS.md 2.2 category
         entry: config/.ci/check-categories.sh

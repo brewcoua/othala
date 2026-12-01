@@ -1,8 +1,8 @@
 # btop
 
-btop, themed by othala.
+btop with an othala-default palette.
 
-- [Themes and presets: Emitters](../../../docs/10-themes.md#emitters)
-- [Troubleshooting: btop lost its colours after I closed it](../../../docs/91-troubleshooting.md#btop-lost-its-colours-after-i-closed-it)
+Select `othala-default` in btop's Options menu, or keep the palette already
+selected in your `btop.conf`. Upgraded homes keep the old `othala` palette.
 
 `othala module show btop` lists what it installs and links.

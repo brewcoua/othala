@@ -44,8 +44,8 @@ an unrelated component.
 **Modular.** Components swap independently. The preset, the terminal and the editor
 are separate axes.
 
-**Shape is hand-written and linked; appearance is generated and included.** No tracked config
-file contains a hex colour, a corner radius, or a font name. See §2 and §3.
+**Applications carry their own appearance.** Each application's linked config holds its fonts
+and colours, so it works before any othala command runs. See §2.2.
 
 **One resolved theme state.** See §3.
 
@@ -119,8 +119,7 @@ same name in different layers are an error.
 modules/tools/nvim/
 ├── module.json
 ├── README.md
-├── home/.config/nvim/…
-└── emit/nvim/{emit.toml,theme.lua.j2}
+└── home/.config/nvim/…
 ```
 
 `module.json` has these fields; `home/` and `emit/` are optional:
@@ -205,9 +204,9 @@ the contract.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `paseo`, `searxng`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
-| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | `btop` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `paseo`, `searxng`, `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `btop` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | none |
+| **Generated** | Config format has no include mechanism; the emitter writes the whole file into `~/.config/<app>/` and no module has a `home/` for it | none |
 
 The table names applications, not modules. An application's `home/` is in the module of the same
 name, and its emitters are in the module that lists them under `emit`: the `kde` emitter is in
@@ -224,37 +223,20 @@ appears twice, when a stowed or hybrid one has no module with a `home/`, when a 
 `home/` is not named here, or when a generated one has a `home/` — which would mean an emitter writing
 straight through a symlink into this repository.
 
-`librewolf` is hybrid with the inclusion running backwards. A LibreWolf profile directory is
-named `<random>.<profile>`, so nothing inside it has a path a module's `home/` could target: the generated
-`userChrome.css` is what lands in the profile, and it `@import`s the hand-written
-`~/.librewolf/chrome.css` that the module's `home/` does own. Shape stays tracked and appearance stays
-generated, which is what §1's rule asks for; only the direction differs.
+Each stowed application carries its own appearance defaults in its linked config. Files a
+theme once generated under `~/.local/state/othala/generated/` stay on disk as user data: tmux
+and Neovim still read theirs as a fallback, and the module READMEs say how to keep the others.
 
-`btop` and `bat` both find their theme by name in a directory of their own rather than by a
-path in a config file, so their emitters write into `~/.config/btop/themes/othala.theme` and
-`~/.config/bat/themes/othala.tmTheme`. That difference in mechanism is not what separates them.
-`bat` is hybrid: its configuration is hand-written, linked, and says `--theme="othala"` — an
-include by name. `btop` is generated and its module has no `home/` at all, because btop rewrites its
-entire configuration file when it exits: a symlinked `btop.conf` would write every setting
-changed in its menu back into this repository. `color_theme = "othala"` is set once, by hand,
-and btop preserves it across its own rewrites.
+`librewolf` links `~/.librewolf/chrome.css`, which a profile's own `userChrome.css` may
+`@import`; a profile directory is named `<random>.<profile>`, so nothing inside it has a path a
+`home/` could target. `btop` links only `themes/othala-default.theme`, never `btop.conf`,
+because btop rewrites its entire configuration file when it exits.
 
 `yazi` was listed as stowed and is not managed. It runs on its defaults; the only thing othala
 supplies is the `y` shell function that changes directory on exit (§8).
 
 Root-owned files are outside this classification too, for a different reason: they are not in
 `$HOME` and are not symlinks at all (§2.4).
-
-Hybrid includes always point at `~/.local/state/othala/generated/`, never at a path beside the
-config. That is a second line of defence: even if `--no-folding` were dropped, a generated file
-could not land in the repository.
-
-Before adding an emitter for a new application, confirm which category it belongs to by
-checking whether its config format supports an include directive. `foot` has `include=`,
-tmux has `source-file`,
-starship has no include at all: its config ends with an `# othala:palette` marker, and the
-emitter copies everything above that marker into the state directory followed by the active
-theme's palette. `btop` has neither an include nor a marker trick, which is why it is fully generated.
 
 ### 2.3 Conflicts and backups
 
@@ -502,16 +484,7 @@ resolved state as their context. Required emitters:
 
 | Emitter | Output | Reload |
 |---|---|---|
-| `foot` | `generated/foot.ini` | none: applies to new windows; running windows keep their colours |
-| `tmux` | `generated/tmux.conf` | `tmux source-file` on every server |
-| `starship` | `generated/starship.toml` (whole config; `STARSHIP_CONFIG` points at it) | none: applies to the next prompt |
-| `nvim` | `generated/theme.lua` | `nvim --server … --remote-expr` to each listening instance |
 | `kde` | `~/.local/share/color-schemes/Othala.colors` and `OthalaAlt.colors` (one template, two names), and the fonts, icon theme, cursor and foot as the terminal merged into `~/.config/kdeglobals` and `kcminputrc` (`merge = "kconfig"`) | `plasma-colorscheme`, then `kwin-reconfigure`: running Qt applications repaint; GTK ones follow through kde-gtk-config |
-| `btop` | `~/.config/btop/themes/othala.theme` | none: read once at startup, so a running instance keeps the colours it started with |
-| `bat` | `~/.config/bat/themes/othala.tmTheme` | `bat cache --build`, which compiles the theme into the cache bat actually reads |
-| `librewolf` | `<profile>/chrome/userChrome.css`, one per profile in `profiles.ini` | none: parsed when a window opens; restart |
-| `task` | `generated/taskrc`: Taskwarrior's `dark-16` or `light-16` theme, so its colours come from the terminal palette | none: read on every run |
-| `mpv` | `generated/mpv.conf`: the OSD font and colours, and uosc's | none: read at start |
 
 There is deliberately no emitter for hardware. It changes when the machine's GPU does, not when
 the theme does, and emitters run on every theme switch; `othala hardware` writes it (§2.4, §9).
@@ -741,15 +714,14 @@ the lines it tried to add.
 
 ### starship
 Replaces tide: two lines, sparse, dotted connection to a right-hand side carrying the language
-versions and a 12-hour clock. Style strings name roles from §3.2, never colours. The linked
-config ends with a fallback `[palettes.othala]` mapping each role to a terminal colour, so the
-prompt is themed by the terminal palette before any theme is applied; from the `# othala:palette`
-marker down is what the emitter replaces.
+versions and a 12-hour clock. Style strings name entries of the linked config's
+`[palettes.othala]`, which maps each to a terminal colour, so the prompt follows the terminal
+palette.
 
 ### Neovim
 `init.lua`; `lua/core/{options,keymaps,autocmds}.lua`;
 `lua/plugins/{lsp,completion,treesitter,ui,git,editor}.lua`; lazy.nvim with its lockfile
-committed; `lua/theme.lua` reading the generated colours. No distribution: the reason for
+committed; `lua/theme.lua` loading an optional `appearance.lua` palette. No distribution: the reason for
 avoiding caelestia applies equally to LazyVim.
 
 Keep the habits from the current `init.vim`: `;` opens the file finder, `<C-h/j/k/l>` moves
@@ -762,11 +734,12 @@ note rather than a problem: after updating plugins, commit the lockfile.
 
 ### Terminal
 foot is primary, including the `--server` plus systemd socket arrangement already in use.
-ghostty is a documented drop-in: only the generated fragment differs.
+`foot.ini` carries its font and colours.
 
 ### tmux
 Port `tmux.conf` close to as-is: `C-a` prefix, vi mode keys, XDG plugin path
-(`~/.config/tmux/plugins`), tpm, `resurrect` and `continuum`. Colours via fragment.
+(`~/.config/tmux/plugins`), tpm, `resurrect` and `continuum`. The status bar uses terminal colours;
+`~/.config/tmux/appearance.conf` overrides them.
 
 ### git
 Port `config` verbatim. The alias set is long and deliberate. Keep GPG signing and the
@@ -779,9 +752,8 @@ preferences LibreWolf's own `librewolf.cfg` reads at startup — portal file dia
 video decoding, a new tab that is not a feed, and the
 `toolkit.legacyUserProfileCustomizations.stylesheets` toggle the next file needs. It replaces
 the `user.js` this section used to call for, which has nowhere to live. `chrome.css` is the
-browser chrome itself, written entirely in `var(--othala-*)`; the `librewolf` emitter generates the
-`userChrome.css` that defines those properties and imports it, into every profile
-`profiles.ini` names (§2.2).
+browser chrome itself, written in `var(--othala-*, <system colour>)`, so it follows the system
+colours unless a profile's own `userChrome.css` defines those properties and imports it (§2.2).
 
 Extensions and search engines are documented rather than provisioned, in
 `docs/23-browser.md`: both live inside the profile, they carry logged-in state, and installing
@@ -1012,19 +984,16 @@ the latest release with `install.sh`, which has to satisfy the `cli` requirement
 |---|---|
 | `.ci/check-zsh.sh` | zsh parses, since shellcheck and shfmt cannot read it |
 | `.ci/check-lua.sh` | Lua parses. Neovim only reports a syntax error when the session or the editor next starts, which is the worst possible moment |
-| `.ci/check-colours.sh` | §1's rule: no colour literal in a tracked config. Comment-only lines are exempt, since a colour in a comment documents the contract rather than setting anything |
 | `.ci/check-themes.sh` | Every scheme resolves through the engine's own resolver; every preset names a scheme, a wallpaper and fonts that exist; the manifest and the presets agree about each other |
 | `.ci/render-themes.sh` | Every emitter renders every preset, into a throwaway `HOME` with the reload hooks pointed at throwaway directories so a running session is never touched |
 | `.ci/check-categories.sh` | §2.2's table and the modules' `home/` directories agree: no application in two categories, every stowed or hybrid one has a module with a `home/`, every `home/` is named by the table, and no generated one has a `home/`. A stowed file an emitter also writes is a theme switch clobbering tracked content |
 | `.ci/check-links.sh` | Every relative link in the documentation points at a file that exists, and so does every link to the cli docs when that checkout sits next to this one. Nothing else notices a renamed file, and a dead link in a repository whose purpose is rebuilding a machine from its own instructions is worse than no link |
 
-`.ci/render-themes.sh` is the smoke test. It checks that every
-fragment is written and non-empty, that foot receives 8 regular and 8 bright colours, that
-Neovim and LibreWolf receive all 34 roles, that both Plasma colour schemes have the same colours
-in `r,g,b` form, that the generated Lua fragment parses and that starship accepts the configuration. It creates a LibreWolf
-profile in the throwaway `HOME`, since that emitter writes nothing without one.  A generated `.jsonc` has its comment banner stripped and is parsed as JSON. Both
-`check-themes.sh` and `render-themes.sh` drive the binary itself (`OTHALA_BIN`, else `PATH`), so
-they check the engine that ships rather than a copy of its rules.
+`.ci/render-themes.sh` is the smoke test. It applies every preset in a throwaway `HOME` and checks
+that both Plasma colour schemes are written, carry the same colours in `r,g,b` form, and that
+`kdeglobals` and `kcminputrc` are written. Both `check-themes.sh` and `render-themes.sh` drive the
+binary itself (`OTHALA_BIN`, else `PATH`), so they check the engine that ships rather than a copy of
+its rules.
 
 ## 13. Roadmap
 

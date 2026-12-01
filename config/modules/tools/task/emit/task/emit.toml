@@ -1,8 +1,0 @@
-# Taskwarrior's colour theme: the 16-colour one it ships for the theme's
-# variant, which draws in the terminal's palette. taskrc includes it.
-# Taskwarrior reads it on every command, so nothing reloads.
-
-[[output]]
-path = "{{ paths.generated }}/taskrc"
-template = "taskrc.j2"
-fallback = "taskrc"

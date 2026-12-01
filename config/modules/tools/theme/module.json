@@ -1,6 +1,6 @@
 {
-  "label": "Theme",
-  "description": "The fonts the generated themes use.",
+  "label": "Fonts",
+  "description": "Inter, JetBrains Mono Nerd Font, and Noto CJK fonts for desktop apps and terminals.",
   "requires": [],
   "install": [
     {

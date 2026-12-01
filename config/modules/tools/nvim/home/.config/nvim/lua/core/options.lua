@@ -28,7 +28,7 @@ o.incsearch = true
 o.splitright = true
 o.splitbelow = true
 
--- Truecolour, so the theme engine's highlights are exact.
+-- Truecolour for highlights and terminal colours.
 o.termguicolors = true
 
 -- Files and undo.

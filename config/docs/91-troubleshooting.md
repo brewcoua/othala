@@ -252,84 +252,6 @@ Nothing is lost, but the change does not survive, which is the point of tracking
 
 ## Linking
 
-### A terminal will not start after `othala link`
-
-`foot` exits immediately, or reports a missing file.
-
-`foot.ini` ends with `include=~/.local/state/othala/generated/foot.ini`, and **an absent include is
-a hard error in foot** — not a warning, not a fallback. Linking configs does not generate
-fragments, so `othala link` on a fresh machine leaves every hybrid config pointing at a file that
-does not exist yet.
-
-```sh
-othala preset use nocturne
-```
-
-`othala link` is always expected to be followed by applying a theme. The same applies to tmux,
-starship and Neovim — they degrade more gracefully, but they are equally unconfigured.
-
-### `othala link` says a path is occupied
-
-A pre-existing, non-symlink file is in the way. `othala link` handles this itself: it moves the
-file to `~/.local/state/othala/backup/<timestamp>/` and then links cleanly. If it reported the
-conflict instead of resolving it, the path is something else — a symlink pointing somewhere other
-than the repository, usually left by another dotfile manager.
-
-Inspect and remove it by hand:
-
-```sh
-ls -l ~/.config/foot/foot.ini
-rm ~/.config/foot/foot.ini
-othala link foot
-```
-
-**Never fix this by copying your file into the repository.** That is what stow's `--adopt` does:
-it overwrites the tracked version with whatever was on disk, silently, a commit away from
-permanent — the exact opposite of what a conflict should do. othala has no such mode.
-
-### A whole directory became a symlink into the repository
-
-`~/.config/foot` is a link to `~/.local/share/othala/config/modules/tools/foot/home/.config/foot`, and files
-written by applications are landing inside the checkout — `git status` shows files you never
-created.
-
-This is stow's **folding**: when the target directory does not exist, stow links the directory
-instead of its contents. othala's linker never folds — it creates real directories and links
-files — so this is left over from GNU stow run by hand, or from another dotfile manager. `othala
-link` reports the directory link as a path it does not own rather than linking through it.
-
-```sh
-rm ~/.config/foot          # the link, not the directory it points at — check with ls -l first
-git -C ~/.local/share/othala/config status # rescue anything that was written into the repo
-othala link foot
-```
-
-Verify with `ls -l ~/.config/` that the entry is a real directory afterwards.
-
-### Files under `modules/` have changes I did not make
-
-Every tracked config in `$HOME` is a symlink into the checkout, so anything that *appends* to a
-config file edits tracked content. The usual culprits are vendor installers: `rustup`, `bun`,
-`deno`, `nvm`, and every `curl … | sh` that helpfully adds a line to your shell rc.
-
-```sh
-git -C ~/.local/share/othala/config diff -- modules    # see what was added
-git -C ~/.local/share/othala/config checkout -- modules # discard it
-```
-
-Anything worth keeping goes in `~/.config/zsh/conf.d/99-local.zsh`, which is untracked and exists
-for this. `ZDOTDIR` points zsh at `~/.config/zsh`, so most installers now write a stray `~/.zshrc`
-that zsh never reads — `othala doctor` warns about it, and deleting it is correct.
-
-### `oth` does not work
-
-`~/.local/bin/oth` is a link to `othala` beside it, and `install.sh` makes both. On a machine that
-ran the shell CLI, `othala` and `oth` may still be links into the checkout's old `bin/`, which no
-longer exists; `othala doctor` reports that as a problem. Either way, re-run the installer:
-
-```sh
-curl --proto '=https' --tlsv1.2 -fsSL https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
-```
 
 ## Themes
 
@@ -366,42 +288,9 @@ where each one lands; the ones that are not immediate:
 
 | Application | When the theme arrives |
 |---|---|
-| LibreWolf | next browser start — `userChrome.css` is parsed once per window and cannot be reloaded |
-| foot | next window — existing windows keep the colours they opened with |
-| starship | next prompt |
-| btop, bat | next start |
 | Qt applications | next start |
 
 If it is *not* in that table and it did not change, the emitter failed. Run it by hand as above.
-
-### A theme switch fails on LibreWolf
-
-The `librewolf` emitter writes one `userChrome.css` per profile in `~/.librewolf/profiles.ini`.
-`profiles.ini` outlives the directories it names, so a profile deleted by hand leaves an entry
-pointing at nothing. The emitter skips profiles that do not exist on disk, which is the fix for
-this class of failure — if it still fails, the profile exists but `chrome/` is not writable.
-
-A machine where LibreWolf has never run has no `profiles.ini` at all, and the emitter writes
-nothing. That is silence, not an error: the first launch creates the profile, then
-
-```sh
-othala theme reapply
-```
-
-fills it in.
-
-### btop lost its colours after I closed it
-
-btop **rewrites `btop.conf` on exit**, from its in-memory state. This is why btop is in the
-*generated* category rather than being stowed: a tracked, symlinked `btop.conf` would be
-overwritten by btop itself, turning a normal quit into an edit of the repository.
-
-```sh
-othala theme reapply
-```
-
-If it keeps happening, something is stowing a btop package that should not exist —
-`.ci/check-categories.sh` fails the commit that would introduce it.
 
 ### A font renders as boxes or the wrong family
 
@@ -427,22 +316,6 @@ othala assets fetch    # downloads what is missing
 explanations need different fixes — a corrupt download, or a manifest entry whose upstream file has
 changed — and silently re-downloading hides both. Delete the file deliberately, then fetch. If the
 fresh download also mismatches, the manifest entry is wrong, not the file.
-
-### Neovim is in default colours
-
-Either the generated Lua file is absent, or a plugin overwrote the highlights.
-
-```vim
-:OthalaTheme
-```
-
-If it warns that there is no generated theme, run `othala theme reapply`. If it works, the theme was
-applied after Neovim started and nothing told Neovim — the reload hook uses `--remote-expr`, which
-only reaches instances listening on a socket.
-
-A single window in default colours while others are fine means a plugin set highlights lazily and
-won the race. `lua/theme.lua` re-applies on the `ColorScheme` event for exactly this, so report it as
-a bug in the config rather than working around it.
 
 ## Plasma
 

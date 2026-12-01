@@ -1,6 +1,6 @@
 {
   "label": "System monitor",
-  "description": "btop, themed by othala.",
+  "description": "btop with an othala-default palette.",
   "install": [
     {
       "kind": "pkg",
@@ -12,8 +12,6 @@
       ]
     }
   ],
-  "emit": [
-    "btop"
-  ],
+  "emit": [],
   "service": null
 }

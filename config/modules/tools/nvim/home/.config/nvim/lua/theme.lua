@@ -1,23 +1,26 @@
--- Colour, supplied by the theme engine.
+-- Optional Neovim palette.
 --
--- othala writes ~/.local/state/othala/generated/theme.lua when a theme is
--- applied (SPECS.md §3.5). That file returns:
+-- Place appearance.lua in Neovim's configuration directory to select a
+-- palette. An existing Othala fragment is used as a fallback. Both return:
 --
 --   return {
 --     variant = "dark",              -- "dark" or "light"
---     roles = {                      -- every role in SPECS.md §3.2
+--     roles = {
 --       base = "#101014", surface = "#16161c", ...,
 --       ansi0 = "#101014", ..., ansi15 = "#f4f4f8",
 --     },
 --   }
 --
--- Until it exists, Neovim keeps its built-in colours: this file applies
--- nothing and reports nothing. `:OthalaTheme` re-reads it, which is what the
--- reload hook sends to each listening instance.
+-- When no palette file exists, Neovim uses its normal colourscheme.
 
 local M = {}
 
 local function fragment_path()
+    local path = vim.fn.stdpath("config") .. "/appearance.lua"
+    if vim.fn.filereadable(path) == 1 then
+        return path
+    end
+
     local state = vim.env.XDG_STATE_HOME
     if not state or state == "" then
         state = vim.env.HOME .. "/.local/state"
@@ -129,9 +132,9 @@ end
 function M.setup()
     vim.api.nvim_create_user_command("OthalaTheme", function()
         if not M.apply() then
-            vim.notify("othala: no generated theme to apply", vim.log.levels.WARN)
+            vim.notify("othala: no Neovim palette to apply", vim.log.levels.WARN)
         end
-    end, { desc = "Re-read the active othala theme" })
+    end, { desc = "Re-read the Neovim palette" })
 
     -- Plugins that set highlights late must not win over the theme.
     vim.api.nvim_create_autocmd("ColorScheme", {

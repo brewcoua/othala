@@ -1,9 +1,6 @@
 -- othala Neovim.
 --
--- Shape, keymaps and plugin choices are hand-written here. Colour is not: it
--- comes from the theme engine through lua/theme.lua (SPECS.md §3.5). No
--- distribution sits underneath this config, for the same reason othala does
--- not build on caelestia.
+-- Settings, keymaps and plugins. lua/theme.lua loads an optional palette.
 
 vim.g.mapleader = " "
 vim.g.maplocalleader = ","

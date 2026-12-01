@@ -61,9 +61,9 @@ breaks theme switching or clobbers a tracked file.
 
 | Category | Meaning | Applications |
 |---|---|---|
-| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents`, `searxng`, `wireplumber` |
-| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` |
-| **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | `btop` |
+| **Stowed** | Hand-written, symlinked from a module's `home/`, never rewritten by othala | `git`, `zsh`, `agents`, `searxng`, `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv`, `btop` |
+| **Hybrid** | Hand-written and linked from a module's `home/`, includes a generated fragment by absolute path | none |
+| **Generated** | No include mechanism; the emitter writes the whole file into `~/.config/<app>/`, and no module has a `home/` for it | none |
 
 `.ci/check-categories.sh` reads that table out of SPECS.md §2.2 and holds the repository to it:
 an application in two categories, a stowed or hybrid one with no module that has a `home/`, a
@@ -76,21 +76,14 @@ must not read its configuration out of a directory the user can write (SPECS.md 
 that is the greeter's config and nothing else. Do not add them to the table; the check above
 would fail, correctly, on a category with no module `home/`.
 
-Hybrid includes always point at `~/.local/state/othala/generated/`, never at a path beside the
-config. That is a second line of defence: even if `--no-folding` were dropped, a generated file
-still could not land in the working tree.
+Two entries are worth knowing individually:
 
-Three entries are worth knowing individually:
-
-- **`librewolf`** is hybrid with the inclusion running backwards. A profile directory is named
-  `<random>.<profile>`, so nothing inside it has a path a `home/` could target. The *generated*
-  `userChrome.css` is what lands in the profile, and it `@import`s the hand-written
-  `~/.librewolf/chrome.css` that the module's `home/` does own.
-- **`bat`** is hybrid by name rather than by path: the linked config says `--theme="othala"`,
-  and the emitter writes a theme called `othala` into `$(bat --config-dir)/themes`.
-- **`btop`** is generated and its module has no `home/`, because btop rewrites its entire `btop.conf` when
-  it exits. A symlinked one would write every setting changed in its menu back into the
-  repository. `color_theme = "othala"` is set once, by hand, and btop preserves it.
+- **`librewolf`** links `~/.librewolf/chrome.css`. A profile directory is named
+  `<random>.<profile>`, so nothing inside it has a path a `home/` could target; a profile's own
+  `userChrome.css` may `@import` the stylesheet.
+- **`btop`** links only `themes/othala-default.theme`, never `btop.conf`, because btop rewrites
+  its entire `btop.conf` when it exits. A symlinked one would write every setting changed in its
+  menu back into the repository.
 
 ## Conflicts and backups
 

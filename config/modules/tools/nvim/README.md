@@ -1,6 +1,6 @@
 # nvim
 
-Neovim with LSP and treesitter, themed by othala.
+Neovim with LSP, treesitter, and an optional local palette.
 
 - [Neovim](../../../docs/22-neovim.md)
 

@@ -1,6 +1,6 @@
 {
   "label": "Browser",
-  "description": "LibreWolf with a themed userChrome.",
+  "description": "LibreWolf with shared preferences and an optional browser chrome stylesheet.",
   "install": [
     {
       "kind": "repo",
@@ -16,8 +16,6 @@
       ]
     }
   ],
-  "emit": [
-    "librewolf"
-  ],
+  "emit": [],
   "service": null
 }
