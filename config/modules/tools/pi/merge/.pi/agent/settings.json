@@ -1,13 +1,14 @@
 {
-  "defaultProvider": "opencode-go",
-  "defaultModel": "kimi-k3.1-pro",
+  "defaultProvider": "github-copilot",
+  "defaultModel": "gpt-6-luna",
   "defaultThinkingLevel": "medium",
   "enabledModels": [
-    "github-copilot/claude-opus-5.5",
-    "github-copilot/claude-sonnet-5.5",
-    "github-copilot/claude-haiku-5.5",
-    "github-copilot/gpt-6.2-sol",
-    "github-copilot/gemini-4-argon",
+    "github-copilot/gpt-6-luna",
+    "github-copilot/kimi-k3",
+    "github-copilot/gpt-5.6-luna",
+    "github-copilot/mai-code-2-flash",
+    "github-copilot/mai-code-1.1-flash",
+    "github-copilot/claude-haiku-4.5",
     "opencode-go/kimi-k3.1-pro",
     "opencode-go/glm-5.3",
     "opencode-go/qwen4-max",
@@ -28,20 +29,17 @@
   "compaction": {
     "enabled": true,
     "modelOverrides": {
-      "github-copilot/claude-opus-5.5": {
+      "github-copilot/gpt-6-luna": {
         "reserveTokens": 700000
       },
-      "github-copilot/claude-sonnet-5.5": {
-        "reserveTokens": 700000
+      "github-copilot/kimi-k3": {
+        "reserveTokens": 748576
       },
-      "github-copilot/claude-haiku-5.5": {
-        "reserveTokens": 700000
-      },
-      "github-copilot/gpt-6.2-sol": {
+      "github-copilot/gpt-5.6-luna": {
         "reserveTokens": 750000
       },
-      "github-copilot/gemini-4-argon": {
-        "reserveTokens": 748576
+      "github-copilot/mai-code-2-flash": {
+        "reserveTokens": 750000
       },
       "opencode-go/kimi-k3.1-pro": {
         "reserveTokens": 748576

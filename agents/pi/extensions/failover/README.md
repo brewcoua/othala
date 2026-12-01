@@ -9,8 +9,8 @@ The config module links this directory to `~/.pi/agent/extensions/failover`, whe
 ```json
 {
   "chains": [
-    ["github-copilot/claude-opus-5.5", "opencode-go/kimi-k3.1-pro", "ollama/kimi-k3.1-pro:cloud"],
-    ["github-copilot/gpt-6.2-sol", "opencode-go/glm-5.3", "ollama/glm-5.3-flash:cloud"]
+    ["github-copilot/kimi-k3", "opencode-go/kimi-k3.1-pro", "ollama/kimi-k3.1-pro:cloud"],
+    ["github-copilot/gpt-6-luna", "opencode-go/glm-5.3", "ollama/glm-5.3-flash:cloud"]
   ],
   "cooldownMinutes": 60
 }

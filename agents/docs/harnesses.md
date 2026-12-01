@@ -30,9 +30,10 @@ the other harnesses, before they reach the user. Code mode is experimental in Co
 
 ## Pi: cheap bulk work, and every provider without a harness of its own
 
-Pi runs GitHub Copilot, OpenCode Go and Ollama. It starts on OpenCode Go's Kimi K3.1 Pro (1M), and
-`Ctrl+P` cycles through Opus, Sonnet, Haiku, GPT-6.2-Sol and Gemini 4 Argon on Copilot, GLM-5.3,
-Qwen4 Max, DeepSeek V4 Pro, MiniMax M3 and Qwen3.8 Flash on OpenCode Go, and the Ollama models.
+Pi runs GitHub Copilot, OpenCode Go and Ollama. It starts on Copilot's GPT-6 Luna (1M), and `Ctrl+P`
+cycles through the models the Copilot plan offers (GPT-6 Luna, Kimi K3, GPT-5.6 Luna, MAI Code 2
+Flash, MAI Code 1.1 Flash, Claude Haiku 4.5), GLM-5.3, Qwen4 Max, DeepSeek V4 Pro, MiniMax M3 and
+Qwen3.8 Flash on OpenCode Go (once subscribed), and the Ollama models.
 
 - **Code mode** is built into Pi and on: the model can call tools from a short script, which saves
   tokens when a task takes many tool calls.
@@ -46,13 +47,13 @@ The Ollama models pulled here are `:cloud` ones, served by ollama.com. They add 
 
 ## Mistral Vibe
 
-Mistral Large 4 (512k), in the `accept-edits` agent: edits run, shell commands are asked, and a deny
+Mistral Medium 3.5 (256k, compacting at 200k), in the `accept-edits` agent: edits run, shell commands are asked, and a deny
 list refuses the rest. Vibe has no classifier.
 
 ## Antigravity
 
-Gemini, in `auto` mode inside the terminal sandbox, with deny and ask lists. The model is the one
-chosen with `/model`. Antigravity has no compaction setting.
+Gemini 4 Hydrogen, in `auto` mode inside the terminal sandbox, with deny and ask lists. Paseo's
+profiles set both the model and the mode. Antigravity has no compaction setting.
 
 ## Paseo: one place for all of them
 
@@ -61,10 +62,10 @@ named `<role> · <provider>`, and each role has one per provider, in order of pr
 
 | Role | First | Then |
 |---|---|---|
-| `orchestrate` | Claude Opus | Codex GPT-6.2-Sol, Pi on Copilot Opus |
-| `implement` | Codex GPT-6.2-Sol | Claude Sonnet, Pi on Kimi K3.1 Pro, Vibe |
-| `review` | Codex GPT-6.2-Sol | Claude Opus, Pi on Copilot GPT-6.2-Sol, Antigravity |
-| `explore` | Pi on Qwen3.8 Flash | Claude Haiku, Codex GPT-6-Luna, Antigravity |
+| `orchestrate` | Claude Opus | Codex GPT-6.2-Sol, Pi on Copilot GPT-6 Luna |
+| `implement` | Codex GPT-6.2-Sol | Claude Sonnet, Pi on Copilot Kimi K3, Vibe |
+| `review` | Codex GPT-6.2-Sol | Claude Opus, Pi on Copilot GPT-5.6 Luna, Antigravity |
+| `explore` | Pi on Copilot MAI Code 1.1 Flash | Claude Haiku, Codex GPT-6-Luna, Antigravity |
 | `local` | Pi on Ollama | |
 
 When a provider runs out, the `dispatch` skill moves the work to the role's next profile, with

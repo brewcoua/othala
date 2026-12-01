@@ -7,7 +7,7 @@ Five coding-agent harnesses, each in its own opt-in module, and Paseo to run the
 | `claude` | Claude Code | Claude (Opus 5.5, 1M) | Anthropic's signed release |
 | `codex` | Codex CLI | GPT (GPT-6.2-Sol) | GitHub release, digest checked |
 | `pi` | Pi | GitHub Copilot, OpenCode Go, Ollama | GitHub release, digest checked |
-| `vibe` | Mistral Vibe | Mistral (Large 4) | `uv tool install mistral-vibe` |
+| `vibe` | Mistral Vibe | Mistral (Medium 3.5) | `uv tool install mistral-vibe` |
 | `antigravity` | Antigravity CLI (`agy`) | Gemini | the updater's manifest, sha512 checked |
 | `paseo` | Paseo | runs the five above | GitHub release, digest checked |
 
@@ -23,7 +23,8 @@ Three choices run through every harness:
 
 - **Compaction at 300k tokens.** Past that, a long session gets expensive and returns less. Claude:
   `autoCompactWindow`. Codex: `model_auto_compact_token_limit`. Pi: `compaction.modelOverrides`,
-  a reserve of the window minus 300k per model. Vibe: `auto_compact_threshold`. Antigravity has no
+  a reserve of the window minus 300k per model. Vibe: `auto_compact_threshold`, at 200k for
+  Medium 3.5's 256k window. Antigravity has no
   setting; `/compact` by hand.
 - **An auto mode that asks only when it should.** Claude's `auto` mode and its classifier; Codex's
   `auto_review` reviewer; Pi's `guardrails` extension, written for it in the agents repository;
@@ -95,7 +96,7 @@ Pi replaces OpenCode: one harness for GitHub Copilot, OpenCode Go and Ollama. Th
 
 The merged files under `~/.pi/agent/`:
 
-- `settings.json`: OpenCode Go's Kimi K3.1 Pro at start, the models `Ctrl+P` cycles through, code
+- `settings.json`: Copilot's GPT-6 Luna at start, the models `Ctrl+P` cycles through, code
   mode (`"defaultTools": ["+codemode"]`), and a compaction reserve per model so each compacts at
   300k tokens.
 - `models.json`: the Ollama provider at `http://localhost:11434/v1` with the models pulled here.
@@ -115,9 +116,10 @@ Sign in once with `/login` for GitHub Copilot and OpenCode Go.
 
 A `uv` recipe installs `mistral-vibe` with Python 3.14 into `~/.local/share/uv/tools`; `vibe` and
 `vibe-acp` land in `~/.local/bin`, and `othala update` runs `uv tool upgrade`.
-`merge/.vibe/config.toml`: `mistral-large-4-0`, the `accept-edits` agent, compaction at 300000,
-`outside_workdir = "ask"`, telemetry off, and a `[tools.bash]` deny list. A model added later with
-a window under 300k needs its own `auto_compact_threshold` in its `[[models]]` entry.
+`merge/.vibe/config.toml`: `mistral-medium-latest` (Medium 3.5, the model this account offers),
+the `accept-edits` agent, compaction at 200000 (its window is 256k),
+`outside_workdir = "ask"`, telemetry off, and a `[tools.bash]` deny list. A 1M model added later
+can take 300000 as its own `auto_compact_threshold` in its `[[models]]` entry.
 
 ## Antigravity
 
@@ -130,6 +132,8 @@ one; othala says so when it installs. `~/.local/bin/agy` points at the `antigrav
 `merge/.gemini/antigravity-cli/settings.json`: `agentMode: "auto"` with `enableTerminalSandbox`
 (auto mode needs the sandbox), no access outside the workspace, and `permissions` deny and ask lists.
 The model is the one picked with `/model`; the file stores its label, so it is not set here.
+Paseo's Antigravity profiles start it on `gemini-4-hydrogen` in its `auto` mode, not Paseo's
+default of full access.
 
 ## Paseo
 

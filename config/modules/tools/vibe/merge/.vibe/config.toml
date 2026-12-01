@@ -1,9 +1,9 @@
 # Merged into ~/.vibe/config.toml by othala; Vibe keeps its own keys beside these.
-active_model = "mistral-large-4-0"
+active_model = "mistral-medium-latest"
 default_agent = "accept-edits"
-# Mistral Large 4 has a 512k window; compacting at 300k keeps long sessions cheap.
-# A model with a smaller window needs its own auto_compact_threshold in [[models]].
-auto_compact_threshold = 300000
+# Mistral Medium 3.5 (the model this account offers) has a 256k window; Vibe caps a higher
+# threshold with a warning at every start. A 1M model added later can take 300000 in its [[models]] entry.
+auto_compact_threshold = 200000
 outside_workdir = "ask"
 enable_telemetry = false
 

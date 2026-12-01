@@ -25,8 +25,8 @@
         "id": "orchestrate-pi",
         "name": "orchestrate · pi",
         "provider": "pi",
-        "model": "github-copilot/claude-opus-5.5",
-        "notes": "Opus through Copilot when Claude and Codex are both out. Fails over to OpenCode Go, then Ollama, by itself."
+        "model": "github-copilot/gpt-6-luna",
+        "notes": "GPT-6 Luna through Copilot when Claude and Codex are both out. Fails over to OpenCode Go, then Ollama, by itself."
       },
       {
         "id": "implement-codex",
@@ -48,14 +48,14 @@
         "id": "implement-pi",
         "name": "implement · pi",
         "provider": "pi",
-        "model": "opencode-go/kimi-k3.1-pro",
-        "notes": "Implement on OpenCode Go; fails over to Copilot, then Ollama, by itself."
+        "model": "github-copilot/kimi-k3",
+        "notes": "Kimi K3 through Copilot; fails over to OpenCode Go, then Ollama, by itself."
       },
       {
         "id": "implement-mistral-vibe",
         "name": "implement · mistral-vibe",
         "provider": "mistral-vibe",
-        "model": "mistral-large-4-0",
+        "model": "mistral-medium-latest",
         "notes": "Implement on Mistral when the others are out."
       },
       {
@@ -78,21 +78,23 @@
         "id": "review-pi",
         "name": "review · pi",
         "provider": "pi",
-        "model": "github-copilot/gpt-6.2-sol",
-        "notes": "Review through Copilot; fails over to OpenCode Go, then Ollama, by itself."
+        "model": "github-copilot/gpt-5.6-luna",
+        "notes": "Review through Copilot; fails over to OpenCode Go by itself."
       },
       {
         "id": "review-antigravity",
         "name": "review · antigravity",
         "provider": "antigravity",
-        "notes": "Review with Gemini when the others are out; uses the model chosen in agy."
+        "model": "gemini-4-hydrogen",
+        "modeId": "auto",
+        "notes": "Review with Gemini 4 Hydrogen when the others are out."
       },
       {
         "id": "explore-pi",
         "name": "explore · pi",
         "provider": "pi",
-        "model": "opencode-go/qwen3.8-flash",
-        "notes": "Search-heavy reading, bulk summarising, mechanical edits. First choice: cheap and fast."
+        "model": "github-copilot/mai-code-1.1-flash",
+        "notes": "Search-heavy reading, bulk summarising, mechanical edits. First choice: cheap and fast. 256k window, so hand it bounded reading."
       },
       {
         "id": "explore-claude",
@@ -114,7 +116,9 @@
         "id": "explore-antigravity",
         "name": "explore · antigravity",
         "provider": "antigravity",
-        "notes": "Explore with Gemini; uses the model chosen in agy."
+        "model": "gemini-4-hydrogen",
+        "modeId": "auto",
+        "notes": "Explore with Gemini 4 Hydrogen."
       },
       {
         "id": "local-pi",
