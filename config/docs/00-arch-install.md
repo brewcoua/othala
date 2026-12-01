@@ -119,7 +119,7 @@ one: anyone with the header and the passphrase can open the disk.
 
 btrfs on the root, because snapshots are the whole reason for it: `snapper` takes a pre/post pair
 around every pacman transaction and `grub-btrfs` puts those snapshots in the boot menu, so a
-broken update is one reboot away from being undone ([snapshots](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#snapshots)). With LUKS the
+broken update is one reboot away from being undone ([snapshots](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots)). With LUKS the
 filesystem goes on the mapper device rather than the partition; that is the only difference.
 
 ```sh

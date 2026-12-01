@@ -4,9 +4,9 @@ The Quickshell desktop shell: what it draws, how the Settings app changes things
 
 Related documents:
 
-- [contract.md](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/contract.md): the state files the shell reads, the `othala` commands it calls, the `profile.json` format.
-- [cli.md](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md): what those commands do, including how `othala shell use` installs a backend and how the catalogue is built.
-- [SPECS.md](https://gitlab.com/futharkd/othala/config/-/blob/master/SPECS.md) in the config repository: the theme schema, the role vocabulary and the wallpaper modes the shell displays.
+- [contract.md](https://github.com/brewcoua/othala/blob/master/docs/contract.md): the state files the shell reads, the `othala` commands it calls, the `profile.json` format.
+- [cli.md](https://github.com/brewcoua/othala/blob/master/docs/cli.md): what those commands do, including how `othala shell use` installs a backend and how the catalogue is built.
+- [SPECS.md](https://github.com/brewcoua/othala/blob/master/config/SPECS.md) in the config repository: the theme schema, the role vocabulary and the wallpaper modes the shell displays.
 - The config repository's `docs/12-shell-backends.md`: writing another backend.
 
 ## Shape
@@ -59,7 +59,7 @@ Singletons, and the only things that talk to the outside world. No module reache
 | `Lyrics` | lrclib.net |
 | `Session`, `Ui` | the session actions; what is currently open |
 
-`astral.json`, `clipboard.json` and `capture.json` belong to the shell; the CLI never writes them ([contract.md](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/contract.md) section 6).
+`astral.json`, `clipboard.json` and `capture.json` belong to the shell; the CLI never writes them ([contract.md](https://github.com/brewcoua/othala/blob/master/docs/contract.md) section 6).
 
 ## Components and modules
 
@@ -154,7 +154,7 @@ A window of its own, `lib/settings/SettingsWindow.qml`: a `FloatingWindow` title
 | Page (`id`) | Group | Edits, through |
 |---|---|---|
 | Network (`network`) | Connections | Wi-Fi, wired and VPN connections, through `Network` (Quickshell.Networking; `nmcli` for VPN profiles and hidden networks) |
-| Bluetooth (`bluetooth`) | Connections | the adapter, pairing and known devices, through `Bluetooth` (BlueZ); scans only while open. The playback codec of a connected audio device, through `pactl` (the [config wireplumber package](https://gitlab.com/futharkd/othala/config/-/blob/master/docs/02-stow.md) keeps it while the microphone is muted) |
+| Bluetooth (`bluetooth`) | Connections | the adapter, pairing and known devices, through `Bluetooth` (BlueZ); scans only while open. The playback codec of a connected audio device, through `pactl` (the [config wireplumber package](https://github.com/brewcoua/othala/blob/master/config/docs/02-stow.md) keeps it while the microphone is muted) |
 | Sound (`sound`) | Devices | default output and input, per-application volume, through `Audio` (PipeWire) |
 | Displays (`displays`) | Devices | arrangement, mode, scale, rotation, mirror, VRR, workspace bindings and the primary, through `Monitors` (`hyprctl`, `othala display`); per-screen brightness through `Brightness`; night light through `NightLight` and `Settings.nightLight`. The pieces are in `lib/settings/displays/` |
 | Input (`input`) | Devices | tabs `keyboard`, `pointer`; `input.*` keys, through `Desktop` (`othala desktop set`) |

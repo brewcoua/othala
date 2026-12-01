@@ -11,7 +11,7 @@ the repository that owns the thing it describes:
 
 | Repository | Holds | Specification |
 |---|---|---|
-| [`othala/cli`](https://gitlab.com/futharkd/othala/cli) | the Rust binary and `install.sh` | [docs/cli.md](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md) |
+| [`othala/cli`](https://gitlab.com/futharkd/othala/cli) | the Rust binary and `install.sh` | [docs/cli.md](https://github.com/brewcoua/othala/blob/master/docs/cli.md) |
 | `othala/config` (this one) | the data, at `~/.local/share/othala/config` | this file |
 
 **Status: implemented.** The binary, the linker, the shell environment, the theme engine and its
@@ -107,7 +107,7 @@ linked from it: `install.sh` puts the released binary at `~/.local/bin/othala`, 
 link to it, and `othala self update` replaces it from the next release. The checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
 data layout it has (`schema`, now 6); every command checks it, and the mechanics are in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 A module is one directory holding everything one piece of configuration needs. The layer is a
 directory, not a field, and decides where a module runs: `system` and `desktop` on Arch only,
@@ -137,7 +137,7 @@ modules/tools/nvim/
 **Recipes.** An `install` entry is an object with a `kind`; unknown fields are refused. `distros`
 (`["arch"]`, `["fedora"]`) limits a recipe to those distributions; without it, a recipe applies
 everywhere. How each runs, and what is verified, is in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#recipes).
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#recipes).
 
 | Kind | Fields |
 |---|---|
@@ -193,7 +193,7 @@ the same `info:`, `warn:` and `error:` prefixes as the binary, through `.ci/lib.
 ### 2.1 How linking works
 
 How `othala link` links each enabled module's `home/` into `$HOME` (never folding, never adopting, idempotent,
-`unlink` removing exactly its own links) is specified in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#the-linker).
+`unlink` removing exactly its own links) is specified in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#the-linker).
 What this repository owes the linker is §2.2: every application in exactly one category.
 
 ### 2.2 Three categories of config file
@@ -255,7 +255,7 @@ theme's palette. `btop` has neither an include nor a marker trick, which is why 
 
 ### 2.3 Conflicts and backups
 
-Specified in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#conflicts-and-backups): `othala link` moves anything in
+Specified in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#conflicts-and-backups): `othala link` moves anything in
 its way to `~/.local/state/othala/backup/<timestamp>/` before it links.
 
 ### 2.4 Root-owned files
@@ -287,7 +287,7 @@ root, before anyone has logged in or after the next reboot". The copy costs one 
 
 `othala system` compares before it copies, so re-running it is a no-op. A destination that
 exists and differs is moved to `~/.local/state/othala/backup/<timestamp>/` first, exactly as
-the link pre-pass does ([§2.3](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#conflicts-and-backups)), because a file already there is either the package's own default
+the link pre-pass does ([§2.3](https://github.com/brewcoua/othala/blob/master/docs/cli.md#conflicts-and-backups)), because a file already there is either the package's own default
 or an edit made on this machine, and neither should vanish. Files land `0644 root:root`. There
 is no per-file mode table: none of these holds a secret, and adding the machinery before a file
 needs it would be machinery for nothing.
@@ -372,7 +372,7 @@ unfillable — a bucket can only hold a snapshot taken in that hour.
 ### 2.5 Snapshots
 
 `othala snapshot <command…>` and the `othala update` loop are specified in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#snapshots). The snapper policy they rely on is
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots). The snapper policy they rely on is
 `system/etc/snapper/configs/root` (§2.4).
 
 ## 3. The theme model
@@ -601,7 +601,7 @@ it to the emitter table above and to `docs/10-themes.md`.
 
 The look changes with `othala preset use`, `othala theme set` and `othala scheme set`
 ([`docs/11-settings.md`](docs/11-settings.md)). The catalogue the CLI writes is specified in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#the-catalogue).
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#the-catalogue).
 Presets (§9) and the wallpaper modes (§5.1) are the data it presents.
 
 ## 5. Assets
@@ -679,7 +679,7 @@ that yields a valid config and an unreadable terminal.
 ### 5.3 Command
 
 `othala assets fetch|verify|prune` and `othala wallpaper add|rm|tag|list` are specified in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#assets). `add`, `rm` and `tag` change `assets/wallpapers.json`, which is
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#assets). `add`, `rm` and `tag` change `assets/wallpapers.json`, which is
 tracked: commit it, or the next `othala repo pull` brings back the old one.
 
 ## 6. Removed
@@ -690,7 +690,7 @@ reference such as "§8" means the same thing everywhere.
 ## 7. The othala CLI
 
 The command table, output and exit-code contract, transactions, the linker, `self update` and the
-compatibility check are in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
+compatibility check are in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 ## 8. Component scope
 
@@ -913,7 +913,7 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 or `othala setup` on any other distribution. It needs `curl`, `sha256sum` and `sudo`, and is kept
 small enough to read before piping it to `sh`; what it checks, and how releases and
 `othala self update` work, is in the
-[CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#bootstrap-installer-and-releases).
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#bootstrap-installer-and-releases).
 
 `othala bootstrap` is Arch only and takes a machine to the point where `othala setup` can run. It
 runs five steps, each a command that exists on its own: `base` (`git`, `base-devel`), `helper`
@@ -943,7 +943,7 @@ reboot `greetd` presents `tuigreet` on tty1 and starts the session with `startpl
 
 A machine set up before the split has one checkout at `~/.local/share/othala/repo`. The first
 `othala update` moves it to the two new ones and prints an `info:` line to delete the old one once
-`othala doctor` passes ([migration](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#migrating-from-localshareothalarepo)). A machine set up
+`othala doctor` passes ([migration](https://github.com/brewcoua/othala/blob/master/docs/cli.md#migrating-from-localshareothalarepo)). A machine set up
 before the Rust CLI migrates by running `install.sh` once.
 
 ## 11. Documentation set
@@ -967,11 +967,11 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway mapping tables, and the move to Plasma. |
 
-The CLI is specified in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md).
+The CLI is specified in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 ## 12. Conventions and checks
 
-Rust conventions are in the [CLI specification](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/cli.md#conventions).
+Rust conventions are in the [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#conventions).
 Shell (`.ci/`): `set -eu`, shellcheck clean (`shellcheck -x`), `shfmt -i 4`
 formatted, functions over inline blocks. zsh is exempt from both, because shellcheck has no zsh
 mode and shfmt formats zsh as though it were bash, mangling constructs like

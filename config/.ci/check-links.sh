@@ -12,8 +12,8 @@
 # linking to them.
 #
 # The exception is the CLI documentation, which the docs link to as
-# gitlab.com/futharkd/othala/cli/-/blob/master/<path>. Check these links and
-# their anchors at the Git root, or in ../cli for a standalone config checkout.
+# github.com/brewcoua/othala/blob/master/<path>. Check these links and their
+# anchors against the same path at the Git root.
 set -eu
 
 # shellcheck source-path=SCRIPTDIR/..
@@ -27,12 +27,8 @@ cd "$OTHALA_ROOT"
 failures=0
 checked=0
 sibling_links=0
-skipped_repos=
-sibling_url='https://gitlab.com/futharkd/othala/(cli)/-/blob/master/'
-cli_root="$(git rev-parse --show-toplevel)"
-if [ "$cli_root" = "$OTHALA_ROOT" ]; then
-    cli_root="$OTHALA_ROOT/../cli"
-fi
+sibling_url='https://github.com/brewcoua/othala/blob/master/'
+repo_root="$(git rev-parse --show-toplevel)"
 
 # Inline [text](target) and reference-style [id]: target, with any link title
 # and any surrounding angle brackets removed.
@@ -59,17 +55,13 @@ while IFS= read -r file; do
     while IFS= read -r target; do
         [ -n "$target" ] || continue
         if [[ "$target" =~ ^${sibling_url}([^#]+)(#(.*))?$ ]]; then
-            repo="${BASH_REMATCH[1]}" path="${BASH_REMATCH[2]}" anchor="${BASH_REMATCH[4]}"
-            if [ ! -d "$cli_root" ]; then
-                case " $skipped_repos " in *" $repo "*) ;; *) skipped_repos="$skipped_repos $repo" ;; esac
-                continue
-            fi
+            path="${BASH_REMATCH[1]}" anchor="${BASH_REMATCH[3]}"
             sibling_links=$((sibling_links + 1))
-            if [ ! -f "$cli_root/$path" ]; then
-                log_error "$file links to $repo/$path, which does not exist"
+            if [ ! -f "$repo_root/$path" ]; then
+                log_error "$file links to $path, which does not exist"
                 failures=$((failures + 1))
-            elif [ -n "$anchor" ] && ! heading_slugs "$cli_root/$path" | grep -qxF -- "$anchor"; then
-                log_error "$file links to $repo/$path#$anchor, which has no such heading"
+            elif [ -n "$anchor" ] && ! heading_slugs "$repo_root/$path" | grep -qxF -- "$anchor"; then
+                log_error "$file links to $path#$anchor, which has no such heading"
                 failures=$((failures + 1))
             fi
             continue
@@ -94,7 +86,4 @@ if [ "$failures" -gt 0 ]; then
     log_error "$failures dead link(s)"
     exit 1
 fi
-for repo in $skipped_repos; do
-    log_info "no ../$repo checkout, so links to its documentation are not checked"
-done
-log_info "$checked relative and $sibling_links sibling-repository link(s), all of them pointing at something"
+log_info "$checked relative and $sibling_links repository-URL link(s), all of them pointing at something"

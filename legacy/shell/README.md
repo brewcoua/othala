@@ -17,7 +17,7 @@ reads `shells/<name>/profile.json` from it; `othala shell use <name>` installs t
 packages, links its `stow/` and starts it. Appearance comes from the state files the CLI
 writes (`theme.json`, `themes.json`), and the shell changes anything by calling the `othala`
 binary. Both directions are specified in
-[`docs/contract.md`](https://gitlab.com/futharkd/othala/cli/-/blob/master/docs/contract.md) in the
+[`docs/contract.md`](https://github.com/brewcoua/othala/blob/master/docs/contract.md) in the
 cli repository.
 
 The theme data lives in the [config repository](https://gitlab.com/futharkd/othala/config).
