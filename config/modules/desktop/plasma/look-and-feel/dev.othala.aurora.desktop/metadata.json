@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "othala"
+            }
+        ],
+        "Description": "Nocturne colours, the Aurora wallpaper, and the Othala desktop layout",
+        "Id": "dev.othala.aurora.desktop",
+        "License": "MIT",
+        "Name": "Othala Aurora"
+    },
+    "X-Plasma-APIVersion": "2"
+}

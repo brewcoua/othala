@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "othala"
+            }
+        ],
+        "Description": "Ember colours, the Ember wallpaper, and the Othala desktop layout",
+        "Id": "dev.othala.ember.desktop",
+        "License": "MIT",
+        "Name": "Othala Ember"
+    },
+    "X-Plasma-APIVersion": "2"
+}

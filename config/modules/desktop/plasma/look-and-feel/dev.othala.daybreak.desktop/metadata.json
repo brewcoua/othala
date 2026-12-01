@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "othala"
+            }
+        ],
+        "Description": "Daybreak colours, the Daybreak wallpaper, and the Othala desktop layout",
+        "Id": "dev.othala.daybreak.desktop",
+        "License": "MIT",
+        "Name": "Othala Daybreak"
+    },
+    "X-Plasma-APIVersion": "2"
+}
