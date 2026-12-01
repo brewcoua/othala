@@ -1,6 +1,6 @@
 {
   "label": "Claude Code",
-  "description": "Claude Code from Anthropic's signed release, with the shared rules, skills, subagents and commands of the agents repository linked into ~/.claude, and its settings merged: Opus, auto mode, compaction at 300k tokens.",
+  "description": "Claude Code from Anthropic's signed release, with the shared rules plus its harness notes, skills, subagents and commands of the agents repository linked into ~/.claude, and its settings merged: Opus, auto mode, compaction at 300k tokens.",
   "requires": [
     "agents"
   ],
@@ -32,7 +32,7 @@
       "url": "https://github.com/brewcoua/agents.git",
       "dest": "~/.local/share/othala/agents",
       "links": {
-        "~/.claude/CLAUDE.md": "AGENTS.md",
+        "~/.claude/CLAUDE.md": "claude/CLAUDE.md",
         "~/.claude/agents": "claude/agents",
         "~/.claude/commands": "claude/commands",
         "~/.claude/skills/browser-check": "skills/browser-check",

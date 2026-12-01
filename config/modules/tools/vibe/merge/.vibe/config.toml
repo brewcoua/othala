@@ -1,6 +1,11 @@
 # Merged into ~/.vibe/config.toml by othala; Vibe keeps its own keys beside these.
 active_model = "mistral-medium-latest"
-default_agent = "accept-edits"
+# The agent in ~/.vibe/agents/othala.toml: Vibe's own prompt plus the harness notes.
+default_agent = "othala"
+# Smart approve: a classifier runs safe calls and asks about risky ones. Vibe ships it behind
+# smart_approve_available until it leaves its experiment.
+smart_approve_available = true
+default_approval_policy = "smart-approve"
 # Mistral Medium 3.5 (the model this account offers) has a 256k window; Vibe caps a higher
 # threshold with a warning at every start. A 1M model added later can take 300000 in its [[models]] entry.
 auto_compact_threshold = 200000

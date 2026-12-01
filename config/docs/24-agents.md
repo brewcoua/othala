@@ -11,10 +11,12 @@ Five coding-agent harnesses, each in its own opt-in module, and Paseo to run the
 | `antigravity` | Antigravity CLI (`agy`) | Gemini | the updater's manifest, sha512 checked |
 | `paseo` | Paseo | runs the five above | GitHub release, digest checked |
 
-Each requires `agents`, the shared base. What the harnesses share comes from the
-[agents repository](https://github.com/brewcoua/agents): the working rules (`AGENTS.md`), the skills,
-Claude's subagents and commands, Pi's prompts and extensions. Each module links what its harness
-reads. Each harness rewrites its own settings file, so the settings are never linked: a module's
+Each requires `agents`, the shared base. The rest comes from the
+[agents repository](https://github.com/brewcoua/agents): the working rules (`AGENTS.md`) and the
+skills, which every harness shares, and what each harness has on its own: harness notes loaded
+beside the rules, subagents, commands or prompts, Pi's extensions
+([`harnesses.md`](https://github.com/brewcoua/agents/blob/master/docs/harnesses.md#what-each-harness-adds)).
+Each module links what its harness reads. Each harness rewrites its own settings file, so the settings are never linked: a module's
 `merge/` sets its keys in the file and leaves the harness's own keys alone (see
 [Merged files](https://github.com/brewcoua/othala/blob/master/docs/cli.md#modules) in the CLI
 specification). A key changed by hand is asked about at the next `othala link`.
@@ -28,8 +30,7 @@ Three choices run through every harness:
   setting; `/compact` by hand.
 - **An auto mode that asks only when it should.** Claude's `auto` mode and its classifier; Codex's
   `auto_review` reviewer; Pi's `guardrails` extension, written for it in the agents repository;
-  Antigravity's `auto` mode in its terminal sandbox. Vibe has no classifier: edits are accepted and
-  shell commands asked, with a deny list. Every harness refuses the same things: force-pushes and
+  Antigravity's `auto` mode in its terminal sandbox; Vibe's `smart-approve` policy. Every harness refuses the same things: force-pushes and
   history rewrites, `sudo`, branches other than master, and a commit message that names an
   assistant (the commit rule in `AGENTS.md`).
 - **Code mode where it is built in.** Pi's `codemode` tool, which lets the model call tools from a
@@ -59,7 +60,7 @@ sha256 against a manifest Anthropic signs; the module pins the signing key's fin
 verifies in a temporary keyring. `othala update` installs the latest and removes the previous one.
 
 ```
-~/.claude/CLAUDE.md  -> AGENTS.md
+~/.claude/CLAUDE.md  -> claude/CLAUDE.md   imports AGENTS.md, then Claude's harness notes
 ~/.claude/skills/<name>  -> skills/<name>, one link per skill
 ~/.claude/agents     -> claude/agents/     review (Opus), implement and verify-claims (Sonnet), precedent (Haiku)
 ~/.claude/commands   -> claude/commands/   /simplify, /writing-skills
@@ -75,12 +76,15 @@ in `~/.claude/settings.json`, which is the file merged.
 ## Codex
 
 The release is `codex-<target>.tar.gz` from `openai/codex`, checked against the digest GitHub
-records; `~/.local/bin/codex` points at the binary inside. `~/.codex/AGENTS.md` links the rules.
+records; `~/.local/bin/codex` points at the binary inside. `~/.codex/AGENTS.md` links the rules and
+`~/.codex/agents` the subagents (`review` on GPT-6.2-Astra, `implement` and `verify-claims` on Sol,
+`precedent` on Luna).
 
 `merge/.codex/config.toml`: `gpt-6.2-sol` at `high` effort, compaction at 300000 (its window is
 500k), `approval_policy = "on-request"` in the `workspace-write` sandbox, and
 `approvals_reviewer = "auto_review"` with an `[auto_review] policy` in the same terms as the other
-harnesses. `features.code_mode` stays off.
+harnesses. `developer_instructions` holds Codex's harness notes: Codex reads one `AGENTS.md`, so
+they cannot sit in a file beside it. `features.code_mode` stays off.
 
 ## Pi
 
@@ -89,6 +93,7 @@ Pi replaces OpenCode: one harness for GitHub Copilot, OpenCode Go and Ollama. Th
 
 ```
 ~/.pi/agent/AGENTS.md              -> AGENTS.md
+~/.pi/agent/APPEND_SYSTEM.md       -> pi/APPEND_SYSTEM.md   Pi's harness notes
 ~/.pi/agent/prompts                -> pi/prompts/        /simplify, /writing-skills
 ~/.pi/agent/extensions/guardrails  -> pi/extensions/guardrails/
 ~/.pi/agent/extensions/failover    -> pi/extensions/failover/
@@ -116,8 +121,11 @@ Sign in once with `/login` for GitHub Copilot and OpenCode Go.
 
 A `uv` recipe installs `mistral-vibe` with Python 3.14 into `~/.local/share/uv/tools`; `vibe` and
 `vibe-acp` land in `~/.local/bin`, and `othala update` runs `uv tool upgrade`.
+`~/.vibe/AGENTS.md` links the rules and `~/.vibe/agents` Vibe's agents: `othala`, the main agent,
+which adds the harness notes to Vibe's own prompt, and the four subagents.
 `merge/.vibe/config.toml`: `mistral-medium-latest` (Medium 3.5, the model this account offers),
-the `accept-edits` agent, compaction at 200000 (its window is 256k),
+`othala` as the default agent, the `smart-approve` policy (a classifier, still behind
+`smart_approve_available`), compaction at 200000 (its window is 256k),
 `outside_workdir = "ask"`, telemetry off, and a `[tools.bash]` deny list. A 1M model added later
 can take 300000 as its own `auto_compact_threshold` in its `[[models]]` entry.
 
@@ -128,7 +136,8 @@ download and its sha512. The `release` recipe reads it (`{"manifest": …}`) and
 which comes unsigned from the same host, so it catches a broken download rather than a malicious
 one; othala says so when it installs. `~/.local/bin/agy` points at the `antigravity` binary.
 
-`~/.gemini/AGENTS.md` links the rules and `~/.gemini/config/skills` the skills.
+`~/.gemini/AGENTS.md` links the rules, `~/.gemini/GEMINI.md` the harness notes (Antigravity loads
+both) and `~/.gemini/config/skills` the skills.
 `merge/.gemini/antigravity-cli/settings.json`: `agentMode: "auto"` with `enableTerminalSandbox`
 (auto mode needs the sandbox), no access outside the workspace, and `permissions` deny and ask lists.
 The model is the one picked with `/model`; the file stores its label, so it is not set here.

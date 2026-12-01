@@ -7,6 +7,20 @@ approval_policy = "on-request"
 sandbox_mode = "workspace-write"
 # Approval requests go to the auto reviewer first, Codex's counterpart of Claude's auto mode.
 approvals_reviewer = "auto_review"
+# Harness notes on top of ~/.codex/AGENTS.md, which every harness shares. Written for GPT models:
+# plain rules, no capitals for emphasis.
+developer_instructions = """
+Harness notes for Codex:
+- Read AGENTS.md's NEVER and ALWAYS as plain rules with the reason given, not as extra emphasis.
+- Sandbox: workspace-write. A write outside the workspace or network access needs approval, and the
+  auto reviewer sees the request first. If it is declined, do not retry it in another form; report
+  what you needed.
+- Subagents in ~/.codex/agents: review, implement, precedent, verify-claims. Spawn them by name for
+  the work AGENTS.md section 10 describes. Under Paseo, the profiles in the dispatch skill reach
+  other providers.
+- Batch independent reads and searches into one turn instead of one call at a time.
+- Compaction runs at 300k tokens: keep the plan, what is done and what remains in the conversation.
+"""
 
 [auto_review]
 policy = """

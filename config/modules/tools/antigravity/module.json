@@ -1,6 +1,6 @@
 {
   "label": "Antigravity",
-  "description": "Google's Antigravity CLI (agy) from its updater's manifest, with the shared rules and skills linked into ~/.gemini and its settings merged: auto mode in the terminal sandbox, with deny and ask lists. Paseo runs it through its antigravity plugin (agy acp).",
+  "description": "Google's Antigravity CLI (agy) from its updater's manifest, with the shared rules, its harness notes (GEMINI.md) and the skills linked into ~/.gemini and its settings merged: auto mode in the terminal sandbox, with deny and ask lists. Paseo runs it through its antigravity plugin (agy acp).",
   "requires": [
     "agents"
   ],
@@ -25,6 +25,7 @@
       "dest": "~/.local/share/othala/agents",
       "links": {
         "~/.gemini/AGENTS.md": "AGENTS.md",
+        "~/.gemini/GEMINI.md": "antigravity/GEMINI.md",
         "~/.gemini/config/skills": "skills"
       }
     }
