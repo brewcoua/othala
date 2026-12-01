@@ -1,11 +1,11 @@
 import json
 import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import inproc
 
 CLI = Path(__file__).resolve().parents[1]
 
@@ -31,16 +31,7 @@ class ThemeReadTests(unittest.TestCase):
         }
 
     def run_cli(self, *args, code=0):
-        oracle = os.environ.get("OTHALA_THEME_TEST_BINARY")
-        command = [oracle] if oracle else [sys.executable, "-m", "othala"]
-        result = subprocess.run(
-            [*command, *args],
-            cwd=CLI,
-            env=self.env,
-            capture_output=True,
-            check=False,
-            timeout=10,
-        )
+        result = inproc.run(args, env=self.env, cwd=CLI, text=False)
         self.assertEqual(result.returncode, code, result.stderr.decode())
         if code == 0:
             self.assertEqual(result.stderr, b"")

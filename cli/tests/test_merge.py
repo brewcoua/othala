@@ -1,10 +1,10 @@
 import json
 import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import inproc
 
 from othala import merge, txn
 from othala.paths import Paths
@@ -53,16 +53,7 @@ class Sandboxed(unittest.TestCase):
         path.chmod(0o755)
 
     def cli(self, *args, code=0):
-        result = subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
+        result = inproc.run(args, env=self.env, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 

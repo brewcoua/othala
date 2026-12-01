@@ -1,12 +1,15 @@
 """`module add`, `rm` and the service verbs, with systemctl, pacman and friends stubbed on PATH."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+import inproc
 
 
 class Sandboxed(unittest.TestCase):
@@ -46,16 +49,7 @@ class Sandboxed(unittest.TestCase):
         return directory
 
     def cli(self, *args, code=0):
-        result = subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
+        result = inproc.run(args, env=self.env, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 
@@ -180,8 +174,8 @@ class ModuleServices(Sandboxed):
     def test_concurrent_adds_do_not_overwrite_each_others_list(self):
         self.module("a", install=[{"kind": "pkg", "arch": ["pa"]}])
         self.module("b")
-        # `a` takes a second inside its plan, while it holds the list it read.
-        self.stub("pacman", "sleep 1; echo pa")
+        # `a` stays inside its plan, holding the list it read, until `b` has started.
+        self.stub("pacman", f"{self.hold()}; echo pa")
         self.assertEqual(
             self.concurrent(["module", "add", "a"], ["module", "add", "b"]), [0, 0]
         )
@@ -193,12 +187,21 @@ class ModuleServices(Sandboxed):
         self.module("a", service="a.service")
         self.module("b")
         self.local.write_text('[modules]\nenabled = ["a", "b"]\n')
-        # `a`'s unit takes a second to stop, after its plan read the list.
-        self.stub("systemctl", "sleep 1")
+        # `a`'s unit stops once `b` has started, after its plan read the list.
+        self.stub("systemctl", self.hold())
         self.assertEqual(
             self.concurrent(["module", "rm", "a"], ["module", "rm", "b"]), [0, 0]
         )
         self.assertIn("enabled = []", self.enabled())
+
+    def hold(self) -> str:
+        """A stub's body: say it is running, wait for the second command to start, then a little longer."""
+        ready, go = self.root / "ready", self.root / "go"
+        # The stubs' PATH holds only the stubs: `sleep` is the one real program they need.
+        sleep = self.bin / "sleep"
+        if not sleep.exists():
+            sleep.symlink_to(shutil.which("sleep") or "/usr/bin/sleep")
+        return f": > {ready}; while [ ! -e {go} ]; do sleep 0.01; done; sleep 0.3"
 
     def concurrent(self, first, second):
         def start(args):
@@ -213,8 +216,12 @@ class ModuleServices(Sandboxed):
             )
 
         one = start(first)
-        time.sleep(0.4)
+        ready = self.root / "ready"
+        deadline = time.monotonic() + 15
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.005)
         two = start(second)
+        (self.root / "go").touch()
         codes = []
         for process in (one, two):
             _, stderr = process.communicate(timeout=30)

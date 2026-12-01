@@ -1,9 +1,9 @@
 import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import inproc
 
 from othala.txn import JournalStore, new_journal
 
@@ -43,16 +43,7 @@ class LinkCommands(unittest.TestCase):
         self.generated = self.state / "generated/editor"
 
     def cli(self, *args, code=0):
-        result = subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            cwd=self.root,
-            env=self.env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
+        result = inproc.run(args, env=self.env, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 

@@ -1,9 +1,9 @@
 import json
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+import inproc
 
 
 class ModuleCommands(unittest.TestCase):
@@ -39,16 +39,7 @@ class ModuleCommands(unittest.TestCase):
         return module
 
     def cli(self, *args, code=0):
-        result = subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            cwd=self.root,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            stdin=subprocess.DEVNULL,
-            timeout=15,
-            check=False,
-        )
+        result = inproc.run(args, env=self.env, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 

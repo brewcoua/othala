@@ -3,28 +3,31 @@ import os
 import pty
 import select
 import shutil
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from othala import cmd_txn
+import inproc
+
+from othala import cmd_txn, txn
 from othala.paths import Paths
 from othala.txn import JournalStore, TxnError, lock, new_journal
 
 CLI = Path(__file__).resolve().parents[1]
 
-WRITE = (
-    "from othala.paths import Paths\n"
-    "from othala.txn import run\n"
-    "ops = [{'op': 'write_file', 'loc': {'root': 'home', 'rel': 'a/new'},"
-    " 'content': b'x\\n', 'mode': 0o640},"
-    " {'op': 'mkdir', 'loc': {'root': 'home', 'rel': 'dir/sub'}, 'mode': 0o755}]\n"
-    "print(run(Paths.from_env(), 'link', 'othala link', ops).id)\n"
-)
+OPS = [
+    {
+        "op": "write_file",
+        "loc": {"root": "home", "rel": "a/new"},
+        "content": b"x\n",
+        "mode": 0o640,
+    },
+    {"op": "mkdir", "loc": {"root": "home", "rel": "dir/sub"}, "mode": 0o755},
+]
+# Journal ids carry the second they began in; each journal gets the next one, from here.
+EPOCH = 1_767_225_600
 
 
 @unittest.skipIf(os.getuid() == 0, "txn commands require a non-root user")
@@ -53,30 +56,20 @@ class Sandboxed(unittest.TestCase):
         }
         self.txns = self.home / ".local/state/othala/txn"
 
-    def cli(self, *args, launcher=None, code=0, stdin=subprocess.DEVNULL):
-        result = subprocess.run(
-            [*(launcher or [sys.executable, "-m", "othala"]), *args],
-            cwd=self.sandbox,
-            env=self.env,
-            stdin=stdin,
-            capture_output=True,
-            check=False,
-            encoding="utf-8",
-            timeout=20,
-        )
+    def cli(self, *args, code=0):
+        result = inproc.run(args, env=self.env, cwd=self.sandbox)
         self.assertEqual(result.returncode, code, result.stderr)
         return result
 
     def python_journal(self) -> str:
-        done = subprocess.run(
-            [sys.executable, "-c", WRITE],
-            cwd=self.sandbox,
-            env=self.env,
-            capture_output=True,
-            check=True,
-            encoding="utf-8",
-        )
-        return done.stdout.strip()
+        """A committed `link` transaction of two operations, written by the library."""
+        self.ticks = getattr(self, "ticks", 0) + 1
+        second = (EPOCH + self.ticks) * 1_000_000_000
+        with (
+            patch.dict(os.environ, self.env, clear=True),
+            patch.object(txn.time, "time_ns", return_value=second),
+        ):
+            return txn.run(Paths.from_env(), "link", "othala link", OPS).id
 
     def set_status(self, txn_id, status):
         path = self.txns / txn_id / "journal.json"
@@ -175,7 +168,6 @@ class Rollback(Sandboxed):
 
     def test_older_committed_transaction_is_refused(self):
         first = self.python_journal()
-        time.sleep(1.1)
         shutil.rmtree(self.home / "a")
         shutil.rmtree(self.home / "dir")
         second = self.python_journal()

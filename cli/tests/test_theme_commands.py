@@ -2,14 +2,13 @@
 
 import json
 import os
-import subprocess
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+import inproc
 from cli_contracts import STUBS
 
 from othala import catalogue, modules
@@ -62,12 +61,7 @@ printf '%s\\n' "$0" >> "$HOME/reloaded"
         self.local.write_text(f"[modules]\nenabled = [{listed}]\n")
 
     def cli(self, *args):
-        return subprocess.run(
-            [sys.executable, "-m", "othala", *args],
-            env={**self.env, "PYTHONPATH": str(CLI)},
-            capture_output=True,
-            check=False,
-        )
+        return inproc.run(args, env=self.env, cwd=CLI, text=False)
 
     def snapshot(self):
         return {
