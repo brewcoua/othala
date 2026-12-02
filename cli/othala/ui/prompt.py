@@ -17,6 +17,8 @@ import tty
 import unicodedata
 from collections.abc import Generator, Iterator
 
+from .caps import no_color
+
 HELP = "↑↓ to move, enter to select, type to filter"
 _PAGE = 7
 _GREEN, _CYAN, _RED, _RED_LIGHT = 10, 14, 1, 9
@@ -307,7 +309,7 @@ def _edit(key: str, typed: str, cursor: int) -> tuple[str, int] | None:
 @contextlib.contextmanager
 def _session() -> Generator[_Screen]:
     """Raw mode and bracketed paste on; the cursor left under the last frame."""
-    screen = _Screen("NO_COLOR" not in os.environ)
+    screen = _Screen(not no_color())
     saved = termios.tcgetattr(0)
     tty.setraw(0, termios.TCSADRAIN)
     screen.emit("\x1b[?2004h")

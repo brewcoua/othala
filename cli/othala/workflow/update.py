@@ -19,6 +19,7 @@ from ..paths import PathError, Paths
 from ..sysio import proc as _proc
 from ..txn import engine as txn
 from ..txn.fs import Loc, TxnFs
+from ..ui.log import STEP_LOG
 from . import steps as cmd_steps
 
 
@@ -91,7 +92,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
         )
         steps.next("doctor")
         return doctor.command(
-            paths, as_json=False, color=options.color, tee=cmd_steps.LOG.get()
+            paths, as_json=False, color=options.color, tee=STEP_LOG.get()
         )
 
 

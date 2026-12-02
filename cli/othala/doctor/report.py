@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -17,15 +16,17 @@ from .. import __version__, compat
 from ..assets import manifest as resolve
 from ..commands import module as cmd_module
 from ..commands.diff import _merge_rows
-from ..commands.txn import _MARKS
 from ..link import plan as link
 from ..modules import catalog as modules
 from ..paths import PathError, Paths
-from ..snapshot import _display, _which
 from ..sysio import jsondoc as theme
 from ..sysio import rooted as _theme_files
+from ..sysio.proc import display, which
 from ..txn.engine import JournalStore, TxnError
 from ..txn.fs import Loc, TxnFs, show_path
+from ..ui.caps import PLAIN, Caps
+from ..ui.highlight import highlight
+from ..ui.style import BOLD, MARKS, dim, glyph, paint
 from . import host as _doctor_host
 
 Level = Literal["ok", "warn", "problem"]
@@ -74,25 +75,22 @@ class Report:
         }
         return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
 
-    def text(self, *, color: bool = False, utf8: bool = False, home: str = "") -> str:
+    def text(self, caps: Caps = PLAIN, home: str = "") -> str:
         marks = {"ok": "ok", "warn": "warn", "problem": "failed"}
         plain = {"ok": "ok", "warn": "warn", "problem": "error"}
-
-        def glyph(level: Level) -> str:
-            unicode, ascii_, style = _MARKS[marks[level]]
-            return f"{style}{unicode if utf8 else ascii_}\x1b[0m"
-
         lines = []
         for section in self.sections:
             if not section.findings:
                 continue
-            lines.append(f"\x1b[1m{section.name}\x1b[0m" if color else section.name)
+            lines.append(paint(caps, BOLD, section.name))
             for item in section.findings:
                 level, message = item["level"], item["message"]
-                if color:
-                    lines.append(f"  {glyph(level)} {_highlight(message, home)}")
+                if caps.color:
+                    lines.append(
+                        f"  {glyph(caps, marks[level])} {highlight(message, home)}"
+                    )
                     lines.extend(
-                        f"      \x1b[2m{d}\x1b[0m" for d in item.get("details", [])
+                        f"      {dim(caps, d)}" for d in item.get("details", [])
                     )
                 else:
                     lines.append(f"  {plain[level]}: {message}")
@@ -100,13 +98,12 @@ class Report:
         problems, warnings = self.problems, self.warnings
         problem_text = f"{problems} problem(s)" if problems else "no problems"
         warning_text = f"{warnings} warning(s)"
-        if color:
-            level = "problem" if problems else "ok"
-            style = _MARKS[marks[level]][2]
+        if caps.color:
+            mark = marks["problem" if problems else "ok"]
             if warnings:
-                warning_text = f"{_MARKS['warn'][2]}{warning_text}\x1b[0m"
+                warning_text = paint(caps, MARKS["warn"][2], warning_text)
             lines.append(
-                f"\n{glyph(level)} {style}{problem_text}\x1b[0m, {warning_text}"
+                f"\n{glyph(caps, mark)} {paint(caps, MARKS[mark][2], problem_text)}, {warning_text}"
             )
         else:
             prefix = "error" if problems else "info"
@@ -114,32 +111,8 @@ class Report:
         return "\n".join(lines) + "\n"
 
 
-_HIGHLIGHTS = (
-    (
-        r"((config repo )?SPECS\.md §[0-9.]+|docs/[0-9a-z-]+\.md( §[0-9.]+)?)",
-        "\x1b[2m\\1\x1b[22m",
-    ),
-    (r"(^|[ (=])((~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m"),
-    (r"^([A-Za-z0-9._-]+):( |$)", "\x1b[1m\\1\x1b[22m:\\2"),
-    (r"(^|[ (])([0-9]+ [a-z-]+(\([a-z]+\))?)", "\\1\x1b[35m\\2\x1b[39m"),
-    (r"(; install )([^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m"),
-    (
-        r"(run |\()((sudo [^ ;,()]+|othala|oth|snapper)( [^ ;,()]+)+)",
-        "\\1\x1b[36m\\2\x1b[39m",
-    ),
-)
-
-
-def _highlight(message: str, home: str) -> str:
-    if len(home) > 1:
-        message = message.replace(f"{home}/", "~/")
-    for pattern, replacement in _HIGHLIGHTS:
-        message = re.sub(pattern, replacement, message)
-    return message
-
-
 def _deps(_paths: Paths, section: Section) -> None:
-    if _which("git"):
+    if which("git"):
         section.add("ok", "git present")
     else:
         section.add("problem", "required command missing: git")
@@ -318,7 +291,7 @@ def _installer(paths: Paths, section: Section) -> None:
                     "~/.config/zsh/conf.d/99-local.zsh and delete the file",
                 )
     checkout, scoped = _checkout(paths)
-    if not (checkout / ".git").exists() or not _which("git"):
+    if not (checkout / ".git").exists() or not which("git"):
         return
     args = (
         "git",
@@ -333,14 +306,14 @@ def _installer(paths: Paths, section: Section) -> None:
     )
     result = _doctor_host.command(*args, optional=False)
     if result is None:
-        raise PathError(f"starting {_display(args)}")
+        raise PathError(f"starting {display(args)}")
     if result.returncode != 0:
         code = f"status {result.returncode}" if result.returncode > 0 else "a signal"
         detail = next(
             (line.strip() for line in result.stderr.splitlines() if line.strip()), ""
         )
         raise PathError(
-            f"{_display(args)} failed with {code}" + (f": {detail}" if detail else "")
+            f"{display(args)} failed with {code}" + (f": {detail}" if detail else "")
         )
 
     changes = [line for line in result.stdout.rstrip().splitlines() if line.strip()]
@@ -381,7 +354,7 @@ def _assets(paths: Paths, section: Section) -> None:
     else:
         section.add("ok", "every wallpaper in the manifest is installed")
 
-    if not _which("fc-list"):
+    if not which("fc-list"):
         section.add(
             "warn",
             "fontconfig is not installed; cannot tell whether the themes' fonts are available",
@@ -506,17 +479,7 @@ def command(
     if as_json:
         sys.stdout.write(report.json())
     else:
-        env = os.environ
-        if color == "auto" and env.get("OTHALA_COLOR") in ("always", "never"):
-            color = env["OTHALA_COLOR"]
-        forced = (env.get("CLICOLOR_FORCE") or env.get("FORCE_COLOR") or "0") != "0"
-        terminal = env.get("TERM") not in (None, "", "dumb") and sys.stderr.isatty()
-        use_color = not env.get("NO_COLOR") and (
-            color == "always" or (color == "auto" and (forced or terminal))
-        )
-        locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
-        utf8 = "utf8" in locale.lower().replace("-", "")
-        sys.stderr.write(report.text(color=use_color, utf8=utf8, home=paths.home))
+        sys.stderr.write(report.text(Caps.detect(color), home=paths.home))
         if tee is not None:
             with suppress(OSError):
                 tee.write(report.text())

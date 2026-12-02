@@ -3,11 +3,9 @@
 import json
 import os
 from collections.abc import Callable, Generator, Sequence
-from contextlib import contextmanager, suppress
-from contextvars import ContextVar
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import TextIO
 
 from .. import __version__
 from ..commands.txn import Options
@@ -16,16 +14,10 @@ from ..modules import catalog as modules
 from ..paths import PathError, Paths
 from ..txn.engine import TxnError
 from ..txn.fs import Loc, TxnFs
+from ..ui.log import STEP_LOG
 
 STEP_ERRORS = (OSError, PathError, TxnError, modules.ModuleError, link.LinkError)
-LOG: ContextVar[TextIO | None] = ContextVar("step_log", default=None)
 _KEEP_LOGS = 10
-
-
-def tee(scope: str, line: str) -> None:
-    if (file := LOG.get()) is not None:
-        with suppress(OSError):
-            print(f"{datetime.now():%H:%M:%S} {scope or '-':<10} {line}", file=file)
 
 
 @contextmanager
@@ -58,11 +50,11 @@ def open_log(
                 continue
         break
     with os.fdopen(fd, "w", encoding="utf-8", buffering=1) as file:
-        token = LOG.set(file)
+        token = STEP_LOG.set(file)
         try:
             yield Path(fs.abs(loc))
         finally:
-            LOG.reset(token)
+            STEP_LOG.reset(token)
 
 
 class Steps:

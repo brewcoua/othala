@@ -11,9 +11,9 @@ from typing import TYPE_CHECKING
 
 from ..modules import catalog as modules
 from ..paths import PathError, Paths, display_path
-from ..snapshot import _ALLOWED_ENV, _which
 from ..sysio import fsread as _fsread
 from ..sysio import jsondoc as theme
+from ..sysio.proc import ALLOWED_ENV, which
 from ..sysio.rooted import _rooted_open, exists
 
 if TYPE_CHECKING:
@@ -25,13 +25,13 @@ ROOT = Path("/")
 def command(
     program: str, *args: str, optional: bool = True
 ) -> subprocess.CompletedProcess[str] | None:
-    executable = _which(program)
+    executable = which(program)
     if executable is None:
         return None
     env = {
         key: value
         for key, value in os.environ.items()
-        if key in _ALLOWED_ENV or key.startswith(("LC_", "XDG_", "OTHALA_"))
+        if key in ALLOWED_ENV or key.startswith(("LC_", "XDG_", "OTHALA_"))
     }
     if program == "git":
         # git status may refresh the on-disk index unless optional locks are off.
@@ -200,7 +200,7 @@ def hardware(paths: Paths, section: Section) -> None:
             section.add("warn", f"{_HARDWARE_SETS} declares nothing for {shown}")
         elif modules.distro(etc=str(ROOT / "etc")) == "fedora":
             section.add("ok", "hardware packages are not checked on Fedora")
-        elif not _which("pacman"):
+        elif not which("pacman"):
             section.add(
                 "warn",
                 "pacman is missing; cannot tell whether the hardware packages are installed",
@@ -321,7 +321,7 @@ def system(paths: Paths, section: Section) -> None:
         if files and all(current for _, current, _ in files):
             section.add("ok", f"{len(files)} system file(s) match the repository")
 
-    if not _which("systemctl"):
+    if not which("systemctl"):
         return
     for unit, missing in _UNITS.items():
         listed = command("systemctl", "list-unit-files", "--no-legend", unit)
@@ -386,7 +386,7 @@ def boot(_paths: Paths, section: Section) -> None:
 
 
 def _grub(section: Section) -> None:
-    if not _which("grub-mkconfig"):
+    if not which("grub-mkconfig"):
         section.add(
             "warn", "grub is not installed; this machine boots with something else"
         )

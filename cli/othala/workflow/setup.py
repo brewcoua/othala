@@ -1,7 +1,5 @@
 """Choose modules and configure the desktop they make."""
 
-import os
-import sys
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -18,6 +16,8 @@ from ..txn import engine as txn
 from ..txn.fs import Loc, TxnFs
 from ..txn.ops import login as _txn_login
 from ..ui import prompt as _prompt
+from ..ui.caps import Caps
+from ..ui.style import DIM, paint
 from . import bootstrap as cmd_bootstrap
 from . import steps as cmd_steps
 
@@ -138,20 +138,6 @@ def run(
             )
 
 
-def _dim(options: Options, text: str) -> str:
-    """`text` dimmed when stderr takes colour, as Rust's `dim` does for the picker rows."""
-    env = os.environ
-    color = options.color
-    if color == "auto" and env.get("OTHALA_COLOR") in ("always", "never"):
-        color = env["OTHALA_COLOR"]
-    forced = (env.get("CLICOLOR_FORCE") or env.get("FORCE_COLOR") or "0") != "0"
-    terminal = env.get("TERM") not in (None, "", "dumb") and sys.stderr.isatty()
-    use = not env.get("NO_COLOR") and (
-        color == "always" or (color == "auto" and (forced or terminal))
-    )
-    return f"\x1b[2m{text}\x1b[22m" if use else text
-
-
 def _modules(
     paths: Paths, names: Sequence[str], command: str, options: Options
 ) -> list[str]:
@@ -165,8 +151,11 @@ def _modules(
         available = cmd_module.available(all_modules, machine)
         here = [module for module in all_modules if module.name in available]
         width = max((len(module.name) for module in here), default=0)
+        caps = Caps.detect(options.color)
+        # Rust's `dim` for the picker rows ends with "normal intensity", not a reset.
         rows = [
-            f"{module.name:{width}}  {_dim(options, module.label)}" for module in here
+            f"{module.name:{width}}  {paint(caps, DIM, module.label, reset='\x1b[22m')}"
+            for module in here
         ]
         ticked = [i for i, module in enumerate(here) if module.name in on]
         try:

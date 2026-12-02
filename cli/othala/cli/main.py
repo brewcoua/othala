@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import re
 import sys
 from collections.abc import Sequence
 from functools import partial
@@ -28,9 +27,10 @@ from ..paths import PathError, Paths, display_path
 from ..sysio import jsondoc as theme
 from ..sysio.rooted import UsageError
 from ..txn.engine import TxnError
+from ..ui import log as ui_log
+from ..ui.caps import Caps
 from ..workflow import bootstrap as cmd_bootstrap
 from ..workflow import setup as cmd_setup
-from ..workflow import steps as cmd_steps
 from ..workflow import update as cmd_update
 from . import completions
 
@@ -495,119 +495,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-# Rust's src/ui/highlight.rs, in the same order; a rule that starts with `^` applies once.
-_HIGHLIGHTS = tuple(
-    (re.compile(pattern), replacement)
-    for pattern, replacement in (
-        (
-            r"((config repo )?SPECS\.md §[0-9.]+|docs/[0-9a-z-]+\.md( §[0-9.]+)?)",
-            "\x1b[2m\\1\x1b[22m",
-        ),
-        (r"(^|[ (=])((~|/)[^ ;,)]*)", "\\1\x1b[4m\\2\x1b[24m"),
-        (r"^([A-Za-z0-9._-]+):( |$)", "\x1b[1m\\1\x1b[22m:\\2"),
-        (r"(^|[ (])([0-9]+ [a-z-]+(\([a-z]+\))?)", "\\1\x1b[35m\\2\x1b[39m"),
-        (r"(; install )([^ ;,()]+)", "\\1\x1b[36m\\2\x1b[39m"),
-        (
-            r"(run |\()((sudo [^ ;,()]+|othala|oth|snapper)( [^ ;,()]+)+)",
-            "\\1\x1b[36m\\2\x1b[39m",
-        ),
-    )
-)
-
-
-def _highlight(message: str) -> str:
-    home = os.environ.get("HOME", "")
-    if len(home) > 1:
-        message = message.replace(f"{home}/", "~/")
-    for pattern, replacement in _HIGHLIGHTS:
-        message = pattern.sub(
-            replacement, message, count=int(pattern.pattern[0] == "^")
-        )
-    return message
-
-
-def _log(
-    mark: str,
-    message: str,
-    *,
-    color: str,
-    quiet: bool = False,
-    verbose: int = 0,
-    scope: str = "",
-) -> None:
-    env = os.environ
-    levels = {"off": 0, "error": 1, "warn": 2, "info": 3, "debug": 4, "trace": 5}
-    # Marks that are more than a level: a hint and a plan are info, a revert warns.
-    mark_levels = {
-        "hint": "info",
-        "plan": "info",
-        "reverted": "warn",
-        "skip": "debug",
-        "ok": "info",
-        "irreversible": "info",
-        "unverified": "warn",
-        "failed": "error",
-        "blocked": "error",
-        "revert-failed": "error",
-    }
-    plain_marks = {
-        "reverted": "info",
-        "irreversible": "ok",
-        "unverified": "warn",
-        "failed": "error",
-        "blocked": "error",
-        "revert-failed": "error",
-    }
-    default_level = 2 if quiet else 3 + min(verbose, 2)
-    if levels[mark_levels.get(mark, mark)] > levels.get(
-        env.get("OTHALA_LOG", "").lower(), default_level
-    ):
-        return
-
-    env_color = env.get("OTHALA_COLOR")
-    if color == "auto" and env_color in ("always", "never"):
-        color = env_color
-    forced = (env.get("CLICOLOR_FORCE") or env.get("FORCE_COLOR") or "0") != "0"
-    terminal = env.get("TERM") not in (None, "", "dumb") and sys.stderr.isatty()
-    use_color = not env.get("NO_COLOR") and (
-        color == "always" or (color == "auto" and (forced or terminal))
-    )
-    plain = f"{plain_marks.get(mark, mark)}: {message}"
-    cmd_steps.tee(scope, plain)
-    if not use_color:
-        print(plain, file=sys.stderr)
-        return
-
-    locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
-    utf8 = "utf8" in locale.lower().replace("-", "")
-    glyph, style = {
-        "error": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
-        "warn": ("!", "\x1b[1m\x1b[33m"),
-        "info": (("•" if utf8 else "*"), "\x1b[34m"),
-        "debug": (("·" if utf8 else "."), "\x1b[2m"),
-        "skip": (("·" if utf8 else "."), "\x1b[2m"),
-        "hint": (("→" if utf8 else ">"), "\x1b[2m"),
-        "plan": (("◌" if utf8 else "o"), "\x1b[2m"),
-        "reverted": (("↺" if utf8 else "<"), "\x1b[33m"),
-        "ok": (("✓" if utf8 else "+"), "\x1b[32m"),
-        "irreversible": (("⊘" if utf8 else "#"), "\x1b[35m"),
-        "unverified": ("~", "\x1b[1m\x1b[33m"),
-        "failed": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
-        "blocked": (("✗" if utf8 else "x"), "\x1b[1m\x1b[31m"),
-        "revert-failed": (("‼" if utf8 else "!!"), "\x1b[1m\x1b[5m\x1b[31m"),
-    }[mark]
-    message = _highlight(message)
-    scope_label = f"\x1b[2m{scope:<10}\x1b[0m" if scope else ""
-    print(f"{style}{glyph}\x1b[0m {scope_label}{message}", file=sys.stderr)
-
-
-def _fail(message: str, hint: str | None, color: str, *, quiet: bool = False) -> int:
-    _log("error", message, color=color, quiet=quiet)
-    if hint:
-        _log("hint", hint, color=color, quiet=quiet)
-    return 1
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = _parser()
@@ -637,7 +524,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         paths = Paths.from_env()
     except PathError as error:
-        return _fail(str(error), error.hint, color)
+        return ui_log.fail(str(error), error.hint, color)
 
     if args.command == "root":
         print(display_path(paths.root))
@@ -647,7 +534,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(completions.render(args.shell, parser))
     elif args.command == "doctor":
         if os.getuid() == 0:
-            return _fail(
+            return ui_log.fail(
                 "othala does not run as root; it asks for sudo when it needs it",
                 "run it as your own user",
                 color,
@@ -655,7 +542,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         return doctor.command(paths, as_json=args.json, color=color)
     elif args.command == "cd":
-        return _fail(
+        return ui_log.fail(
             "othala cd changes directory through a zsh function this shell does not have",
             'use cd "$(othala root)"',
             color,
@@ -664,7 +551,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "snapshot":
         quiet = getattr(args, "quiet", False)
         log = partial(
-            _log,
+            ui_log.log,
             color=color,
             quiet=quiet,
             verbose=getattr(args, "verbose", 0),
@@ -675,7 +562,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.wrapped, dry_run=getattr(args, "dry_run", False), log=log
             )
         except snapshot.SnapshotError as error:
-            return _fail(str(error), error.hint, color, quiet=quiet)
+            return ui_log.fail(str(error), error.hint, color, quiet=quiet)
         except KeyboardInterrupt:
             return 130
     elif args.command in ("txn", "heal"):
@@ -706,13 +593,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -> int:
     quiet = getattr(args, "quiet", False)
     if os.getuid() == 0:
-        return _fail(
+        return ui_log.fail(
             "othala does not run as root; it asks for sudo when it needs it",
             "run it as your own user",
             color,
             quiet=quiet,
         )
-    log = partial(_log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0))
+    log = partial(
+        ui_log.log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0)
+    )
     options = cmd_txn.Options(
         dry_run=getattr(args, "dry_run", False),
         yes=getattr(args, "yes", False),
@@ -721,7 +610,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
         log=log,
     )
     try:
-        with cmd_txn.forward_logs(log):
+        with ui_log.forward_logs(log):
             if args.command == "repo_status":
                 return cmd_repo.status(paths)
             if args.command == "repo_pull":
@@ -793,7 +682,10 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 return 0
             if args.command == "diff":
                 text = cmd_diff.run(
-                    paths, as_json=args.json, color=cmd_txn._colors(color)[0], log=log
+                    paths,
+                    as_json=args.json,
+                    color=Caps.detect(color).stdout().color,
+                    log=log,
                 )
             elif args.command == "self_update":
                 if not args.check:
@@ -819,7 +711,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 )
         sys.stdout.buffer.write(text.encode())
     except (OSError, PathError, TxnError, modules.ModuleError, LinkError) as error:
-        code = _fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
+        code = ui_log.fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
         return 2 if isinstance(error, UsageError) else code
     except KeyboardInterrupt:
         return 130
@@ -829,13 +721,15 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
 def _transactions(args: argparse.Namespace, paths: Paths, color: str) -> int:
     quiet = getattr(args, "quiet", False)
     if os.getuid() == 0:
-        return _fail(
+        return ui_log.fail(
             "othala does not run as root; it asks for sudo when it needs it",
             "run it as your own user",
             color,
             quiet=quiet,
         )
-    log = partial(_log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0))
+    log = partial(
+        ui_log.log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0)
+    )
     options = cmd_txn.Options(
         dry_run=getattr(args, "dry_run", False),
         yes=getattr(args, "yes", False),
@@ -844,7 +738,7 @@ def _transactions(args: argparse.Namespace, paths: Paths, color: str) -> int:
         log=log,
     )
     try:
-        with cmd_txn.forward_logs(log):
+        with ui_log.forward_logs(log):
             if args.command == "heal":
                 return cmd_txn.heal(paths, options)
             if args.txn_command == "rollback":
@@ -859,7 +753,7 @@ def _transactions(args: argparse.Namespace, paths: Paths, color: str) -> int:
                     log("info", "no transactions yet")
         sys.stdout.buffer.write(text.encode())
     except (OSError, TxnError) as error:
-        return _fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
+        return ui_log.fail(str(error), getattr(error, "hint", None), color, quiet=quiet)
     except KeyboardInterrupt:
         return 130
     return 0

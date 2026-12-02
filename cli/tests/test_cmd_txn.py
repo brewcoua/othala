@@ -15,6 +15,7 @@ from othala.commands import txn as cmd_txn
 from othala.paths import Paths
 from othala.txn import engine as txn
 from othala.txn.engine import JournalStore, TxnError, lock, new_journal
+from othala.ui.log import forward_logs
 
 CLI = Path(__file__).resolve().parents[1]
 
@@ -263,7 +264,7 @@ class Heal(Sandboxed):
                 completed.append(message.removeprefix("rolled back "))
 
         options = cmd_txn.Options(False, False, True, "never", log)
-        with cmd_txn.forward_logs(log):
+        with forward_logs(log):
             self.assertEqual(cmd_txn.heal(paths, options), 0)
         self.assertEqual(completed, ids)
         with lock(paths.state, wait=0):
@@ -309,16 +310,16 @@ class Prompt(Sandboxed):
         self.set_status(txn_id, "in-progress")
         code = (
             "import sys\nfrom functools import partial\n"
-            "from othala.cli import main as cli\nfrom othala.commands import txn as cmd_txn\n"
+            "from othala.commands import txn as cmd_txn\nfrom othala.ui import log as log_lines\n"
             "from othala.paths import Paths\n"
             "from othala.txn.engine import TxnError\n"
-            "log = partial(cli._log, color='never')\n"
+            "log = partial(log_lines.log, color='never')\n"
             "o = cmd_txn.Options(False, {yes}, {no_input}, 'never', log)\n"
             "try:\n"
-            "    with cmd_txn.forward_logs(log):\n"
+            "    with log_lines.forward_logs(log):\n"
             "        cmd_txn.recover(Paths.from_env(), o)\n"
             "except TxnError as e:\n"
-            "    sys.exit(cli._fail(str(e), e.hint, 'never'))\n"
+            "    sys.exit(log_lines.fail(str(e), e.hint, 'never'))\n"
         )
         refused = (
             f"error: transaction {txn_id} did not finish, so its changes may be half made\n"
@@ -367,7 +368,7 @@ class Prompt(Sandboxed):
         with (
             patch.object(cmd_txn, "interactive", return_value=True),
             patch.object(cmd_txn, "_confirm", side_effect=confirm),
-            cmd_txn.forward_logs(log),
+            forward_logs(log),
         ):
             cmd_txn.recover(paths, real)
         self.assertFalse((self.home / "a/new").exists())
