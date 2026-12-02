@@ -1,0 +1,15 @@
+{
+  "worktree": {
+    "setup": [
+      "cd cli",
+      "uv sync --locked --python 3.13",
+      "pre-commit install   # optional; the repo has a .pre-commit-config.yaml"
+    ],
+    "teardown": [
+      "cd cli",
+      "rm -rf .venv                  # drop the virtualenv",
+      "pre-commit uninstall          # only if you installed the hook",
+      "cd .. && git clean -fdX       # optional: remove ignored files (caches, __pycache__)"
+    ]
+  }
+}
