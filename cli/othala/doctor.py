@@ -418,7 +418,7 @@ def _assets(paths: Paths, section: Section) -> None:
 def _wallpaper_size(paths: Paths, identifier: str) -> int | None:
     package = ".local/share/wallpapers"
     if identifier:
-        # The manifest names a location, not necessarily a preset-style identifier.
+        # The manifest names a location, not necessarily a plain identifier.
         package = Loc.parse({"root": "home", "rel": f"{package}/{identifier}"}).rel
     directory = f"{package}/contents/images"
     for name in _theme_files.names(paths.home, directory, required=True):

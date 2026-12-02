@@ -29,7 +29,7 @@ Start with Nocturne on the repository's supported Plasma version. The current
 Arch environment has Plasma `6.8.3`. KPackage installed and upgraded the existing
 `dev.othala.desktop` package successfully with an isolated `XDG_DATA_HOME` and no
 session bus. The new packages and live apply paths still need verification.
-[Current package](../../config/modules/desktop/plasma/look-and-feel/dev.othala.desktop/metadata.json)
+[Package sources](../../config/modules/desktop/plasma/look-and-feel/)
 
 1. Copy the existing package structure into a staging directory. Give it a new
    `KPlugin.Id`, the `Plasma/LookAndFeel` type in `metadata.json`, a KConfig
@@ -37,7 +37,7 @@ session bus. The new packages and live apply paths still need verification.
    and the shared script in `contents/layouts/`. Use ordinary files. Reference
    the installed wallpaper package by ID in `[Wallpaper] Image`. Use the
    repository's current KDE emitter to convert the palette into KDE's format
-   while preparing the package. [KDE package structure](https://github.com/KDE/plasma-workspace/blob/Plasma/6.8/shell/packageplugins/lookandfeel/lookandfeel.cpp) · [Current KDE scheme template](../../config/modules/desktop/plasma/emit/kde/Othala.colors.j2)
+   while preparing the package. [KDE package structure](https://github.com/KDE/plasma-workspace/blob/Plasma/6.8/shell/packageplugins/lookandfeel/lookandfeel.cpp)
 2. Install the staged package with `kpackagetool6 -t Plasma/LookAndFeel -i PATH`,
    where `PATH` is the package directory. Use `-l` to verify its ID. Update the
    same ID with `-u PATH`. Check that both the label and preview show up in System
@@ -90,14 +90,14 @@ the earlier `layout` and `theme` steps were marked complete. [Setup](../othala/c
    its existing appearance available as an app-local override and preserve any
    user-owned override or LibreWolf profile CSS. Check both a clean home and an
    upgraded home with generated files and hand edits. Retain the font module's
-   provisioning and clarify its label and description. [Current app emitters](../../config/docs/11-settings.md) · [Font module](../../config/modules/tools/theme/module.json)
+   provisioning and clarify its label and description. [Font module](../../config/modules/tools/theme/module.json)
 2. Remove the `theme`, `preset`, `scheme`, and `emit` command families and their
    help and completions when the app defaults and native packages are in place.
    Remove preset apply and catalogue code, theme-state drift checks from `diff`
    and `doctor`, automatic reapply from `update`, and the display-primary theme
    coupling. Remove the four generated preset launchers when the installed files
    still match Othala's generated definitions. Keep the independent update
-   launcher as a static module file. [CLI reference](../../docs/cli.md) · [Current launchers](../../config/modules/desktop/plasma/emit/actions/emit.toml)
+   launcher as a static module file. [CLI reference](../../docs/cli.md)
 3. Keep `wallpaper` and `assets` as library tools. Populate `wallpaper list`
    directly from the asset manifest and installed packages. Keep its JSON and
    search contract. Validate removal against the live package definitions and

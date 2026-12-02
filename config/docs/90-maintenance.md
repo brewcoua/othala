@@ -358,7 +358,7 @@ manifest entry pointing at something that has since changed upstream — need di
 silently re-downloading hides both. Delete the file deliberately, then `fetch`.
 
 `prune` deletes, so it asks first and lists what it intends to remove; `--yes` skips the prompt for
-scripted use. It only ever touches the old `~/.local/share/othala/wallpapers/` and stale thumbnails, never
+scripted use. It only ever touches the old `~/.local/share/othala/wallpapers/`, never
 `~/.local/share/wallpapers/`, which System Settings shares with wallpapers of your own.
 
 ## Adding a machine

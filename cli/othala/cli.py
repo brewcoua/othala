@@ -169,7 +169,7 @@ def _assets_parser(group: _Parser, help_text: str) -> None:
         child.set_defaults(assets_command=verb)
         _global_options(child)
     prune = children.add_parser(
-        "prune", help="Delete wallpapers and thumbnails the manifest no longer lists."
+        "prune", help="Delete old wallpaper files the manifest no longer lists."
     )
     prune.set_defaults(assets_command="prune")
     _global_options(prune)
