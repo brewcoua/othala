@@ -5,8 +5,9 @@ from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
 
-from othala import _txn_fs, txn
 from othala.paths import Paths
+from othala.txn import engine as txn
+from othala.txn import fs as _txn_fs
 
 
 @needs_twin

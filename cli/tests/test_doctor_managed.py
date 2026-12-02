@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from othala import doctor
+from othala.doctor import report as doctor
 from othala.paths import Paths
 
 

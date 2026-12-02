@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from othala import modules
-from othala.modules import ModuleError
+from othala.modules import catalog as modules
+from othala.modules.catalog import ModuleError
 from othala.paths import Paths
 
 
@@ -175,7 +175,7 @@ class ModuleTests(unittest.TestCase):
         found = self.load()
         self.assertEqual(modules.enabled(found, None, ["a"]), ["b", "a"])
         self.assertEqual(modules.enabled(found, None, []), [])
-        with self.assertLogs("othala.modules", "WARNING"):
+        with self.assertLogs("othala.modules.catalog", "WARNING"):
             self.assertEqual(modules.enabled(found, None, ["ghost", "c"]), ["c"])
 
     def test_a_renamed_module_reads_as_its_successors(self):

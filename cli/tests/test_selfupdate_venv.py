@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-from othala import cmd_selfupdate, selfupdate
-from othala.selfupdate import SelfUpdateError, Updater
+from othala.commands import selfupdate as cmd_selfupdate
+from othala.selfupdate import updater as selfupdate
+from othala.selfupdate.updater import SelfUpdateError, Updater
 from tests.test_selfupdate import Base
 
 
@@ -184,7 +185,7 @@ class ReexecTests(Base):
         code = (
             "import sys; sys.path.insert(0, sys.argv[2]); import lazydep; "
             "assert lazydep.VALUE == 'NEW'; "
-            "from othala.selfupdate import Updater; import othala.paths as p; "
+            "from othala.selfupdate.updater import Updater; import othala.paths as p; "
             "Updater.reexec(type('U', (), {'venv': __import__('pathlib').Path(sys.argv[1])})())"
         )
         done = subprocess.run(

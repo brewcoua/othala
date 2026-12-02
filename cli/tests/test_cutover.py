@@ -5,9 +5,10 @@ from unittest import mock
 import gitfx
 
 import tests.test_migration as fixtures
-from othala import cutover, txn
+from othala import cutover
 from othala.cutover import CutoverError
-from othala.migration import MigrationError
+from othala.selfupdate.migration import MigrationError
+from othala.txn import engine as txn
 
 # The machine every test starts from, built by the first test to run.
 _TEMPLATE: list = []

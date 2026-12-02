@@ -2,7 +2,7 @@
 
 Nothing here reaches the machine: HOME and the XDG directories are temporary,
 `PATH` holds only the stubs of tests/stubs.py, and downloads are served from
-memory by replacing `othala._net._open`.
+memory by replacing `othala.sysio.net._open`.
 """
 
 import contextlib
@@ -23,10 +23,11 @@ from unittest import mock
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
 import stubs
 
-from othala import _net, cli
-from othala import _txn_pkg as txn_pkg
-from othala import txn as txn_module
+from othala.cli import main as cli
 from othala.paths import Paths
+from othala.sysio import net as _net
+from othala.txn import engine as txn_module
+from othala.txn.ops import pkg as txn_pkg
 
 TOOLS = Path(__file__).resolve().parents[1]
 

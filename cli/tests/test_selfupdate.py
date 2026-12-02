@@ -8,9 +8,10 @@ from unittest import mock
 
 import gitfx
 
-from othala import __version__, txn
+from othala import __version__
 from othala.paths import Paths
-from othala.selfupdate import SelfUpdateError, Updater
+from othala.selfupdate.updater import SelfUpdateError, Updater
+from othala.txn import engine as txn
 
 # The repositories every test starts from, built by the first test to run.
 _TEMPLATE: list[Path] = []

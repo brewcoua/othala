@@ -10,9 +10,15 @@ from unittest.mock import patch
 from _twin import Machine, Side
 from test_platform_assets import meta, png
 
-from othala import __version__, _net, cli, cmd_setup, cmd_steps, plasma_themes, txn
-from othala.cmd_txn import Options, mutating
+from othala import __version__
+from othala.assets import plasma_themes
+from othala.cli import main as cli
+from othala.commands.txn import Options, mutating
 from othala.paths import Paths
+from othala.sysio import net as _net
+from othala.txn import engine as txn
+from othala.workflow import setup as cmd_setup
+from othala.workflow import steps as cmd_steps
 
 
 class PlasmaThemes(unittest.TestCase):

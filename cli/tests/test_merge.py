@@ -6,9 +6,10 @@ from pathlib import Path
 
 import inproc
 
-from othala import merge, txn
+from othala.link import merge
 from othala.paths import Paths
-from othala.txn import JournalStore
+from othala.txn import engine as txn
+from othala.txn.engine import JournalStore
 
 RC = ".config/appsrc"
 SETTINGS = ".config/app/settings.json"

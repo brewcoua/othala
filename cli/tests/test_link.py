@@ -5,9 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from othala import _fsread, link, modules, txn
-from othala.link import LinkError, StowDir
+from othala.link import plan as link
+from othala.link.plan import LinkError, StowDir
+from othala.modules import catalog as modules
 from othala.paths import Paths
+from othala.sysio import fsread as _fsread
+from othala.txn import engine as txn
 
 BESIDE = "repo"
 INSIDE = "home/.local/share/othala/repo"
@@ -374,7 +377,7 @@ class LinkTests(Fixture):
         self.assertEqual(stow.packages(), ["agents"])
 
         # Not cloned yet: nothing is planned.
-        with self.assertLogs("othala.link", "WARNING"):
+        with self.assertLogs("othala.link.plan", "WARNING"):
             self.assertEqual(link.link(self.paths, stow, ["agents"], "s").changes, [])
 
         put(clone / "AGENTS.md", "rules\n")
@@ -421,7 +424,7 @@ class LinkTests(Fixture):
                 LinkError,
                 r"^~/\.pi/AGENTS\.md is in two stow packages: agents and zsh$",
             ),
-            self.assertLogs("othala.link", "WARNING"),
+            self.assertLogs("othala.link.plan", "WARNING"),
         ):
             self.plan("agents", "zsh", names=("agents", "zsh"))
 

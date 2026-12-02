@@ -8,10 +8,18 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from othala._txn_fs import Loc, TxnFs
-from othala.cmd_txn import show_transaction
+from othala.commands.txn import show_transaction
 from othala.paths import Paths
-from othala.txn import Journal, JournalStore, TxnError, lock, new_journal, rollback, run
+from othala.txn.engine import (
+    Journal,
+    JournalStore,
+    TxnError,
+    lock,
+    new_journal,
+    rollback,
+    run,
+)
+from othala.txn.fs import Loc, TxnFs
 
 
 class Apply(unittest.TestCase):
@@ -83,7 +91,7 @@ class Apply(unittest.TestCase):
         (self.home / "blocked").mkdir()
         blocked = {**self.write, "loc": {"root": "home", "rel": "blocked"}}
         with (
-            self.assertLogs("othala.txn", level="ERROR"),
+            self.assertLogs("othala.txn.engine", level="ERROR"),
             self.assertRaisesRegex(
                 TxnError, "blocked is a directory; nothing was changed"
             ),
@@ -200,13 +208,13 @@ class Apply(unittest.TestCase):
 
         with (
             patch(
-                "othala.txn.reversibility",
+                "othala.txn.engine.reversibility",
                 lambda kind: "none" if kind == "write_file" else "full",
             ),
             patch.object(
                 TxnFs, "write_file", autospec=True, side_effect=corrupt_second
             ),
-            self.assertLogs("othala.txn", "WARNING") as logs,
+            self.assertLogs("othala.txn.engine", "WARNING") as logs,
         ):
             summary = run(self.paths, "link", "othala link", [first, second, last])
             self.assertIn("does not hold", logs.output[0])
@@ -258,7 +266,7 @@ class Apply(unittest.TestCase):
             return journal
 
         with (
-            patch("othala.txn.new_journal", side_effect=with_existing_id),
+            patch("othala.txn.engine.new_journal", side_effect=with_existing_id),
             self.assertRaisesRegex(TxnError, "transaction.*already exists"),
         ):
             run(self.paths, "link", "othala link", [self.write])
@@ -291,7 +299,9 @@ class TransactionStorage(unittest.TestCase):
             before = path.read_bytes()
             journal["status"] = "committed"
             with (
-                patch("othala.txn.os.replace", side_effect=OSError("rename failed")),
+                patch(
+                    "othala.txn.engine.os.replace", side_effect=OSError("rename failed")
+                ),
                 self.assertRaisesRegex(OSError, "rename failed"),
             ):
                 self.store.save(journal)
@@ -327,7 +337,7 @@ class TransactionStorage(unittest.TestCase):
         path.write_text(json.dumps({**journal, "format": 2}), encoding="utf-8")
         with self.assertRaisesRegex(TxnError, "journal format 2"):
             self.store.load(journal["id"])
-        with self.assertLogs("othala.txn", level="WARNING"):
+        with self.assertLogs("othala.txn.engine", level="WARNING"):
             self.assertEqual(self.store.all(), [])
 
     def test_journal_does_not_traverse_symlinked_id_directory(self):
@@ -350,7 +360,7 @@ class TransactionStorage(unittest.TestCase):
         inode = path.stat().st_ino
         with self.assertRaisesRegex(ValueError, "body failed"), lock(self.state):
             with (
-                self.assertLogs("othala.txn", level="INFO") as logged,
+                self.assertLogs("othala.txn.engine", level="INFO") as logged,
                 self.assertRaisesRegex(TxnError, "another othala"),
                 lock(self.state, wait=0.2),
             ):
@@ -527,10 +537,10 @@ class Recovery(unittest.TestCase):
 # the first revert step (only when a second press is expected).
 SIGINT_CHILD = """\
 import sys, time
-from othala import txn
-from othala._txn_fs import TxnFs
+from othala.txn import engine as txn
+from othala.txn.fs import TxnFs
 from othala.paths import Paths
-from othala.txn import TxnError, run
+from othala.txn.engine import TxnError, run
 
 presses = int(sys.argv[1])
 write, unlink = TxnFs.write_file, TxnFs.unlink

@@ -79,7 +79,7 @@ Update refreshes the installed packages for enabled Plasma machines. The step
 works without a running `plasmashell`. Its dry run lists missing assets and
 packages to install or upgrade. A rerun skips identical packages and retries any
 failed install. Preserved setup progress must still reach the new step even if
-the earlier `layout` and `theme` steps were marked complete. [Setup](../othala/cmd_setup.py) · [Setup progress](../othala/cmd_steps.py) · [Wallpaper fetcher](../othala/assets.py)
+the earlier `layout` and `theme` steps were marked complete. [Setup](../othala/workflow/setup.py) · [Setup progress](../othala/workflow/steps.py) · [Wallpaper fetcher](../othala/assets/store.py)
 
 ## 3. Migrate app configuration and retire the appearance engine
 
@@ -103,20 +103,20 @@ the earlier `layout` and `theme` steps were marked complete. [Setup](../othala/c
    search contract. Validate removal against the live package definitions and
    protect installed images when the current Plasma selection cannot be checked.
    Keep installing the native wallpaper packages through the existing asset
-   transaction path. [Wallpaper commands](../othala/cmd_wallpaper.py)
+   transaction path. [Wallpaper commands](../othala/commands/wallpaper.py)
 4. Preserve old `local.toml` fields, saved presets, user schemes, `theme.json`,
    `themes.json`, generated fragments, and transaction backups as user data.
    Stop reading them to apply or infer the current appearance. Keep historical
    reload entries readable and irreversible so existing journals still support
    `txn show`, `txn rollback`, and `heal`. Change the checkout schema and minimum
    CLI version together. Pair the CLI and config when testing recovery and
-   downgrades. [Checkout compatibility](../othala/compat.py) · [Transactions](../othala/txn.py)
+   downgrades. [Checkout compatibility](../othala/compat.py) · [Transactions](../othala/txn/engine.py)
 
 ## 4. Finish the independent module work
 
 The working tree already contains the dependency tree, cascade, and terminal
 picker. The four focused test modules passed all 38 tests. Finish the integration
-below before treating the work as ready to land. [Module commands](../othala/cmd_module.py) · [Module tests](../tests/test_module_commands.py)
+below before treating the work as ready to land. [Module commands](../othala/commands/module.py) · [Module tests](../tests/test_module_commands.py)
 
 - Render `module list` with prerequisites above their dependents and mark enabled
   modules. Show modules under each of their prerequisites and expand each subtree once.

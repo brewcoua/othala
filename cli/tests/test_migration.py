@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import gitfx
 
-from othala.migration import MigrationError, plan_migration
 from othala.paths import Paths
+from othala.selfupdate.migration import MigrationError, plan_migration
 
 CONFIG_URL = "https://gitlab.com/futharkd/othala/config.git"
 AGENTS_URL = "https://github.com/brewcoua/agents.git"

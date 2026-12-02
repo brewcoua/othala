@@ -10,8 +10,8 @@ from os.path import isabs, join
 from pathlib import PurePath
 
 from . import __version__ as VERSION
-from ._version_req import VersionRequirement
 from .paths import PathError, Paths, display_path
+from .version_req import VersionRequirement
 
 CONFIG_SCHEMA = 9
 _LOG = logging.getLogger(__name__)

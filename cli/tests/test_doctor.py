@@ -20,9 +20,10 @@ from unittest.mock import patch
 import cli_contracts
 import golden
 
-from othala import _doctor_host, doctor
+from othala.doctor import host as _doctor_host
+from othala.doctor import report as doctor
 from othala.paths import Paths
-from othala.txn import JournalStore, new_journal
+from othala.txn.engine import JournalStore, new_journal
 
 
 class DoctorTests(unittest.TestCase):

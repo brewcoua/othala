@@ -18,9 +18,10 @@ from _twin import (
     needs_twin,
 )
 
-from othala import _txn_fs, hardware
-from othala._txn_fs import TxnFs
+from othala.machine import hardware
 from othala.paths import Paths
+from othala.txn import fs as _txn_fs
+from othala.txn.fs import TxnFs
 
 _MKINITCPIO = "mkinitcpio.conf.d/00-othala-hardware.conf"
 _GRUB = "default/grub.hardware"

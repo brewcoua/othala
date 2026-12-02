@@ -30,7 +30,8 @@ from unittest.mock import patch
 import _guard
 import jinja2
 
-from othala import cli, paths
+from othala import paths
+from othala.cli import main as cli
 
 _ENV_SETTINGS = (
     "block_start_string",

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
 
-from othala import cli
+from othala.cli import main as cli
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 GLOBALS = {

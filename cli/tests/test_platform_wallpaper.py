@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
 
-from othala import _net, cmd_wallpaper, txn
-from othala._txn_op import TxnError
-from othala.cmd_txn import Options, forward_logs
+from othala.commands import wallpaper as cmd_wallpaper
+from othala.commands.txn import Options, forward_logs
 from othala.paths import PathError, Paths
+from othala.sysio import net as _net
+from othala.txn import engine as txn
+from othala.txn.op import TxnError
 
 _MANIFEST = "assets/wallpapers.json"
 _STATE = ".local/state/othala"

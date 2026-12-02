@@ -3,8 +3,8 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from othala import txn
 from othala.paths import Paths
+from othala.txn import engine as txn
 
 URL = "https://example.test/agents.git"
 

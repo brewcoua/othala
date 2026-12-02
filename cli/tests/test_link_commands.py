@@ -5,7 +5,7 @@ from pathlib import Path
 
 import inproc
 
-from othala.txn import JournalStore, new_journal
+from othala.txn.engine import JournalStore, new_journal
 
 
 class LinkCommands(unittest.TestCase):

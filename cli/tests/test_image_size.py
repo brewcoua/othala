@@ -2,8 +2,8 @@
 
 import unittest
 
-from othala._txn_assets import image_name
-from othala._txn_op import TxnError
+from othala.txn.op import TxnError
+from othala.txn.ops.assets import image_name
 
 PNG = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + (640).to_bytes(4) + (360).to_bytes(4)
 GIF = b"GIF89a" + (30).to_bytes(2, "little") + (20).to_bytes(2, "little")

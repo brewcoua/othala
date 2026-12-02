@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
 
-from othala import _net, assets, txn
-from othala._txn_op import TxnError
-from othala.cmd_txn import Options
+from othala.assets import store as assets
+from othala.commands.txn import Options
 from othala.paths import Paths
+from othala.sysio import net as _net
+from othala.txn import engine as txn
+from othala.txn.op import TxnError
 
 _ID = "example"
 _URL = "https://example.test/example.png"
@@ -136,7 +138,8 @@ class AssetParity(unittest.TestCase):
         fake = f"""\
 import sys
 from pathlib import Path
-from othala import _net, cli
+from othala.cli import main as cli
+from othala.sysio import net as _net
 
 def open_reply(url, timeout):
     assert (url, timeout) == ({_URL!r}, 120)

@@ -11,9 +11,10 @@ from unittest.mock import patch
 
 import inproc
 
-from othala import cmd_txn, txn
+from othala.commands import txn as cmd_txn
 from othala.paths import Paths
-from othala.txn import JournalStore, TxnError, lock, new_journal
+from othala.txn import engine as txn
+from othala.txn.engine import JournalStore, TxnError, lock, new_journal
 
 CLI = Path(__file__).resolve().parents[1]
 
@@ -296,7 +297,7 @@ class Prompt(Sandboxed):
         txn_id = self.python_journal()
         for answer, code, exists in ((b"n\n", 1, True), (b"y\n", 0, False)):
             status, text = self.pty_run(
-                f"import sys; from othala.cli import main; sys.exit(main(['txn', 'rollback', '{txn_id}']))",
+                f"import sys; from othala.cli.main import main; sys.exit(main(['txn', 'rollback', '{txn_id}']))",
                 answer,
             )
             self.assertEqual(status, code, text)
@@ -308,8 +309,9 @@ class Prompt(Sandboxed):
         self.set_status(txn_id, "in-progress")
         code = (
             "import sys\nfrom functools import partial\n"
-            "from othala import cli, cmd_txn\nfrom othala.paths import Paths\n"
-            "from othala.txn import TxnError\n"
+            "from othala.cli import main as cli\nfrom othala.commands import txn as cmd_txn\n"
+            "from othala.paths import Paths\n"
+            "from othala.txn.engine import TxnError\n"
             "log = partial(cli._log, color='never')\n"
             "o = cmd_txn.Options(False, {yes}, {no_input}, 'never', log)\n"
             "try:\n"

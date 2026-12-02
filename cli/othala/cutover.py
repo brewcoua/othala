@@ -28,10 +28,16 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, ClassVar
 
-from . import compat, txn
-from ._txn_fs import Loc
-from .migration import MigrationError, MigrationPlan, MigrationStep, plan_migration
+from . import compat
 from .paths import PathError, Paths
+from .selfupdate.migration import (
+    MigrationError,
+    MigrationPlan,
+    MigrationStep,
+    plan_migration,
+)
+from .txn import engine as txn
+from .txn.fs import Loc
 
 _LOG = logging.getLogger(__name__)
 _SCOPE = "cutover"

@@ -10,7 +10,7 @@ from _guard import check_env
 from _twin import _INSTALL, _WRAPPED
 from twin import CLI, Side, Twin
 
-from othala.hardware import Hardware, grub_dropin
+from othala.machine.hardware import Hardware, grub_dropin
 
 _BWRAP = shutil.which("bwrap")
 _COMMIT = "d" * 40
