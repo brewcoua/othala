@@ -1,0 +1,2028 @@
+{'--bogus': (2,
+             '',
+             'error: the following arguments are required: COMMAND\n'
+             '\n'
+             'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+             '              [--no-input] [-V]\n'
+             '              COMMAND ...\n'
+             '\n'
+             "For more information, try '--help'.\n"),
+ '--color': (2,
+             '',
+             'error: argument --color: expected one argument\n'
+             '\n'
+             'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+             '              [--no-input] [-V]\n'
+             '              COMMAND ...\n'
+             '\n'
+             "For more information, try '--help'.\n"),
+ '--color -n root': (2,
+                     '',
+                     'error: argument --color: expected one argument\n'
+                     '\n'
+                     'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                     '              [--no-input] [-V]\n'
+                     '              COMMAND ...\n'
+                     '\n'
+                     "For more information, try '--help'.\n"),
+ '--color nope root': (2,
+                       '',
+                       "error: argument --color: invalid choice: 'nope' (choose from 'auto', "
+                       "'always', 'never')\n"
+                       '\n'
+                       'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                       '              [--no-input] [-V]\n'
+                       '              COMMAND ...\n'
+                       '\n'
+                       "For more information, try '--help'.\n"),
+ '--color=never link -n': (0,
+                           '',
+                           'plan: link ~/.config/starship.toml → '
+                           '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                           'info: link: 1 to change, 0 already done (dry run)\n'),
+ '--dry root': (2,
+                '',
+                'error: unrecognized arguments: --dry\n'
+                '\n'
+                'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '              [--no-input] [-V]\n'
+                '              COMMAND ...\n'
+                '\n'
+                "For more information, try '--help'.\n"),
+ '--help': (0,
+            'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+            '              [--no-input] [-V]\n'
+            '              COMMAND ...\n'
+            '\n'
+            'Dotfiles and configuration for Arch + KDE Plasma.\n'
+            '\n'
+            'positional arguments:\n'
+            '  COMMAND\n'
+            "    root                Print the checkout's path.\n"
+            '    cd                  Change directory through zsh; elsewhere, use cd\n'
+            '                        "$(othala root)".\n'
+            '    snapshot            Run a command between a snapper pre/post pair; exits\n'
+            '                        with its status.\n'
+            '    completions         Print shell completions.\n'
+            '    doctor              Check the machine against the checkout; change\n'
+            '                        nothing.\n'
+            '    diff                What othala would change: links and merged keys.\n'
+            "    link                Link modules' home/ into $HOME. Default: every enabled\n"
+            '                        module.\n'
+            "    unlink              Remove modules' links.\n"
+            '    sync                Install what the modules declare, and the editor and\n'
+            '                        tmux plugins.\n'
+            '    self                The othala CLI and managed checkout.\n'
+            '    bootstrap           Provision Arch before setup.\n'
+            '    setup               Choose modules and set up the desktop.\n'
+            '    update              Run the maintenance loop.\n'
+            '    repo                Inspect or update the checkout.\n'
+            '    assets              Wallpapers and fonts (default: verify).\n'
+            '    wallpaper           Wallpapers: add one from a URL, remove one, search\n'
+            '                        them (default: list).\n'
+            '    system              Copy the root-owned files under system/ into /etc and\n'
+            '                        enable the system units.\n'
+            "    hardware            Detect this machine's CPU and GPU, and install what\n"
+            '                        they need.\n'
+            '    display             Monitors: choose the primary output.\n'
+            '    kde                 Plasma settings: what System Settings changed in the\n'
+            '                        files othala merges.\n'
+            '    module (mod)        Modules: what this machine uses (default: list).\n'
+            '    help                Print help for the given command.\n'
+            '    txn                 Transactions: what othala changed, and undoing it.\n'
+            '    heal                Roll back every unfinished transaction, without\n'
+            '                        asking.\n'
+            '    history             The latest transactions (txn list).\n'
+            '\n'
+            'options:\n'
+            '  -h, --help            show this help message and exit\n'
+            '  -n, --dry-run         Describe what would change, change nothing.\n'
+            '  -v, --verbose         Say more; twice for everything.\n'
+            '  -q, --quiet           Only warnings and errors.\n'
+            '  --color {auto,always,never}\n'
+            '                        When to use colour.\n'
+            '  -y, --yes             Answer yes to confirmations.\n'
+            '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+            '                        confirmation.\n'
+            '  -V, --version         Print the version.\n',
+            ''),
+ '--no-input link -n': (0,
+                        '',
+                        'plan: link ~/.config/starship.toml → '
+                        '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                        'info: link: 1 to change, 0 already done (dry run)\n'),
+ '--version': (0, 'othala <version>\n', ''),
+ '-V': (0, 'othala <version>\n', ''),
+ '-n link': (0,
+             '',
+             'plan: link ~/.config/starship.toml → '
+             '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+             'info: link: 1 to change, 0 already done (dry run)\n'),
+ '-n link starship -v': (0,
+                         '',
+                         'debug: no othala.toml in the config checkout; not checking '
+                         'compatibility\n'
+                         'plan: link ~/.config/starship.toml → '
+                         '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                         'info: link: 1 to change, 0 already done (dry run)\n'),
+ '-n snapshot echo': (0,
+                      '',
+                      'info: would run: sudo snapper --config root create --type pre '
+                      '--cleanup-algorithm number --print-number --description echo\n'
+                      'info: would run: echo\n'
+                      'info: would run: sudo snapper --config root create --type post '
+                      "--cleanup-algorithm number --pre-number '<pre>' --print-number "
+                      '--description echo\n'),
+ '-nv link': (0,
+              '',
+              'debug: no othala.toml in the config checkout; not checking compatibility\n'
+              'plan: link ~/.config/starship.toml → '
+              '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+              'info: link: 1 to change, 0 already done (dry run)\n'),
+ '-q link -n': (0, '', ''),
+ '-v -q root': (2,
+                '',
+                'error: argument -q/--quiet: not allowed with argument -v/--verbose\n'
+                '\n'
+                'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '              [--no-input] [-V]\n'
+                '              COMMAND ...\n'
+                '\n'
+                "For more information, try '--help'.\n"),
+ '-v link -n -q': (0, '', ''),
+ 'OTHALA_COLOR=bogus --color never root': (0, '<sandbox>/repo\n', ''),
+ 'OTHALA_COLOR=bogus root': (2,
+                             '',
+                             "error: invalid value 'bogus' for --color (choose from auto, always, "
+                             'never)\n'
+                             '\n'
+                             'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                             '[-y]\n'
+                             '              [--no-input] [-V]\n'
+                             '              COMMAND ...\n'
+                             '\n'
+                             "For more information, try '--help'.\n"),
+ 'OTHALA_NO_INPUT=maybe root': (2,
+                                '',
+                                "error: invalid value 'maybe' for --no-input (choose from true, "
+                                'false)\n'
+                                '\n'
+                                'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                                '[-y]\n'
+                                '              [--no-input] [-V]\n'
+                                '              COMMAND ...\n'
+                                '\n'
+                                "For more information, try '--help'.\n"),
+ 'OTHALA_NO_INPUT=true root': (0, '<sandbox>/repo\n', ''),
+ 'assets': (1,
+            '',
+            'warn: wallhaven-ml96zk: not installed; run othala assets fetch\n'
+            'warn: wallhaven-og3p6m: not installed; run othala assets fetch\n'
+            'warn: wallhaven-1qkod1: not installed; run othala assets fetch\n'
+            'info: wallpapers: 0 verified, 3 missing, 0 corrupt\n'
+            "warn: fontconfig is not installed; cannot tell whether the themes' fonts are "
+            'available\n'),
+ 'assets --help': (0,
+                   'Usage: othala assets [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                   '                     [--no-input] [-V]\n'
+                   '                     COMMAND ...\n'
+                   '\n'
+                   'positional arguments:\n'
+                   '  COMMAND\n'
+                   '    fetch               Download the wallpapers that are missing (default:\n'
+                   '                        every one).\n'
+                   '    verify              Check the wallpapers against their checksums, and the\n'
+                   '                        fonts.\n'
+                   '    prune               Delete old wallpaper files the manifest no longer\n'
+                   '                        lists.\n'
+                   '    help                Print help for the given command.\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'assets fetch --help': (0,
+                         'Usage: othala assets fetch [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '                           [IDS ...]\n'
+                         '\n'
+                         'positional arguments:\n'
+                         '  IDS\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'assets help fetch': (0,
+                       'Usage: othala assets fetch [-h] [-n] [-v | -q] [--color '
+                       '{auto,always,never}]\n'
+                       '                           [-y] [--no-input] [-V]\n'
+                       '                           [IDS ...]\n'
+                       '\n'
+                       'positional arguments:\n'
+                       '  IDS\n'
+                       '\n'
+                       'options:\n'
+                       '  -h, --help            show this help message and exit\n'
+                       '  -n, --dry-run         Describe what would change, change nothing.\n'
+                       '  -v, --verbose         Say more; twice for everything.\n'
+                       '  -q, --quiet           Only warnings and errors.\n'
+                       '  --color {auto,always,never}\n'
+                       '                        When to use colour.\n'
+                       '  -y, --yes             Answer yes to confirmations.\n'
+                       '  --no-input            Never prompt; take defaults, and refuse what needs '
+                       'a\n'
+                       '                        confirmation.\n'
+                       '  -V, --version         Print the version.\n',
+                       ''),
+ 'assets prune --help': (0,
+                         'Usage: othala assets prune [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'assets verify --help': (0,
+                          'Usage: othala assets verify [-h] [-n] [-v | -q] [--color '
+                          '{auto,always,never}]\n'
+                          '                            [-y] [--no-input] [-V]\n'
+                          '                            [IDS ...]\n'
+                          '\n'
+                          'positional arguments:\n'
+                          '  IDS\n'
+                          '\n'
+                          'options:\n'
+                          '  -h, --help            show this help message and exit\n'
+                          '  -n, --dry-run         Describe what would change, change nothing.\n'
+                          '  -v, --verbose         Say more; twice for everything.\n'
+                          '  -q, --quiet           Only warnings and errors.\n'
+                          '  --color {auto,always,never}\n'
+                          '                        When to use colour.\n'
+                          '  -y, --yes             Answer yes to confirmations.\n'
+                          '  --no-input            Never prompt; take defaults, and refuse what '
+                          'needs a\n'
+                          '                        confirmation.\n'
+                          '  -V, --version         Print the version.\n',
+                          ''),
+ 'bootstrap --help': (0,
+                      'Usage: othala bootstrap [-h] [--from {base,helper,checkout,hardware,system} '
+                      '|\n'
+                      '                        --only {base,helper,checkout,hardware,system}] '
+                      '[-n]\n'
+                      '                        [-v | -q] [--color {auto,always,never}] [-y]\n'
+                      '                        [--no-input] [-V]\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  --from {base,helper,checkout,hardware,system}\n'
+                      '                        Run from this step on.\n'
+                      '  --only {base,helper,checkout,hardware,system}\n'
+                      '                        Run only this step.\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'bootstrap --only nope': (2,
+                           '',
+                           "error: argument --only: invalid choice: 'nope' (choose from 'base', "
+                           "'helper', 'checkout', 'hardware', 'system')\n"
+                           '\n'
+                           'Usage: othala bootstrap [-h] [--from '
+                           '{base,helper,checkout,hardware,system} |\n'
+                           '                        --only {base,helper,checkout,hardware,system}] '
+                           '[-n]\n'
+                           '                        [-v | -q] [--color {auto,always,never}] [-y]\n'
+                           '                        [--no-input] [-V]\n'
+                           '\n'
+                           "For more information, try '--help'.\n"),
+ 'cd': (1,
+        '',
+        'error: othala cd changes directory through a zsh function this shell does not have\n'
+        'hint: use cd "$(othala root)"\n'),
+ 'cd --help': (0,
+               'Usage: othala cd [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+               '                 [--no-input] [-V]\n'
+               '\n'
+               'options:\n'
+               '  -h, --help            show this help message and exit\n'
+               '  -n, --dry-run         Describe what would change, change nothing.\n'
+               '  -v, --verbose         Say more; twice for everything.\n'
+               '  -q, --quiet           Only warnings and errors.\n'
+               '  --color {auto,always,never}\n'
+               '                        When to use colour.\n'
+               '  -y, --yes             Answer yes to confirmations.\n'
+               '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+               '                        confirmation.\n'
+               '  -V, --version         Print the version.\n',
+               ''),
+ 'completions': (2,
+                 '',
+                 'error: the following arguments are required: shell\n'
+                 '\n'
+                 'Usage: othala completions [-h] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                 '                          [-y] [--no-input] [-V]\n'
+                 '                          {bash,elvish,fish,powershell,zsh}\n'
+                 '\n'
+                 "For more information, try '--help'.\n"),
+ 'completions --help': (0,
+                        'Usage: othala completions [-h] [-n] [-v | -q] [--color '
+                        '{auto,always,never}]\n'
+                        '                          [-y] [--no-input] [-V]\n'
+                        '                          {bash,elvish,fish,powershell,zsh}\n'
+                        '\n'
+                        'positional arguments:\n'
+                        '  {bash,elvish,fish,powershell,zsh}\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'completions nope': (2,
+                      '',
+                      "error: argument shell: invalid choice: 'nope' (choose from 'bash', "
+                      "'elvish', 'fish', 'powershell', 'zsh')\n"
+                      '\n'
+                      'Usage: othala completions [-h] [-n] [-v | -q] [--color '
+                      '{auto,always,never}]\n'
+                      '                          [-y] [--no-input] [-V]\n'
+                      '                          {bash,elvish,fish,powershell,zsh}\n'
+                      '\n'
+                      "For more information, try '--help'.\n"),
+ 'diff': (0,
+          '+ link ~/.config/starship.toml → '
+          '../../repo/modules/tools/starship/home/.config/starship.toml\n',
+          ''),
+ 'diff --help': (0,
+                 'Usage: othala diff [-h] [--json] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                 '                   [-y] [--no-input] [-V]\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  --json                Print JSON.\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'diff --json': (0,
+                 '[\n'
+                 '  {\n'
+                 '    "area": "link",\n'
+                 '    "change": "create",\n'
+                 '    "path": "<sandbox>/home/.config/starship.toml",\n'
+                 '    "target": "../../repo/modules/tools/starship/home/.config/starship.toml"\n'
+                 '  }\n'
+                 ']\n',
+                 ''),
+ 'display': (2,
+             '',
+             'error: the following arguments are required: COMMAND\n'
+             '\n'
+             'Usage: othala display [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+             '                      [--no-input] [-V]\n'
+             '                      COMMAND ...\n'
+             '\n'
+             "For more information, try '--help'.\n"),
+ 'display --help': (0,
+                    'Usage: othala display [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                    '                      [--no-input] [-V]\n'
+                    '                      COMMAND ...\n'
+                    '\n'
+                    'positional arguments:\n'
+                    '  COMMAND\n'
+                    '    primary             Make one output the primary.\n'
+                    '    help                Print help for the given command.\n'
+                    '\n'
+                    'options:\n'
+                    '  -h, --help            show this help message and exit\n'
+                    '  -n, --dry-run         Describe what would change, change nothing.\n'
+                    '  -v, --verbose         Say more; twice for everything.\n'
+                    '  -q, --quiet           Only warnings and errors.\n'
+                    '  --color {auto,always,never}\n'
+                    '                        When to use colour.\n'
+                    '  -y, --yes             Answer yes to confirmations.\n'
+                    '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                    '                        confirmation.\n'
+                    '  -V, --version         Print the version.\n',
+                    ''),
+ 'display help': (0,
+                  'Usage: othala display [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                  '                      [--no-input] [-V]\n'
+                  '                      COMMAND ...\n'
+                  '\n'
+                  'positional arguments:\n'
+                  '  COMMAND\n'
+                  '    primary             Make one output the primary.\n'
+                  '    help                Print help for the given command.\n'
+                  '\n'
+                  'options:\n'
+                  '  -h, --help            show this help message and exit\n'
+                  '  -n, --dry-run         Describe what would change, change nothing.\n'
+                  '  -v, --verbose         Say more; twice for everything.\n'
+                  '  -q, --quiet           Only warnings and errors.\n'
+                  '  --color {auto,always,never}\n'
+                  '                        When to use colour.\n'
+                  '  -y, --yes             Answer yes to confirmations.\n'
+                  '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                  '                        confirmation.\n'
+                  '  -V, --version         Print the version.\n',
+                  ''),
+ 'display primary': (2,
+                     '',
+                     'error: the following arguments are required: output\n'
+                     '\n'
+                     'Usage: othala display primary [-h] [-n] [-v | -q]\n'
+                     '                              [--color {auto,always,never}] [-y] '
+                     '[--no-input]\n'
+                     '                              [-V]\n'
+                     '                              output\n'
+                     '\n'
+                     "For more information, try '--help'.\n"),
+ 'display primary --help': (0,
+                            'Usage: othala display primary [-h] [-n] [-v | -q]\n'
+                            '                              [--color {auto,always,never}] [-y] '
+                            '[--no-input]\n'
+                            '                              [-V]\n'
+                            '                              output\n'
+                            '\n'
+                            'positional arguments:\n'
+                            '  output\n'
+                            '\n'
+                            'options:\n'
+                            '  -h, --help            show this help message and exit\n'
+                            '  -n, --dry-run         Describe what would change, change nothing.\n'
+                            '  -v, --verbose         Say more; twice for everything.\n'
+                            '  -q, --quiet           Only warnings and errors.\n'
+                            '  --color {auto,always,never}\n'
+                            '                        When to use colour.\n'
+                            '  -y, --yes             Answer yes to confirmations.\n'
+                            '  --no-input            Never prompt; take defaults, and refuse what '
+                            'needs a\n'
+                            '                        confirmation.\n'
+                            '  -V, --version         Print the version.\n',
+                            ''),
+ 'doctor --help': (0,
+                   'Usage: othala doctor [-h] [--json] [-n] [-v | -q]\n'
+                   '                     [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                   '\n'
+                   'Check the machine against the checkout; change nothing. Fails on a problem;\n'
+                   'warnings do not count.\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  --json                Print JSON.\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'hardware --help': (0,
+                     'Usage: othala hardware [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                     '[-y]\n'
+                     '                       [--no-input] [-V]\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'heal --help': (0,
+                 'Usage: othala heal [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'help': (0,
+          'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+          '              [--no-input] [-V]\n'
+          '              COMMAND ...\n'
+          '\n'
+          'Dotfiles and configuration for Arch + KDE Plasma.\n'
+          '\n'
+          'positional arguments:\n'
+          '  COMMAND\n'
+          "    root                Print the checkout's path.\n"
+          '    cd                  Change directory through zsh; elsewhere, use cd\n'
+          '                        "$(othala root)".\n'
+          '    snapshot            Run a command between a snapper pre/post pair; exits\n'
+          '                        with its status.\n'
+          '    completions         Print shell completions.\n'
+          '    doctor              Check the machine against the checkout; change\n'
+          '                        nothing.\n'
+          '    diff                What othala would change: links and merged keys.\n'
+          "    link                Link modules' home/ into $HOME. Default: every enabled\n"
+          '                        module.\n'
+          "    unlink              Remove modules' links.\n"
+          '    sync                Install what the modules declare, and the editor and\n'
+          '                        tmux plugins.\n'
+          '    self                The othala CLI and managed checkout.\n'
+          '    bootstrap           Provision Arch before setup.\n'
+          '    setup               Choose modules and set up the desktop.\n'
+          '    update              Run the maintenance loop.\n'
+          '    repo                Inspect or update the checkout.\n'
+          '    assets              Wallpapers and fonts (default: verify).\n'
+          '    wallpaper           Wallpapers: add one from a URL, remove one, search\n'
+          '                        them (default: list).\n'
+          '    system              Copy the root-owned files under system/ into /etc and\n'
+          '                        enable the system units.\n'
+          "    hardware            Detect this machine's CPU and GPU, and install what\n"
+          '                        they need.\n'
+          '    display             Monitors: choose the primary output.\n'
+          '    kde                 Plasma settings: what System Settings changed in the\n'
+          '                        files othala merges.\n'
+          '    module (mod)        Modules: what this machine uses (default: list).\n'
+          '    help                Print help for the given command.\n'
+          '    txn                 Transactions: what othala changed, and undoing it.\n'
+          '    heal                Roll back every unfinished transaction, without\n'
+          '                        asking.\n'
+          '    history             The latest transactions (txn list).\n'
+          '\n'
+          'options:\n'
+          '  -h, --help            show this help message and exit\n'
+          '  -n, --dry-run         Describe what would change, change nothing.\n'
+          '  -v, --verbose         Say more; twice for everything.\n'
+          '  -q, --quiet           Only warnings and errors.\n'
+          '  --color {auto,always,never}\n'
+          '                        When to use colour.\n'
+          '  -y, --yes             Answer yes to confirmations.\n'
+          '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+          '                        confirmation.\n'
+          '  -V, --version         Print the version.\n',
+          ''),
+ 'help module': (0,
+                 'Usage: othala module [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                     [--no-input] [-V]\n'
+                 '                     COMMAND ...\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  COMMAND\n'
+                 '    list                Show modules as a dependency tree.\n'
+                 '    show                What a module holds.\n'
+                 '    add                 Enable modules and what they require.\n'
+                 '    rm                  Disable modules and the modules that require them.\n'
+                 "    start               Start a module's service.\n"
+                 "    stop                Stop a module's service.\n"
+                 "    status              Show a module's service status.\n"
+                 "    enable              Start a module's service at login.\n"
+                 "    disable             Do not start a module's service at login.\n"
+                 '    help                Print help for the given command.\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'help module add': (0,
+                     'Usage: othala module add [-h] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                     '                         [-y] [--no-input] [-V]\n'
+                     '                         [NAMES ...]\n'
+                     '\n'
+                     'positional arguments:\n'
+                     '  NAMES\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'help nope': (2,
+               '',
+               "error: argument COMMAND: invalid choice: 'nope' (choose from 'root', 'cd', "
+               "'snapshot', 'completions', 'doctor', 'diff', 'link', 'unlink', 'sync', 'self', "
+               "'bootstrap', 'setup', 'update', 'repo', 'assets', 'wallpaper', 'system', "
+               "'hardware', 'display', 'kde', 'module', 'mod', 'help', 'txn', 'heal', 'history')\n"
+               '\n'
+               'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+               '              [--no-input] [-V]\n'
+               '              COMMAND ...\n'
+               '\n'
+               "For more information, try '--help'.\n"),
+ 'history --help': (0,
+                    'Usage: othala history [-h] [--json] [-n] [-v | -q]\n'
+                    '                      [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                    '\n'
+                    'options:\n'
+                    '  -h, --help            show this help message and exit\n'
+                    '  --json                Print JSON.\n'
+                    '  -n, --dry-run         Describe what would change, change nothing.\n'
+                    '  -v, --verbose         Say more; twice for everything.\n'
+                    '  -q, --quiet           Only warnings and errors.\n'
+                    '  --color {auto,always,never}\n'
+                    '                        When to use colour.\n'
+                    '  -y, --yes             Answer yes to confirmations.\n'
+                    '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                    '                        confirmation.\n'
+                    '  -V, --version         Print the version.\n',
+                    ''),
+ 'history --json': (0, '[]\n', ''),
+ 'kde': (2,
+         '',
+         'error: the following arguments are required: COMMAND\n'
+         '\n'
+         'Usage: othala kde [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+         '                  [--no-input] [-V]\n'
+         '                  COMMAND ...\n'
+         '\n'
+         "For more information, try '--help'.\n"),
+ 'kde --help': (0,
+                'Usage: othala kde [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '                  [--no-input] [-V]\n'
+                '                  COMMAND ...\n'
+                '\n'
+                'positional arguments:\n'
+                '  COMMAND\n'
+                '    capture             Print, as a fragment to paste, the keys of the merged\n'
+                '                        rc files that differ.\n'
+                '    help                Print help for the given command.\n'
+                '\n'
+                'options:\n'
+                '  -h, --help            show this help message and exit\n'
+                '  -n, --dry-run         Describe what would change, change nothing.\n'
+                '  -v, --verbose         Say more; twice for everything.\n'
+                '  -q, --quiet           Only warnings and errors.\n'
+                '  --color {auto,always,never}\n'
+                '                        When to use colour.\n'
+                '  -y, --yes             Answer yes to confirmations.\n'
+                '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                '                        confirmation.\n'
+                '  -V, --version         Print the version.\n',
+                ''),
+ 'kde capture': (0, '', ''),
+ 'kde capture --help': (0,
+                        'Usage: othala kde capture [-h] [-n] [-v | -q] [--color '
+                        '{auto,always,never}]\n'
+                        '                          [-y] [--no-input] [-V]\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'kde help capture': (0,
+                      'Usage: othala kde capture [-h] [-n] [-v | -q] [--color '
+                      '{auto,always,never}]\n'
+                      '                          [-y] [--no-input] [-V]\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'link --color never -n': (0,
+                           '',
+                           'plan: link ~/.config/starship.toml → '
+                           '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                           'info: link: 1 to change, 0 already done (dry run)\n'),
+ 'link --help': (0,
+                 'Usage: othala link [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '                   [PACKAGES ...]\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  PACKAGES\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'link --json': (2,
+                 '',
+                 'error: unrecognized arguments: --json\n'
+                 '\n'
+                 'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '              [--no-input] [-V]\n'
+                 '              COMMAND ...\n'
+                 '\n'
+                 "For more information, try '--help'.\n"),
+ 'link -n': (0,
+             '',
+             'plan: link ~/.config/starship.toml → '
+             '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+             'info: link: 1 to change, 0 already done (dry run)\n'),
+ 'link -n -q': (0, '', ''),
+ 'link -v -q': (2,
+                '',
+                'error: argument -q/--quiet: not allowed with argument -v/--verbose\n'
+                '\n'
+                'Usage: othala link [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '                   [--no-input] [-V]\n'
+                '                   [PACKAGES ...]\n'
+                '\n'
+                "For more information, try '--help'.\n"),
+ 'link -y -n': (0,
+                '',
+                'plan: link ~/.config/starship.toml → '
+                '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                'info: link: 1 to change, 0 already done (dry run)\n'),
+ 'link Bad!': (2,
+               '',
+               'error: argument PACKAGES: invalid module name "Bad!": use lowercase letters, '
+               "digits, '-' and '_', starting with a letter or digit\n"
+               '\n'
+               'Usage: othala link [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+               '                   [--no-input] [-V]\n'
+               '                   [PACKAGES ...]\n'
+               '\n'
+               "For more information, try '--help'.\n"),
+ 'link starship -n': (0,
+                      '',
+                      'plan: link ~/.config/starship.toml → '
+                      '../../repo/modules/tools/starship/home/.config/starship.toml\n'
+                      'info: link: 1 to change, 0 already done (dry run)\n'),
+ 'mod': (0,
+         '.\n'
+         '├──   bat (tools)  bat\n'
+         '├──   btop (tools)  btop\n'
+         '├── * foot (tools)  foot\n'
+         '├──   librewolf (tools)  librewolf\n'
+         '├──   mpv (tools)  mpv\n'
+         '├──   nvim (tools)  nvim\n'
+         '├── * starship (tools)  starship\n'
+         '├──   task (tools)  task\n'
+         '└──   tmux (tools)  tmux\n',
+         ''),
+ 'module': (0,
+            '.\n'
+            '├──   bat (tools)  bat\n'
+            '├──   btop (tools)  btop\n'
+            '├── * foot (tools)  foot\n'
+            '├──   librewolf (tools)  librewolf\n'
+            '├──   mpv (tools)  mpv\n'
+            '├──   nvim (tools)  nvim\n'
+            '├── * starship (tools)  starship\n'
+            '├──   task (tools)  task\n'
+            '└──   tmux (tools)  tmux\n',
+            ''),
+ 'module --help': (0,
+                   'Usage: othala module [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                   '                     [--no-input] [-V]\n'
+                   '                     COMMAND ...\n'
+                   '\n'
+                   'positional arguments:\n'
+                   '  COMMAND\n'
+                   '    list                Show modules as a dependency tree.\n'
+                   '    show                What a module holds.\n'
+                   '    add                 Enable modules and what they require.\n'
+                   '    rm                  Disable modules and the modules that require them.\n'
+                   "    start               Start a module's service.\n"
+                   "    stop                Stop a module's service.\n"
+                   "    status              Show a module's service status.\n"
+                   "    enable              Start a module's service at login.\n"
+                   "    disable             Do not start a module's service at login.\n"
+                   '    help                Print help for the given command.\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'module -n add foot': (0, '', 'info: foot is already enabled\n'),
+ 'module add --help': (0,
+                       'Usage: othala module add [-h] [-n] [-v | -q] [--color '
+                       '{auto,always,never}]\n'
+                       '                         [-y] [--no-input] [-V]\n'
+                       '                         [NAMES ...]\n'
+                       '\n'
+                       'positional arguments:\n'
+                       '  NAMES\n'
+                       '\n'
+                       'options:\n'
+                       '  -h, --help            show this help message and exit\n'
+                       '  -n, --dry-run         Describe what would change, change nothing.\n'
+                       '  -v, --verbose         Say more; twice for everything.\n'
+                       '  -q, --quiet           Only warnings and errors.\n'
+                       '  --color {auto,always,never}\n'
+                       '                        When to use colour.\n'
+                       '  -y, --yes             Answer yes to confirmations.\n'
+                       '  --no-input            Never prompt; take defaults, and refuse what needs '
+                       'a\n'
+                       '                        confirmation.\n'
+                       '  -V, --version         Print the version.\n',
+                       ''),
+ 'module add -n foot': (0, '', 'info: foot is already enabled\n'),
+ 'module disable --help': (0,
+                           'Usage: othala module disable [-h] [-n] [-v | -q] [--color '
+                           '{auto,always,never}]\n'
+                           '                             [-y] [--no-input] [-V]\n'
+                           '                             NAME\n'
+                           '\n'
+                           'positional arguments:\n'
+                           '  NAME\n'
+                           '\n'
+                           'options:\n'
+                           '  -h, --help            show this help message and exit\n'
+                           '  -n, --dry-run         Describe what would change, change nothing.\n'
+                           '  -v, --verbose         Say more; twice for everything.\n'
+                           '  -q, --quiet           Only warnings and errors.\n'
+                           '  --color {auto,always,never}\n'
+                           '                        When to use colour.\n'
+                           '  -y, --yes             Answer yes to confirmations.\n'
+                           '  --no-input            Never prompt; take defaults, and refuse what '
+                           'needs a\n'
+                           '                        confirmation.\n'
+                           '  -V, --version         Print the version.\n',
+                           ''),
+ 'module enable --help': (0,
+                          'Usage: othala module enable [-h] [-n] [-v | -q] [--color '
+                          '{auto,always,never}]\n'
+                          '                            [-y] [--no-input] [-V]\n'
+                          '                            NAME\n'
+                          '\n'
+                          'positional arguments:\n'
+                          '  NAME\n'
+                          '\n'
+                          'options:\n'
+                          '  -h, --help            show this help message and exit\n'
+                          '  -n, --dry-run         Describe what would change, change nothing.\n'
+                          '  -v, --verbose         Say more; twice for everything.\n'
+                          '  -q, --quiet           Only warnings and errors.\n'
+                          '  --color {auto,always,never}\n'
+                          '                        When to use colour.\n'
+                          '  -y, --yes             Answer yes to confirmations.\n'
+                          '  --no-input            Never prompt; take defaults, and refuse what '
+                          'needs a\n'
+                          '                        confirmation.\n'
+                          '  -V, --version         Print the version.\n',
+                          ''),
+ 'module help': (0,
+                 'Usage: othala module [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                     [--no-input] [-V]\n'
+                 '                     COMMAND ...\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  COMMAND\n'
+                 '    list                Show modules as a dependency tree.\n'
+                 '    show                What a module holds.\n'
+                 '    add                 Enable modules and what they require.\n'
+                 '    rm                  Disable modules and the modules that require them.\n'
+                 "    start               Start a module's service.\n"
+                 "    stop                Stop a module's service.\n"
+                 "    status              Show a module's service status.\n"
+                 "    enable              Start a module's service at login.\n"
+                 "    disable             Do not start a module's service at login.\n"
+                 '    help                Print help for the given command.\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'module help add': (0,
+                     'Usage: othala module add [-h] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                     '                         [-y] [--no-input] [-V]\n'
+                     '                         [NAMES ...]\n'
+                     '\n'
+                     'positional arguments:\n'
+                     '  NAMES\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'module list --help': (0,
+                        'Usage: othala module list [-h] [--json] [-n] [-v | -q]\n'
+                        '                          [--color {auto,always,never}] [-y] [--no-input] '
+                        '[-V]\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  --json                Print JSON.\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'module list --json': (0,
+                        '[\n'
+                        '  {\n'
+                        '    "name": "bat",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "bat",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "btop",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "btop",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "foot",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "foot",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": true,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "librewolf",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "librewolf",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "mpv",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "mpv",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "nvim",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "nvim",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "starship",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "starship",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": true,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "task",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "task",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  },\n'
+                        '  {\n'
+                        '    "name": "tmux",\n'
+                        '    "layer": "tools",\n'
+                        '    "label": "tmux",\n'
+                        '    "description": "fixture",\n'
+                        '    "enabled": false,\n'
+                        '    "runs_here": true,\n'
+                        '    "requires": []\n'
+                        '  }\n'
+                        ']\n',
+                        ''),
+ 'module list --version': (0, 'othala-module-list <version>\n', ''),
+ 'module rm --help': (0,
+                      'Usage: othala module rm [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                      '[-y]\n'
+                      '                        [--no-input] [-V]\n'
+                      '                        [NAMES ...]\n'
+                      '\n'
+                      'positional arguments:\n'
+                      '  NAMES\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'module rm foot -n': (0,
+                       '',
+                       'plan: write ~/.config/othala/local.toml\n'
+                       'info: module: 1 to change, 0 already done (dry run)\n'),
+ 'module show': (2,
+                 '',
+                 'error: the following arguments are required: NAME\n'
+                 '\n'
+                 'Usage: othala module show [-h] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                 '                          [-y] [--no-input] [-V]\n'
+                 '                          NAME\n'
+                 '\n'
+                 "For more information, try '--help'.\n"),
+ 'module show --help': (0,
+                        'Usage: othala module show [-h] [-n] [-v | -q] [--color '
+                        '{auto,always,never}]\n'
+                        '                          [-y] [--no-input] [-V]\n'
+                        '                          NAME\n'
+                        '\n'
+                        'positional arguments:\n'
+                        '  NAME\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'module show foot': (0,
+                      'foot (tools): foot\n'
+                      'fixture\n'
+                      'status:    enabled\n'
+                      'requires:  none\n'
+                      'service:   none\n'
+                      'install:   none\n'
+                      'links:     none\n'
+                      'merges:    none\n',
+                      ''),
+ 'module start --help': (0,
+                         'Usage: othala module start [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '                           NAME\n'
+                         '\n'
+                         'positional arguments:\n'
+                         '  NAME\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'module status --help': (0,
+                          'Usage: othala module status [-h] [-n] [-v | -q] [--color '
+                          '{auto,always,never}]\n'
+                          '                            [-y] [--no-input] [-V]\n'
+                          '                            NAME\n'
+                          '\n'
+                          'positional arguments:\n'
+                          '  NAME\n'
+                          '\n'
+                          'options:\n'
+                          '  -h, --help            show this help message and exit\n'
+                          '  -n, --dry-run         Describe what would change, change nothing.\n'
+                          '  -v, --verbose         Say more; twice for everything.\n'
+                          '  -q, --quiet           Only warnings and errors.\n'
+                          '  --color {auto,always,never}\n'
+                          '                        When to use colour.\n'
+                          '  -y, --yes             Answer yes to confirmations.\n'
+                          '  --no-input            Never prompt; take defaults, and refuse what '
+                          'needs a\n'
+                          '                        confirmation.\n'
+                          '  -V, --version         Print the version.\n',
+                          ''),
+ 'module stop --help': (0,
+                        'Usage: othala module stop [-h] [-n] [-v | -q] [--color '
+                        '{auto,always,never}]\n'
+                        '                          [-y] [--no-input] [-V]\n'
+                        '                          NAME\n'
+                        '\n'
+                        'positional arguments:\n'
+                        '  NAME\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'repo': (2,
+          '',
+          'error: the following arguments are required: COMMAND\n'
+          '\n'
+          'Usage: othala repo [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+          '                   [--no-input] [-V]\n'
+          '                   COMMAND ...\n'
+          '\n'
+          "For more information, try '--help'.\n"),
+ 'repo --help': (0,
+                 'Usage: othala repo [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '                   COMMAND ...\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  COMMAND\n'
+                 '    pull                Fetch and fast-forward the managed checkout.\n'
+                 '    status              HEAD, its upstream, uncommitted changes and\n'
+                 '                        compatibility.\n'
+                 '    help                Print help for the given command.\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'repo help': (0,
+               'Usage: othala repo [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+               '                   [--no-input] [-V]\n'
+               '                   COMMAND ...\n'
+               '\n'
+               'positional arguments:\n'
+               '  COMMAND\n'
+               '    pull                Fetch and fast-forward the managed checkout.\n'
+               '    status              HEAD, its upstream, uncommitted changes and\n'
+               '                        compatibility.\n'
+               '    help                Print help for the given command.\n'
+               '\n'
+               'options:\n'
+               '  -h, --help            show this help message and exit\n'
+               '  -n, --dry-run         Describe what would change, change nothing.\n'
+               '  -v, --verbose         Say more; twice for everything.\n'
+               '  -q, --quiet           Only warnings and errors.\n'
+               '  --color {auto,always,never}\n'
+               '                        When to use colour.\n'
+               '  -y, --yes             Answer yes to confirmations.\n'
+               '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+               '                        confirmation.\n'
+               '  -V, --version         Print the version.\n',
+               ''),
+ 'repo pull --help': (0,
+                      'Usage: othala repo pull [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                      '[-y]\n'
+                      '                        [--no-input] [-V]\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'repo status --help': (0,
+                        'Usage: othala repo status [-h] [-n] [-v | -q] [--color '
+                        '{auto,always,never}]\n'
+                        '                          [-y] [--no-input] [-V]\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'root': (0, '<sandbox>/repo\n', ''),
+ 'root --': (0, '<sandbox>/repo\n', ''),
+ 'root --bogus': (2,
+                  '',
+                  'error: unrecognized arguments: --bogus\n'
+                  '\n'
+                  'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                  '              [--no-input] [-V]\n'
+                  '              COMMAND ...\n'
+                  '\n'
+                  "For more information, try '--help'.\n"),
+ 'root --help': (0,
+                 'Usage: othala root [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'root extra': (2,
+                '',
+                'error: unrecognized arguments: extra\n'
+                '\n'
+                'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '              [--no-input] [-V]\n'
+                '              COMMAND ...\n'
+                '\n'
+                "For more information, try '--help'.\n"),
+ 'self': (2,
+          '',
+          'error: the following arguments are required: COMMAND\n'
+          '\n'
+          'Usage: othala self [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+          '                   [--no-input] [-V]\n'
+          '                   COMMAND ...\n'
+          '\n'
+          "For more information, try '--help'.\n"),
+ 'self --help': (0,
+                 'Usage: othala self [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '                   COMMAND ...\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  COMMAND\n'
+                 '    version             Print the version.\n'
+                 '    update              Update the managed checkout.\n'
+                 '    help                Print help for the given command.\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'self help': (0,
+               'Usage: othala self [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+               '                   [--no-input] [-V]\n'
+               '                   COMMAND ...\n'
+               '\n'
+               'positional arguments:\n'
+               '  COMMAND\n'
+               '    version             Print the version.\n'
+               '    update              Update the managed checkout.\n'
+               '    help                Print help for the given command.\n'
+               '\n'
+               'options:\n'
+               '  -h, --help            show this help message and exit\n'
+               '  -n, --dry-run         Describe what would change, change nothing.\n'
+               '  -v, --verbose         Say more; twice for everything.\n'
+               '  -q, --quiet           Only warnings and errors.\n'
+               '  --color {auto,always,never}\n'
+               '                        When to use colour.\n'
+               '  -y, --yes             Answer yes to confirmations.\n'
+               '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+               '                        confirmation.\n'
+               '  -V, --version         Print the version.\n',
+               ''),
+ 'self help update': (0,
+                      'Usage: othala self update [-h] [--check] [--to X.Y.Z] [--json] [-n] [-v | '
+                      '-q]\n'
+                      '                          [--color {auto,always,never}] [-y] [--no-input] '
+                      '[-V]\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  --check               Only check for a newer release.\n'
+                      '  --to X.Y.Z            Update to this version, even an older one.\n'
+                      '  --json                With --check: print JSON.\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'self update --help': (0,
+                        'Usage: othala self update [-h] [--check] [--to X.Y.Z] [--json] [-n] [-v | '
+                        '-q]\n'
+                        '                          [--color {auto,always,never}] [-y] [--no-input] '
+                        '[-V]\n'
+                        '\n'
+                        'options:\n'
+                        '  -h, --help            show this help message and exit\n'
+                        '  --check               Only check for a newer release.\n'
+                        '  --to X.Y.Z            Update to this version, even an older one.\n'
+                        '  --json                With --check: print JSON.\n'
+                        '  -n, --dry-run         Describe what would change, change nothing.\n'
+                        '  -v, --verbose         Say more; twice for everything.\n'
+                        '  -q, --quiet           Only warnings and errors.\n'
+                        '  --color {auto,always,never}\n'
+                        '                        When to use colour.\n'
+                        '  -y, --yes             Answer yes to confirmations.\n'
+                        '  --no-input            Never prompt; take defaults, and refuse what '
+                        'needs a\n'
+                        '                        confirmation.\n'
+                        '  -V, --version         Print the version.\n',
+                        ''),
+ 'self update --json': (2,
+                        '',
+                        'error: --json requires --check\n'
+                        '\n'
+                        'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                        '              [--no-input] [-V]\n'
+                        '              COMMAND ...\n'
+                        '\n'
+                        "For more information, try '--help'.\n"),
+ 'self version': (0, 'othala <version>\n', ''),
+ 'self version --help': (0,
+                         'Usage: othala self version [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'setup --from modules --only themes': (2,
+                                        '',
+                                        'error: argument --only: not allowed with argument --from\n'
+                                        '\n'
+                                        'Usage: othala setup [-h]\n'
+                                        '                    [--from '
+                                        '{checkout,modules,themes,plugins,services,defaults,login-shell} '
+                                        '|\n'
+                                        '                    --only '
+                                        '{checkout,modules,themes,plugins,services,defaults,login-shell}]\n'
+                                        '                    [--modules NAME,…] [-n] [-v | -q]\n'
+                                        '                    [--color {auto,always,never}] [-y] '
+                                        '[--no-input] [-V]\n'
+                                        '\n'
+                                        "For more information, try '--help'.\n"),
+ 'setup --from nope': (2,
+                       '',
+                       "error: argument --from: invalid choice: 'nope' (choose from 'checkout', "
+                       "'modules', 'themes', 'plugins', 'services', 'defaults', 'login-shell')\n"
+                       '\n'
+                       'Usage: othala setup [-h]\n'
+                       '                    [--from '
+                       '{checkout,modules,themes,plugins,services,defaults,login-shell} |\n'
+                       '                    --only '
+                       '{checkout,modules,themes,plugins,services,defaults,login-shell}]\n'
+                       '                    [--modules NAME,…] [-n] [-v | -q]\n'
+                       '                    [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                       '\n'
+                       "For more information, try '--help'.\n"),
+ 'setup --help': (0,
+                  'Usage: othala setup [-h]\n'
+                  '                    [--from '
+                  '{checkout,modules,themes,plugins,services,defaults,login-shell} |\n'
+                  '                    --only '
+                  '{checkout,modules,themes,plugins,services,defaults,login-shell}]\n'
+                  '                    [--modules NAME,…] [-n] [-v | -q]\n'
+                  '                    [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                  '\n'
+                  'options:\n'
+                  '  -h, --help            show this help message and exit\n'
+                  '  --from {checkout,modules,themes,plugins,services,defaults,login-shell}\n'
+                  '                        Run from this step on.\n'
+                  '  --only {checkout,modules,themes,plugins,services,defaults,login-shell}\n'
+                  '                        Run only this step.\n'
+                  '  --modules NAME,…\n'
+                  '  -n, --dry-run         Describe what would change, change nothing.\n'
+                  '  -v, --verbose         Say more; twice for everything.\n'
+                  '  -q, --quiet           Only warnings and errors.\n'
+                  '  --color {auto,always,never}\n'
+                  '                        When to use colour.\n'
+                  '  -y, --yes             Answer yes to confirmations.\n'
+                  '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                  '                        confirmation.\n'
+                  '  -V, --version         Print the version.\n',
+                  ''),
+ 'snapshot --help': (0,
+                     'Usage: othala snapshot [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                     '[-y]\n'
+                     '                       [--no-input] [-V]\n'
+                     '                       ...\n'
+                     '\n'
+                     'Run a command between a snapper pre/post pair; exits with its status. After\n'
+                     'the wrapped command starts, all arguments are passed through.\n'
+                     '\n'
+                     'positional arguments:\n'
+                     '  COMMAND\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'snapshot -n': (1, '', 'error: othala snapshot needs a command: othala snapshot make install\n'),
+ 'snapshot -n -- -x': (0,
+                       '',
+                       'info: would run: sudo snapper --config root create --type pre '
+                       '--cleanup-algorithm number --print-number --description -x\n'
+                       'info: would run: -x\n'
+                       'info: would run: sudo snapper --config root create --type post '
+                       "--cleanup-algorithm number --pre-number '<pre>' --print-number "
+                       '--description -x\n'),
+ 'snapshot -n echo --dry-run': (0,
+                                '',
+                                'info: would run: sudo snapper --config root create --type pre '
+                                "--cleanup-algorithm number --print-number --description 'echo "
+                                "--dry-run'\n"
+                                'info: would run: echo --dry-run\n'
+                                'info: would run: sudo snapper --config root create --type post '
+                                "--cleanup-algorithm number --pre-number '<pre>' --print-number "
+                                "--description 'echo --dry-run'\n"),
+ 'snapshot -n echo hi': (0,
+                         '',
+                         'info: would run: sudo snapper --config root create --type pre '
+                         "--cleanup-algorithm number --print-number --description 'echo hi'\n"
+                         'info: would run: echo hi\n'
+                         'info: would run: sudo snapper --config root create --type post '
+                         "--cleanup-algorithm number --pre-number '<pre>' --print-number "
+                         "--description 'echo hi'\n"),
+ 'snapshot -nq echo a': (0, '', ''),
+ 'sync --help': (0,
+                 'Usage: othala sync [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                 '                   [--no-input] [-V]\n'
+                 '                   [TARGET] [MODULES ...]\n'
+                 '\n'
+                 'positional arguments:\n'
+                 '  TARGET                Packages, plugins or both.\n'
+                 '  MODULES               With pkg: only these modules and what they require.\n'
+                 '                        Default: every enabled module.\n'
+                 '\n'
+                 'options:\n'
+                 '  -h, --help            show this help message and exit\n'
+                 '  -n, --dry-run         Describe what would change, change nothing.\n'
+                 '  -v, --verbose         Say more; twice for everything.\n'
+                 '  -q, --quiet           Only warnings and errors.\n'
+                 '  --color {auto,always,never}\n'
+                 '                        When to use colour.\n'
+                 '  -y, --yes             Answer yes to confirmations.\n'
+                 '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                 '                        confirmation.\n'
+                 '  -V, --version         Print the version.\n',
+                 ''),
+ 'sync bogus': (2,
+                '',
+                "error: argument TARGET: invalid choice: 'bogus' (choose from 'pkg', 'plugins', "
+                "'all')\n"
+                '\n'
+                'Usage: othala sync [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '                   [--no-input] [-V]\n'
+                '                   [TARGET] [MODULES ...]\n'
+                '\n'
+                "For more information, try '--help'.\n"),
+ 'sync pkgs Bad!': (2,
+                    '',
+                    'error: argument MODULES: invalid module name "Bad!": use lowercase letters, '
+                    "digits, '-' and '_', starting with a letter or digit\n"
+                    '\n'
+                    'Usage: othala sync [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                    '                   [--no-input] [-V]\n'
+                    '                   [TARGET] [MODULES ...]\n'
+                    '\n'
+                    "For more information, try '--help'.\n"),
+ 'system --help': (0,
+                   'Usage: othala system [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                   '                     [--no-input] [-V]\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'theme': (2,
+           '',
+           "error: argument COMMAND: invalid choice: 'theme' (choose from 'root', 'cd', "
+           "'snapshot', 'completions', 'doctor', 'diff', 'link', 'unlink', 'sync', 'self', "
+           "'bootstrap', 'setup', 'update', 'repo', 'assets', 'wallpaper', 'system', 'hardware', "
+           "'display', 'kde', 'module', 'mod', 'help', 'txn', 'heal', 'history')\n"
+           '\n'
+           'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+           '              [--no-input] [-V]\n'
+           '              COMMAND ...\n'
+           '\n'
+           "For more information, try '--help'.\n"),
+ 'txn': (2,
+         '',
+         'error: the following arguments are required: COMMAND\n'
+         '\n'
+         'Usage: othala txn [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+         '                  [--no-input] [-V]\n'
+         '                  COMMAND ...\n'
+         '\n'
+         "For more information, try '--help'.\n"),
+ 'txn --help': (0,
+                'Usage: othala txn [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                '                  [--no-input] [-V]\n'
+                '                  COMMAND ...\n'
+                '\n'
+                'positional arguments:\n'
+                '  COMMAND\n'
+                '    list                The latest transactions, newest last.\n'
+                '    show                Every change a transaction made.\n'
+                '    rollback            Undo a transaction: an unfinished one, or the latest.\n'
+                '    help                Print help for the given command.\n'
+                '\n'
+                'options:\n'
+                '  -h, --help            show this help message and exit\n'
+                '  -n, --dry-run         Describe what would change, change nothing.\n'
+                '  -v, --verbose         Say more; twice for everything.\n'
+                '  -q, --quiet           Only warnings and errors.\n'
+                '  --color {auto,always,never}\n'
+                '                        When to use colour.\n'
+                '  -y, --yes             Answer yes to confirmations.\n'
+                '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                '                        confirmation.\n'
+                '  -V, --version         Print the version.\n',
+                ''),
+ 'txn help list': (0,
+                   'Usage: othala txn list [-h] [--json] [-n] [-v | -q]\n'
+                   '                       [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  --json                Print JSON.\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'txn list --help': (0,
+                     'Usage: othala txn list [-h] [--json] [-n] [-v | -q]\n'
+                     '                       [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  --json                Print JSON.\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'txn list --json': (0, '[]\n', ''),
+ 'txn list -V': (0, 'othala-txn-list <version>\n', ''),
+ 'txn rollback --help': (0,
+                         'Usage: othala txn rollback [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '                           ID\n'
+                         '\n'
+                         'positional arguments:\n'
+                         '  ID\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'txn rollback x -n': (1, '', 'error: "x" is not a transaction id\nhint: run othala txn list\n'),
+ 'txn show': (2,
+              '',
+              'error: the following arguments are required: ID\n'
+              '\n'
+              'Usage: othala txn show [-h] [--json] [-n] [-v | -q]\n'
+              '                       [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+              '                       ID\n'
+              '\n'
+              "For more information, try '--help'.\n"),
+ 'txn show --help': (0,
+                     'Usage: othala txn show [-h] [--json] [-n] [-v | -q]\n'
+                     '                       [--color {auto,always,never}] [-y] [--no-input] [-V]\n'
+                     '                       ID\n'
+                     '\n'
+                     'positional arguments:\n'
+                     '  ID\n'
+                     '\n'
+                     'options:\n'
+                     '  -h, --help            show this help message and exit\n'
+                     '  --json                Print JSON.\n'
+                     '  -n, --dry-run         Describe what would change, change nothing.\n'
+                     '  -v, --verbose         Say more; twice for everything.\n'
+                     '  -q, --quiet           Only warnings and errors.\n'
+                     '  --color {auto,always,never}\n'
+                     '                        When to use colour.\n'
+                     '  -y, --yes             Answer yes to confirmations.\n'
+                     '  --no-input            Never prompt; take defaults, and refuse what needs '
+                     'a\n'
+                     '                        confirmation.\n'
+                     '  -V, --version         Print the version.\n',
+                     ''),
+ 'unlink --all starship': (2,
+                           '',
+                           'error: --all cannot be used with module names\n'
+                           '\n'
+                           'Usage: othala [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                           '              [--no-input] [-V]\n'
+                           '              COMMAND ...\n'
+                           '\n'
+                           "For more information, try '--help'.\n"),
+ 'unlink --help': (0,
+                   'Usage: othala unlink [-h] [--all] [-n] [-v | -q] [--color '
+                   '{auto,always,never}]\n'
+                   '                     [-y] [--no-input] [-V]\n'
+                   '                     [PACKAGES ...]\n'
+                   '\n'
+                   'positional arguments:\n'
+                   '  PACKAGES\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  --all                 Every enabled module.\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'unlink -n --all': (0, '', ''),
+ 'update --help': (0,
+                   'Usage: othala update [-h] [-n] [-v | -q] [--color {auto,always,never}] [-y]\n'
+                   '                     [--no-input] [-V]\n'
+                   '\n'
+                   'options:\n'
+                   '  -h, --help            show this help message and exit\n'
+                   '  -n, --dry-run         Describe what would change, change nothing.\n'
+                   '  -v, --verbose         Say more; twice for everything.\n'
+                   '  -q, --quiet           Only warnings and errors.\n'
+                   '  --color {auto,always,never}\n'
+                   '                        When to use colour.\n'
+                   '  -y, --yes             Answer yes to confirmations.\n'
+                   '  --no-input            Never prompt; take defaults, and refuse what needs a\n'
+                   '                        confirmation.\n'
+                   '  -V, --version         Print the version.\n',
+                   ''),
+ 'wallpaper': (0, '', ''),
+ 'wallpaper --help': (0,
+                      'Usage: othala wallpaper [-h] [-n] [-v | -q] [--color {auto,always,never}] '
+                      '[-y]\n'
+                      '                        [--no-input] [-V]\n'
+                      '                        COMMAND ...\n'
+                      '\n'
+                      'positional arguments:\n'
+                      '  COMMAND\n'
+                      '    list                Every wallpaper on this machine, with its tags.\n'
+                      '    add                 Download an image, record it in '
+                      'assets/wallpapers.json\n'
+                      '                        and install it.\n'
+                      '    rm (remove)         Remove wallpapers from assets/wallpapers.json and '
+                      'from\n'
+                      '                        this machine.\n'
+                      "    tag                 Fetch wallhaven's tags for wallpapers (default: "
+                      'every\n'
+                      '                        wallhaven one).\n'
+                      '    help                Print help for the given command.\n'
+                      '\n'
+                      'options:\n'
+                      '  -h, --help            show this help message and exit\n'
+                      '  -n, --dry-run         Describe what would change, change nothing.\n'
+                      '  -v, --verbose         Say more; twice for everything.\n'
+                      '  -q, --quiet           Only warnings and errors.\n'
+                      '  --color {auto,always,never}\n'
+                      '                        When to use colour.\n'
+                      '  -y, --yes             Answer yes to confirmations.\n'
+                      '  --no-input            Never prompt; take defaults, and refuse what needs '
+                      'a\n'
+                      '                        confirmation.\n'
+                      '  -V, --version         Print the version.\n',
+                      ''),
+ 'wallpaper add --help': (0,
+                          'Usage: othala wallpaper add [-h] [--id ID] [-n] [-v | -q]\n'
+                          '                            [--color {auto,always,never}] [-y] '
+                          '[--no-input]\n'
+                          '                            [-V]\n'
+                          '                            url\n'
+                          '\n'
+                          'positional arguments:\n'
+                          '  url\n'
+                          '\n'
+                          'options:\n'
+                          '  -h, --help            show this help message and exit\n'
+                          '  --id ID               The id to record it under.\n'
+                          '  -n, --dry-run         Describe what would change, change nothing.\n'
+                          '  -v, --verbose         Say more; twice for everything.\n'
+                          '  -q, --quiet           Only warnings and errors.\n'
+                          '  --color {auto,always,never}\n'
+                          '                        When to use colour.\n'
+                          '  -y, --yes             Answer yes to confirmations.\n'
+                          '  --no-input            Never prompt; take defaults, and refuse what '
+                          'needs a\n'
+                          '                        confirmation.\n'
+                          '  -V, --version         Print the version.\n',
+                          ''),
+ 'wallpaper help rm': (0,
+                       'Usage: othala wallpaper rm [-h] [-n] [-v | -q] [--color '
+                       '{auto,always,never}]\n'
+                       '                           [-y] [--no-input] [-V]\n'
+                       '                           IDS [IDS ...]\n'
+                       '\n'
+                       'positional arguments:\n'
+                       '  IDS\n'
+                       '\n'
+                       'options:\n'
+                       '  -h, --help            show this help message and exit\n'
+                       '  -n, --dry-run         Describe what would change, change nothing.\n'
+                       '  -v, --verbose         Say more; twice for everything.\n'
+                       '  -q, --quiet           Only warnings and errors.\n'
+                       '  --color {auto,always,never}\n'
+                       '                        When to use colour.\n'
+                       '  -y, --yes             Answer yes to confirmations.\n'
+                       '  --no-input            Never prompt; take defaults, and refuse what needs '
+                       'a\n'
+                       '                        confirmation.\n'
+                       '  -V, --version         Print the version.\n',
+                       ''),
+ 'wallpaper list --help': (0,
+                           'Usage: othala wallpaper list [-h] [--json] [-n] [-v | -q]\n'
+                           '                             [--color {auto,always,never}] [-y] '
+                           '[--no-input]\n'
+                           '                             [-V]\n'
+                           '                             [words ...]\n'
+                           '\n'
+                           'positional arguments:\n'
+                           '  words\n'
+                           '\n'
+                           'options:\n'
+                           '  -h, --help            show this help message and exit\n'
+                           '  --json                Print JSON.\n'
+                           '  -n, --dry-run         Describe what would change, change nothing.\n'
+                           '  -v, --verbose         Say more; twice for everything.\n'
+                           '  -q, --quiet           Only warnings and errors.\n'
+                           '  --color {auto,always,never}\n'
+                           '                        When to use colour.\n'
+                           '  -y, --yes             Answer yes to confirmations.\n'
+                           '  --no-input            Never prompt; take defaults, and refuse what '
+                           'needs a\n'
+                           '                        confirmation.\n'
+                           '  -V, --version         Print the version.\n',
+                           ''),
+ 'wallpaper remove x -n': (1, '', 'error: no wallpaper x in assets/wallpapers.json\n'),
+ 'wallpaper rm': (2,
+                  '',
+                  'error: the following arguments are required: IDS\n'
+                  '\n'
+                  'Usage: othala wallpaper rm [-h] [-n] [-v | -q] [--color {auto,always,never}]\n'
+                  '                           [-y] [--no-input] [-V]\n'
+                  '                           IDS [IDS ...]\n'
+                  '\n'
+                  "For more information, try '--help'.\n"),
+ 'wallpaper rm --help': (0,
+                         'Usage: othala wallpaper rm [-h] [-n] [-v | -q] [--color '
+                         '{auto,always,never}]\n'
+                         '                           [-y] [--no-input] [-V]\n'
+                         '                           IDS [IDS ...]\n'
+                         '\n'
+                         'positional arguments:\n'
+                         '  IDS\n'
+                         '\n'
+                         'options:\n'
+                         '  -h, --help            show this help message and exit\n'
+                         '  -n, --dry-run         Describe what would change, change nothing.\n'
+                         '  -v, --verbose         Say more; twice for everything.\n'
+                         '  -q, --quiet           Only warnings and errors.\n'
+                         '  --color {auto,always,never}\n'
+                         '                        When to use colour.\n'
+                         '  -y, --yes             Answer yes to confirmations.\n'
+                         '  --no-input            Never prompt; take defaults, and refuse what '
+                         'needs a\n'
+                         '                        confirmation.\n'
+                         '  -V, --version         Print the version.\n',
+                         ''),
+ 'wallpaper rm ../x': (2,
+                       '',
+                       'error: argument IDS: invalid wallpaper name "../x": use lowercase letters, '
+                       "digits, '-' and '_', starting with a letter or digit\n"
+                       '\n'
+                       'Usage: othala wallpaper rm [-h] [-n] [-v | -q] [--color '
+                       '{auto,always,never}]\n'
+                       '                           [-y] [--no-input] [-V]\n'
+                       '                           IDS [IDS ...]\n'
+                       '\n'
+                       "For more information, try '--help'.\n"),
+ 'wallpaper tag --help': (0,
+                          'Usage: othala wallpaper tag [-h] [-n] [-v | -q] [--color '
+                          '{auto,always,never}]\n'
+                          '                            [-y] [--no-input] [-V]\n'
+                          '                            [IDS ...]\n'
+                          '\n'
+                          'positional arguments:\n'
+                          '  IDS\n'
+                          '\n'
+                          'options:\n'
+                          '  -h, --help            show this help message and exit\n'
+                          '  -n, --dry-run         Describe what would change, change nothing.\n'
+                          '  -v, --verbose         Say more; twice for everything.\n'
+                          '  -q, --quiet           Only warnings and errors.\n'
+                          '  --color {auto,always,never}\n'
+                          '                        When to use colour.\n'
+                          '  -y, --yes             Answer yes to confirmations.\n'
+                          '  --no-input            Never prompt; take defaults, and refuse what '
+                          'needs a\n'
+                          '                        confirmation.\n'
+                          '  -V, --version         Print the version.\n',
+                          '')}
