@@ -24,6 +24,7 @@ from othala.doctor import host as _doctor_host
 from othala.doctor import report as doctor
 from othala.paths import Paths
 from othala.txn.engine import JournalStore, new_journal
+from othala.ui.caps import Caps
 
 
 class DoctorTests(unittest.TestCase):
@@ -71,7 +72,10 @@ class DoctorTests(unittest.TestCase):
             contextlib.redirect_stderr(stderr),
         ):
             status = doctor.command(
-                Paths.from_env(), as_json=as_json, color=color, executable=self.launcher
+                Paths.from_env(),
+                as_json=as_json,
+                caps=Caps.detect(color),
+                executable=self.launcher,
             )
         self.assertEqual(self.case.sandbox_contents(), before)
         return status, stdout.getvalue(), stderr.getvalue()

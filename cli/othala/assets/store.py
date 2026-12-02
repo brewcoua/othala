@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..commands.txn import Options, _confirm, interactive, mutating
+from ..context import Options, confirm, interactive, mutating
 from ..paths import Paths
 from ..sysio import jsondoc as theme
 from ..sysio import proc as _proc
@@ -277,7 +277,7 @@ def prune(paths: Paths, command: str, options: Options) -> int:
                     f"{question} needs confirmation",
                     "pass --yes to confirm without a prompt",
                 )
-            if not _confirm(question, False):
+            if not confirm(question, False):
                 raise TxnError("nothing deleted")
         _apply(
             paths,

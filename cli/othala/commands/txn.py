@@ -1,13 +1,10 @@
 """The txn and heal commands: list, show and undo what othala changed."""
 
 import json
-import os
-import sys
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager, nullcontext
-from contextvars import ContextVar
-from dataclasses import dataclass
+from collections.abc import Mapping
+from contextlib import nullcontext
 
+from ..context import Options, confirm, interactive
 from ..paths import Paths
 from ..txn.engine import (
     Journal,
@@ -17,9 +14,7 @@ from ..txn.engine import (
     rollback_locked,
     rollback_plan,
 )
-from ..ui import prompt as _prompt
 from ..ui.caps import Caps
-from ..ui.log import Log
 from ..ui.style import dim, glyph
 
 _TXN_MARKS = {
@@ -38,33 +33,6 @@ _OP_MARKS = {
     "reverted": "reverted",
     "revert-failed": "revert-failed",
 }
-_MUTATING: ContextVar[str | None] = ContextVar("mutation_state", default=None)
-
-
-@dataclass(frozen=True)
-class Options:
-    """The global flags a transaction command honours."""
-
-    dry_run: bool
-    yes: bool
-    no_input: bool
-    color: str
-    log: Log
-
-
-def _env_flag(name: str) -> bool:
-    value = os.environ.get(name)
-    return bool(value) and value != "0" and value.lower() != "false"
-
-
-def interactive(options: Options) -> bool:
-    """Prompts appear only for a person: stdin and stderr terminals, no CI."""
-    return (
-        not options.no_input
-        and not _env_flag("CI")
-        and sys.stdin.isatty()
-        and sys.stderr.isatty()
-    )
 
 
 def _counts(journal: Journal) -> tuple[int, int, int]:
@@ -148,13 +116,6 @@ def show_transaction(paths: Paths, txn_id: str, *, as_json: bool, color: str) ->
     return "".join(lines)
 
 
-def _confirm(question: str, default: bool) -> bool:
-    try:
-        return _prompt.confirm(question, default)
-    except _prompt.PromptError as error:
-        raise TxnError(str(error)) from None
-
-
 def _confirm_undo(journal: Journal, options: Options) -> bool:
     """Undoing a committed transaction cannot itself be taken back."""
     if options.yes:
@@ -164,7 +125,7 @@ def _confirm_undo(journal: Journal, options: Options) -> bool:
         raise TxnError(
             f"{question} needs confirmation", "pass --yes to confirm without a prompt"
         )
-    return _confirm(question, False)
+    return confirm(question, False)
 
 
 def undo(paths: Paths, txn_id: str, options: Options) -> int:
@@ -200,41 +161,3 @@ def heal(paths: Paths, options: Options) -> int:
                 options.log("error", f"{journal['id']}: {error}")
                 failed += 1
     return 1 if failed else 0
-
-
-def recover(paths: Paths, options: Options) -> None:
-    """Before a command changes anything: offer to roll back unfinished transactions.
-
-    Call before taking the mutation lock, inside `forward_logs`.
-    """
-    with mutating(paths, options):
-        pass
-
-
-@contextmanager
-def mutating(paths: Paths, options: Options) -> Generator[None, None, None]:
-    """Recover under the lock and keep it held through planning and apply."""
-    if options.dry_run or _MUTATING.get() == paths.state:
-        yield
-        return
-    store = JournalStore(paths.state, home=paths.home)
-    with lock(paths.state):
-        for journal in store.pending():
-            txn_id = journal["id"]
-            options.log(
-                "warn",
-                f"transaction {txn_id} ({journal['scope']}) did not finish: {journal['command']}",
-            )
-            question = f"roll back the unfinished transaction {txn_id}?"
-            if interactive(options) and (options.yes or _confirm(question, True)):
-                rollback_locked(paths, store, journal)
-            else:
-                raise TxnError(
-                    f"transaction {txn_id} did not finish, so its changes may be half made",
-                    f"run othala txn show {txn_id}, then othala txn rollback {txn_id}",
-                )
-        token = _MUTATING.set(paths.state)
-        try:
-            yield
-        finally:
-            _MUTATING.reset(token)

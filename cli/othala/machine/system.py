@@ -3,7 +3,7 @@
 import stat
 from dataclasses import dataclass
 
-from ..commands.txn import Options, _confirm, interactive, mutating
+from ..context import Options, confirm, interactive, mutating
 from ..link import plan as link
 from ..paths import Paths
 from ..sysio import proc as _proc
@@ -114,7 +114,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
             and not options.dry_run
             and not options.yes
             and interactive(options)
-            and not _confirm(
+            and not confirm(
                 f"replace {changed} changed file(s) in /etc, keeping backups?", True
             )
         ):

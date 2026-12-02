@@ -4,9 +4,8 @@ import os
 from functools import partial
 from pathlib import Path
 
-from .. import compat
-from ..commands import repo as cmd_repo
-from ..commands.txn import Options, _confirm, interactive, mutating
+from .. import compat, repo
+from ..context import Options, confirm, interactive, mutating
 from ..machine import hardware, system
 from ..modules import catalog as modules
 from ..modules import recipe
@@ -25,7 +24,7 @@ _URL = "https://gitlab.com/futharkd/othala/cli.git"
 def checkout(paths: Paths, command: str, options: Options) -> Paths:
     if paths.managed_checkout is not None:
         try:
-            cmd_repo.pull(paths, command, options)
+            repo.pull(paths, command, options)
         except cmd_steps.STEP_ERRORS as error:
             options.log(
                 "warn",
@@ -166,7 +165,7 @@ def run(
         todo, done = cmd_steps.selected(paths, "bootstrap", ORDER, start, only, options)
         if interactive(options) and not options.yes:
             options.log("info", f"steps: {', '.join(todo)}", scope="bootstrap")
-            if not _confirm("run these steps?", True):
+            if not confirm("run these steps?", True):
                 raise PathError("bootstrap cancelled")
         with cmd_steps.open_log(paths, "bootstrap", options) as log:
             steps = cmd_steps.Steps("bootstrap", options, len(todo), log)

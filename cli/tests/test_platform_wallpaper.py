@@ -10,11 +10,12 @@ from unittest.mock import patch
 from _twin import Machine, Side, Twins, needs_twin
 
 from othala.commands import wallpaper as cmd_wallpaper
-from othala.commands.txn import Options
+from othala.context import Options
 from othala.paths import PathError, Paths
 from othala.sysio import net as _net
 from othala.txn import engine as txn
 from othala.txn.op import TxnError
+from othala.ui.caps import PLAIN
 from othala.ui.log import forward_logs
 
 _MANIFEST = "assets/wallpapers.json"
@@ -51,7 +52,7 @@ class WallpaperOps(unittest.TestCase):
         self.output = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
         self.logs = []
         self.options = Options(
-            False, True, True, "never", lambda *v, **_: self.logs.append(v)
+            False, True, True, PLAIN, lambda *v, **_: self.logs.append(v)
         )
         self.enterContext(forward_logs(self.options.log))
         self.replies = {}

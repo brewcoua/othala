@@ -14,10 +14,10 @@ from typing import Literal, NotRequired, TextIO, TypedDict
 
 from .. import __version__, compat
 from ..assets import manifest as resolve
-from ..commands import module as cmd_module
-from ..commands.diff import _merge_rows
 from ..link import plan as link
+from ..link.drift import merge_rows
 from ..modules import catalog as modules
+from ..modules import selection
 from ..paths import PathError, Paths
 from ..sysio import jsondoc as theme
 from ..sysio import rooted as _theme_files
@@ -217,7 +217,7 @@ def _enabled(
 ) -> tuple[list[modules.Module], list[str], modules.Distro | None]:
     machine = modules.distro(etc=str(_doctor_host.ROOT / "etc"))
     installed = modules.load_all(paths)
-    return installed, cmd_module.enabled(paths, installed, machine), machine
+    return installed, selection.enabled(paths, installed, machine), machine
 
 
 def _links(paths: Paths, section: Section) -> None:
@@ -260,7 +260,7 @@ def _links(paths: Paths, section: Section) -> None:
             section.add("ok", f"{pkg}: linked")
     fs = TxnFs(paths)
     try:
-        rows = list(_merge_rows(fs, enabled))
+        rows = list(merge_rows(fs, enabled))
     except (PathError, OSError, ValueError) as error:
         section.add("problem", f"merge: {error}")
     else:
@@ -470,7 +470,7 @@ def command(
     paths: Paths,
     *,
     as_json: bool,
-    color: str = "auto",
+    caps: Caps,
     executable: Path | None = None,
     tee: TextIO | None = None,
 ) -> int:
@@ -479,7 +479,7 @@ def command(
     if as_json:
         sys.stdout.write(report.json())
     else:
-        sys.stderr.write(report.text(Caps.detect(color), home=paths.home))
+        sys.stderr.write(report.text(caps, home=paths.home))
         if tee is not None:
             with suppress(OSError):
                 tee.write(report.text())

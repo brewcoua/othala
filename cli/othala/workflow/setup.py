@@ -5,18 +5,16 @@ from functools import partial
 from pathlib import Path
 
 from ..assets import plasma_themes
-from ..commands import module as cmd_module
-from ..commands.txn import Options, _confirm, interactive, mutating
+from ..context import Options, confirm, interactive, mutating
 from ..link import plan as link
 from ..modules import catalog as modules
-from ..modules import local_toml
+from ..modules import change, local_toml, recipe, selection
 from ..paths import PathError, Paths
 from ..sysio import proc as _proc
 from ..txn import engine as txn
 from ..txn.fs import Loc, TxnFs
 from ..txn.ops import login as _txn_login
 from ..ui import prompt as _prompt
-from ..ui.caps import Caps
 from ..ui.style import DIM, paint
 from . import bootstrap as cmd_bootstrap
 from . import steps as cmd_steps
@@ -60,7 +58,7 @@ _VIDEOS = ("mp4", "webm", "x-matroska", "quicktime", "x-msvideo", "mpeg", "ogg",
 
 
 def _enabled(paths: Paths) -> list[str]:
-    return cmd_module.enabled(paths, modules.load_all(paths), modules.distro())
+    return selection.enabled(paths, modules.load_all(paths), modules.distro())
 
 
 def run(
@@ -144,17 +142,16 @@ def _modules(
     all_modules = modules.load_all(paths)
     machine = modules.distro()
     document, _ = local_toml.read(paths)
-    listed = cmd_module._listed(document)
+    listed = selection.listed(document)
     on = modules.enabled(all_modules, machine, listed)
     chosen = names or on
     if not names and interactive(options) and not options.yes:
-        available = cmd_module.available(all_modules, machine)
+        available = selection.available(all_modules, machine)
         here = [module for module in all_modules if module.name in available]
         width = max((len(module.name) for module in here), default=0)
-        caps = Caps.detect(options.color)
         # Rust's `dim` for the picker rows ends with "normal intensity", not a reset.
         rows = [
-            f"{module.name:{width}}  {paint(caps, DIM, module.label, reset='\x1b[22m')}"
+            f"{module.name:{width}}  {paint(options.caps, DIM, module.label, reset='\x1b[22m')}"
             for module in here
         ]
         ticked = [i for i, module in enumerate(here) if module.name in on]
@@ -181,16 +178,16 @@ def _modules(
         return want
 
     # Check the entire requested addition before writing the first enabled list.
-    cmd_module._validate_available(all_modules, adding, machine)
+    selection.validate_available(all_modules, adding, machine)
     _summary(paths, all_modules, machine, chosen, adding, leaving, options)
-    if interactive(options) and not options.yes and not _confirm("go ahead?", True):
+    if interactive(options) and not options.yes and not confirm("go ahead?", True):
         raise PathError("setup cancelled")
     if listed is None:
-        _txn(paths, "modules", command, [cmd_module.enabled_op(paths, [])], options)
+        _txn(paths, "modules", command, [selection.enabled_op(paths, [])], options)
     if adding:
-        cmd_module._add(paths, adding, command, options, initial=had.copy())
+        change.add(paths, adding, command, options, initial=had.copy())
     if leaving:
-        cmd_module._rm(paths, leaving, command, options)
+        change.rm(paths, leaving, command, options)
     return want
 
 
@@ -207,9 +204,9 @@ def _summary(
     for name in adding:
         module = modules.find(all_modules, name)
         rows = [
-            ("install", cmd_module._recipe_line(recipe, machine))
-            for recipe in module.install
-            if machine is not None and recipe.applies(machine)
+            ("install", recipe.describe(step, machine))
+            for step in module.install
+            if machine is not None and step.applies(machine)
         ]
         stow = link.StowDir.modules(paths, all_modules, [name], machine)
         count = sum(len(stow.tree(pkg).files) for pkg in stow.packages())

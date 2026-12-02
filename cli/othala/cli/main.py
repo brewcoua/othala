@@ -7,25 +7,27 @@ from collections.abc import Sequence
 from functools import partial
 from typing import NoReturn
 
-from .. import __version__, compat, snapshot
+from .. import __version__, compat, repo, snapshot
 from ..assets import store as assets
 from ..commands import diff as cmd_diff
-from ..commands import link as cmd_link
 from ..commands import module as cmd_module
 from ..commands import repo as cmd_repo
 from ..commands import selfupdate as cmd_selfupdate
 from ..commands import sync as cmd_sync
 from ..commands import txn as cmd_txn
 from ..commands import wallpaper as cmd_wallpaper
+from ..context import Options, mutating
 from ..doctor import report as doctor
+from ..errors import UsageError
 from ..kde import capture as kde
 from ..kde import display
+from ..link import apply as link_apply
 from ..link.plan import LinkError
 from ..machine import hardware, system
 from ..modules import catalog as modules
+from ..modules import selection
 from ..paths import PathError, Paths, display_path
 from ..sysio import jsondoc as theme
-from ..sysio.rooted import UsageError
 from ..txn.engine import TxnError
 from ..ui import log as ui_log
 from ..ui.caps import Caps
@@ -139,7 +141,7 @@ def _global_options(parser: argparse.ArgumentParser) -> None:
 
 def _module_name(value: str) -> str:
     if not modules.valid_name(value):
-        raise argparse.ArgumentTypeError(cmd_module.name_error(value))
+        raise argparse.ArgumentTypeError(selection.name_error(value))
     return value
 
 
@@ -540,7 +542,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 color,
                 quiet=getattr(args, "quiet", False),
             )
-        return doctor.command(paths, as_json=args.json, color=color)
+        return doctor.command(paths, as_json=args.json, caps=Caps.detect(color))
     elif args.command == "cd":
         return ui_log.fail(
             "othala cd changes directory through a zsh function this shell does not have",
@@ -602,11 +604,11 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
     log = partial(
         ui_log.log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0)
     )
-    options = cmd_txn.Options(
+    options = Options(
         dry_run=getattr(args, "dry_run", False),
         yes=getattr(args, "yes", False),
         no_input=args.no_input,
-        color=color,
+        caps=Caps.detect(color),
         log=log,
     )
     try:
@@ -614,8 +616,8 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
             if args.command == "repo_status":
                 return cmd_repo.status(paths)
             if args.command == "repo_pull":
-                with cmd_txn.mutating(paths, options):
-                    cmd_repo.pull(paths, command, options)
+                with mutating(paths, options):
+                    repo.pull(paths, command, options)
                 return 0
             if args.command == "bootstrap":
                 cmd_bootstrap.run(
@@ -671,7 +673,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                     case _:
                         return cmd_wallpaper.tag(paths, args.ids, command, options)
             if args.command in ("link", "unlink"):
-                cmd_link.run(
+                link_apply.run(
                     paths,
                     args.names,
                     command,
@@ -730,11 +732,11 @@ def _transactions(args: argparse.Namespace, paths: Paths, color: str) -> int:
     log = partial(
         ui_log.log, color=color, quiet=quiet, verbose=getattr(args, "verbose", 0)
     )
-    options = cmd_txn.Options(
+    options = Options(
         dry_run=getattr(args, "dry_run", False),
         yes=getattr(args, "yes", False),
         no_input=args.no_input,
-        color=color,
+        caps=Caps.detect(color),
         log=log,
     )
     try:

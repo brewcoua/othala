@@ -819,3 +819,43 @@ def _previous(fs: TxnFs, release: Release) -> list[Loc]:
         ):
             old.append(directory)
     return old
+
+
+def describe(recipe: Recipe, machine: Distro) -> str:
+    """One line on what installing `recipe` takes, as `module show` prints it."""
+    match recipe.kind:
+        case "pkg":
+            manager, packages = (
+                ("pacman", recipe.arch) if machine == "arch" else ("dnf", recipe.fedora)
+            )
+            names = " ".join(p.name + (" (aur)" if p.aur else "") for p in packages)
+            return f"pkg ({manager}): {names}"
+        case "npm":
+            dest = f" into {recipe.prefix}" if recipe.prefix is not None else ""
+            return f"{recipe.manager}: {' '.join(recipe.packages)}{dest}"
+        case "uv":
+            python = f" (python {recipe.python})" if recipe.python else ""
+            return f"uv tool: {' '.join(recipe.packages)}{python}"
+        case "git":
+            return f"git: {recipe.url} into {recipe.dest}"
+        case "repo":
+            return f"repo: {recipe.repo_url}"
+        case _:
+            if isinstance(recipe.version, str):
+                latest = recipe.version
+                origin = recipe.url or latest
+            elif "manifest" in recipe.version:
+                latest = origin = recipe.version["manifest"]
+                return f"release: from {origin}, version from its manifest, verified by the manifest's sha512 (unsigned)"
+            else:
+                github = recipe.version["github"]
+                latest = f"latest release of {github}"
+                origin = recipe.url or f"github.com/{github}"
+            if recipe.verify is None:
+                check = "GitHub digest when published, else unverified"
+            elif "manifest" in recipe.verify:
+                key = recipe.verify["manifest"]["fingerprint"].upper()
+                check = f"signed manifest, key {key}"
+            else:
+                check = "checksum file"
+            return f"release: from {origin}, version from {latest}, verified by {check}"

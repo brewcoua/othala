@@ -3,9 +3,9 @@
 import os
 from pathlib import PurePath
 
-from ..commands import module as cmd_module
 from ..link import merge
 from ..modules import catalog as modules
+from ..modules import selection
 from ..paths import Paths
 from ..sysio import rooted as _theme_files
 from ..txn.fs import Loc, TxnFs
@@ -84,7 +84,7 @@ def capture(paths: Paths) -> str:
     all_ = modules.load_all(paths)
     distro = modules.distro(etc=fs.abs(Loc("etc", "")))
     fragments: dict[str, list[kconfig.Entry]] = {}
-    for name in cmd_module.enabled(paths, all_, distro):
+    for name in selection.enabled(paths, all_, distro):
         module = modules.find(all_, name)
         for rel in merge.targets(paths, module):
             if PurePath(rel).suffix == ".json":

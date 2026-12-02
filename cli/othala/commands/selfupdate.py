@@ -3,9 +3,9 @@
 import json
 import sys
 
+from ..context import Options, recover
 from ..paths import Paths
 from ..selfupdate.updater import Updater, tag_version
-from .txn import Options, recover
 
 
 def check(paths: Paths, pin: str | None, *, as_json: bool) -> str:

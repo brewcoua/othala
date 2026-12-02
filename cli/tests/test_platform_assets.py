@@ -10,18 +10,19 @@ from unittest.mock import patch
 from _twin import Machine, Side, Twins, needs_twin
 
 from othala.assets import store as assets
-from othala.commands.txn import Options
+from othala.context import Options
 from othala.paths import Paths
 from othala.sysio import net as _net
 from othala.txn import engine as txn
 from othala.txn.op import TxnError
+from othala.ui.caps import PLAIN
 
 _ID = "example"
 _URL = "https://example.test/example.png"
 _PKG = ".local/share/wallpapers/example"
 _LEGACY = ".local/share/othala/wallpapers"
 _CACHE = ".cache/othala/thumbs"
-_LOG = Options(False, True, True, "never", lambda *args, **kwargs: None)
+_LOG = Options(False, True, True, PLAIN, lambda *args, **kwargs: None)
 
 
 def png() -> bytes:
@@ -116,7 +117,7 @@ class FetchOp(unittest.TestCase):
                 assets.prune(
                     self.paths,
                     "othala assets prune",
-                    Options(False, False, True, "never", _LOG.log),
+                    Options(False, False, True, PLAIN, _LOG.log),
                 )
             self.assertTrue(orphan.exists())
             self.assertEqual(assets.prune(self.paths, "othala assets prune", _LOG), 0)

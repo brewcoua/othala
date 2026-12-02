@@ -2,7 +2,7 @@
 
 import json
 
-from ..commands.txn import Options
+from ..context import Options
 from ..sysio import proc as _proc
 from ..txn.op import TxnError
 

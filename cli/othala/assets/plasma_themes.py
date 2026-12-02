@@ -4,7 +4,7 @@ import configparser
 from pathlib import Path
 from typing import NamedTuple
 
-from ..commands.txn import Options
+from ..context import Options
 from ..modules import catalog as modules
 from ..paths import PathError, Paths
 from ..txn import engine as txn

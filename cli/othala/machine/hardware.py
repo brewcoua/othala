@@ -13,7 +13,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..commands.txn import Options, _env_flag, mutating
+from ..context import Options, env_flag, mutating
 from ..kde.kconfig import rust_lines
 from ..link import plan as link
 from ..modules import catalog as modules
@@ -278,7 +278,7 @@ def run(
                     recipe._install(
                         {"tool": "pacman"},
                         selected,
-                        options.yes or _env_flag("OTHALA_NOCONFIRM"),
+                        options.yes or env_flag("OTHALA_NOCONFIRM"),
                     )
                 ]
             )

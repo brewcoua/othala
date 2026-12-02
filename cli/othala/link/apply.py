@@ -2,13 +2,13 @@
 
 from collections.abc import Sequence
 
-from ..link import merge
-from ..link import plan as link
+from ..context import Options, mutating
 from ..modules import catalog as modules
+from ..modules import selection
 from ..paths import Paths
 from ..txn import engine as txn
-from . import module as cmd_module
-from .txn import Options, mutating
+from . import merge
+from . import plan as link
 
 
 def run(
@@ -28,7 +28,7 @@ def run(
     with mutating(paths, options):
         all_modules = modules.load_all(paths)
         machine = modules.distro()
-        selected = names or cmd_module.enabled(paths, all_modules, machine)
+        selected = names or selection.enabled(paths, all_modules, machine)
         stow = link.StowDir.modules(paths, all_modules, selected, machine)
         packages = stow.packages()
         if unlink:

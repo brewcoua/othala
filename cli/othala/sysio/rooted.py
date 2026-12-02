@@ -14,10 +14,6 @@ class ThemeError(PathError):
     """A theme input could not be read."""
 
 
-class UsageError(ThemeError):
-    """A mistake in the arguments the parser could not catch; it exits 2."""
-
-
 def shown(root: str, relative: str) -> str:
     return display_path(join(root, relative))
 

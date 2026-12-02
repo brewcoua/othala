@@ -11,10 +11,12 @@ from unittest.mock import patch
 
 import inproc
 
+from othala import context
 from othala.commands import txn as cmd_txn
 from othala.paths import Paths
 from othala.txn import engine as txn
 from othala.txn.engine import JournalStore, TxnError, lock, new_journal
+from othala.ui.caps import PLAIN
 from othala.ui.log import forward_logs
 
 CLI = Path(__file__).resolve().parents[1]
@@ -263,7 +265,7 @@ class Heal(Sandboxed):
                     self.fail("heal released the mutation lock between journals")
                 completed.append(message.removeprefix("rolled back "))
 
-        options = cmd_txn.Options(False, False, True, "never", log)
+        options = context.Options(False, False, True, PLAIN, log)
         with forward_logs(log):
             self.assertEqual(cmd_txn.heal(paths, options), 0)
         self.assertEqual(completed, ids)
@@ -310,14 +312,14 @@ class Prompt(Sandboxed):
         self.set_status(txn_id, "in-progress")
         code = (
             "import sys\nfrom functools import partial\n"
-            "from othala.commands import txn as cmd_txn\nfrom othala.ui import log as log_lines\n"
+            "from othala import context\nfrom othala.ui import log as log_lines\nfrom othala.ui.caps import PLAIN\n"
             "from othala.paths import Paths\n"
             "from othala.txn.engine import TxnError\n"
             "log = partial(log_lines.log, color='never')\n"
-            "o = cmd_txn.Options(False, {yes}, {no_input}, 'never', log)\n"
+            "o = context.Options(False, {yes}, {no_input}, PLAIN, log)\n"
             "try:\n"
             "    with log_lines.forward_logs(log):\n"
-            "        cmd_txn.recover(Paths.from_env(), o)\n"
+            "        context.recover(Paths.from_env(), o)\n"
             "except TxnError as e:\n"
             "    sys.exit(log_lines.fail(str(e), e.hint, 'never'))\n"
         )
@@ -360,17 +362,17 @@ class Prompt(Sandboxed):
                 self.fail("recovery prompted before acquiring the mutation lock")
             return True
 
-        dry = cmd_txn.Options(True, False, True, "never", log)
-        cmd_txn.recover(paths, dry)
+        dry = context.Options(True, False, True, PLAIN, log)
+        context.recover(paths, dry)
         self.assertFalse(lock_path.exists())
         self.assertTrue((self.home / "a/new").exists())
-        real = cmd_txn.Options(False, False, False, "never", log)
+        real = context.Options(False, False, False, PLAIN, log)
         with (
-            patch.object(cmd_txn, "interactive", return_value=True),
-            patch.object(cmd_txn, "_confirm", side_effect=confirm),
+            patch.object(context, "interactive", return_value=True),
+            patch.object(context, "confirm", side_effect=confirm),
             forward_logs(log),
         ):
-            cmd_txn.recover(paths, real)
+            context.recover(paths, real)
         self.assertFalse((self.home / "a/new").exists())
         with lock(paths.state, wait=0):
             self.assertEqual(JournalStore(paths.state).pending(), [])

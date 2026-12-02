@@ -2,11 +2,11 @@
 
 from collections.abc import Sequence
 
+from ..context import Options, mutating
+from ..errors import UsageError
 from ..paths import Paths
-from ..sysio.rooted import UsageError
 from ..workflow import setup as cmd_setup
 from ..workflow import update as cmd_update
-from .txn import Options, mutating
 
 
 def run(

@@ -4,17 +4,15 @@ from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
-from .. import compat
+from .. import compat, repo
 from ..assets import plasma_themes
-from ..commands import link as cmd_link
-from ..commands import module as cmd_module
-from ..commands import repo as cmd_repo
-from ..commands.txn import Options, mutating
+from ..context import Options, mutating
 from ..doctor import report as doctor
+from ..link import apply as link_apply
 from ..link import plan as link
 from ..machine import hardware, system
 from ..modules import catalog as modules
-from ..modules import local_toml, recipe
+from ..modules import local_toml, recipe, selection
 from ..paths import PathError, Paths
 from ..sysio import proc as _proc
 from ..txn import engine as txn
@@ -31,7 +29,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
         options.log("info", "the CLI updates with the managed checkout", scope="update")
         steps.next("repo")
         try:
-            cmd_repo.pull(paths, command, options)
+            repo.pull(paths, command, options)
         except cmd_steps.STEP_ERRORS as error:
             options.log(
                 "warn",
@@ -63,7 +61,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
         steps.must(
             "run othala link, then othala update",
             partial(
-                cmd_link.run,
+                link_apply.run,
                 paths,
                 (),
                 command,
@@ -73,7 +71,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
             ),
         )
         steps.next("themes")
-        if "plasma" in cmd_module.enabled(
+        if "plasma" in selection.enabled(
             paths, modules.load_all(paths), modules.distro()
         ):
             steps.must(
@@ -92,7 +90,7 @@ def run(paths: Paths, command: str, options: Options) -> int:
         )
         steps.next("doctor")
         return doctor.command(
-            paths, as_json=False, color=options.color, tee=STEP_LOG.get()
+            paths, as_json=False, caps=options.caps, tee=STEP_LOG.get()
         )
 
 
@@ -125,7 +123,7 @@ def _migrate_modules(paths: Paths, command: str, options: Options) -> None:
     all_modules = modules.load_all(paths)
     if "modules" not in local:
         _infer_linked(paths, all_modules, command, options)
-    elif (listed := cmd_module._listed(document)) is not None:
+    elif (listed := selection.listed(document)) is not None:
         mapped = modules.renamed(all_modules, listed)
         if mapped != listed:
             present = {module.name for module in all_modules}
@@ -141,7 +139,7 @@ def _migrate_modules(paths: Paths, command: str, options: Options) -> None:
                 paths,
                 "modules",
                 command,
-                [cmd_module.enabled_op(paths, mapped)],
+                [selection.enabled_op(paths, mapped)],
                 options,
             )
     dropped = [f"[{name}]" for name in ("input", "idle") if name in local]
@@ -208,7 +206,7 @@ def _infer_linked(
         paths,
         "link",
         command,
-        [cmd_module.enabled_op(paths, names), *plan.ops()],
+        [selection.enabled_op(paths, names), *plan.ops()],
         options,
     )
 
@@ -252,7 +250,7 @@ def packages(
     machine = modules.distro()
     if machine is None:
         raise PathError("this distribution has no package lists")
-    names = names or cmd_module.enabled(paths, all_modules, machine)
+    names = names or selection.enabled(paths, all_modules, machine)
     ops = recipe.install_ops(
         paths,
         all_modules,
@@ -271,7 +269,7 @@ def _recipes(paths: Paths, command: str, options: Options) -> None:
     all_modules = modules.load_all(paths)
     ops: list[dict[str, object]] = []
     pulled: set[Loc] = set()
-    for name in cmd_module.enabled(paths, all_modules, machine):
+    for name in selection.enabled(paths, all_modules, machine):
         module = modules.find(all_modules, name)
         for spec in module.install:
             if not spec.applies(machine):

@@ -9,17 +9,17 @@ from typing import Any
 
 from ..assets import manifest as resolve
 from ..assets import store as assets
+from ..context import Options, mutating
+from ..errors import UsageError
 from ..modules import catalog as modules
 from ..paths import Paths
 from ..sysio import jsondoc as theme
 from ..sysio import net as _net
 from ..sysio import rooted as _theme_files
-from ..sysio.rooted import UsageError
 from ..txn import engine as txn
 from ..txn.fs import Loc, TxnFs
 from ..txn.op import TxnError
 from ..txn.ops.assets import PACKAGES, image_name, package, package_image
-from .txn import Options, mutating
 
 _MANIFEST = "assets/wallpapers.json"
 _MAX_IMAGE = 128 << 20

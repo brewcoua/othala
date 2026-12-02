@@ -18,7 +18,7 @@ from typing import Any, Literal
 import tomlkit
 from tomlkit.exceptions import ParseError
 
-from ..commands.txn import Options, interactive
+from ..context import Options, interactive
 from ..kde import kconfig
 from ..modules import catalog as modules
 from ..modules import local_toml
