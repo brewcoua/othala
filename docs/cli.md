@@ -99,6 +99,8 @@ Results go to stdout; everything else goes to stderr. Stderr is coloured and car
 
 Exit codes: 0 success, 1 failure, 2 a usage error. `snapshot` exits with its command's status.
 
+`--help`, `-h` or `help <command>` prints a command's help on stdout, at every level (`othala module help add`). A usage error prints `error:`, then a `tip:` when a subcommand, option or value with a similar name exists, then the command's `Usage:` line, all on stderr. A group that needs a subcommand (`othala self`) prints its help on stderr instead. Help and usage errors are styled under the same rule as stderr, help only when stdout is also a terminal.
+
 The CLI prompts only when stdin and stderr are both terminals and neither `--no-input` nor `CI` is set. Otherwise a question with a default takes it, and a confirmation that guards something destructive fails and asks for `--yes`.
 
 Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, dnf, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.

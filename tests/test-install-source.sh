@@ -60,12 +60,12 @@ grep -Fx "othala $version" "$tmp/version"
 "$python" -I -B -c '
 from importlib.metadata import distributions
 import sys
-import jinja2, numpy, PIL, tomlkit
+import click, jinja2, numpy, PIL, tomlkit
 
 assert sys.version_info[:2] == (3, 13)
 assert sys.prefix == sys.argv[1]
 assert {dist.metadata["Name"].lower() for dist in distributions()} == {
-    "jinja2", "markupsafe", "numpy", "pillow", "tomlkit"
+    "click", "jinja2", "markupsafe", "numpy", "pillow", "tomlkit"
 }
 print(f"Python {sys.version.split()[0]}: the locked runtime, no dev dependencies")
 ' "$project/.venv"

@@ -1,8 +1,11 @@
-"""Render standalone shell completions from the argparse command tree."""
+"""Render standalone shell completions from the Click command tree."""
 
-import argparse
 import shlex
 from dataclasses import dataclass, field
+
+import click
+
+from .base import Choice, TrailingCommand
 
 SHELLS = ("bash", "elvish", "fish", "powershell", "zsh")
 
@@ -14,26 +17,25 @@ class _State:
     otherwise: str = ""
 
 
-def render(shell: str, parser: argparse.ArgumentParser) -> str:
+def render(shell: str, app: click.Group) -> str:
     states = {"": _State()}
 
-    def visit(name: str, command: argparse.ArgumentParser) -> None:
+    def visit(name: str, command: click.Command) -> None:
         state = states[name] = _State()
-        options = []
-        positional_choices = []
-
-        for action in command._actions:
-            if isinstance(action, argparse._SubParsersAction):
-                for word, subcommand in action.choices.items():
-                    child = f"{name}/{word}"
-                    state.candidates.append(word)
-                    state.next_word[word] = child
-                    visit(child, subcommand)
-            elif action.option_strings:
-                if action.help != argparse.SUPPRESS:
-                    options.append(action)
-            elif action.choices is not None:
-                positional_choices.extend(map(str, action.choices))
+        if isinstance(command, click.Group):
+            # Aliases are words of their own, each with the whole subtree.
+            for word, subcommand in command.commands.items():
+                child = f"{name}/{word}"
+                state.candidates.append(word)
+                state.next_word[word] = child
+                visit(child, subcommand)
+        options = [p for p in command.params if isinstance(p, click.Option)]
+        positional_choices = [
+            choice
+            for p in command.params
+            if isinstance(p, click.Argument) and isinstance(p.type, Choice)
+            for choice in p.type.choices
+        ]
 
         # After an enumerated positional, only options remain. After a wrapped
         # command starts, none of Othala's options apply to its arguments.
@@ -44,26 +46,30 @@ def render(shell: str, parser: argparse.ArgumentParser) -> str:
             state.otherwise = after
             states[after] = _State(otherwise=after)
             phases.append(after)
-        elif not state.next_word and not getattr(command, "trailing_command", False):
+        elif not state.next_word and not isinstance(command, TrailingCommand):
             state.otherwise = name
 
         for phase in phases:
             current = states[phase]
             current.next_word["--"] = ""
-            for action in options:
-                current.candidates.extend(action.option_strings)
-                for flag in action.option_strings:
-                    if action.nargs == 0:
+            for option in options:
+                current.candidates.extend(option.opts)
+                for flag in option.opts:
+                    if option.is_flag or option.count:
                         current.next_word[flag] = phase
                     else:
                         value = f"{phase}/{flag}"
-                        choices = list(map(str, action.choices or ()))
+                        choices = (
+                            list(option.type.choices)
+                            if isinstance(option.type, Choice)
+                            else []
+                        )
                         states[value] = _State(choices, otherwise=phase)
                         current.next_word[flag] = value
                         for choice in choices:
                             current.next_word[f"{flag}={choice}"] = phase
 
-    visit("othala", parser)
+    visit("othala", app)
     transitions = {
         f"{name}:{word}": target
         for name, state in states.items()

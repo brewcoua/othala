@@ -56,9 +56,7 @@ class Sync(Twin):
         recorded, python = (
             side.run("sync", "everything") for side in (self.recorded, self.python)
         )
-        self.assertEqual((python.code, recorded.code), (2, 2))
-        self.assertIn("possible values: pkg, plugins, all", recorded.err)
-        self.assertIn("pkg", python.err)
+        self.assertEqual((python.code, python.err), (recorded.code, recorded.err))
 
     def test_all_is_the_default(self):
         self.same("sync", code=0)

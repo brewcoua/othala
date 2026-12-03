@@ -1,19 +1,20 @@
 """The Python command tree is the one recorded from the Rust CLI: every path, flag, value and positional.
 
 The recorded side is fixtures/command_tree.txt, taken from the Rust binary's `-h`
-output; the Python side comes from the parser itself. `help` subcommands are
+output; the Python side comes from the Click tree itself. `help` subcommands are
 Python's own spelling of `--help` and are left out of both. What clap hid (`mod`,
 `wallpaper remove`, `sync pkgs`) is checked by parsing it.
 """
 
-import argparse
 import ast
 import unittest
 from pathlib import Path
 
 import _guard  # noqa: F401  (fails fast on a real HOME or real tools)
+import click
 
 from othala.cli import main as cli
+from othala.cli.base import Choice
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 GLOBALS = {
@@ -35,47 +36,34 @@ def recorded_tree() -> Tree:
     return ast.literal_eval((FIXTURES / "command_tree.txt").read_text())
 
 
-def _python_node(
-    parser: argparse.ArgumentParser,
-) -> tuple[Node, dict[str, argparse.ArgumentParser]]:
+def _python_node(command: click.Command) -> tuple[Node, dict[str, click.Command]]:
     options: dict[str, tuple[str, tuple[str, ...]]] = {}
     args = []
-    children: dict[str, argparse.ArgumentParser] = {}
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            seen: set[int] = set()
-            for name, child in action.choices.items():
-                if name != "help" and id(child) not in seen:
-                    seen.add(id(child))
-                    children[name] = child
-        elif action.option_strings:
-            long = next(
-                (o for o in action.option_strings if o.startswith("--")),
-                action.option_strings[0],
-            )
+    for param in command.params:
+        choices = tuple(param.type.choices) if isinstance(param.type, Choice) else ()
+        if isinstance(param, click.Option):
+            long = next((o for o in param.opts if o.startswith("--")), param.opts[0])
             if long not in BUILTIN:
-                kind = "flag" if action.nargs == 0 else "value"
-                options[long] = (kind, tuple(map(str, action.choices or ())))
+                flag = param.is_flag or param.count
+                options[long] = ("flag" if flag else "value", choices)
+        elif param.nargs == -1:
+            args.append(("+" if param.required else "*", choices))
         else:
-            arity: dict[int | str | None, str] = {
-                None: "1",
-                "?": "?",
-                "*": "*",
-                "+": "+",
-                argparse.REMAINDER: "*",
-            }
-            args.append((arity[action.nargs], tuple(map(str, action.choices or ()))))
+            args.append(("1" if param.required else "?", choices))
+    children: dict[str, click.Command] = {}
+    if isinstance(command, click.Group):
+        for name, child in command.commands.items():
+            if name != "help" and child not in children.values():
+                children[name] = child
     return {"options": options, "args": args}, children
 
 
 def python_tree() -> Tree:
     tree: Tree = {}
-    pending: list[tuple[tuple[str, ...], argparse.ArgumentParser]] = [
-        ((), cli._parser())
-    ]
+    pending: list[tuple[tuple[str, ...], click.Command]] = [((), cli.APP)]
     while pending:
-        path, parser = pending.pop(0)
-        node, children = _python_node(parser)
+        path, command = pending.pop(0)
+        node, children = _python_node(command)
         tree[path] = node
         pending.extend(((*path, name), child) for name, child in children.items())
     return tree
@@ -122,14 +110,14 @@ class CommandTree(unittest.TestCase):
                 self.assertEqual(self.python[path]["args"], node["args"], _name(path))
 
     def test_hidden_aliases_parse(self):
-        parser = cli._parser()
-        for argv in (
-            ["mod"],
-            ["wallpaper", "remove", "x"],
-            ["sync", "packages"],
-            ["sync", "pkgs"],
+        for argv, path in (
+            (["mod"], "othala module list"),
+            (["wallpaper", "remove", "x"], "othala wallpaper rm"),
+            (["sync", "packages"], "othala sync"),
+            (["sync", "pkgs"], "othala sync"),
         ):
-            self.assertTrue(parser.parse_args(argv), argv)
+            _, ctx = cli._parse(argv)
+            self.assertEqual(ctx.command_path, path, argv)
 
 
 if __name__ == "__main__":
