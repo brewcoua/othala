@@ -76,6 +76,16 @@ class ModuleCommands(unittest.TestCase):
         self.cli("module", "show", "../editor", code=2)
         self.assertFalse(self.state.exists())
 
+    def test_list_and_show_take_colour_when_forced_even_piped(self):
+        self.local.write_text('[modules]\nenabled = ["editor"]\n')
+        del self.env["NO_COLOR"]
+        self.env["TERM"] = "xterm"
+        self.assertNotIn("\x1b[", self.cli("module", "list").stdout)
+        listed = self.cli("--color=always", "module", "list").stdout
+        self.assertIn("\x1b[32m*\x1b[0m \x1b[1meditor\x1b[0m \x1b[2m(tools)", listed)
+        shown = self.cli("module", "show", "editor", "--color=always").stdout
+        self.assertIn("\x1b[1mstatus:\x1b[0m    \x1b[32menabled\x1b[0m\n", shown)
+
     def test_list_shows_each_dependency_across_layers(self):
         self.put_module("support")
         self.put_module("desktop", layer="desktop", requires=["editor", "support"])

@@ -24,6 +24,11 @@ class RepoStatus(Twin):
             "changes   1 uncommitted\n           M docs/tracked\n", result.out
         )
         self.assertIn("0 behind, 1 ahead", result.out)
+        del self.python.env["NO_COLOR"]
+        coloured = self.python.run("--color=always", "repo", "status").out
+        self.assertIn(
+            "\x1b[1mchanges\x1b[0m   \x1b[33m1 uncommitted\x1b[0m\n", coloured
+        )
         rejected = self.python.run("repo", "pull")
         self.assertEqual(rejected.code, 1, rejected.err)
         self.assertIn("only updates the managed checkout", rejected.err)

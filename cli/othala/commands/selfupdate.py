@@ -6,18 +6,20 @@ import sys
 from ..context import Options, recover
 from ..paths import Paths
 from ..selfupdate.updater import Updater, tag_version
+from ..ui.caps import Caps
+from ..ui.style import GREEN, YELLOW, paint
 
 
-def check(paths: Paths, pin: str | None, *, as_json: bool) -> str:
+def check(paths: Paths, pin: str | None, *, as_json: bool, caps: Caps) -> str:
     available = Updater(paths).check(pin)
     if as_json:
         return json.dumps(available.to_json(), indent=2) + "\n"
     if available.newer:
         return (
-            f"othala {available.latest} is available (this is {available.current}); "
-            "run othala self update\n"
+            f"othala {paint(caps, YELLOW, available.latest)} is available "
+            f"(this is {available.current}); run othala self update\n"
         )
-    return f"othala {available.current} is the latest\n"
+    return f"othala {paint(caps, GREEN, available.current)} is the latest\n"
 
 
 def update(paths: Paths, pin: str | None, options: Options) -> None:

@@ -1,12 +1,90 @@
-"""Fast-forward the managed checkout."""
+"""The managed checkout: its state, and fast-forwarding it."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
+from . import __version__, compat
 from .context import Options
 from .paths import PathError, Paths
 from .selfupdate.updater import Updater
 from .txn import engine as txn
 from .txn.fs import show_path
+from .txn.ops.checkout import git, head
+from .txn.ops.pkg import _check, _run
+
+Row = tuple[str, str, str]
+"""(label, text, tone): an empty label continues the row above; tone is "", "good", "warn" or "bad"."""
+
+
+def status(paths: Paths) -> Iterator[Row]:
+    """The checkout's head, upstream, uncommitted changes and compatibility."""
+    directory = Path(paths.managed_checkout or paths.root)
+    label = "managed" if paths.managed_checkout else "config"
+    yield label, show_path(directory, paths.home), ""
+    if not (directory / ".git").exists():
+        yield "", "not a git checkout; run othala bootstrap", "bad"
+        return
+
+    current = head(directory)
+    branch = _run(git(directory, "symbolic-ref", "--quiet", "--short", "HEAD"))
+    name = branch.stdout.decode(errors="replace").strip() or "detached"
+    yield "head", f"{current[:12]} ({name})", ""
+    upstream = _run(
+        git(directory, "rev-parse", "--verify", "--quiet", "@{upstream}^{commit}")
+    )
+    if upstream.code == 0:
+        target = upstream.stdout.decode(errors="replace").strip()
+        count = (
+            _check(
+                git(
+                    directory,
+                    "rev-list",
+                    "--left-right",
+                    "--count",
+                    "@{upstream}...HEAD",
+                )
+            )
+            .stdout.decode(errors="replace")
+            .split()
+        )
+        if len(count) != 2 or not all(n.isdecimal() for n in count):
+            raise PathError(f"unexpected git rev-list output: {' '.join(count)}")
+        behind, ahead = count
+        yield (
+            "upstream",
+            f"{target[:12]}: {behind} behind, {ahead} ahead (as of the last fetch)",
+            "warn" if behind != "0" else "",
+        )
+    else:
+        yield "upstream", "none", ""
+    dirty = [
+        line
+        for line in _check(
+            git(directory, "status", "--porcelain", "--untracked-files=no")
+        ).lines()
+        if line.strip()
+    ]
+    if dirty:
+        yield "changes", f"{len(dirty)} uncommitted", "warn"
+        for line in dirty:
+            yield "", line, ""
+    else:
+        yield "changes", "none", ""
+    try:
+        manifest = compat.read(paths)
+    except compat.CompatError as error:
+        yield "compat", str(error), "warn"
+    else:
+        if manifest is None:
+            yield "compat", "no othala.toml", ""
+        elif (error := compat.check_manifest(manifest)) is not None:
+            yield "compat", f"{error}; {error.hint}", "warn"
+        else:
+            yield (
+                "compat",
+                f"othala {__version__} fits (needs {manifest.cli}, schema {manifest.schema})",
+                "good",
+            )
 
 
 def pull(paths: Paths, command: str, options: Options) -> bool:

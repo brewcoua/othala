@@ -15,9 +15,11 @@ from ..modules.catalog import Module, ModuleError
 from ..paths import Paths
 from ..sysio import proc as _proc
 from ..ui import prompt as _prompt
+from ..ui.caps import Caps
+from ..ui.style import BOLD, GREEN, dim, paint
 
 
-def list_modules(paths: Paths, *, as_json: bool) -> str:
+def list_modules(paths: Paths, *, as_json: bool, caps: Caps) -> str:
     all_modules = modules.load_all(paths)
     machine = modules.distro()
     here = selection.available(all_modules, machine)
@@ -52,7 +54,7 @@ def list_modules(paths: Paths, *, as_json: bool) -> str:
         for index, module in enumerate(group):
             last = index == len(group) - 1
             edge = "└── " if last else "├── "
-            mark = "*" if module.name in on else " "
+            mark = paint(caps, GREEN, "*") if module.name in on else " "
             note = ""
             if not module.runs_here(machine):
                 note = " (does not run on this machine)"
@@ -61,7 +63,8 @@ def list_modules(paths: Paths, *, as_json: bool) -> str:
             if module.name in expanded:
                 note += " (shown above)"
             lines.append(
-                f"{prefix}{edge}{mark} {module.name} ({module.layer})  {module.label}{note}"
+                f"{prefix}{edge}{mark} {paint(caps, BOLD, module.name)} "
+                f"{dim(caps, f'({module.layer})')}  {module.label}{note and dim(caps, note)}"
             )
             if children[module.name] and module.name not in expanded:
                 expanded.add(module.name)
@@ -71,12 +74,12 @@ def list_modules(paths: Paths, *, as_json: bool) -> str:
     return "\n".join(lines) + "\n"
 
 
-def show_module(paths: Paths, name: str) -> str:
+def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
     all_modules = modules.load_all(paths)
     module = modules.find(all_modules, name)
     machine = modules.distro()
     on = selection.enabled(paths, all_modules, machine)
-    state = "enabled" if name in on else "not enabled"
+    state = paint(caps, GREEN, "enabled") if name in on else "not enabled"
     if name not in on and not module.runs_here(machine):
         state += "; its layer does not run on this machine"
     needs = modules.closure(all_modules, [name])[:-1]
@@ -88,18 +91,22 @@ def show_module(paths: Paths, name: str) -> str:
     stow = StowDir.modules(paths, all_modules, [name], machine)
     links = sorted(rel for pkg in stow.packages() for rel in stow.tree(pkg).files)
     merged = merge.targets(paths, module)
+
+    def key(label: str, value: str) -> str:
+        return f"{paint(caps, BOLD, f'{label}:')}{' ' * (10 - len(label))}{value}"
+
     return "\n".join(
         [
-            f"{name} ({module.layer}): {module.label}",
+            f"{paint(caps, BOLD, name)} {dim(caps, f'({module.layer})')}: {module.label}",
             module.description,
-            f"status:    {state}",
-            f"requires:  {' '.join(needs) or 'none'}",
-            f"service:   {module.service if module.service is not None else 'none'}",
-            f"install:   {'' if recipes else 'none'}",
+            key("status", state),
+            key("requires", " ".join(needs) or "none"),
+            key("service", module.service if module.service is not None else "none"),
+            key("install", "" if recipes else "none"),
             *(f"  {line}" for line in recipes),
-            f"links:     {'' if links else 'none'}",
+            key("links", "" if links else "none"),
             *(f"  ~/{rel}" for rel in links),
-            f"merges:    {'' if merged else 'none'}",
+            key("merges", "" if merged else "none"),
             *(f"  ~/{rel}" for rel in merged),
             "",
         ]

@@ -8,11 +8,11 @@ from typing import TextIO
 import click
 
 from ..ui.caps import Caps
-from ..ui.style import BOLD, paint
+from ..ui.style import BOLD, GREEN, YELLOW, paint
 from .base import Argument, Choice, Group, Usage, spec
 
 HEADER = "\x1b[1m\x1b[4m"
-STYLES = {"invalid": "\x1b[33m", "valid": "\x1b[32m", "literal": BOLD}
+STYLES = {"invalid": YELLOW, "valid": GREEN, "literal": BOLD}
 ERROR = "\x1b[1m\x1b[31m"
 
 

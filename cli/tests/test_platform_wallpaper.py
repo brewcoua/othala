@@ -15,7 +15,7 @@ from othala.paths import PathError, Paths
 from othala.sysio import net as _net
 from othala.txn import engine as txn
 from othala.txn.op import TxnError
-from othala.ui.caps import PLAIN
+from othala.ui.caps import PLAIN, Caps
 from othala.ui.log import forward_logs
 
 _MANIFEST = "assets/wallpapers.json"
@@ -66,7 +66,9 @@ class WallpaperOps(unittest.TestCase):
     def listed(self, *words):
         self.output.seek(0)
         self.output.truncate()
-        self.assertEqual(cmd_wallpaper.listing(self.paths, words, as_json=True), 0)
+        self.assertEqual(
+            cmd_wallpaper.listing(self.paths, words, as_json=True, caps=PLAIN), 0
+        )
         return json.loads(self.output.getvalue())
 
     def test_add_wallhaven_installs_package_lists_it_and_can_be_undone(self):
@@ -200,10 +202,23 @@ class WallpaperOps(unittest.TestCase):
         )
         self.output.seek(0)
         self.output.truncate()
-        self.assertEqual(cmd_wallpaper.listing(self.paths, ["star"], as_json=False), 0)
+        self.assertEqual(
+            cmd_wallpaper.listing(self.paths, ["star"], as_json=False, caps=PLAIN), 0
+        )
         self.assertEqual(self.output.getvalue(), f"{'other':<20} colored stars\n")
+        self.output.seek(0)
+        self.output.truncate()
+        cmd_wallpaper.listing(
+            self.paths, ["star"], as_json=False, caps=Caps(True, True)
+        )
+        self.assertEqual(
+            self.output.getvalue(),
+            f"\x1b[1mother\x1b[0m{' ' * 15} \x1b[2mcolored stars\x1b[0m\n",
+        )
         with self.assertRaisesRegex(TxnError, "no wallpaper matches red stars"):
-            cmd_wallpaper.listing(self.paths, ["red", "stars"], as_json=False)
+            cmd_wallpaper.listing(
+                self.paths, ["red", "stars"], as_json=False, caps=PLAIN
+            )
         self.opened.assert_not_called()
 
     def test_rm_refuses_what_plasma_shows_or_cannot_be_checked(self):

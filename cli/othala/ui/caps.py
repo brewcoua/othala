@@ -14,6 +14,8 @@ def no_color() -> bool:
 class Caps:
     color: bool
     utf8: bool
+    # `always` or a forced colour: stdout takes colour even when it is no terminal.
+    forced: bool = False
 
     @classmethod
     def detect(cls, choice: str = "auto") -> "Caps":
@@ -27,11 +29,12 @@ class Caps:
             choice == "always" or (choice == "auto" and (forced or terminal))
         )
         locale = env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG") or ""
-        return cls(color, "utf8" in locale.lower().replace("-", ""))
+        utf8 = "utf8" in locale.lower().replace("-", "")
+        return cls(color, utf8, color and (choice == "always" or forced))
 
     def stdout(self) -> "Caps":
-        """For stdout, which must also be a terminal."""
-        return Caps(self.color and sys.stdout.isatty(), self.utf8)
+        """For stdout, which must also be a terminal unless colour was forced."""
+        return Caps(self.color and (self.forced or sys.stdout.isatty()), self.utf8)
 
 
 PLAIN = Caps(False, False)

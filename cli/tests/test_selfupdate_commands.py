@@ -89,6 +89,10 @@ class SelfUpdateCommands(unittest.TestCase):
         )
         pin = self.cli("self", "update", "--check", "--to", f"v{__version__}")
         self.assertEqual(pin.stdout, f"othala {__version__} is the latest\n")
+        del self.env["NO_COLOR"]
+        newer = self.cli("--color=always", "self", "update", "--check")
+        self.assertIn("othala \x1b[33m99.0.0\x1b[0m is available", newer.stdout)
+        self.env["NO_COLOR"] = "1"
         self.assertEqual(self.git(self.checkout, "tag"), "")
         self.git(self.checkout, "fetch", "-q")
         dry = self.cli("self", "update", "--dry-run", "--to", "99.0.0")

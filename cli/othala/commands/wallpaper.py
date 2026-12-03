@@ -20,6 +20,8 @@ from ..txn import engine as txn
 from ..txn.fs import Loc, TxnFs
 from ..txn.op import TxnError
 from ..txn.ops.assets import PACKAGES, image_name, package, package_image
+from ..ui.caps import Caps
+from ..ui.style import BOLD, dim, paint
 
 _MANIFEST = "assets/wallpapers.json"
 _MAX_IMAGE = 128 << 20
@@ -288,7 +290,7 @@ def _match(row: dict, words: Sequence[str]) -> bool:
     return all(any(token.startswith(word) for token in tokens) for word in words)
 
 
-def listing(paths: Paths, words: Sequence[str], *, as_json: bool) -> int:
+def listing(paths: Paths, words: Sequence[str], *, as_json: bool, caps: Caps) -> int:
     manifest = resolve.read_manifest(paths)
     fs = TxnFs(paths)
     queries = [word.lower() for word in words]
@@ -309,7 +311,8 @@ def listing(paths: Paths, words: Sequence[str], *, as_json: bool) -> int:
         print(json.dumps(matches, indent=2, ensure_ascii=False))
     elif matches:
         for row in matches:
-            print(f"{row['id']:<20} {', '.join(row['tags'])}")
+            name = paint(caps, BOLD, row["id"]) + " " * (20 - len(row["id"]))
+            print(f"{name} {dim(caps, ', '.join(row['tags'])) if row['tags'] else ''}")
     elif words:
         raise TxnError(f"no wallpaper matches {' '.join(words)}")
     return 0

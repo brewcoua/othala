@@ -224,7 +224,7 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
     try:
         with ui_log.forward_logs(log):
             if args.command == "repo_status":
-                return cmd_repo.status(paths)
+                return cmd_repo.status(paths, caps=options.caps.stdout())
             if args.command == "repo_pull":
                 with mutating(paths, options):
                     repo.pull(paths, command, options)
@@ -272,7 +272,10 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 match args.wallpaper_command:
                     case "list":
                         return cmd_wallpaper.listing(
-                            paths, args.words, as_json=args.json
+                            paths,
+                            args.words,
+                            as_json=args.json,
+                            caps=options.caps.stdout(),
                         )
                     case "add":
                         return cmd_wallpaper.add(
@@ -303,11 +306,17 @@ def _managed(args: argparse.Namespace, paths: Paths, color: str, command: str) -
                 if not args.check:
                     cmd_selfupdate.update(paths, args.to, options)
                     return 0
-                text = cmd_selfupdate.check(paths, args.to, as_json=args.json)
+                text = cmd_selfupdate.check(
+                    paths, args.to, as_json=args.json, caps=options.caps.stdout()
+                )
             elif args.module_command == "list":
-                text = cmd_module.list_modules(paths, as_json=args.json)
+                text = cmd_module.list_modules(
+                    paths, as_json=args.json, caps=options.caps.stdout()
+                )
             elif args.module_command == "show":
-                text = cmd_module.show_module(paths, args.name)
+                text = cmd_module.show_module(
+                    paths, args.name, caps=options.caps.stdout()
+                )
             elif args.module_command in ("add", "rm"):
                 cmd_module.change(
                     paths,
