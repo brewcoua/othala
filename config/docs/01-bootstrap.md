@@ -81,7 +81,7 @@ step whatever is enabled.
 | `themes` | `plasma` | writes the Global Themes into `~/.local/share/plasma/look-and-feel/` | Aurora, Daybreak, Ember and Nocturne, with their colour schemes, the wallpapers they name (`othala assets fetch` for those four) and the shared panel layout. Installs only; choose one in System Settings → Global Theme ([20-plasma.md](20-plasma.md)). Works from a TTY |
 | `plugins` | `nvim` | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
 | `services` | `plasma` | `systemctl --user enable …` | foot server socket, pipewire, gpg-agent. A unit with no `[Install]` section reports `static` and is left alone: there is nothing to enable, and gpg launches its own agent through the socket it listens on |
-| `defaults` | `plasma` | writes `~/.config/mimeapps.list` | Pictures open in Gwenview; video in `mpv`. Only the `[Default Applications]` keys for those types are written; every other line is kept |
+| `defaults` | `plasma` | writes `~/.config/mimeapps.list` | Pictures open in Gwenview; video in Haruna. Only the `[Default Applications]` keys for those types are written; every other line is kept |
 | `login-shell` | `zsh` | `chsh -s /bin/zsh` | Last, so a failure never leaves an unusable shell |
 
 The step names in the first column are what `--from` and `--only` take.

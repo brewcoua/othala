@@ -20,7 +20,7 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 ```
 
 Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
-`git`, `starship`, `bat`, `librewolf`, `task`, `mpv`, `btop`, `paseo` (the daemon's user unit and the desktop entry; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
+`git`, `starship`, `bat`, `librewolf`, `task`, `btop`, `paseo` (the daemon's user unit and the desktop entry; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). `plasma` links one file, the `othala-update.desktop` launcher ([`20-plasma.md`](20-plasma.md)). The others (`base`,
 `greeter`, `snapper`, `hardware`, `theme`, `yazi`, `documents`) have nothing to link, and `agents`, `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone instead.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`

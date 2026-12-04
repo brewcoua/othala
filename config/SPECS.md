@@ -196,7 +196,7 @@ othala command runs. Applications whose programs rewrite their own config are me
 from `merge/` instead (§2).
 
 `home/` is in the module of the same name as the application: `git`, `zsh`, `paseo`, `searxng`,
-`wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task`, `mpv` and `btop`.
+`wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
 its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents` and the `system` layer have
 no `home/`. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`)
@@ -546,7 +546,7 @@ A package listed in two modules is a mistake: it installs once, and removing it 
 silently keeps it from the other.
 
 Arch official repositories come first, and the AUR only when nothing official provides the
-software. No module installs from the AUR today. uosc, for `mpv`, comes from its own GitHub release.
+software. No module installs from the AUR today.
 Claude Code is not one of them: `tools/claude` downloads Anthropic's own release.
 
 The `fedora` lists cover the `tools` modules whose packages Fedora's official repositories carry.

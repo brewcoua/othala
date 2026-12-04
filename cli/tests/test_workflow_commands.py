@@ -103,6 +103,7 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             result = side.run("setup", "--only", "defaults")
             self.assertEqual(result.code, 0, result.err)
             self.assertIn("image/png=org.kde.gwenview.desktop;", mime.read_text())
+            self.assertIn("video/mp4=org.kde.haruna.desktop;", mime.read_text())
             self.assertIn("text/plain=mine.desktop;", mime.read_text())
             journals = set(side.journal_ids())
             repeat = side.run("setup", "--only", "defaults")

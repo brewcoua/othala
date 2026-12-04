@@ -376,7 +376,7 @@ def _defaults(paths: Paths, command: str, options: Options) -> None:
     except UnicodeDecodeError as error:
         raise PathError(f"decoding UTF-8 in {fs.show(loc)}: {error}") from error
     wanted = {f"image/{kind}": "org.kde.gwenview.desktop;" for kind in _IMAGES}
-    wanted.update({f"video/{kind}": "mpv.desktop;" for kind in _VIDEOS})
+    wanted.update({f"video/{kind}": "org.kde.haruna.desktop;" for kind in _VIDEOS})
     section = "[Default Applications]"
     defaults = [f"{kind}={app}" for kind, app in wanted.items()]
     lines = []

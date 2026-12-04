@@ -77,7 +77,7 @@ including any added by hand, with Othala's: one floating panel, 32 px high, at t
 primary screen. From left to right: the application launcher, the system tray, the task manager,
 the clock centred between two spacers, the pager, and lock, switch user and shut down.
 
-foot, btop, mpv and Neovim follow the colour scheme: the `theme` module links the matching
+foot, btop and Neovim follow the colour scheme: the `theme` module links the matching
 palette whenever Plasma saves its colour scheme. New foot windows take the new palette;
 open ones switch only between dark and light. Its README has the details.
 

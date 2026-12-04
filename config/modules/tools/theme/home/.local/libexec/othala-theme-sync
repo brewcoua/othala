@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Point foot, mpv, Neovim and btop at the palette of Plasma's colour scheme.
+# Point foot, Neovim and btop at the palette of Plasma's colour scheme.
 # othala-theme-sync.path runs it whenever Plasma saves its colour scheme.
 set -eu
 
@@ -28,7 +28,6 @@ link() {
 mkdir -p "$state"
 before=$(readlink "$state/foot.ini" || true)
 link foot.ini "$state/foot.ini"
-link mpv.conf "$state/mpv.conf"
 link nvim.lua "$state/nvim.lua"
 # btop only reads themes from its own directory, by name.
 if [ -d "$HOME/.config/btop/themes" ]; then
