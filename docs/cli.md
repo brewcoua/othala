@@ -15,7 +15,7 @@ The Python CLI, config and agents are versioned together in one managed Git chec
 
 Rust binary releases come from `https://gitlab.com/futharkd/othala/cli` (`OTHALA_RELEASES`). `othala root` prints the config payload's path. The `othala cd` zsh function changes into that directory.
 
-`othala bootstrap` and `othala setup` can clone an absent checkout over HTTPS and print the `git remote set-url` line that switches it to SSH for pushing. In Python they clone the monorepo and leave any explicitly selected or legacy config checkout alone. `othala repo pull` fetches and fast-forwards the checkout; a dirty tree or diverged history stops it. In the same transaction it removes links to deleted module files. In Python, `repo pull` only moves the managed checkout and `--dry-run` uses the last fetched refs. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility without fetching.
+`othala bootstrap` and `othala setup` can clone an absent checkout over HTTPS and print the `git remote set-url` line that switches it to SSH for pushing. In Python they clone the monorepo and leave any explicitly selected or legacy config checkout alone. `othala repo pull` fetches and fast-forwards the checkout; a dirty tree or diverged history stops it, and so does a change to `cli/uv.lock` or `cli/pyproject.toml`, since only `othala self update` rebuilds the CLI's environment. In the same transaction it removes links to deleted module files. In Python, `repo pull` only moves the managed checkout and `--dry-run` uses the last fetched refs. `othala repo status` reports HEAD, upstream, uncommitted changes and compatibility without fetching.
 
 ### Paths
 

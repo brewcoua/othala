@@ -121,6 +121,19 @@ class ManagedRepo(Twin):
         self.assertEqual(side.head(), before)
         self.assertEqual((side.home / ".example").readlink(), file)
 
+    def test_pull_refuses_a_change_to_the_locked_environment(self):
+        side = self.python
+        (side.repo / "cli/.venv").mkdir()
+        before = side.head()
+        side.upstream_commit("add a dependency", {"cli/uv.lock": "changed\n"})
+        # The real pull fetches first; the dry run then sees the fetched upstream.
+        for flags in ([], ["-n"]):
+            result = side.run("repo", "pull", *flags)
+            self.assertEqual(result.code, 1, result.err)
+            self.assertIn("othala self update", result.err)
+        self.assertEqual(side.head(), before)
+        self.assertFalse(side.journal_ids())
+
     def test_binary_replacement_journal_is_refused(self):
         side = self.python
         side.upstream_commit("update the agents payload", {"agents/README": "after\n"})

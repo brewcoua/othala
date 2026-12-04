@@ -1,5 +1,6 @@
 {'test_repo_commands.FedoraManagedRepo.test_binary_replacement_journal_is_refused:0': {},
  'test_repo_commands.FedoraManagedRepo.test_dirty_refusal_and_rollback_of_a_pruned_link:0': {},
+ 'test_repo_commands.FedoraManagedRepo.test_pull_refuses_a_change_to_the_locked_environment:0': {},
  'test_repo_commands.FedoraManagedRepo.test_pull_repeats_and_rolls_back:0': {'calls': [['git -c '
                                                                                         'core.hooksPath=/dev/null -C '
                                                                                         '<sb>/home/.local/share/othala/checkout '
@@ -102,6 +103,7 @@
                                                                                             'status': 'committed'}]]},
  'test_repo_commands.ManagedRepo.test_binary_replacement_journal_is_refused:0': {},
  'test_repo_commands.ManagedRepo.test_dirty_refusal_and_rollback_of_a_pruned_link:0': {},
+ 'test_repo_commands.ManagedRepo.test_pull_refuses_a_change_to_the_locked_environment:0': {},
  'test_repo_commands.ManagedRepo.test_pull_repeats_and_rolls_back:0': {'calls': [['git -c core.hooksPath=/dev/null -C '
                                                                                   '<sb>/home/.local/share/othala/checkout '
                                                                                   'status --porcelain '

@@ -116,6 +116,11 @@ def pull(paths: Paths, command: str, options: Options) -> bool:
         updater.verify_signature(target)
         options.log("info", f"{target[:12]} has a good signature", scope="repo")
     updater.check_compat(target)
+    if updater.venv_changes(source, target):
+        raise PathError(
+            "this pull changes the CLI's locked environment, which repo pull does not rebuild",
+            "run othala self update, which rebuilds it",
+        )
     txn.run(
         paths,
         "repo",
