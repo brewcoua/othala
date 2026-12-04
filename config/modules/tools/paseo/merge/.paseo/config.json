@@ -130,19 +130,19 @@
     ]
   },
   "pluginsEnabled": true,
-  "skills": {
-    "selection": {
-      "mode": "custom",
-      "skills": [
-        "paseo",
-        "paseo-advisor",
-        "paseo-committee",
-        "paseo-handoff",
-        "paseo-help"
-      ]
-    }
-  },
   "agents": {
+    "skills": {
+      "selection": {
+        "mode": "custom",
+        "skills": [
+          "paseo",
+          "paseo-advisor",
+          "paseo-committee",
+          "paseo-handoff",
+          "paseo-help"
+        ]
+      }
+    },
     "providers": {
       "claude": {
         "enabled": true

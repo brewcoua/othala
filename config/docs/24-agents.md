@@ -180,7 +180,7 @@ agent. The profiles are one array: a profile added in the app is replaced at the
 
 The daemon installs its own `paseo-*` skills into `~/.agents/skills`, `~/.claude/skills` and
 `~/.gemini/config/skills`, and keeps them at its version. The merged config sets
-`skills.selection` to `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` and
+`agents.skills.selection` to `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` and
 `paseo-help`. `paseo-plugin` is left out, because the agents repository keeps its own copy, made
 user-invoked, and links it like any other skill. Paseo's settings screen therefore reports
 `paseo-plugin` as drift. Confirming the removal there deletes the links, and the next
