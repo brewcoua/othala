@@ -203,8 +203,9 @@ Use Neovim's `:colorscheme` command on a clean installation. To set specific hig
 the sixteen `:terminal` colours, use `appearance.lua` in `:echo stdpath('config')`. It returns
 a table with `variant` and `roles`, as shown in `lua/theme.lua`.
 
-An upgraded home uses `$XDG_STATE_HOME/othala/generated/theme.lua` if `appearance.lua` is
-absent. Copy that file to `appearance.lua` to edit the palette independently. Run `:OthalaTheme`
+Without `appearance.lua`, Neovim uses `~/.local/state/othala/theme/nvim.lua`, the palette of
+the Plasma colour scheme that the `theme` module links. Copy that file to `appearance.lua` to
+edit the palette independently. Run `:OthalaTheme`
 to reload it in the current editor. Neovim reapplies the palette after changing colourschemes so
 the configured highlights stay in use.
 

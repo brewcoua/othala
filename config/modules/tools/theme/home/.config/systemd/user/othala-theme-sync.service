@@ -1,0 +1,11 @@
+[Unit]
+Description=Point app palettes at the Plasma colour scheme
+# Started once at login, it also starts the watch on kdeglobals.
+Wants=othala-theme-sync.path
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/othala-theme-sync
+
+[Install]
+WantedBy=default.target

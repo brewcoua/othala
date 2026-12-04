@@ -1,6 +1,9 @@
 {
   "label": "Terminal",
   "description": "The foot terminal with fonts, colours and key bindings in foot.ini.",
+  "requires": [
+    "theme"
+  ],
   "install": [
     {
       "kind": "pkg",

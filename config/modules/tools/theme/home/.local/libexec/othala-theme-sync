@@ -1,0 +1,46 @@
+#!/bin/sh
+#
+# Point foot, mpv, Neovim and btop at the palette of Plasma's colour scheme.
+# othala-theme-sync.path runs it whenever Plasma saves its colour scheme.
+set -eu
+
+themes="$HOME/.local/share/othala-theme"
+# Fixed rather than $XDG_STATE_HOME: foot.ini includes this path literally.
+state="$HOME/.local/state/othala/theme"
+
+scheme=$(kreadconfig6 --group General --key ColorScheme 2>/dev/null || true)
+if [ -n "$scheme" ] && [ -d "$themes/$scheme" ]; then
+    force=1
+else
+    # Breeze, a scheme of your own, or no Plasma at all: keep the last palette.
+    # Links that do not exist yet start on Nocturne, so foot's include resolves.
+    scheme=OthalaNocturne
+    force=
+fi
+
+# link FILE DEST: point DEST at FILE of the scheme.
+link() {
+    if [ -n "$force" ] || [ ! -e "$2" ]; then
+        ln -sfn "$themes/$scheme/$1" "$2"
+    fi
+}
+
+mkdir -p "$state"
+before=$(readlink "$state/foot.ini" || true)
+link foot.ini "$state/foot.ini"
+link mpv.conf "$state/mpv.conf"
+link nvim.lua "$state/nvim.lua"
+# btop only reads themes from its own directory, by name.
+if [ -d "$HOME/.config/btop/themes" ]; then
+    link btop.theme "$HOME/.config/btop/themes/othala-current.theme"
+fi
+
+# New foot windows read the new file. Open ones can only switch between the
+# dark and light palettes they loaded at start.
+if [ "$(readlink "$state/foot.ini")" != "$before" ]; then
+    if grep -q '^initial-color-theme=light' "$state/foot.ini"; then
+        pkill -USR2 -x foot || true
+    else
+        pkill -USR1 -x foot || true
+    fi
+fi

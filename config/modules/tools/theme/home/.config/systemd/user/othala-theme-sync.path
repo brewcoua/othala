@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch the Plasma colour scheme
+
+[Path]
+# KConfig saves by rename; PathChanged sees that too. A Global Theme writes its
+# ColorScheme to kdedefaults, the colours page to kdeglobals.
+PathChanged=%h/.config/kdeglobals
+PathChanged=%h/.config/kdedefaults/kdeglobals

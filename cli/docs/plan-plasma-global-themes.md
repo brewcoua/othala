@@ -19,7 +19,10 @@ default takes effect on a fresh desktop and on an existing desktop with a custom
 wallpaper. Explain the observed behavior in the user guide. [KDE package content handling](https://raw.githubusercontent.com/KDE/plasma-workspace/v6.8.3/libklookandfeel/klookandfeelmanager.cpp) · [Plasma wallpaper settings](https://docs.kde.org/trunk_kf6/en/plasma-desktop/plasma-desktop/plasma-desktop.pdf#page=15)
 
 Plasma owns desktop appearance and persists the choices. Each app owns its own
-palette and settings. Othala continues to install packages, provision fonts, and
+settings. Its palette follows Plasma's colour scheme: the `theme` module ships one
+palette per scheme and links the current one when `kdeglobals` changes. [Theme
+module](../../config/modules/tools/theme/README.md)
+Othala continues to install packages, provision fonts, and
 link application config on Arch and Fedora. Native Global Theme installation
 runs when the Plasma module is enabled.
 

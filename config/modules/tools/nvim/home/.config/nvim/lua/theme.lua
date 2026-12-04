@@ -1,7 +1,8 @@
 -- Optional Neovim palette.
 --
 -- Place appearance.lua in Neovim's configuration directory to select a
--- palette. An existing Othala fragment is used as a fallback. Both return:
+-- palette. Otherwise the palette of the Plasma colour scheme, which
+-- othala-theme-sync (the theme module) links, is used. Both return:
 --
 --   return {
 --     variant = "dark",              -- "dark" or "light"
@@ -21,11 +22,8 @@ local function fragment_path()
         return path
     end
 
-    local state = vim.env.XDG_STATE_HOME
-    if not state or state == "" then
-        state = vim.env.HOME .. "/.local/state"
-    end
-    return state .. "/othala/generated/theme.lua"
+    -- Fixed rather than $XDG_STATE_HOME: othala-theme-sync writes it there for foot too.
+    return vim.env.HOME .. "/.local/state/othala/theme/nvim.lua"
 end
 
 function M.read()

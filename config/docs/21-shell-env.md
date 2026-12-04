@@ -127,9 +127,12 @@ generated path, run `unset STARSHIP_CONFIG` to switch to the default path.
 ## Terminal
 
 foot is primary, including the `--server` plus systemd socket arrangement. `foot.ini` holds
-the font, colours, scrollback and key bindings. To reuse an older palette, copy the previous
-`foot.ini` fragment from `~/.local/state/othala/generated/` to `~/.config/foot/appearance.ini`
-and create a personal config such as `~/.config/foot/local.ini` with these lines:
+the font, scrollback, key bindings and Daybreak's light palette. The dark palette, and which
+of the two a new window starts on, come from `~/.local/state/othala/theme/foot.ini`, which the
+`theme` module points at the Plasma colour scheme (see its README). To reuse an older palette,
+copy the previous `foot.ini` fragment from `~/.local/state/othala/generated/` to
+`~/.config/foot/appearance.ini` and create a personal config such as
+`~/.config/foot/local.ini` with these lines:
 
 ```ini
 include=~/.config/foot/foot.ini

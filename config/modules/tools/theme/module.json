@@ -1,6 +1,6 @@
 {
-  "label": "Fonts",
-  "description": "Inter, JetBrains Mono Nerd Font, and Noto CJK fonts for desktop apps and terminals.",
+  "label": "Fonts and colours",
+  "description": "Inter, JetBrains Mono Nerd Font, and Noto CJK fonts for desktop apps and terminals, and the foot, btop, mpv and Neovim palettes that follow the Plasma colour scheme.",
   "requires": [],
   "install": [
     {
@@ -39,5 +39,5 @@
       ]
     }
   ],
-  "service": null
+  "service": "othala-theme-sync.service"
 }
