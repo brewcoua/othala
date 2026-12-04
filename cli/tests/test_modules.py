@@ -69,6 +69,11 @@ class ModuleTests(unittest.TestCase):
             '{"label":"x","description":"d","install":[{"kind":"npm","packages":["a@1"]}]}',
             '{"label":"x","description":"d","install":[{"kind":"git","url":"http://h/a","dest":"~/a"}]}',
             '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/x":"../a"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/x/*":"x"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/x":"x/*"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/x/*/y":"x/*"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/*":"x/*"}}]}',
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a","dest":"~/a","links":{"~/a*b":"x"}}]}',
             '{"label":"x","description":"d","install":[{"kind":"release","version":"https://h/v","asset":"a","platforms":{"x":"y"},"dest":"~/a-{version}","links":{"~/b":"{dir}"}}]}',
             '{"label":"x","description":"d","service":NaN}',
             "[]",
@@ -91,6 +96,17 @@ class ModuleTests(unittest.TestCase):
             '"verify":{"checksums":"https://h/{version}/SUMS"}}]}',
         )
         self.assertEqual(self.load()[0].install[1].kind, "release")
+
+    def test_a_glob_link_on_both_sides_loads(self):
+        self.put(
+            "tools",
+            "a",
+            '{"label":"x","description":"d","install":[{"kind":"git","url":"https://h/a",'
+            '"dest":"~/a","links":{"~/.claude/skills/*":"skills/*"}}]}',
+        )
+        self.assertEqual(
+            self.load()[0].install[0].links, (("~/.claude/skills/*", "skills/*"),)
+        )
 
     def test_unknown_layer_is_an_error(self):
         self.simple("misc", "a")

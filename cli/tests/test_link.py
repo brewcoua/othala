@@ -110,6 +110,15 @@ class Fixture(unittest.TestCase):
         )
         return self.home / ".local/share/agents"
 
+    def skills(self) -> Path:
+        """A module whose `git` recipe links each skill directory of its clone; returns the clone's `skills/`."""
+        put(
+            self.stow / "skills/module.json",
+            '{"label":"s","description":"d","install":[{"kind":"git","url":"https://h/agents.git",'
+            '"dest":"~/.local/share/agents","links":{"~/.claude/skills/*":"skills/*"}}]}',
+        )
+        return self.home / ".local/share/agents/skills"
+
 
 class LinkTests(Fixture):
     """The linker with the checkout beside HOME."""
@@ -427,6 +436,86 @@ class LinkTests(Fixture):
             self.assertLogs("othala.link.plan", "WARNING"),
         ):
             self.plan("agents", "zsh", names=("agents", "zsh"))
+
+    def test_a_glob_links_each_child_directory_of_the_clone(self):
+        skills = self.skills()
+        for name in ("a", "b", ".hidden"):
+            put(skills / name / "SKILL.md", f"{name}\n")
+        put(skills / "README.md", "not a skill\n")
+        os.symlink("a", skills / "alias")
+        local = self.home / ".claude/skills"
+        put(local / "synced/x/SKILL.md", "local\n")
+        put(local / "paseo/SKILL.md", "daemon\n")
+
+        plan = self.plan(names=("skills",))
+        self.assertEqual(
+            self.kinds(plan),
+            [("create", ".claude/skills/a"), ("create", ".claude/skills/b")],
+        )
+        self.run_plan(plan)
+        self.assertEqual(os.readlink(local / "a"), "../../.local/share/agents/skills/a")
+        self.assertEqual((local / "synced/x/SKILL.md").read_text(), "local\n")
+        self.assertEqual((local / "paseo/SKILL.md").read_text(), "daemon\n")
+        self.assertEqual(self.plan(names=("skills",)).pending(), [])
+
+    def test_a_child_removed_from_the_clone_has_its_link_removed(self):
+        skills = self.skills()
+        for name in ("a", "b"):
+            put(skills / name / "SKILL.md", f"{name}\n")
+        self.run_plan(self.plan(names=("skills",)))
+        shutil.rmtree(skills / "b")
+        local = self.home / ".claude/skills"
+        os.symlink("../../elsewhere/x", local / "foreign")
+        put(local / "synced/SKILL.md", "local\n")
+
+        plan = self.plan(names=("skills",))
+        self.assertEqual(self.kinds(plan), [("stale", ".claude/skills/b")])
+        self.run_plan(plan)
+        self.assertEqual(sorted(os.listdir(local)), ["a", "foreign", "synced"])
+
+    def test_a_glob_on_a_missing_clone_warns_and_removes_nothing(self):
+        self.skills()
+        local = self.home / ".claude/skills"
+        local.mkdir(parents=True)
+        os.symlink("../../.local/share/agents/skills/a", local / "a")
+        stow = self.dir("skills")
+        self.assertEqual(stow.packages(), ["skills"])
+        with self.assertLogs("othala.link.plan", "WARNING"):
+            self.assertEqual(link.link(self.paths, stow, ["skills"], "s").changes, [])
+
+    def test_per_child_links_become_a_glob_in_place(self):
+        skills = self.skills()
+        put(skills / "a/SKILL.md", "a\n")
+        put(
+            self.stow / "skills/module.json",
+            '{"label":"s","description":"d","install":[{"kind":"git","url":"https://h/agents.git",'
+            '"dest":"~/.local/share/agents","links":{"~/.claude/skills/a":"skills/a"}}]}',
+        )
+        self.run_plan(self.plan(names=("skills",)))
+        self.skills()
+        self.assertEqual(self.plan(names=("skills",)).pending(), [])
+
+    def test_a_glob_under_a_folded_directory_is_refused(self):
+        skills = self.skills()
+        put(skills / "a/SKILL.md", "a\n")
+        (self.home / ".claude").mkdir()
+        os.symlink("../.local/share/agents/skills", self.home / ".claude/skills")
+        with self.assertRaisesRegex(LinkError, "folded stow directory") as raised:
+            self.plan(names=("skills",))
+        self.assertIn("rm ~/.claude/skills", raised.exception.hint or "")
+
+    def test_unlink_removes_a_globs_links_and_its_dangling_ones(self):
+        skills = self.skills()
+        for name in ("a", "b"):
+            put(skills / name / "SKILL.md", f"{name}\n")
+        self.run_plan(self.plan(names=("skills",)))
+        shutil.rmtree(skills / "b")
+        put(self.home / ".claude/skills/synced/SKILL.md", "local\n")
+        removed = link.unlink(self.paths, self.dir("skills"), ["skills"])
+        self.assertEqual(
+            self.kinds(removed),
+            [("unlink", ".claude/skills/a"), ("stale", ".claude/skills/b")],
+        )
 
 
 class LinkInsideHomeTests(Fixture):

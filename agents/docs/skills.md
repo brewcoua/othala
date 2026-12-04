@@ -1,7 +1,8 @@
 # Rules and skills
 
 `AGENTS.md` is the working rules file. `skills/` holds the skills; each exists once, here, and is
-linked into `~/.agents/skills/<id>`.
+linked into every harness's skill directory. Every directory in `skills/` is linked, so adding a
+skill takes no other change.
 
 ## Rules
 
@@ -19,8 +20,16 @@ from `~/.agents/skills`, Claude Code from `~/.claude/skills`, Antigravity from
 
 - The skill ID is the directory name; `name` must equal it (lowercase, digits, hyphens).
 - `name`, `description`, `license`, `metadata` and `allowed-tools` are the portable keys.
-- `disable-model-invocation: true` keeps a skill out of the prompt in Claude Code and Pi; only the
-  user starts it by name. The other harnesses still list it.
+- A user-invoked skill stays out of the prompt; only the user starts it by name. It says so twice,
+  once per form the harnesses read:
+
+  | Harness | Reads |
+  |---|---|
+  | Claude Code, Pi, Vibe, Antigravity | `disable-model-invocation: true` in `SKILL.md` |
+  | Codex (and Vibe) | `agents/openai.yaml`: `policy:` / `allow_implicit_invocation: false` |
+
+  The othala checkout's `skill-invocation` pre-commit hook fails when a skill has one without the
+  other. `paseo-plugin` and `writing-skills` are user-invoked.
 - Every other skill's description is in every prompt, so each stays under 200 characters with its
   trigger words first. `writing-skills` holds the full authoring rules.
 
@@ -53,15 +62,11 @@ from `~/.agents/skills`, Claude Code from `~/.claude/skills`, Antigravity from
 | `run-tests` | local | Quiet runner flags; long suites in the background |
 | `structured-data` | local | `jq`, and kislyuk `yq`, `tomlq`, `xq`, which take jq syntax |
 | `browser-check` | local | Paseo's browser tools, headless Playwright otherwise |
-| `paseo` | getpaseo/paseo | Paseo's tools and CLI: workspaces, agents, profiles, schedules |
-| `paseo-handoff` | getpaseo/paseo | Pass the current task to another agent with its context |
-| `paseo-advisor` | getpaseo/paseo | A second opinion from one agent on another provider |
-| `paseo-committee` | getpaseo/paseo | Two high-reasoning agents for root-cause analysis when stuck |
-| `paseo-help` | getpaseo/paseo | Questions about Paseo itself |
 | `paseo-plugin` | getpaseo/paseo | Writing Paseo plugins; user-invoked |
 
-The `paseo-*` copies here are for Claude Code only: the Paseo daemon installs its own into
-`~/.agents/skills`, at its version, for every other harness.
+The Paseo daemon installs `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` and
+`paseo-help` into every harness's skill directory, at its version; they are not kept here.
+`paseo-plugin` is kept here, user-invoked, and the daemon is told to skip it.
 
 A vendored skill keeps the upstream license file and a `VENDOR` file with the URL, the commit and
 the local edits. The pinned commits:

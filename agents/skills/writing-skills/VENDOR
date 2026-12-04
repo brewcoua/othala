@@ -13,4 +13,7 @@ Local edits:
   loop; cut the eval scripts, claude -p runs, eval viewer, benchmarks, description optimiser,
   packaging and the Claude.ai / Cowork sections; replaced "pushy" descriptions with the
   200-character rule; test runs go through general subagents
-- added the portable frontmatter section (Agent Skills keys, disable-model-invocation in Claude Code and Pi)
+- added the portable frontmatter section (Agent Skills keys, disable-model-invocation, and the
+  agents/openai.yaml Codex reads instead)
+- agents/openai.yaml: allow_implicit_invocation: false, the Codex form of
+  disable-model-invocation

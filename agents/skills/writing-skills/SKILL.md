@@ -43,11 +43,12 @@ disable-model-invocation: true   # only for a skill the user invokes by name
 - The skill ID is the directory name: `skills/<id>/SKILL.md`. Keep `name` equal to it; Pi and Codex
   refuse or rename a skill whose name differs or breaks the naming rule.
 - Write only the keys of the Agent Skills format: `name`, `description`, `license`, `metadata`,
-  `allowed-tools`, plus `disable-model-invocation`, which Claude Code and Pi honour. Harness-specific
-  keys go nowhere: the same file is read by every harness.
-- `disable-model-invocation: true` takes the skill out of the prompt in Claude Code and Pi. Codex,
-  Vibe and Antigravity still list it, so its description must not invite the model to fire it.
-  A skill without a `description` is left out everywhere.
+  `allowed-tools`, plus `disable-model-invocation`. Harness-specific keys go nowhere: the same file
+  is read by every harness.
+- `disable-model-invocation: true` takes the skill out of the prompt in Claude Code, Pi, Vibe and
+  Antigravity. Codex reads only `agents/openai.yaml` beside `SKILL.md`, so a user-invoked skill
+  also carries that file with `policy:` / `allow_implicit_invocation: false`; a check fails when
+  the two disagree. A skill without a `description` is left out everywhere.
 - Every other skill's description is in every prompt, on every turn. Keep it under 200
   characters, open with the words a user or task actually uses ("debug", "PDF", "flaky"),
   one trigger per distinct case, and no identity the body already carries.

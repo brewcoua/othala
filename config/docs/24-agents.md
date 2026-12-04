@@ -41,10 +41,14 @@ Three choices run through every harness:
 The `agents` module clones the agents repository to `~/.local/share/othala/agents` (`othala update`
 fast-forwards it), links each skill to `~/.agents/skills/<name>`, and installs the command-line
 tools agents call (`ast-grep`, `difftastic`, `ruff`, `uv`…). Codex, Pi and Vibe read
-`~/.agents/skills`; Claude gets one link per skill in `~/.claude/skills`, beside the `synced/`
-skills Claude Code keeps there, and Antigravity the skills directory linked whole. To add a skill, add it to the agents repository and its links to `agents/module.json` and
-`claude/module.json`; a link
-whose skill the clone does not have yet is skipped with a warning.
+`~/.agents/skills`, Claude Code `~/.claude/skills` and Antigravity `~/.gemini/config/skills`.
+Each of the three modules links its directory with one glob, `"<dir>/*": "skills/*"`, which gives
+one link per skill directory of the clone
+([glob links](https://github.com/brewcoua/othala/blob/master/docs/cli.md#the-linker)). The
+directories stay real, so a skill installed there by hand, Claude Code's `synced/` or the Paseo
+daemon's `paseo-*` stays beside the linked ones. To add a skill, add its directory to the agents
+repository: the next `othala link` links it everywhere, and a skill deleted from the repository
+loses its links.
 
 The harness modules each name the same clone in a `git` recipe with their own links; it is cloned
 once.
@@ -61,7 +65,7 @@ verifies in a temporary keyring. `othala update` installs the latest and removes
 
 ```
 ~/.claude/CLAUDE.md  -> claude/CLAUDE.md   imports AGENTS.md, then Claude's harness notes
-~/.claude/skills/<name>  -> skills/<name>, one link per skill
+~/.claude/skills/<name>  -> skills/<name>, one link per skill (glob)
 ~/.claude/agents     -> claude/agents/     review (Opus), implement and verify-claims (Sonnet), precedent (Haiku)
 ~/.claude/commands   -> claude/commands/   /simplify, /writing-skills
 ```
@@ -137,7 +141,7 @@ which comes unsigned from the same host, so it catches a broken download rather 
 one; othala says so when it installs. `~/.local/bin/agy` points at the `antigravity` binary.
 
 `~/.gemini/AGENTS.md` links the rules, `~/.gemini/GEMINI.md` the harness notes (Antigravity loads
-both) and `~/.gemini/config/skills` the skills.
+both) and `~/.gemini/config/skills/<name>` each skill.
 `merge/.gemini/antigravity-cli/settings.json`: `agentMode: "auto"` with `enableTerminalSandbox`
 (auto mode needs the sandbox), no access outside the workspace, and `permissions` deny and ask lists.
 The model is the one picked with `/model`; the file stores its label, so it is not set here.
@@ -174,9 +178,13 @@ to the next profile with `paseo-handoff`. Pi sessions move along their own chain
 agent. The profiles are one array: a profile added in the app is replaced at the next
 `othala link`, after the hand-edit question. To keep one, add it to the module.
 
-The daemon installs its own `paseo-*` skills into `~/.agents/skills` and keeps them at its
-version, so the `agents` module does not link those; Claude Code, which reads only
-`~/.claude/skills`, gets the copies vendored in the agents repository. Plugins are
+The daemon installs its own `paseo-*` skills into `~/.agents/skills`, `~/.claude/skills` and
+`~/.gemini/config/skills`, and keeps them at its version. The merged config sets
+`skills.selection` to `paseo`, `paseo-advisor`, `paseo-committee`, `paseo-handoff` and
+`paseo-help`. `paseo-plugin` is left out, because the agents repository keeps its own copy, made
+user-invoked, and links it like any other skill. Paseo's settings screen therefore reports
+`paseo-plugin` as drift. Confirming the removal there deletes the links, and the next
+`othala link` puts them back. Plugins are
 installed from the app or with `paseo plugin add`; none is declared here.
 
 ```sh

@@ -4,5 +4,9 @@ Commit:  5adfd4961c6049c0a4107f38d9e62ff3e4d8b059
 License: Apache-2.0 (LICENSE in this directory, copied from the same commit)
 
 Local edits:
-- disable-model-invocation: true, so its 900-character description stays out of every prompt in
-  Claude Code and Pi; start it as /paseo-plugin.
+- disable-model-invocation: true, so its 640-character description stays out of every prompt in
+  Claude Code, Pi, Vibe and Antigravity; start it as /paseo-plugin.
+- agents/openai.yaml: allow_implicit_invocation: false, the same for Codex.
+
+The Paseo daemon ships this skill too; the paseo module's skill selection leaves it out, so this
+copy is the only one installed.

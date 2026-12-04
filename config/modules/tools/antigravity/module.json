@@ -26,7 +26,7 @@
       "links": {
         "~/.gemini/AGENTS.md": "AGENTS.md",
         "~/.gemini/GEMINI.md": "antigravity/GEMINI.md",
-        "~/.gemini/config/skills": "skills"
+        "~/.gemini/config/skills/*": "skills/*"
       }
     }
   ],

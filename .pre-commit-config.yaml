@@ -14,7 +14,7 @@
 
 default_install_hook_types: [pre-commit, pre-push]
 minimum_pre_commit_version: "4.0.0"
-files: ^(cli/|config/|docs/|\.ci/|\.gitignore$|\.pre-commit-config\.yaml$|README\.md$|install\.sh$)
+files: ^(cli/|config/|docs/|agents/skills/|\.ci/|\.gitignore$|\.pre-commit-config\.yaml$|README\.md$|install\.sh$)
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -30,6 +30,8 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-shebang-scripts-are-executable
       - id: end-of-file-fixer
+        # A vendored skill's license is a byte-for-byte copy of upstream's.
+        exclude: ^agents/skills/[^/]+/LICENSE
       - id: mixed-line-ending
         args: [--fix=lf]
       - id: trailing-whitespace
@@ -71,6 +73,13 @@ repos:
         language: script
         pass_filenames: false
         files: ^config/modules/
+
+      - id: skill-invocation
+        name: a user-invoked skill is user-invoked in Codex too
+        entry: config/.ci/check-skills.sh
+        language: script
+        pass_filenames: false
+        files: ^agents/skills/
 
       - id: markdown-links
         name: relative links point at files that exist

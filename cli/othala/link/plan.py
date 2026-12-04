@@ -7,7 +7,9 @@ so a tree stow linked is already in the state this plans.
 
 Stow's default ignore list applies and nothing else. A module's `git` recipes
 add the files their `links` name, planned like a file of `home/`; the clone
-then counts as a checkout, so such a link is ours.
+then counts as a checkout, so such a link is ours. A `"~/dir/*": "sub/*"`
+link stands for one link per child directory of `sub`, and a link it made
+whose directory has left the clone goes.
 
 This only plans. `Plan.ops()` returns the operation specs `txn.run` takes
 (`symlink` and `remove`), so a command applies a plan with
@@ -16,7 +18,7 @@ This only plans. `Plan.ops()` returns the operation specs `txn.run` takes
 
 import logging
 import os
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import PurePosixPath
@@ -146,6 +148,9 @@ class StowDir:
     cloned: dict[str, list[tuple[str, str]]]
     # The `dest` of each of those recipes, absolute.
     clones: list[str]
+    # Per package, its glob links: the directory under `$HOME` and the clone
+    # directory whose children it links, absolute. Their children are in `cloned`.
+    globs: dict[str, list[tuple[str, str]]]
 
     @classmethod
     def modules(
@@ -163,6 +168,7 @@ class StowDir:
         homes: dict[str, str] = {}
         cloned: dict[str, list[tuple[str, str]]] = {}
         clones: list[str] = []
+        globs: dict[str, list[tuple[str, str]]] = {}
         for name in names:
             module = find(all_modules, name)
             if _fsread.kind_of(module.home) == "dir":
@@ -176,14 +182,25 @@ class StowDir:
                     continue
                 dest = os.path.join(paths.home, _home_rel(recipe.dest))
                 for link, file in recipe.links:
-                    entry = (_home_rel(link), os.path.join(dest, file))
-                    cloned.setdefault(name, []).append(entry)
+                    if not link.endswith("/*"):
+                        entry = (_home_rel(link), os.path.join(dest, file))
+                        cloned.setdefault(name, []).append(entry)
+                        continue
+                    home_dir = _home_rel(link[:-2])
+                    clone_dir = os.path.join(dest, file[:-2])
+                    globs.setdefault(name, []).append((home_dir, clone_dir))
+                    for child in _fsread.listdir(clone_dir):
+                        source = os.path.join(clone_dir, child)
+                        if child.startswith(".") or _fsread.kind_of(source) != "dir":
+                            continue
+                        entry = (f"{home_dir}/{child}", source)
+                        cloned.setdefault(name, []).append(entry)
                 clones.append(dest)
-        return cls(paths, homes, cloned, clones)
+        return cls(paths, homes, cloned, clones, globs)
 
     def packages(self) -> list[str]:
         """Every package, sorted."""
-        return sorted({*self.homes, *self.cloned})
+        return sorted({*self.homes, *self.cloned, *self.globs})
 
     def tree(self, pkg: str) -> Tree:
         """What `pkg` holds, less what stow ignores; empty for a module whose links all come from a clone."""
@@ -400,6 +417,23 @@ class _Frame:
                 )
             current = _parent(current)
 
+    def glob_stale(
+        self, stow: StowDir, pkg: str, owned: Container[str]
+    ) -> list[Change]:
+        """The links of `pkg`'s globs whose clone directory is gone; only the direct children of each glob's directory are read."""
+        stale: list[Change] = []
+        for home_dir, clone_dir in stow.globs.get(pkg, ()):
+            # Without the clone every link would look dangling.
+            if _fsread.kind_of(clone_dir) != "dir":
+                continue
+            inside = normalize(clone_dir)
+            for name in _fsread.listdir(self.abs(home_dir)):
+                rel = f"{home_dir}/{name}"
+                at = None if rel in owned else self.points_at(rel)
+                if at is not None and _inside(at[1], inside) and self.dangling(at[1]):
+                    stale.append(Change("stale", rel, was=at[0]))
+        return stale
+
 
 def stamp() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -416,6 +450,13 @@ def link(paths: Paths, stow: StowDir, pkgs: Sequence[str], stamp: str) -> Plan:
     for pkg in pkgs:
         tree = stow.tree(pkg)
         dirs.update(tree.dirs)
+        for _, clone_dir in stow.globs.get(pkg, ()):
+            if _fsread.lstat(clone_dir) is None:
+                _LOG.warning(
+                    "%s is not there; run othala sync pkg %s, then othala link",
+                    show(clone_dir, paths.home),
+                    pkg,
+                )
         for rel, src in stow.sources(pkg, tree):
             if rel in owner:
                 raise LinkError(
@@ -470,6 +511,8 @@ def link(paths: Paths, stow: StowDir, pkgs: Sequence[str], stamp: str) -> Plan:
             continue
         stale, _ = f.sweep(directory, True, f.stow, directory, skip)
         plan.changes.extend(stale)
+    for pkg in pkgs:
+        plan.changes.extend(f.glob_stale(stow, pkg, owner))
     return plan
 
 
@@ -492,6 +535,7 @@ def unlink(paths: Paths, stow: StowDir, pkgs: Sequence[str]) -> Plan:
                         pkg,
                     )
             files.add(rel)
+        plan.changes.extend(f.glob_stale(stow, pkg, files))
         if not tree.dirs:
             continue
         pkg_abs = normalize(stow.homes[pkg])

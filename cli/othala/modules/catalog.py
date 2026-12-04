@@ -429,9 +429,15 @@ def _parse_git(raw: _Obj) -> Recipe:
     _check_https("git url", url)
     home_rel("dest", dest)
     for link, file in links:
-        home_rel("link", link)
+        glob = link.endswith("/*")
+        if glob != file.endswith("/*"):
+            raise _Bad(f"link {link} -> {file}: a glob ends both sides in /*")
+        bare_link, bare_file = (link[:-2], file[:-2]) if glob else (link, file)
+        if "*" in bare_link or "*" in bare_file:
+            raise _Bad(f"link {link} -> {file}: * only as a trailing /* on both sides")
+        home_rel("link", bare_link)
         try:
-            _check_rel(file)
+            _check_rel(bare_file)
         except _Bad as error:
             raise _Bad(f"link {link} -> {file}: {error}") from error
     return Recipe(
