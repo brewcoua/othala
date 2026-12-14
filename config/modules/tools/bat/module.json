@@ -6,9 +6,6 @@
       "kind": "pkg",
       "arch": [
         "bat"
-      ],
-      "fedora": [
-        "bat"
       ]
     }
   ],

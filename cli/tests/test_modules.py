@@ -144,25 +144,26 @@ class ModuleTests(unittest.TestCase):
         self.assertIsNone(modules.distro({}, str(etc)))
         for text, want in [
             ('NAME="Arch Linux"\nID=arch\n', "arch"),
-            ('ID="fedora"\nVERSION_ID=43\n', "fedora"),
+            ('ID="fedora"\nVERSION_ID=43\n', None),
             ("ID_LIKE=arch\n", None),
             ("ID=debian\n", None),
         ]:
             (etc / "os-release").write_text(text)
             self.assertEqual(modules.distro({}, str(etc)), want, text)
-        self.assertEqual(modules.distro({"OTHALA_OS_ID": "fedora"}, str(etc)), "fedora")
+        self.assertEqual(modules.distro({"OTHALA_OS_ID": "arch"}, str(etc)), "arch")
+        self.assertEqual(modules.distro({"OTHALA_OS_ID": "fedora"}, str(etc)), None)
         self.assertEqual(modules.distro({"OTHALA_OS_ID": ""}, str(etc)), None)
 
     def test_a_module_runs_where_it_has_packages(self):
         self.put(
             "tools",
-            "arch-only",
+            "arch-pkg",
             '{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"]}]}',
         )
         self.put(
             "tools",
-            "both",
-            '{"label":"a","description":"d","install":[{"kind":"pkg","arch":["x"],"fedora":["y"]}]}',
+            "empty-pkg",
+            '{"label":"a","description":"d","install":[{"kind":"pkg","arch":[]}]}',
         )
         self.simple("tools", "bare")
         self.simple("system", "sys")
@@ -172,9 +173,8 @@ class ModuleTests(unittest.TestCase):
             return [m.name for m in found if m.runs_here(distro)]
 
         self.assertEqual(here(None), [])
-        self.assertEqual(here("fedora"), ["bare", "both"])
-        self.assertEqual(modules.find(found, "both").packages("fedora")[0].name, "y")
-        self.assertEqual(here("arch"), ["arch-only", "bare", "both", "sys"])
+        self.assertEqual(here("arch"), ["arch-pkg", "bare", "sys"])
+        self.assertEqual(modules.find(found, "arch-pkg").packages("arch")[0].name, "x")
 
     def test_absent_list_enables_every_runnable_module_and_what_it_requires(self):
         self.simple("tools", "a")
@@ -182,7 +182,6 @@ class ModuleTests(unittest.TestCase):
         found = self.load()
         self.assertEqual(modules.enabled(found, None, None), [])
         self.assertEqual(modules.enabled(found, "arch", None), ["a", "b"])
-        self.assertEqual(modules.enabled(found, "fedora", None), ["a"])
 
     def test_an_explicit_list_is_closed_under_requires(self):
         self.simple("tools", "a", "b")

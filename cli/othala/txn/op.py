@@ -22,7 +22,6 @@ _NOT_FULL: dict[str, Reversibility] = {
     "uv_install": "snapshot",
     "uv_update": "snapshot",
     "pull_in": "snapshot",
-    "add_repo": "snapshot",
     "clone": "snapshot",
 }
 

@@ -9,11 +9,6 @@
         "podman",
         "curl",
         "chromium"
-      ],
-      "fedora": [
-        "podman",
-        "curl",
-        "chromium"
       ]
     }
   ],

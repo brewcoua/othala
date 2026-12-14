@@ -27,7 +27,6 @@ from othala.cli import main as cli
 from othala.paths import Paths
 from othala.sysio import net as _net
 from othala.txn import engine as txn_module
-from othala.txn.ops import pkg as txn_pkg
 
 TOOLS = Path(__file__).resolve().parents[1]
 
@@ -82,8 +81,6 @@ class Machine(unittest.TestCase):
         }
         self.urls: dict[str, bytes] = {}
         self.fetched: list[str] = []
-        self.etc = self.root / "etc"
-        (self.etc / "yum.repos.d").mkdir(parents=True)
 
     def module(self, name, *, layer="tools", **fields):
         directory = self.repo / "modules" / layer / name
@@ -105,7 +102,6 @@ class Machine(unittest.TestCase):
         with (
             mock.patch.dict(os.environ, self.env, clear=True),
             mock.patch.object(_net, "_open", self._open),
-            mock.patch.object(txn_pkg, "ETC", str(self.etc)),
             contextlib.redirect_stderr(err),
         ):
             got = cli.main(list(args))
@@ -184,18 +180,6 @@ class Packages(Machine):
         self.assertIn(
             "sudo -- <bin>/pacman -S --needed --noconfirm a", self.stubs.calls()
         )
-
-    @unittest.skipUnless(os.environ.get("OTHALA_OS_ID") is None, "needs a free OS id")
-    def test_fedora_asks_rpm_and_installs_with_dnf_never_the_aur(self):
-        self.env["OTHALA_OS_ID"] = "fedora"
-        self.module(
-            "tool", install=[{"kind": "pkg", "arch": ["a"], "fedora": ["vim", "git"]}]
-        )
-        self.stubs.have("git", manager="rpm")
-        err = self.run_cli("module", "add", "tool")
-        self.assertIn("installing 1 package(s) with dnf\n", err)
-        self.assertIn("sudo -- <bin>/dnf install vim", self.stubs.calls())
-        self.assertEqual(self.stubs.installed("rpm"), ["git", "vim"])
 
     def test_a_missing_package_tool_blocks_everything(self):
         self.module("tool", install=[{"kind": "pkg", "arch": ["a"]}])
@@ -310,9 +294,7 @@ class Recipes(Machine):
         )
         self.assertIn("is not a clone of https://h/z.git\n", err)
         self.assertIn("(and 1 more); nothing was changed\n", err)
-        self.assertIn(
-            "hint: install it (nodejs-npm on Fedora, npm on Arch) and run again\n", err
-        )
+        self.assertIn("hint: install it (npm on Arch) and run again\n", err)
         self.assertEqual(self.journals(), [])
 
     def test_an_installer_that_edits_a_linked_rc_file_is_put_back(self):
@@ -374,54 +356,6 @@ class Recipes(Machine):
         self.assertIn("info: module: 5 to change, 0 already done (dry run)\n", err)
         self.assertEqual(self.journals(), [])
         self.assertFalse(any("-S" in c for c in self.stubs.calls()))
-
-    def test_a_repo_recipe_needs_approval_and_skips_what_is_configured(self):
-        self.env["OTHALA_OS_ID"] = "fedora"
-        repo = b"[wolf]\nname=Wolf\nbaseurl=https://repo.test/rpm/\ngpgkey=https://repo.test/key\n"
-        self.urls["https://repo.test/w.repo"] = repo
-        self.module(
-            "wolf", install=[{"kind": "repo", "fedora": "https://repo.test/w.repo"}]
-        )
-        err = self.run_cli("module", "add", "wolf", code=1)
-        self.assertIn("info: wolf: repository file https://repo.test/w.repo\n", err)
-        self.assertIn(
-            "info:   [wolf] baseurl https://repo.test/rpm, gpgkey https://repo.test/key\n",
-            err,
-        )
-        self.assertIn(
-            "error: wolf: the repository https://repo.test/w.repo was not approved\n",
-            err,
-        )
-        self.assertIn("hint: pass --yes to add it\n", err)
-        (self.etc / "yum.repos.d/other.repo").write_text(
-            "[wolf]\nbaseurl=https://elsewhere\n"
-        )
-        err = self.run_cli("module", "add", "wolf")
-        self.assertIn(
-            "repository from https://repo.test/w.repo is already configured (other.repo has [wolf])",
-            err,
-        )
-        self.assertNotIn(
-            "add_repo", [k for j in self.journals() for k in self.kinds(j)]
-        )
-
-    def test_a_repo_with_yes_runs_dnf_and_is_checked_afterwards(self):
-        self.env["OTHALA_OS_ID"] = "fedora"
-        self.urls["https://repo.test/w.repo"] = (
-            b"[wolf]\nbaseurl=https://repo.test/rpm\n"
-        )
-        self.module(
-            "wolf", install=[{"kind": "repo", "fedora": "https://repo.test/w.repo"}]
-        )
-        err = self.run_cli("--yes", "module", "add", "wolf", code=1)
-        self.assertIn(
-            "sudo -- <bin>/dnf config-manager addrepo --from-repofile=https://repo.test/w.repo",
-            self.stubs.calls(),
-        )
-        self.assertIn(
-            "no repository from https://repo.test/w.repo is configured after dnf config-manager addrepo",
-            err,
-        )
 
 
 class Other(Machine):

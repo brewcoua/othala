@@ -6,9 +6,6 @@
       "kind": "pkg",
       "arch": [
         "btop"
-      ],
-      "fedora": [
-        "btop"
       ]
     }
   ],

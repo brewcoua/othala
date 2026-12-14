@@ -6,8 +6,7 @@ recover when they stop halfway.
 | Machine | Run |
 |---|---|
 | Arch, freshly installed ([`00-arch-install.md`](00-arch-install.md)) | the one line, then `othala bootstrap`, then `othala setup` |
-| Fedora, any state | the one line, then `othala setup`. Only the `tools` modules run there |
-| Any other distribution | Not supported: `install.sh` stops without `git`, and no module runs |
+| Any other distribution | Not supported: `install.sh` refuses non-Arch hosts, and no module runs |
 
 ## The one line
 
@@ -19,14 +18,10 @@ curl --proto '=https' --tlsv1.2 -fsSL \
 `install.sh` is deliberately thin. It installs one file — the `othala` binary — and hands over:
 
 1. refuse to run as root or without sudo, and stop if `curl` or `sha256sum` is missing;
-2. install `git` when it is missing: `pacman -S --needed git` on Arch, `dnf install git` on
-   Fedora, and on anything else stop and ask for it;
-3. download the latest release: `othala-x86_64-linux-musl` and `SHA256SUMS`, over https only,
-   redirects included;
-4. check the binary against `SHA256SUMS`, then run its `self version`, which must name the same
-   release;
-5. install it as `~/.local/bin/othala`, with `oth` a link to it;
-6. offer to run `othala bootstrap` on Arch and `othala setup` elsewhere, or say to.
+2. install `git` and `uv` when missing (`pacman -S --needed`);
+3. stage the managed checkout and locked Python 3.13 environment via `install-source.sh`;
+4. install the launcher at `~/.local/bin/othala`, with `oth` a link to it;
+5. offer to run `othala bootstrap`, or say to.
 
 It is POSIX `sh`, not bash: `/bin/sh` is what the pipe above runs. It is the one piece of othala
 that runs unverified, which is why it stays short enough to read in full before trusting it.
@@ -69,14 +64,14 @@ initramfs and the boot menu, both read at the next boot. It ends with `next: oth
 
 ## What `othala setup` does
 
-Arch and Fedora. It chooses the modules this machine uses, installs them and sets up the desktop
+It chooses the modules this machine uses, installs them and sets up the desktop
 they make. Composition only, like bootstrap. Each step after `modules` runs only while the module
 it serves is enabled, and is skipped (and counts as finished) otherwise. `--only <step>` runs a
 step whatever is enabled.
 
 | Step | Runs while enabled | Command underneath | Notes |
 |---|---|---|---|
-| `checkout` | always | `git clone`, or `othala repo pull` | As bootstrap's; here too because a Fedora machine never ran bootstrap |
+| `checkout` | always | `git clone`, or `othala repo pull` | As bootstrap's, so `setup` can also run standalone |
 | `modules` | always | the picker, then `othala module add <choice>` | On a terminal, a list of the modules that run on this machine with the enabled ones ticked. Then a summary per module — what it installs, how many files it links, what else it requires — and one confirmation. A module that was enabled and is left out is `module rm`'d: unlinked, its packages stay. `--modules a,b` names the choice, and without a terminal the enabled ones are kept. Installing is each module's `install` recipes ([SPECS.md](../SPECS.md) §2): packages, then `npm`, `git` and `release` recipes. A password is asked for here |
 | `themes` | `plasma` | writes the Global Themes into `~/.local/share/plasma/look-and-feel/` | Aurora, Daybreak, Ember and Nocturne, with their colour schemes, the wallpapers they name (`othala assets fetch` for those four) and the shared panel layout. Installs only; choose one in System Settings → Global Theme ([20-plasma.md](20-plasma.md)). Works from a TTY |
 | `plugins` | `nvim` | `othala sync plugins` | Neovim's from `lazy-lock.json`, tmux's with tpm |
@@ -106,10 +101,6 @@ Three things follow:
   installer tried to add; if a line was needed, move it to `~/.config/zsh/conf.d/99-local.zsh`.
 - **Interruption.** Ctrl+C rolls the transaction back. After a kill, the next othala command offers
   to roll it back; `othala heal` does it without asking.
-
-A `repo` recipe (a project's own dnf repository, on Fedora) prints the repository file's
-sections and asks first; `--yes` answers. It adds nothing when the repository is already under
-`/etc/yum.repos.d/`.
 
 ## The greeter
 
@@ -214,7 +205,7 @@ Until you do, t3code is reachable over NetBird only.
 | `XDG_CONFIG_HOME` `XDG_STATE_HOME` `XDG_DATA_HOME` `XDG_CACHE_HOME` | Respected everywhere; othala never hard-codes `~/.config` |
 | `OTHALA_VERSION` | The release `install.sh` installs, as `vX.Y.Z`. Defaults to the latest |
 | `OTHALA_RELEASES` | The GitLab project releases come from, for `install.sh` and `othala self update`. https only |
-| `OTHALA_OS_ID` | Overrides the `ID` read from `/etc/os-release` (`arch` or `fedora`). For testing: `fedora` shows which modules run there, and any other value shows the refusal |
+| `OTHALA_OS_ID` | Overrides the `ID` read from `/etc/os-release` (`arch`). Any other value shows the non-Arch refusal |
 | `OTHALA_REPO` | What bootstrap and setup clone for the config checkout. Defaults to the https URL, so no key is needed |
 | `OTHALA_NO_INPUT=1` | Never prompt, as `--no-input`: take every default, and refuse what needs a confirmation |
 | `OTHALA_COLOR` | `always`, `never` or `auto`, as `--color` |
@@ -241,8 +232,7 @@ and says so.
 Nothing in either is destructive except the backups `othala link` makes, and those move files
 to `~/.local/state/othala/backup/<timestamp>/` rather than deleting them. Each step is a
 transaction: one that fails undoes its own changes before it stops, except for package
-installs, which snap-pac has snapshotted instead on Arch, and a dnf repository, which a rollback
-does not remove. A plain log of the run is kept under `~/.local/state/othala/logs/`, and the
+installs, which snap-pac snapshots when snapper is enabled. A plain log of the run is kept under `~/.local/state/othala/logs/`, and the
 command names it when a step fails.
 
 ## Recovery
@@ -258,11 +248,9 @@ followed by a `hint:` line naming the command to run next.
 
 | Symptom | Where it stopped | Fix |
 |---|---|---|
-| `error: othala bootstrap provisions Arch` | Before the first step | Bootstrap is Arch only. On Fedora go straight to `othala setup` |
-| `error: git is required; install it and run this again` | `install.sh` | Neither Arch nor Fedora: install `git`, run it again, and expect no module to run |
-| `error: … is in the desktop layer, which does not run on this machine` | `modules` | Only `tools` modules run on Fedora; `--modules` took one that does not |
+| `error: othala bootstrap provisions Arch` | Before the first step | Othala supports Arch Linux only |
 | `error: … needs an answer` | `modules` or an install | A `release` could not fetch the check it promised and there is no terminal. Run again in one, or fix the recipe's URL |
-| `error: gpg is not installed` | A signed `release` | `sudo pacman -S gnupg` or `sudo dnf install gnupg` |
+| `error: gpg is not installed` | A signed `release` | `sudo pacman -S gnupg` |
 | `warn: paru could not be installed` | The `helper` step | `sudo pacman -S --needed base-devel`, then `othala bootstrap --only helper` |
 | `paru` exits with a libalpm error after an upgrade | Nothing: the binary outlived the pacman it was built against | `othala bootstrap --only helper` rebuilds it |
 | No microcode, or a software-rendered desktop | The `hardware` step skipped | `othala hardware` |

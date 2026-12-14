@@ -212,16 +212,14 @@ def _infer_linked(
 
 
 def _upgrade(paths: Paths, command: str, options: Options) -> None:
-    if modules.distro() == "fedora":
-        tool = {"tool": "dnf"}
-    elif _proc.which("pacman") is None:
+    if _proc.which("pacman") is None:
         options.log(
             "warn",
             "pacman is missing; skipping the system upgrade (config repo SPECS.md §9)",
             scope="pkg",
         )
         return
-    elif helper := recipe._helper():
+    if helper := recipe._helper():
         tool = {"tool": "helper", "name": helper}
     else:
         options.log(

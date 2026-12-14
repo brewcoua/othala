@@ -15,24 +15,20 @@ from othala.txn import fs as _txn_fs
 @needs_twin
 class SystemParity(unittest.TestCase):
     def test_install_verify_failure_takes_back_new_files_and_backups(self):
-        for distro, existing in (("arch", False), ("fedora", True)):
-            with self.subTest(distro=distro):
-                entries = {"repo/system/etc/greetd/config.toml": "new\n"}
-                if existing:
-                    entries["etc/greetd/config.toml"] = "old\n"
-                twins = Twins(self, Machine(os_id=distro, files=entries))
-                before = twins.recorded.tree(under="etc")
-                recorded = twins.recorded.run("system", code=1)
-                py = twins.python.run("system", code=1)
-                self.assertEqual(recorded.stdout, py.stdout)
-                self.assertEqual(recorded.calls, py.calls)
-                self.assertIn("is not a root-owned 0644 file", py.stderr)
-                self.assertIn("is not a root-owned 0644 file", recorded.stderr)
-                self.assertEqual(twins.recorded.tree(under="etc"), before)
-                self.assertEqual(twins.python.tree(under="etc"), before)
-                journals = [twins.recorded.journals(), twins.python.journals()]
-                self.assertEqual(journals[0], journals[1])
-                self.assertEqual(journals[0][0]["status"], "rolled-back")
+        entries = {"repo/system/etc/greetd/config.toml": "new\n"}
+        twins = Twins(self, Machine(os_id="arch", files=entries))
+        before = twins.recorded.tree(under="etc")
+        recorded = twins.recorded.run("system", code=1)
+        py = twins.python.run("system", code=1)
+        self.assertEqual(recorded.stdout, py.stdout)
+        self.assertEqual(recorded.calls, py.calls)
+        self.assertIn("is not a root-owned 0644 file", py.stderr)
+        self.assertIn("is not a root-owned 0644 file", recorded.stderr)
+        self.assertEqual(twins.recorded.tree(under="etc"), before)
+        self.assertEqual(twins.python.tree(under="etc"), before)
+        journals = [twins.recorded.journals(), twins.python.journals()]
+        self.assertEqual(journals[0], journals[1])
+        self.assertEqual(journals[0][0]["status"], "rolled-back")
 
     def test_current_file_and_units_are_independent_and_revert(self):
         entries = {
@@ -40,30 +36,28 @@ class SystemParity(unittest.TestCase):
             "etc/default/grub": "GRUB\n",
         }
         units = ("greetd.service", "firewalld.service", "bluetooth.service")
-        for distro in ("arch", "fedora"):
-            with self.subTest(distro=distro):
-                twins = Twins(self, Machine(os_id=distro, units=units, files=entries))
-                for side in twins.sides:
-                    side.unit("greetd.service", "masked")
-                    side.unit("bluetooth.service", "static")
-                recorded = twins.recorded.run("system")
-                py = twins.python.run("system")
-                self.assertEqual(recorded.stdout, py.stdout)
-                self.assertEqual(recorded.stderr, py.stderr)
-                self.assertEqual(recorded.calls, py.calls)
-                self.assertEqual(twins.recorded.journals(), twins.python.journals())
-                self.assertEqual(
-                    twins.recorded.tree(under="etc"), twins.python.tree(under="etc")
-                )
-                for side in twins.sides:
-                    (ident,) = side.txn_ids()
-                    side.run("--yes", "txn", "rollback", ident)
-                self.assertEqual(twins.recorded.calls(), twins.python.calls())
-                self.assertEqual(twins.recorded.journals(), twins.python.journals())
-                self.assertEqual(
-                    (twins.python.stubs.state / "unit.firewalld.service").read_text(),
-                    "disabled\n",
-                )
+        twins = Twins(self, Machine(os_id="arch", units=units, files=entries))
+        for side in twins.sides:
+            side.unit("greetd.service", "masked")
+            side.unit("bluetooth.service", "static")
+        recorded = twins.recorded.run("system")
+        py = twins.python.run("system")
+        self.assertEqual(recorded.stdout, py.stdout)
+        self.assertEqual(recorded.stderr, py.stderr)
+        self.assertEqual(recorded.calls, py.calls)
+        self.assertEqual(twins.recorded.journals(), twins.python.journals())
+        self.assertEqual(
+            twins.recorded.tree(under="etc"), twins.python.tree(under="etc")
+        )
+        for side in twins.sides:
+            (ident,) = side.txn_ids()
+            side.run("--yes", "txn", "rollback", ident)
+        self.assertEqual(twins.recorded.calls(), twins.python.calls())
+        self.assertEqual(twins.recorded.journals(), twins.python.journals())
+        self.assertEqual(
+            (twins.python.stubs.state / "unit.firewalld.service").read_text(),
+            "disabled\n",
+        )
 
 
 class SystemOps(unittest.TestCase):

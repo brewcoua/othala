@@ -7,9 +7,6 @@
       "kind": "pkg",
       "arch": [
         "git"
-      ],
-      "fedora": [
-        "git"
       ]
     }
   ],

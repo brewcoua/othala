@@ -9,9 +9,6 @@
       "kind": "pkg",
       "arch": [
         "foot"
-      ],
-      "fedora": [
-        "foot"
       ]
     }
   ],

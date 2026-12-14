@@ -135,36 +135,3 @@ class HardwareParity(unittest.TestCase):
         ]
         self.assertEqual(by_status[0], by_status[1])
         self.assertEqual(set(by_status[0]), {"committed", "rolled-back"})
-
-    def test_fedora_with_current_grub_commits_fragment_and_rolls_it_back(self):
-        hw = hardware.Hardware("intel", ())
-        twins = Twins(
-            self,
-            Machine(
-                os_id="fedora",
-                cpu="GenuineIntel",
-                pci=[],
-                files={
-                    f"repo/{hardware.HARDWARE_SETS}": "{}",
-                    f"etc/{_GRUB}": hardware.grub_dropin(hw),
-                },
-            ),
-        )
-        for side in twins.sides:
-            (side.stubs.bin / "pacman").unlink()
-        recorded = twins.recorded.run("hardware")
-        py = twins.python.run("hardware")
-        self.assertEqual(
-            (recorded.stdout, recorded.stderr, recorded.calls),
-            (py.stdout, py.stderr, py.calls),
-        )
-        self.assertEqual(twins.recorded.journals(), twins.python.journals())
-        self.assertEqual(twins.recorded.tree(), twins.python.tree())
-        self.assertEqual(
-            (twins.python.home / _ENV).read_text(), hardware.environment_fragment(hw)
-        )
-        for side in twins.sides:
-            (ident,) = side.txn_ids()
-            side.run("--yes", "txn", "rollback", ident)
-            self.assertFalse((side.home / _ENV).exists())
-        self.assertEqual(twins.recorded.journals(), twins.python.journals())

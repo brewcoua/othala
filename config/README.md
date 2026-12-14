@@ -42,7 +42,7 @@ Once `install.sh` has put `othala` on `PATH`:
 
 ```sh
 othala bootstrap            # Arch: the system layer; run again, it resumes
-othala setup                # choose the modules, install them, set up the desktop; on Arch and Fedora
+othala setup                # choose the modules, install them, set up the desktop
 othala sync pkg             # install what the enabled modules declare and is missing
 othala hardware             # this machine's CPU and GPU: microcode, drivers, early KMS
 othala link                 # symlink the enabled modules' home/ into $HOME
@@ -65,9 +65,7 @@ manager), `tmux`, `git`, `gpg` (hardened GnuPG and YubiKey smartcard setup with 
 (web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
 `agents` and the agent harnesses `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone and merge their settings files; `documents` has nothing to link and `documents` installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
-On Fedora only the modules under `tools` that have a Fedora package list or another recipe that
-applies there run.
-Each module's `module.json` lists what it needs — Arch packages across all modules, all from the official repositories, and Fedora lists for the `tools` modules — and `othala sync pkg` installs the ones a machine is missing. `othala module list`
+Each module's `module.json` lists what it needs (Arch packages across all modules, from the official repositories) and `othala sync pkg` installs the ones a machine is missing. `othala module list`
 shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
 because those append to rc files that are symlinks into this repository.
 
@@ -103,8 +101,7 @@ offers to start it) builds paru, clones this repository to
 `~/.local/share/othala/config`, and installs this machine's hardware support and the
 root-owned files under `system/`. Then `othala setup` asks which modules the machine uses and
 installs them, with the links, plugins, the Plasma Global Themes and their wallpapers, user services,
-and `chsh` last. All of them refuse to run as root and are safe to re-run. On Fedora, skip
-`othala bootstrap` (it is Arch only) and run `othala setup`; only the `tools` modules run there.
+and `chsh` last. All of them refuse to run as root and are safe to re-run.
 Getting a machine to that point is documented in
 [`docs/00-arch-install.md`](docs/00-arch-install.md); what bootstrap and setup do with it, step by step, are
 in [`docs/01-bootstrap.md`](docs/01-bootstrap.md).

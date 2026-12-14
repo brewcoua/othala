@@ -3,15 +3,8 @@
   "description": "LibreWolf with shared preferences and an optional browser chrome stylesheet.",
   "install": [
     {
-      "kind": "repo",
-      "fedora": "https://repo.librewolf.net/librewolf.repo"
-    },
-    {
       "kind": "pkg",
       "arch": [
-        "librewolf"
-      ],
-      "fedora": [
         "librewolf"
       ]
     }

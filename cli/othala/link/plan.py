@@ -176,9 +176,7 @@ class StowDir:
             for recipe in module.install:
                 if recipe.kind != "git" or not recipe.links:
                     continue
-                if not (
-                    recipe.distros == () if distro is None else recipe.applies(distro)
-                ):
+                if distro is not None and not recipe.applies(distro):
                     continue
                 dest = os.path.join(paths.home, _home_rel(recipe.dest))
                 for link, file in recipe.links:

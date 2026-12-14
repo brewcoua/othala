@@ -48,20 +48,20 @@ The Python `update` leaves legacy checkouts in place. `install.sh` archives and 
 The managed checkout versions the Python CLI and its config together. A separately selected config payload, or the config checkout used by Rust, can be ahead of or behind the running CLI. The config payload has an `othala.toml` at its root:
 
 ```toml
-cli = ">=0.12.0"  # a semver requirement on the binary
-schema = 9        # the layout of this checkout's data
+cli = ">=0.24.0"  # a semver requirement on the binary
+schema = 10       # the layout of this checkout's data
 ```
 
-The binary knows one schema (`CONFIG_SCHEMA = 9` in `src/compat.rs`), and every command checks the checkout first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in the data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema (`CONFIG_SCHEMA = 10` in `cli/othala/compat.py`), and every command checks the checkout first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in the data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 is the manifest format of phase 2: `fedora` package lists, the `npm`, `git`, `repo` and `release` recipe kinds, and `distros`. A 0.11 binary reads schema 5 and would misread a schema 6 manifest, so it says `run othala self update`; a 0.12 binary asked to read a schema 5 checkout says `run othala repo pull`. Config schema 7 added the KConfig merge, and schema 8 the Plasma layout: the `plasma` module replaces `hyprland` and the shell, and the `gtk` and `qt` emitters go. Config schema 9 removes the appearance engine: `module.json` has no `emit` field, modules have no `emit/` directory, and the checkout has no `presets/` or `schemes/`. A schema 8 binary refuses a schema 9 checkout and says `run othala self update`; this CLI asked to read a schema 8 checkout says `run othala repo pull`. Release 0.24.0 added the `uv` recipe kind, the `{"manifest": …}` release version and the TOML merge without a schema change: an older binary refuses them by name instead of misreading them, and `cli = ">=0.24.0"` sends it to `othala self update`.
+`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 added the `npm`, `git` and `release` recipe kinds. Config schema 7 added the KConfig merge, and schema 8 the Plasma layout: the `plasma` module replaces `hyprland` and the shell, and the `gtk` and `qt` emitters go. Config schema 9 removes the appearance engine: `module.json` has no `emit` field, modules have no `emit/` directory, and the checkout has no `presets/` or `schemes/`. Config schema 10 drops multi-distro support: `module.json` accepts Arch Linux only (`fedora` package lists, `distros`, and the `repo` recipe kind are removed). Release 0.24.0 added the `uv` recipe kind, the `{"manifest": …}` release version and the TOML merge without a schema change.
 
 ## Commands
 
 | Command | Contract |
 |---|---|
 | `othala bootstrap [--from S\|--only S]` | Arch only: from an installed binary to a machine ready for `setup`, the system layer. Composition only; see Bootstrap below. |
-| `othala setup [--modules M,…] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. On Arch and Fedora. See Setup below. |
+| `othala setup [--modules M,…] [--from S\|--only S]` | Choose the modules this machine uses, install them and set up the desktop they make. See Setup below. |
 | `othala module [list [--json]]` | Show prerequisites above their dependents. `*` marks enabled modules. `--json` returns one row per module. Alias `mod`. See Modules. |
 | `othala module show <name>` | A module's description, status, requirements, service, how it installs on this machine (one line per recipe that applies) and the files it would link. |
 | `othala module add [name…]` | Enable prerequisites first. For each module, write `[modules] enabled`, run the install recipes, link `home/`, then enable and start its `service`. Refuses a module or prerequisite that does not run here. |
@@ -103,7 +103,7 @@ Exit codes: 0 success, 1 failure, 2 a usage error. `snapshot` exits with its com
 
 The CLI prompts only when stdin and stderr are both terminals and neither `--no-input` nor `CI` is set. Otherwise a question with a default takes it, and a confirmation that guards something destructive fails and asks for `--yes`.
 
-Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, dnf, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.
+Every command except `root` and `self version` refuses to run as root. Privilege is `sudo --` with an argv, for pacman, `othala system` and snapper, and nothing else. No command runs through a shell, and every name from the command line or a data file is validated before it reaches a path.
 
 A program that drives the binary can rely on these: on failure the exit code is not 0 and stderr carries a last line `error: <message>`, in the form `level: message` that `src/ui/log.rs` documents as byte-stable (a pipe is not a terminal, so no glyphs); every `Mark::Error`, `Failed`, `Blocked` and `RevertFailed` renders as `error`. `--json` exists on `wallpaper list`, `diff`, `doctor`, `history`, `txn list`, `txn show` and `self update --check`.
 
@@ -134,7 +134,7 @@ modules/<layer>/<name>/
 
 A directory under a layer without a `module.json` is not a module. A module may hold other data beside these: `modules/system/hardware/` also holds `hardware.json`, which `othala hardware` reads.
 
-**Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. A layer decides where its modules run: `system` and `desktop` on Arch only, `tools` on Arch and Fedora (`Layer::runs_here`). On any other distribution no layer runs. A module also needs a way to install on this machine: it runs here when its layer does and it has either no `install` recipes or at least one that applies (`Module::runs_here`). A `tools` module with only an `arch` package list does not run on Fedora. The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
+**Layers.** The layer is the directory, not a manifest field. `system`, `desktop` and `tools` are the only layers; another name is an error. All layers run on Arch Linux (`layer_runs_here`). On any other distribution no layer runs. A module runs here when its layer does and it has either no `install` recipes or at least one that applies (`Module.runs_here`). The module's name is its id across layers (`othala module add nvim`), and the same name in two layers is an error.
 
 **Manifest.** `module.json`, with unknown fields refused:
 
@@ -146,33 +146,29 @@ A directory under a layer without a `module.json` is not a module. A module may 
 | `install` | [recipe] | How the module puts software on the machine. Every recipe that applies here runs, in list order; the kinds are in Recipes below. |
 | `service` | string or null | A user unit, which the `start`, `stop`, `status`, `enable` and `disable` verbs pass to `systemctl --user`. `module add` enables and starts it after linking (`daemon-reload`, then `enable --now`); a unit that fails to start is a warning, and the module stays added. `module rm` disables and stops it before unlinking. |
 
-**Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set: `arch` or `fedora`. Any other value means no layer runs and `module add` refuses everything. Arch installs with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`); Fedora installs with `dnf`, has no AUR. `othala bootstrap` provisions Arch only; every other command runs on both. `doctor` warns on a distribution that is not Arch, and does not check the hardware packages on Fedora, whose `hardware.json` lists pacman packages only.
+**Distributions.** The distribution is `ID` in `/etc/os-release`, or `$OTHALA_OS_ID` when that is set. Only `arch` is supported; any other value means no layer runs and `module add` refuses everything. Packages install with `pacman` and, for AUR packages, the first AUR helper found (`OTHALA_AUR_HELPER`, then `paru`, then `yay`). `doctor` warns on a distribution that is not Arch.
 
 ### Recipes
 
-`install` is a list of recipes, each with a `kind`. Every recipe that applies on this machine runs, in list order, not only the first. `pkg` applies when it lists packages for this distribution; every other kind applies everywhere unless it names `distros` (`["arch"]`, `["fedora"]`, or both), and `repo` applies on Fedora only. Fields not listed for a kind are refused.
+`install` is a list of recipes, each with a `kind`. Every recipe that applies on this machine runs, in list order, not only the first. `pkg` applies when it lists `arch` packages; every other kind applies on Arch. Fields not listed for a kind are refused.
 
 | Kind | Fields | What it does |
 |---|---|---|
-| `pkg` | `arch`, `fedora`: lists of a name or `{"name": "...", "aur": true}` | Installs what is missing with the distribution's package manager. The `aur` flag is Arch only; on a `fedora` entry the manifest fails to load. The first `pkg` recipe with a list for this distribution is the module's list. |
-| `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `manager` (`npm`, the default, or `pnpm`), `distros` | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. With `pnpm`, `pnpm add --dir <prefix>` into a project of its own, skipped when every package is in `<prefix>/node_modules`; dependency build scripts are not run, and the install does not fail for skipping them, so a package that needs one is not supported. A name has no version and is lowercase. `othala update` runs `npm update --global` or `pnpm update --latest`. |
-| `uv` | `packages`, `python` (a version like `3.14`), `distros` | `uv tool install [--python <python>] <package>` for each package not yet under `~/.local/share/uv/tools/<package>`; the tool's commands land in `~/.local/bin`. A name is a plain PyPI project name, with no version or extras. `othala update` runs `uv tool upgrade` for the installed ones. Needs `uv`. |
-| `git` | `url` (https), `dest` (under `~/`), `links`, `distros` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. (The Rust binary's revert refuses to remove a clone under `~/` and leaves the transaction `revert-failed`; the Python CLI removes it, and either rolls back the other's journal.) `links` maps a path under `~/` to a file in the clone, relative to `dest`, or `"~/dir/*": "sub/*"` to link each child directory of `sub`; `link` places them (see The linker). |
-| `repo` | `fedora`: the https URL of a `.repo` file | Adds a dnf repository with `dnf config-manager addrepo --from-repofile`. |
+| `pkg` | `arch`: list of a name or `{"name": "...", "aur": true}` | Installs what is missing with `pacman` (or the AUR helper for `aur` entries). The first `pkg` recipe with a non-empty `arch` list is the module's list. |
+| `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `manager` (`npm`, the default, or `pnpm`) | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. With `pnpm`, `pnpm add --dir <prefix>` into a project of its own, skipped when every package is in `<prefix>/node_modules`; dependency build scripts are not run, and the install does not fail for skipping them, so a package that needs one is not supported. A name has no version and is lowercase. `othala update` runs `npm update --global` or `pnpm update --latest`. |
+| `uv` | `packages`, `python` (a version like `3.14`) | `uv tool install [--python <python>] <package>` for each package not yet under `~/.local/share/uv/tools/<package>`; the tool's commands land in `~/.local/bin`. A name is a plain PyPI project name, with no version or extras. `othala update` runs `uv tool upgrade` for the installed ones. Needs `uv`. |
+| `git` | `url` (https), `dest` (under `~/`), `links` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. `links` maps a path under `~/` to a file in the clone, relative to `dest`, or `"~/dir/*": "sub/*"` to link each child directory of `sub`; `link` places them (see The linker). |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
 An example of each of the other kinds, and an `npm` with `pnpm` and a `prefix`, then the rules:
 
 ```json
-{ "kind": "npm", "packages": ["pyright"], "distros": ["fedora"] }
 { "kind": "npm", "manager": "pnpm", "packages": ["@example/web"], "prefix": "~/.local/share/example" }
 { "kind": "uv", "packages": ["mistral-vibe"], "python": "3.14" }
 { "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
-{ "kind": "repo", "fedora": "https://repo.librewolf.net/librewolf.repo" }
 ```
 
-- **Order.** For the modules being installed, every `repo` recipe runs first, then one package-manager command installs all the `pkg` lists, then the other recipes run in module order and list order. A recipe other than `pkg` runs inside the `GuardFiles` pair (see Transactions).
-- **Repositories.** A `repo` recipe fetches the file and prints each section's id, `baseurl` and `gpgkey`, then asks; the default is no, `--yes` answers, and without a terminal the answer is no and the recipe fails with `pass --yes to add it`. It adds nothing when `/etc/yum.repos.d/*.repo` already has a section with the same id or `baseurl`, so running it twice never duplicates a repository. Only a project's own, official repository belongs in a module. Adding one is not undone by a rollback.
+- **Order.** For the modules being installed, one package-manager batch installs all the `pkg` lists, then the other recipes run in module order and list order. A recipe other than `pkg` runs inside the `GuardFiles` pair (see Transactions).
 - **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm`, `uv` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix <prefix>`, `uv tool upgrade`, `git pull --ff-only` in a clone the recipe made).
 
 **`release`.**
@@ -340,7 +336,7 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 - Python updates the CLI, config and agents together in one pull. The running process uses its current code; re-run `othala update` from the new checkout if the new config schema requires it. Rust updates the binary first, then hands off to it before pulling the separate config checkout;
 - the `[modules]` migration (see Modules) follows the checkout compatibility check, so later steps act on the enabled modules;
-- the upgrade (`-Syu` through the AUR helper or pacman on Arch, `dnf upgrade` on Fedora) comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
+- the upgrade (`-Syu` through the AUR helper or pacman) comes before `sync pkg`, so a newly declared package installs against current databases rather than a stale `-Sy`, and `hardware` comes after it for the same reason;
 - recipe updates come after `sync pkg`: `sync` reinstalls a `release` at the publisher's latest version, which prunes the old one, but leaves an installed `npm` or `git` recipe alone, so this step runs `npm update` and `git pull --ff-only` for the enabled modules' recipes that apply here;
 - `doctor` is last and its status is the command's: an update that leaves the machine in a state doctor calls a problem has not succeeded.
 
@@ -348,7 +344,7 @@ A download lands in `contents/images/download.<ext>` and is named and kept only 
 
 The one-line install, and what the user sees, is in the config repository's SPECS.md section 10 and `docs/01-bootstrap.md`. The mechanics:
 
-The repository-root [`install.sh`](../install.sh) is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It installs the Python CLI in a managed checkout and cuts a Rust install over to it, in the steps and with the guarantees described in [`cutover.md`](cutover.md). `OTHALA_SOURCE` and `OTHALA_REF` select the Git source and an explicit ref; the published default is one marked block in the script. Then run `othala bootstrap` on Arch, and `othala setup` on Arch or Fedora.
+The repository-root [`install.sh`](../install.sh) is kept small enough to read before piping it to `sh`; it is the one piece of othala that runs unverified. It installs the Python CLI in a managed checkout and cuts a Rust install over to it, in the steps and with the guarantees described in [`cutover.md`](cutover.md). `OTHALA_SOURCE` and `OTHALA_REF` select the Git source and an explicit ref; the published default is one marked block in the script. Then run `othala bootstrap` and `othala setup`.
 
 [`install-source.sh`](../install-source.sh) is the staging step on its own: it clones, builds the locked runtime venv, and self-tests a candidate without touching the launcher or the legacy clones.
 
@@ -368,7 +364,7 @@ It ends with `next: othala setup`. Progress is kept in `~/.local/state/othala/bo
 
 ### Setup
 
-`othala setup` runs on Arch and Fedora. It takes a bootstrapped machine (or, on Fedora, a bare one) to the desktop its modules make. It runs seven steps in this order, each a command that exists on its own:
+`othala setup` takes a bootstrapped Arch machine to the desktop its modules make. It runs seven steps in this order, each a command that exists on its own:
 
 | Step | Runs only while enabled | Does |
 |---|---|---|
@@ -385,8 +381,8 @@ A step whose module is not enabled is skipped and counts as done. `--only <step>
 `--modules a,b` sets the desired modules and includes their prerequisites. Without it, the terminal picker lists modules that run on this machine with all their prerequisites and ticks the enabled ones. Without a terminal setup keeps the enabled list. Setup keeps prerequisites of checked modules enabled and reports those implied choices. The preview shows what each new module does before asking `go ahead?` (default yes).
 
 ```text
-theme  install   pkg (dnf): google-noto-sans-cjk-fonts …
-nvim   install   pkg (dnf): clang clang-tools-extra golang gopls … uv
+theme  install   pkg (pacman): inter-font noto-fonts-cjk ttf-jetbrains-mono-nerd
+nvim   install   pkg (pacman): bash-language-server clang … uv yaml-language-server
        link      12 files
        requires  theme
 ```

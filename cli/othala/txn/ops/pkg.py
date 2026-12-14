@@ -1,4 +1,4 @@
-"""Ops that run a package tool or git: exec, package_install, npm_install, uv_install, clone_into, add_repo.
+"""Ops that run a package tool or git: exec, package_install, npm_install, uv_install, clone_into.
 
 Wire formats and semantics are Rust's (`src/txn/ops/{exec,pkg,recipe}.rs`), so a
 journal written by either implementation rolls back with the other.
@@ -14,7 +14,6 @@ from ...sysio import proc as _proc
 from ..fs import Loc, TxnFs
 from ..op import Action, TxnError, missing_dirs, path_undo
 
-ETC = "/etc"
 Builder = Callable[[TxnFs, Mapping[str, Any]], Action]
 Reverter = Callable[
     [TxnFs, str, int, dict[str, Any], dict[str, Any]], Callable[[], None]
@@ -148,44 +147,37 @@ def _tool(spec: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
     match tool:
         case {"tool": "pacman"}:
             return {"tool": "pacman"}, "pacman"
-        case {"tool": "dnf"}:
-            return {"tool": "dnf"}, "dnf"
         case {"tool": "helper", "name": str(name)}:
             return {"tool": "helper", "name": name}, name
     raise ValueError("unknown package tool")
 
 
-def _installed(tool: dict[str, Any], packages: list[str]) -> bool:
-    program = ["rpm", "-q"] if tool["tool"] == "dnf" else ["pacman", "-T"]
-    return _run([*program, *packages]).code == 0
+def _installed(packages: list[str]) -> bool:
+    return _run(["pacman", "-T", *packages]).code == 0
 
 
 def package_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     tool, name = _tool(spec)
     packages = _strings(spec, "packages")
     noconfirm = _flag(spec, "noconfirm")
-    database = "rpm" if tool["tool"] == "dnf" else "pacman"
     count = len(packages)
 
     def already_done() -> bool:
-        if _proc.which(database) is None:
+        if _proc.which("pacman") is None:
             raise TxnError(
-                f"{database} is missing; this package set is for a different distribution"
+                "pacman is missing; this package set is for a different distribution"
             )
         if _proc.which(name) is None:
             raise TxnError(f"{name} is not installed")
-        return _installed(tool, packages)
+        return _installed(packages)
 
     def apply(_: dict[str, Any]) -> None:
-        match tool["tool"]:
-            case "pacman":
-                command, privileged = ["pacman", "-S", "--needed"], True
-            case "dnf":
-                command, privileged = ["dnf", "install"], True
-            case _:
-                command, privileged = [name, "-S", "--needed"], False
+        if tool["tool"] == "pacman":
+            command, privileged = ["pacman", "-S", "--needed"], True
+        else:
+            command, privileged = [name, "-S", "--needed"], False
         if noconfirm:
-            command.append("--assumeyes" if tool["tool"] == "dnf" else "--noconfirm")
+            command.append("--noconfirm")
         _check(
             [*command, *packages],
             privileged=privileged,
@@ -194,7 +186,7 @@ def package_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         )
 
     def verify() -> None:
-        if not _installed(tool, packages):
+        if not _installed(packages):
             raise TxnError(
                 f"{name} reported success, but some packages are still missing"
             )
@@ -219,17 +211,15 @@ def package_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
 def system_upgrade_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     tool, name = _tool(spec)
     noconfirm = _flag(spec, "noconfirm")
-    fedora = tool["tool"] == "dnf"
-    database = "rpm" if fedora else "pacman"
     privileged = tool["tool"] != "helper"
-    command = [name, "upgrade" if fedora else "-Syu"]
+    command = [name, "-Syu"]
     if noconfirm:
-        command.append("--assumeyes" if fedora else "--noconfirm")
+        command.append("--noconfirm")
 
     def already_done() -> bool:
-        if _proc.which(database) is None:
+        if _proc.which("pacman") is None:
             raise TxnError(
-                f"{database} is missing; this system upgrade is for a different distribution"
+                "pacman is missing; this system upgrade is for a different distribution"
             )
         if _proc.which(name) is None:
             raise TxnError(f"{name} is not installed")
@@ -239,15 +229,11 @@ def system_upgrade_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         _check(command, privileged=privileged, stdin="inherit", output="inherit")
 
     def verify() -> None:
-        if fedora:
-            out = _run(["dnf", "check-update", "--quiet"])
-            left = out.lines() if out.code == 100 else []
-        else:
-            left = [
-                line
-                for line in _run(["pacman", "-Qu"]).lines()
-                if line.strip() and "[ignored]" not in line
-            ]
+        left = [
+            line
+            for line in _run(["pacman", "-Qu"]).lines()
+            if line.strip() and "[ignored]" not in line
+        ]
         if left:
             raise TxnError(
                 f"{name} reported success, but {len(left)} package(s) are still out of date"
@@ -302,13 +288,8 @@ def npm_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         if not missing():
             return True
         if _proc.which(manager) is None:
-            what = (
-                "nodejs-npm on Fedora, npm on Arch"
-                if manager == "npm"
-                else "pnpm on Arch"
-            )
             raise TxnError(
-                f"{manager} is missing", f"install it ({what}) and run again"
+                f"{manager} is missing", f"install it ({manager} on Arch) and run again"
             )
         return False
 
@@ -403,9 +384,7 @@ def _uv_installed(fs: TxnFs, packages: list[str]) -> list[str]:
 
 def _need_uv() -> None:
     if _proc.which("uv") is None:
-        raise TxnError(
-            "uv is missing", "install it (uv on Arch and Fedora) and run again"
-        )
+        raise TxnError("uv is missing", "install it (uv on Arch) and run again")
 
 
 def uv_install_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
@@ -597,111 +576,6 @@ def pull_in_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     )
 
 
-# --- add_repo ---------------------------------------------------------------
-
-
-def parse_repo(text: str) -> list[dict[str, Any]]:
-    """The sections of a `.repo` file with their `baseurl` and `gpgkey` values."""
-    out: list[dict[str, Any]] = []
-    key = ""
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped or stripped[0] in "#;":
-            continue
-        if stripped.startswith("[") and stripped.endswith("]"):
-            out.append({"id": stripped[1:-1].strip(), "baseurls": [], "gpgkeys": []})
-            key = ""
-            continue
-        if not out:
-            continue
-        if line[:1] in (" ", "\t") and key:
-            values = stripped
-        elif "=" in stripped:
-            name, _, values = stripped.partition("=")
-            key = name.strip().lower()
-        else:
-            continue
-        current = out[-1]
-        if key == "baseurl":
-            current["baseurls"].extend(u.rstrip("/") for u in values.split())
-        elif key == "gpgkey":
-            current["gpgkeys"].extend(values.split())
-    return out
-
-
-def installed_repo(wanted: list[dict[str, Any]]) -> str | None:
-    """The installed repository, if any, that has the id or a base URL of one of `wanted`."""
-    directory = os.path.join(ETC, "yum.repos.d")
-    try:
-        names = sorted(os.listdir(directory))
-    except FileNotFoundError:
-        return None
-    for name in (n for n in names if n.endswith(".repo")):
-        try:
-            with open(os.path.join(directory, name), "rb") as file:
-                text = file.read().decode("utf-8", errors="replace")
-        except OSError:
-            continue
-        for have in parse_repo(text):
-            for want in wanted:
-                if have["id"] == want["id"]:
-                    return f"{name} has [{have['id']}]"
-                for base in want["baseurls"]:
-                    if base in have["baseurls"]:
-                        return f"{name} has [{have['id']}] at {base}"
-    return None
-
-
-def _sections(spec: Mapping[str, Any]) -> list[dict[str, Any]]:
-    out = []
-    for section in spec["sections"]:
-        if not isinstance(section, dict):
-            raise TypeError("expected repository sections")
-        out.append(
-            {
-                "id": _text(section, "id"),
-                "baseurls": _strings(section, "baseurls"),
-                "gpgkeys": _strings(section, "gpgkeys"),
-            }
-        )
-    return out
-
-
-def add_repo_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
-    url = _text(spec, "url")
-    sections = _sections(spec)
-
-    def already_done() -> bool:
-        if installed_repo(sections) is not None:
-            return True
-        if _proc.which("dnf") is None:
-            raise TxnError("dnf is missing; repository recipes are Fedora-only")
-        return False
-
-    def apply(_: dict[str, Any]) -> None:
-        _check(
-            ["dnf", "config-manager", "addrepo", f"--from-repofile={url}"],
-            privileged=True,
-            stdin="inherit",
-            output="inherit",
-        )
-
-    def verify() -> None:
-        if installed_repo(sections) is None:
-            raise TxnError(
-                f"no repository from {url} is configured after dnf config-manager addrepo"
-            )
-
-    return Action(
-        {"op": "add_repo", "url": url, "sections": sections},
-        lambda: f"add the dnf repository {url}",
-        already_done,
-        lambda _id, _index: {"undo": "nothing"},
-        apply,
-        verify,
-    )
-
-
 # --- registry ---------------------------------------------------------------
 
 BUILDERS: dict[str, Builder] = {
@@ -714,7 +588,6 @@ BUILDERS: dict[str, Builder] = {
     "uv_update": uv_update_action,
     "clone_into": clone_into_action,
     "pull_in": pull_in_action,
-    "add_repo": add_repo_action,
 }
 REVERTERS: dict[str, Reverter] = {
     "clone_into": revert_clone_into,
@@ -730,7 +603,6 @@ REVERTERS: dict[str, Reverter] = {
             "uv_install",
             "uv_update",
             "pull_in",
-            "add_repo",
         )
     },
 }

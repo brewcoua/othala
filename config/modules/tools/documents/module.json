@@ -18,20 +18,6 @@
         "zip",
         "unzip",
         "ripgrep-all"
-      ],
-      "fedora": [
-        "poppler-utils",
-        "qpdf",
-        "pandoc-cli",
-        "python3-openpyxl",
-        "python3-pypdf",
-        "libreoffice-writer",
-        "libreoffice-calc",
-        "libreoffice-impress",
-        "tesseract",
-        "tesseract-langpack-eng",
-        "zip",
-        "unzip"
       ]
     }
   ],

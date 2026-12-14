@@ -8,7 +8,7 @@ from _twin import Machine, Twins, needs_twin
 @needs_twin
 class DesktopParity(unittest.TestCase):
     def test_primary_checks_names_and_does_not_change_output_in_dry_run(self):
-        twins = Twins(self, Machine(os_id="fedora"))
+        twins = Twins(self, Machine(os_id="arch"))
         for side in twins.sides:
             side.monitors("DP-2", "HDMI-A-1")
         for args, code in (

@@ -198,8 +198,6 @@ def hardware(paths: Paths, section: Section) -> None:
     else:
         if not packages:
             section.add("warn", f"{_HARDWARE_SETS} declares nothing for {shown}")
-        elif modules.distro(etc=str(ROOT / "etc")) == "fedora":
-            section.add("ok", "hardware packages are not checked on Fedora")
         elif not which("pacman"):
             section.add(
                 "warn",

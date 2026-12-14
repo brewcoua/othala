@@ -6,7 +6,7 @@ import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from ..paths import Paths
 from ..sysio.fsread import kind_of, listdir, show
@@ -15,8 +15,8 @@ _LOG = logging.getLogger(__name__)
 
 Layer = Literal["system", "desktop", "tools"]
 LAYERS: tuple[Layer, ...] = ("system", "desktop", "tools")
-Distro = Literal["arch", "fedora"]
-_DISTROS = ("arch", "fedora")
+Distro = Literal["arch"]
+_DISTROS = ("arch",)
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _HEX = frozenset("0123456789abcdefABCDEF")
 _NAMES = ("version", "tag", "platform")
@@ -49,15 +49,12 @@ class Package:
 class Recipe:
     """One way a module puts software on the machine.
 
-    `kind` is `pkg`, `npm`, `uv`, `git`, `repo` or `release`. Only the fields of
-    that kind are set; `distros` is empty for every one, where it applies
-    everywhere (`pkg` and `repo` decide by their own fields).
+    `kind` is `pkg`, `npm`, `uv`, `git` or `release`. Only the fields of that
+    kind are set.
     """
 
     kind: str
     arch: tuple[Package, ...] = ()
-    fedora: tuple[Package, ...] = ()
-    repo_url: str = ""
     packages: tuple[str, ...] = ()
     prefix: str | None = None
     manager: str = "npm"
@@ -69,16 +66,11 @@ class Recipe:
     asset: str | None = None
     platforms: tuple[tuple[str, str], ...] = ()
     verify: Mapping[str, Any] | None = None
-    distros: tuple[Distro, ...] = ()
 
     def applies(self, distro: Distro) -> bool:
-        match self.kind:
-            case "pkg":
-                return bool(self.arch if distro == "arch" else self.fedora)
-            case "repo":
-                return distro == "fedora"
-            case _:
-                return not self.distros or distro in self.distros
+        if self.kind == "pkg":
+            return bool(self.arch)
+        return True
 
 
 @dataclass(frozen=True)
@@ -98,12 +90,10 @@ class Module:
         return os.path.join(self.dir, "home")
 
     def packages(self, distro: Distro) -> tuple[Package, ...]:
-        """The packages of the first `pkg` recipe that lists any for `distro`."""
+        """The packages of the first `pkg` recipe that lists any."""
         for recipe in self.install:
-            if recipe.kind == "pkg":
-                listed = recipe.arch if distro == "arch" else recipe.fedora
-                if listed:
-                    return listed
+            if recipe.kind == "pkg" and recipe.arch:
+                return recipe.arch
         return ()
 
     def runs_here(self, distro: Distro | None) -> bool:
@@ -120,10 +110,8 @@ def valid_name(name: str) -> bool:
 
 
 def layer_runs_here(layer: Layer, distro: Distro | None) -> bool:
-    """`system` and `desktop` are Arch only, `tools` runs on Arch and Fedora."""
-    if distro is None:
-        return False
-    return distro == "arch" if layer in ("system", "desktop") else True
+    """All layers run on Arch Linux."""
+    return distro == "arch"
 
 
 def distro(env: Mapping[str, str] = os.environ, etc: str = "/etc") -> Distro | None:
@@ -228,17 +216,6 @@ def _str_map(value: object, what: str) -> tuple[tuple[str, str], ...]:
     return tuple(sorted((k, _str(v, what)) for k, v in value.items()))
 
 
-def _distros(value: object) -> tuple[Distro, ...]:
-    out = []
-    for item in _list(value, "distros"):
-        if item not in _DISTROS:
-            raise _Bad(
-                f"distros: unknown variant {item!r}, expected `arch` or `fedora`"
-            )
-        out.append(cast(Distro, item))
-    return tuple(out)
-
-
 def _package(value: object) -> Package:
     if isinstance(value, str):
         return Package(value)
@@ -255,9 +232,11 @@ def _packages(value: object) -> tuple[Package, ...]:
 
 
 def check_package(name: str) -> None:
-    """Arch's rule for package names, widened to uppercase for Fedora's."""
+    """Arch Linux package name rules (PKGBUILD)."""
     ok = name != "" and all(
-        (c.isascii() and c.isalnum()) or c in "@_+" or (i > 0 and c in "-.")
+        (c.isascii() and (c.islower() or c.isdigit()))
+        or c in "@_+"
+        or (i > 0 and c in "-.")
         for i, c in enumerate(name)
     )
     if not ok:
@@ -363,12 +342,9 @@ def _is_repo(text: str) -> bool:
 
 def _parse_pkg(raw: _Obj) -> Recipe:
     arch = _packages(raw.get("arch", []))
-    fedora = _packages(raw.get("fedora", []))
-    for package in (*arch, *fedora):
+    for package in arch:
         check_package(package.name)
-    if any(p.aur for p in fedora):
-        raise _Bad("fedora packages cannot be aur")
-    return Recipe("pkg", arch=arch, fedora=fedora)
+    return Recipe("pkg", arch=arch)
 
 
 def _parse_npm(raw: _Obj) -> Recipe:
@@ -388,7 +364,6 @@ def _parse_npm(raw: _Obj) -> Recipe:
         packages=packages,
         prefix=prefix,
         manager=manager,
-        distros=_distros(raw.get("distros", [])),
     )
 
 
@@ -418,7 +393,6 @@ def _parse_uv(raw: _Obj) -> Recipe:
         "uv",
         packages=packages,
         python=python,
-        distros=_distros(raw.get("distros", [])),
     )
 
 
@@ -440,15 +414,7 @@ def _parse_git(raw: _Obj) -> Recipe:
             _check_rel(bare_file)
         except _Bad as error:
             raise _Bad(f"link {link} -> {file}: {error}") from error
-    return Recipe(
-        "git", url=url, dest=dest, links=links, distros=_distros(raw.get("distros", []))
-    )
-
-
-def _parse_repo(raw: _Obj) -> Recipe:
-    url = _str(raw["fedora"], "fedora")
-    _check_https("repo fedora", url)
-    return Recipe("repo", repo_url=url)
+    return Recipe("git", url=url, dest=dest, links=links)
 
 
 def _parse_verify(value: object) -> Mapping[str, Any] | None:
@@ -490,7 +456,6 @@ def _parse_release(raw: _Obj) -> Recipe:
         dest=_str(raw["dest"], "dest"),
         links=_str_map(raw["links"], "links"),
         verify=_parse_verify(raw.get("verify")),
-        distros=_distros(raw.get("distros", [])),
     )
     _validate_release(recipe)
     return recipe
@@ -568,15 +533,14 @@ def _validate_release(recipe: Recipe) -> None:
 
 
 _RECIPES = {
-    "pkg": (_parse_pkg, (), ("arch", "fedora")),
-    "npm": (_parse_npm, ("packages",), ("prefix", "manager", "distros")),
-    "uv": (_parse_uv, ("packages",), ("python", "distros")),
-    "git": (_parse_git, ("url", "dest"), ("links", "distros")),
-    "repo": (_parse_repo, ("fedora",), ()),
+    "pkg": (_parse_pkg, (), ("arch",)),
+    "npm": (_parse_npm, ("packages",), ("prefix", "manager")),
+    "uv": (_parse_uv, ("packages",), ("python",)),
+    "git": (_parse_git, ("url", "dest"), ("links",)),
     "release": (
         _parse_release,
         ("version", "platforms", "dest", "links"),
-        ("url", "asset", "verify", "distros"),
+        ("url", "asset", "verify"),
     ),
 }
 

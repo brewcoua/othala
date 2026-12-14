@@ -18,8 +18,7 @@ modules/tools/searxng/home/.config/
 
 ## Set up
 
-Requires Podman (the module's `pkg` recipe installs it, with `curl` and `chromium`). The steps are the same on Arch
-and Fedora.
+Requires Podman (the module's `pkg` recipe installs it, with `curl` and `chromium`).
 
 1. Add the module. It installs the packages, links the files, then runs `systemctl --user
    daemon-reload`, which turns the quadlet into `searxng.service`, and enables and starts the

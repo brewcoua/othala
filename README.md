@@ -1,7 +1,6 @@
 # othala
 
-ᛟ The `othala` binary: one Python program that provisions an Arch + KDE Plasma machine, or the tools
-of a Fedora one, from a data checkout, links its dotfiles, installs its Plasma Global Themes and keeps itself updated.
+ᛟ The `othala` binary: one Python program that provisions an Arch + KDE Plasma machine from a data checkout, links its dotfiles, installs its Plasma Global Themes and keeps itself updated.
 
 Install the latest release to `~/.local/bin/othala`:
 
@@ -10,9 +9,8 @@ curl --proto '=https' --tlsv1.2 -fsSL \
   https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
-Then `othala bootstrap` on Arch, which prepares the system layer, and `othala setup`, which clones the
-data repository, asks which modules to use and applies them. Other distributions (Fedora) go
-straight to `othala setup`. See [`docs/cli.md`](docs/cli.md).
+Then `othala bootstrap`, which prepares the system layer, and `othala setup`, which clones the
+data repository, asks which modules to use and applies them. See [`docs/cli.md`](docs/cli.md).
 
 | Repository | Holds |
 |---|---|

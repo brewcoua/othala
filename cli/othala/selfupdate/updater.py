@@ -493,7 +493,7 @@ class Updater:
         if resync and shutil.which("uv") is None:
             raise SelfUpdateError(
                 "this update changes the locked environment, and uv is not on PATH",
-                "install uv (pacman -S uv, dnf install uv), then update again",
+                "install uv (pacman -S uv), then update again",
             )
         # --ff-only refuses a downgrade pin; `--keep` moves a clean tree
         # either way and refuses rather than lose a change made since.

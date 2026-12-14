@@ -59,7 +59,7 @@ come with the opt-in `documents` module.
 
 ## Claude Code
 
-The `release` recipe downloads Anthropic's own build, on Arch and Fedora alike, and checks its
+The `release` recipe downloads Anthropic's own build and checks its
 sha256 against a manifest Anthropic signs; the module pins the signing key's fingerprint, and gpg
 verifies in a temporary keyring. `othala update` installs the latest and removes the previous one.
 

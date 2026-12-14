@@ -16,7 +16,7 @@ That is the whole loop, in one command:
 ```sh
 othala self update        # the binary, from the latest release
 othala repo pull          # the repository, fast-forward only
-paru -Syu                 # every package, repositories and AUR in one transaction (dnf upgrade on Fedora)
+paru -Syu                 # every package, repositories and AUR in one transaction
 othala sync pkg           # install anything the repository has started declaring
                           # then: npm update and git pull for the npm and git recipes
 othala hardware           # this machine's CPU and GPU: packages, /etc drop-ins, session env

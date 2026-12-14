@@ -179,16 +179,3 @@ sys.exit(cli.main())
         self.check(twins, "assets", "fetch")
         self.assertFalse((twins.python.home / _LEGACY).exists())
         self.check(twins, "assets")
-
-    def test_fedora_missing_then_corrupt_wallpaper(self):
-        twins = Twins(self, machine("fedora"))
-        self.check(twins, "assets", "verify", code=1)
-        for side in twins.sides:
-            side.put(f"home/{_PKG}/contents/images/7x2.png", "corrupt")
-        self.check(twins, "assets", "verify", code=1)
-        self.check(
-            twins,
-            "assets",
-            "fetch",
-            code=1,
-        )

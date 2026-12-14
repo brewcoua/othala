@@ -20,16 +20,15 @@
 #      Python. The Rust launcher stays in the journal until the new one passes
 #      its self-test; `othala txn rollback <id>` puts the Rust layout back.
 #
-# Everything else is `othala bootstrap` on Arch and `othala setup` elsewhere,
-# which this offers to run at the end. This is the one piece of othala that
-# runs unverified, so keep it small enough to read in full.
+# Everything else is `othala bootstrap`, which this offers to run at the end.
+# This is the one piece of othala that runs unverified, so keep it small enough
+# to read in full.
 #
 # Safe to re-run: an existing checkout is used as it is (`othala self update`
 # moves it), and a finished cutover changes nothing.
 #
 # POSIX sh, because /bin/sh is what a pipe runs. Needs git, and curl to fetch
-# uv or install-source.sh; git and uv are installed with pacman on Arch and
-# dnf on Fedora when missing.
+# uv or install-source.sh; git and uv are installed with pacman when missing.
 
 # --- the published location ------------------------------------------------
 # The one place that names where othala is published. HTTPS, so a fresh machine
@@ -115,14 +114,11 @@ fetch() {
         --max-filesize 67108864 --retry 2 -o "$2" "$1"
 }
 
-# install_package <arch package> <fedora package>
+# install_package <arch package>
 install_package() {
     command -v sudo >/dev/null 2>&1 || return 1
-    case "$os" in
-    arch) with_tty sudo pacman -S --needed "$1" ;;
-    fedora) with_tty sudo dnf install "$2" ;;
-    *) return 1 ;;
-    esac
+    [ "$os" = arch ] || return 1
+    with_tty sudo pacman -S --needed "$1"
 }
 
 # --- 1. refuse what cannot work --------------------------------------------
@@ -152,6 +148,7 @@ esac
 checkout="$data/checkout"
 bin_dir="$HOME/.local/bin"
 os="$(os_id)"
+[ "$os" = arch ] || die "othala supports Arch Linux only (this is $os)"
 
 if pacman -Qoq "$bin_dir/othala" >/dev/null 2>&1; then
     die "$bin_dir/othala belongs to the $(pacman -Qoq "$bin_dir/othala") package; update it with pacman"
@@ -159,12 +156,12 @@ fi
 
 # --- 2. what the install needs ---------------------------------------------
 
-command -v git >/dev/null 2>&1 || install_package git git || true
+command -v git >/dev/null 2>&1 || install_package git || true
 command -v git >/dev/null 2>&1 || die "git is required; install it and run this again (this is $os)"
 
 if ! command -v uv >/dev/null 2>&1; then
     info "installing uv"
-    install_package uv uv || true
+    install_package uv || true
 fi
 if ! command -v uv >/dev/null 2>&1; then
     # Astral's installer, https only, into ~/.local/bin without touching shell
@@ -236,11 +233,7 @@ esac
 
 # --- 5. hand over ----------------------------------------------------------
 
-if [ "$os" = arch ]; then
-    next=bootstrap
-else
-    next=setup
-fi
+next=bootstrap
 if has_tty && [ -t 2 ]; then
     printf 'run othala %s now? [Y/n] ' "$next" >&2
     read -r answer </dev/tty || answer=n

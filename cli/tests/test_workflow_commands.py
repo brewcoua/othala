@@ -57,11 +57,6 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             first = side.run("bootstrap", "--only", "base", "-n", "-y")
             real = side.run("bootstrap", "--only", "base", "-y")
             again = side.run("bootstrap", "--only", "base", "-y")
-            if self.os_id == "fedora":
-                self.assertEqual((first.code, real.code, again.code), (1, 1, 1))
-                self.assertIn("bootstrap provisions Arch (this is fedora)", real.err)
-                self.assertFalse(side.calls())
-                continue
             for result in (first, real, again):
                 self.assertEqual(result.code, 0, result.err)
             self.assertIn(
@@ -82,7 +77,7 @@ printf 'tester:x:%s:1000::%s:%s\\n' "$2" "$HOME" "$shell"
             module = side.repo / "modules/tools/editor"
             (module / "home").mkdir(parents=True)
             (module / "module.json").write_text(
-                '{"label":"Editor","description":"d","install":[{"kind":"pkg","arch":["vim"],"fedora":["vim"]}]}'
+                '{"label":"Editor","description":"d","install":[{"kind":"pkg","arch":["vim"]}]}'
             )
             (module / "home/.editor").write_text("fixture\n")
             args = ("setup", "--only", "modules", "--modules", "editor", "-y")
@@ -185,7 +180,7 @@ if [ "$1" = clone ]; then
     mkdir -p "$2/.git" "$2/cli/othala" "$2/config" "$2/agents"
     printf '%s\\n' '{_COMMIT}' > "$2/.git/HEAD"
     touch "$2/cli/othala/__main__.py"
-    printf 'cli = ">=0.1.0"\\nschema = 9\\n' > "$2/config/othala.toml"
+    printf 'cli = ">=0.1.0"\\nschema = 10\\n' > "$2/config/othala.toml"
     exit 0
 fi
 shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
@@ -247,7 +242,3 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
             ]
 
         self.assertEqual(check(self.python), check(self.recorded))
-
-
-class FedoraWorkflow(Workflow):
-    os_id = "fedora"

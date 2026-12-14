@@ -156,7 +156,3 @@ class ManagedRepo(Twin):
             self.assertEqual(result.code, 1, result.err)
             self.assertIn("self_replace changes a standalone Rust binary", result.err)
             self.assertEqual(journal_file.read_bytes(), before)
-
-
-class FedoraManagedRepo(ManagedRepo):
-    os_id = "fedora"

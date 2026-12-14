@@ -88,9 +88,13 @@ class ModuleCommands(unittest.TestCase):
 
     def test_list_shows_each_dependency_across_layers(self):
         self.put_module("support")
-        self.put_module("desktop", layer="desktop", requires=["editor", "support"])
+        self.put_module(
+            "desktop",
+            layer="desktop",
+            requires=["editor", "support"],
+            install=[{"kind": "pkg", "arch": []}],
+        )
         self.put_module("viewer", requires=["desktop"])
-        self.env["OTHALA_OS_ID"] = "fedora"
         self.local.write_text('[modules]\nenabled = ["editor", "support"]\n')
 
         self.assertEqual(
@@ -163,9 +167,11 @@ class ModuleCommands(unittest.TestCase):
         )
 
     def test_terminal_picks_modules_when_names_are_omitted(self):
-        self.put_module("desktop", layer="desktop")
+        self.put_module(
+            "desktop", layer="desktop", install=[{"kind": "pkg", "arch": []}]
+        )
         self.put_module("viewer", requires=["desktop"])
-        side = Side(self, "python", PYTHON, os_id="fedora")
+        side = Side(self, "python", PYTHON, os_id="arch")
         shutil.copytree(self.repo, side.repo)
         local = ".config/othala/local.toml"
         side.write(local, "[modules]\nenabled = []\n")
@@ -185,7 +191,7 @@ class ModuleCommands(unittest.TestCase):
         self.assertEqual((side.home / local).read_text(), "[modules]\nenabled = []\n")
 
     def test_terminal_module_picker_can_cancel_or_select_nothing(self):
-        side = Side(self, "python", PYTHON, os_id="fedora")
+        side = Side(self, "python", PYTHON, os_id="arch")
         shutil.copytree(self.repo, side.repo)
         local = ".config/othala/local.toml"
         before = '[modules]\nenabled = ["base"]\n'
@@ -200,7 +206,7 @@ class ModuleCommands(unittest.TestCase):
                     self.assertFalse(side.state.exists())
 
     def test_names_and_noninteractive_flags_skip_the_module_picker(self):
-        side = Side(self, "python", PYTHON, os_id="fedora")
+        side = Side(self, "python", PYTHON, os_id="arch")
         shutil.copytree(self.repo, side.repo)
         side.write(".config/othala/local.toml", '[modules]\nenabled = ["base"]\n')
         for verb, name in (("add", "editor"), ("rm", "base")):
@@ -219,9 +225,11 @@ class ModuleCommands(unittest.TestCase):
         self.assertFalse(self.state.exists())
 
     def test_setup_shows_required_modules_and_hides_unavailable_dependents(self):
-        self.put_module("desktop", layer="desktop")
+        self.put_module(
+            "desktop", layer="desktop", install=[{"kind": "pkg", "arch": []}]
+        )
         self.put_module("viewer", requires=["desktop"])
-        side = Side(self, "python", PYTHON, os_id="fedora")
+        side = Side(self, "python", PYTHON, os_id="arch")
         shutil.copytree(self.repo, side.repo)
         local = ".config/othala/local.toml"
         before = '[modules]\nenabled = ["base", "editor"]\n'
@@ -235,9 +243,10 @@ class ModuleCommands(unittest.TestCase):
         self.assertEqual((side.home / local).read_text(), before)
 
     def test_add_validates_every_module_before_writing(self):
-        self.put_module("desktop", layer="desktop")
+        self.put_module(
+            "desktop", layer="desktop", install=[{"kind": "pkg", "arch": []}]
+        )
         self.put_module("viewer", requires=["desktop"])
-        self.env["OTHALA_OS_ID"] = "fedora"
         for enabled, requested in (
             ("[]", "desktop"),
             ('["desktop"]', "viewer"),

@@ -4,10 +4,9 @@ Mirrors Rust's `pkg::plan`, `recipe::plan` and `release::plan` (`src/pkg.rs`,
 `src/recipe.rs`, `src/release.rs`): the ops come back in the order the
 transaction runs them. `install_ops` is the one entry point.
 
-Planning does only the small, safe work: it asks pacman or rpm what is
-installed, fetches a `.repo` file, resolves a release's version and, for a
-signed manifest, downloads and checks it. The binary itself is downloaded
-when its op runs.
+Planning does only the small, safe work: it asks pacman what is installed,
+resolves a release's version and, for a signed manifest, downloads and checks
+it. The binary itself is downloaded when its op runs.
 """
 
 import json
@@ -25,7 +24,6 @@ from ..sysio import archive as _archive
 from ..sysio import net as _net
 from ..sysio import proc as _proc
 from ..txn.fs import Loc, TxnFs
-from ..txn.ops import pkg as txn_pkg
 from ..ui import prompt as _prompt
 from . import catalog as modules
 from . import local_toml
@@ -35,7 +33,6 @@ _LOG = logging.getLogger(__name__)
 Log = Callable[[str, str], None]
 Op = dict[str, Any]
 
-REPO_FILE_CAP = 64 * 1024
 VERSION_CAP = 256
 API_CAP = 4 << 20
 MANIFEST_CAP = 1 << 20
@@ -155,10 +152,7 @@ def package_plan(
     plan = PackagePlan()
     if closure:
         plan.info.append(f"modules: {' '.join(closure)}")
-    if machine == "arch":
-        _plan_pacman(paths, declared, noconfirm, plan)
-    else:
-        _plan_dnf(paths, declared, noconfirm, plan)
+    _plan_pacman(paths, declared, noconfirm, plan)
     return plan
 
 
@@ -207,58 +201,11 @@ def _plan_pacman(
         plan.info.append("every declared package is installed")
 
 
-def _plan_dnf(
-    paths: Paths, declared: list[modules.Package], noconfirm: bool, plan: PackagePlan
-) -> None:
-    if _proc.which("dnf") is None:
-        raise ModuleError("dnf is missing; it is needed to install packages on Fedora")
-    # An AUR entry has no Fedora meaning: never sent to dnf.
-    names = sorted({p.name for p in declared if not p.aur} | set(extras(paths)))
-    have: set[str] = set()
-    if names:
-        out = _run(["rpm", "-q", "--qf", "%{NAME}\\n", *names])
-        have = {line for line in out.lines() if line in names}
-    missing = [n for n in names if n not in have]
-    if missing:
-        plan.info.append(f"installing {len(missing)} package(s) with dnf")
-        plan.ops.append(_install({"tool": "dnf"}, missing, noconfirm))
-    else:
-        plan.info.append("every declared package is installed")
-
-
 # --- recipes ----------------------------------------------------------------
 
 
 def _loc_wire(loc: Loc | None) -> dict[str, str] | None:
     return None if loc is None else loc.wire()
-
-
-def _plan_repo(module: str, url: str, log: Log, *, yes: bool) -> Op | None:
-    """Show what the repository file would configure and ask; no op when it is already configured."""
-    try:
-        body = _net.get(url, REPO_FILE_CAP)
-    except OSError as error:
-        raise ModuleError(f"fetching the repository file {url}: {error}") from error
-    sections = txn_pkg.parse_repo(body.decode("utf-8", errors="replace"))
-    if not sections:
-        raise ModuleError(f"{url} has no repository section")
-    if (found := txn_pkg.installed_repo(sections)) is not None:
-        log("info", f"{module}: repository from {url} is already configured ({found})")
-        return None
-    log("info", f"{module}: repository file {url}")
-    for section in sections:
-        log(
-            "info",
-            f"  [{section['id']}] baseurl {' '.join(section['baseurls'])}, gpgkey {' '.join(section['gpgkeys'])}",
-        )
-    ids = ", ".join(s["id"] for s in sections)
-    if not confirm(
-        f"{module}: add the dnf repository {ids} from {url}?", False, yes=yes
-    ):
-        raise ModuleError(
-            f"{module}: the repository {url} was not approved", "pass --yes to add it"
-        )
-    return {"op": "add_repo", "url": url, "sections": sections}
 
 
 def recipe_ops(
@@ -294,11 +241,6 @@ def recipe_ops(
                         "dest": _home("dest", recipe.dest).wire(),
                     }
                 )
-            case "repo":
-                if (
-                    op := _plan_repo(module.name, recipe.repo_url, log, yes=yes)
-                ) is not None:
-                    ops.append(op)
             case "release":
                 ops.extend(release_ops(paths, module, recipe, log))
     return ops
@@ -313,17 +255,16 @@ def install_ops(
     *,
     yes: bool,
 ) -> list[Op]:
-    """What installing `names` (with what they require) takes, in order: every
-    module's repository ops, the package batch, then the other recipes in module
-    and list order, between a pair of `guard_files` so an installer's append to a
-    shell rc file does not land in the config checkout."""
+    """What installing `names` (with what they require) takes, in order: the
+    package batch, then the other recipes in module and list order, between a
+    pair of `guard_files` so an installer's append to a shell rc file does not
+    land in the config checkout."""
     noconfirm = _flag("OTHALA_NOCONFIRM") or yes
     plan = package_plan(paths, all_modules, names, machine, noconfirm)
     for line in plan.info:
         log("info", line)
     for line in plan.warnings:
         log("warn", line)
-    first: list[Op] = []
     rest: list[Op] = []
     # Modules that link into the same clone each name it; it is cloned once.
     clones: dict[str, str] = {}
@@ -341,8 +282,8 @@ def install_ops(
                 if dest in clones:
                     continue
                 clones[dest] = op["url"]
-            (first if op["op"] == "add_repo" else rest).append(op)
-    ops = [*first, *plan.ops]
+            rest.append(op)
+    ops = [*plan.ops]
     if rest:
         ops = [*ops, {"op": "guard_files", "phase": "begin"}, *rest]
         ops.append({"op": "guard_files", "phase": "end"})
@@ -825,11 +766,8 @@ def describe(recipe: Recipe, machine: Distro) -> str:
     """One line on what installing `recipe` takes, as `module show` prints it."""
     match recipe.kind:
         case "pkg":
-            manager, packages = (
-                ("pacman", recipe.arch) if machine == "arch" else ("dnf", recipe.fedora)
-            )
-            names = " ".join(p.name + (" (aur)" if p.aur else "") for p in packages)
-            return f"pkg ({manager}): {names}"
+            names = " ".join(p.name + (" (aur)" if p.aur else "") for p in recipe.arch)
+            return f"pkg (pacman): {names}"
         case "npm":
             dest = f" into {recipe.prefix}" if recipe.prefix is not None else ""
             return f"{recipe.manager}: {' '.join(recipe.packages)}{dest}"
@@ -838,8 +776,6 @@ def describe(recipe: Recipe, machine: Distro) -> str:
             return f"uv tool: {' '.join(recipe.packages)}{python}"
         case "git":
             return f"git: {recipe.url} into {recipe.dest}"
-        case "repo":
-            return f"repo: {recipe.repo_url}"
         case _:
             if isinstance(recipe.version, str):
                 latest = recipe.version

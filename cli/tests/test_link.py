@@ -410,22 +410,6 @@ class LinkTests(Fixture):
         removed = link.unlink(self.paths, stow, ["agents"])
         self.assertEqual([c.kind for c in removed.changes], ["unlink", "unlink"])
 
-    def test_a_clone_recipe_for_another_distro_is_ignored(self):
-        put(
-            self.stow / "agents/module.json",
-            '{"label":"a","description":"d","install":[{"kind":"git","url":"https://h/a.git",'
-            '"dest":"~/a","links":{"~/x":"x"},"distros":["arch"]}]}',
-        )
-        found = modules.load_all(self.paths)
-        cases: list[tuple[modules.Distro | None, list[str]]] = [
-            ("arch", ["agents"]),
-            ("fedora", []),
-            (None, []),
-        ]
-        for distro, packages in cases:
-            stow = StowDir.modules(self.paths, found, ["agents"], distro)
-            self.assertEqual(stow.packages(), packages, distro)
-
     def test_a_clone_link_on_a_home_file_is_refused(self):
         self.agents()
         put(self.stow / "zsh/home/.pi/AGENTS.md", "dup\n")

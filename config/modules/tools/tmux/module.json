@@ -6,9 +6,6 @@
       "kind": "pkg",
       "arch": [
         "tmux"
-      ],
-      "fedora": [
-        "tmux"
       ]
     }
   ],

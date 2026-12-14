@@ -1,4 +1,4 @@
-"""Stand-ins for every program an install recipe can run: pacman, paru, dnf, rpm, sudo, npm, pnpm, uv, git, curl, systemctl, gpg.
+"""Stand-ins for every program an install recipe can run: pacman, paru, sudo, npm, pnpm, uv, git, curl, systemctl, gpg.
 
 `install(root)` writes the stubs to `root/bin` and keeps their state under
 `root/state`; put `root/bin` alone on `PATH`. Each call is appended to
@@ -25,22 +25,6 @@ case "$1" in
       for p; do grep -qx -- "$p" "$S/pacman.installed" 2>/dev/null || { echo "$p"; miss=1; }; done
       [ $miss = 0 ] && exit 0; exit 127;;
   -S) shift; for p; do case "$p" in -*) ;; *) echo "$p" >> "$S/pacman.installed";; esac; done; exit 0;;
-esac
-exit 0
-""",
-    "rpm": """
-shift; [ "$1" = --qf ] && shift 2
-miss=0
-for p; do
-  if grep -qx -- "$p" "$S/rpm.installed" 2>/dev/null; then echo "$p"
-  else echo "package $p is not installed"; miss=1; fi
-done
-exit $miss
-""",
-    "dnf": """
-case "$1" in
-  install) shift; for p; do case "$p" in -*) ;; *) echo "$p" >> "$S/rpm.installed";; esac; done;;
-  config-manager) echo "$*" >> "$S/repos";;
 esac
 exit 0
 """,
