@@ -195,7 +195,7 @@ file. Each application carries its own appearance defaults there, so it looks ri
 othala command runs. Applications whose programs rewrite their own config are merged key by key
 from `merge/` instead (§2).
 
-`home/` is in the module of the same name as the application: `git`, `zsh`, `paseo`, `searxng`,
+`home/` is in the module of the same name as the application: `git`, `gpg`, `zsh`, `paseo`, `searxng`,
 `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
 its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents` and the `system` layer have
@@ -312,6 +312,7 @@ starts a session, runs when no session exists, or is a system bus service:
 | `power-profiles-daemon.service` | the power profiles Plasma's power applet switches between |
 | `systemd-timesyncd.service` | keeps the clock on time over NTP, which is what `timedatectl set-ntp true` enables. A clock left to drift fails package signatures and TLS once it is far enough off, and a dual boot with Windows moves it by hours |
 | `firewalld.service` | the host firewall. Without it t3code, which listens on every address, is open to any network the machine joins. Zones and services are `system/etc/firewalld/`; firewalld rejects incoming traffic the zone does not allow, which is why `ssh` is allowed over NetBird only |
+| `pcscd.socket` | socket activation for the PC/SC smartcard daemon, shared between `scdaemon` (`disable-ccid`), `ykman` and browsers |
 
 Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
 bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's
@@ -659,6 +660,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/22-neovim.md` | Structure, plugin set, LSP servers, keymaps. |
 | `docs/23-browser.md` | librewolf preferences and their rationale, extensions, theming. |
 | `docs/24-agents.md` | The agent harnesses, Paseo, and the agents repository's links. |
+| `docs/25-gpg.md` | GnuPG and YubiKey setup, SSH via `gpg-agent`, `pcscd`, touch notifications, backup swap and rotation. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |

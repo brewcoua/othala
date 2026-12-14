@@ -10,13 +10,10 @@
         "curl",
         "efibootmgr",
         "firewalld",
-        "gnupg",
         "grub",
         "linux-lts",
         "openssh",
-        "os-prober",
-        "pass",
-        "pinentry"
+        "os-prober"
       ]
     }
   ],

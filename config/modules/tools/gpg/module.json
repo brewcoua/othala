@@ -1,0 +1,22 @@
+{
+  "label": "GnuPG and YubiKey",
+  "description": "Hardened GnuPG and YubiKey smartcard setup: OpenPGP signing and encryption, SSH via gpg-agent, PC/SC smartcard daemon, touch notifications, and FIDO2/U2F tools.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "ccid",
+        "gnupg",
+        "libfido2",
+        "pam-u2f",
+        "pass",
+        "pcsclite",
+        "pinentry",
+        "yubikey-manager",
+        "yubikey-touch-detector"
+      ]
+    }
+  ],
+  "service": "yubikey-touch-detector.service"
+}

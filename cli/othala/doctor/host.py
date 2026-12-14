@@ -274,6 +274,7 @@ _UNITS = {
     "power-profiles-daemon.service": "skipping it",
     "systemd-timesyncd.service": "the clock will drift",
     "firewalld.service": "nothing will filter incoming connections",
+    "pcscd.socket": "skipping it",
 }
 
 

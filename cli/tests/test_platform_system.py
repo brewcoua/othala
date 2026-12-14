@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
 
+from othala.doctor import host as _doctor_host
+from othala.machine import system as _machine_system
 from othala.paths import Paths
 from othala.txn import engine as txn
 from othala.txn import fs as _txn_fs
@@ -94,3 +96,8 @@ class SystemOps(unittest.TestCase):
                 "systemctl --user disable p.service",
             ],
         )
+
+    def test_system_and_doctor_units_match_and_include_pcscd(self):
+        units = dict(_machine_system.UNITS)
+        self.assertIn("pcscd.socket", units)
+        self.assertEqual(units, _doctor_host._UNITS)

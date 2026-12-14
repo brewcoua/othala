@@ -109,9 +109,10 @@ managed package.
 ## GPG, and ssh through it
 
 `20-gpg.zsh` exports `GPG_TTY`, pokes the agent with `gpg-connect-agent updatestartuptty`, and
-points `SSH_AUTH_SOCK` at `gpgconf --list-dirs agent-ssh-socket`. That is the whole of it: the
-agent holds the keys, `pass` holds the secrets, and othala stores none of either. A GPG key
-added to `~/.gnupg/sshcontrol` is then an ssh key with no second agent involved.
+points `SSH_AUTH_SOCK` at `gpgconf --list-dirs agent-ssh-socket`. The `gpg` module pairs that with
+`~/.config/environment.d/20-gpg.conf` for Plasma and systemd user services, plus the hardened
+`~/.gnupg/` and YubiKey configuration — see [`25-gpg.md`](25-gpg.md). Secrets live in `pass` backed
+by GPG; othala stores none of them.
 
 ## starship
 

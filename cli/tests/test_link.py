@@ -1,5 +1,6 @@
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -516,6 +517,14 @@ class LinkTests(Fixture):
             self.kinds(removed),
             [("unlink", ".claude/skills/a"), ("stale", ".claude/skills/b")],
         )
+
+    def test_gnupg_directory_is_created_0700(self):
+        put(self.stow / "gpg/module.json", manifest("gpg"))
+        put(self.stow / "gpg/home/.gnupg/gpg.conf", "use-agent\n")
+        put(self.stow / "gpg/home/.gnupg/sub/item", "x\n")
+        self.run_plan(self.plan("gpg", names=("gpg",)))
+        self.assertEqual(stat.S_IMODE((self.home / ".gnupg").stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE((self.home / ".gnupg/sub").stat().st_mode), 0o700)
 
 
 class LinkInsideHomeTests(Fixture):

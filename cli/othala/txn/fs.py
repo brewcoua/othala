@@ -18,6 +18,8 @@ from ..paths import Paths, display_path
 
 # The one root outside the user's own directories; tests point it at a temporary tree.
 ETC = "/etc"
+# Top-level directories under $HOME that tools expect mode 0700 on.
+_PRIVATE_HOME_DIRS = frozenset({".gnupg"})
 
 
 def show_path(path: Path, home: str | None = None) -> str:
@@ -280,6 +282,9 @@ class TxnFs:
 
         *parents, name = loc.rel.split("/")
         remaining = deque(parents)
+        private = (
+            loc.root == "home" and bool(parents) and parents[0] in _PRIVATE_HOME_DIRS
+        )
         flags = os.O_DIRECTORY | os.O_PATH
         stack = [os.open(root, flags)]
         followed = 0
@@ -297,7 +302,7 @@ class TxnFs:
                     continue
                 if create is not None:
                     with suppress(FileExistsError):
-                        os.mkdir(part, create, dir_fd=stack[-1])
+                        os.mkdir(part, 0o700 if private else create, dir_fd=stack[-1])
                 try:
                     directory = os.open(part, flags | os.O_NOFOLLOW, dir_fd=stack[-1])
                 except NotADirectoryError as error:

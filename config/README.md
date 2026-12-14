@@ -61,8 +61,7 @@ othala unlink tmux          # remove one package's links again
 command that fails halfway undoes what it did. Every command takes `--dry-run`.
 
 Linkable today: `foot`, `zsh` (with starship, no plugin
-manager), `tmux`, `git`, `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`,
-`paseo` (the Paseo daemon's user unit and desktop entry) and `searxng`
+manager), `tmux`, `git`, `gpg` (hardened GnuPG and YubiKey smartcard setup with touch notifications), `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`, `paseo` (the Paseo daemon's user unit and desktop entry) and `searxng`
 (web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
 `agents` and the agent harnesses `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone and merge their settings files; `documents` has nothing to link and `documents` installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
@@ -121,7 +120,7 @@ documented in `othala/cli` (`docs/cli.md`).
 | [00-arch-install.md](docs/00-arch-install.md) | Arch from the ISO to first boot: GRUB, btrfs subvolumes, snapper |
 | [01-bootstrap.md](docs/01-bootstrap.md) | What the installer, bootstrap and setup do, and how to do it by hand |
 | [02-stow.md](docs/02-stow.md) | The link layer: a module's `home/` and its traps |
-| [20-plasma.md](docs/20-plasma.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) | Per-component guides |
+| [20-plasma.md](docs/20-plasma.md) · [21-shell-env.md](docs/21-shell-env.md) · [22-neovim.md](docs/22-neovim.md) · [23-browser.md](docs/23-browser.md) · [24-agents.md](docs/24-agents.md) · [25-gpg.md](docs/25-gpg.md) · [26-searxng.md](docs/26-searxng.md) | Per-component guides |
 | [90-maintenance.md](docs/90-maintenance.md) · [91-troubleshooting.md](docs/91-troubleshooting.md) | Keeping a machine current, and fixing it when it is not |
 | [99-migration.md](docs/99-migration.md) | chezmoi, fish and Sway mapping tables, and the move to Plasma |
 

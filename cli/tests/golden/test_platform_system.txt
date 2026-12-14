@@ -57,6 +57,10 @@
                                                                                                            'is-enabled '
                                                                                                            'firewalld.service',
                                                                                                            'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'pcscd.socket',
+                                                                                                           'systemctl '
                                                                                                            'is-enabled '
                                                                                                            'firewalld.service',
                                                                                                            'sudo -- '
@@ -158,7 +162,12 @@
                                                                                                          'ok, 0 '
                                                                                                          'skipped, 0 '
                                                                                                          'failed (txn '
-                                                                                                         '<txn>)\n',
+                                                                                                         '<txn>)\n'
+                                                                                                         'warn: '
+                                                                                                         'pcscd.socket '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n',
                                                                                                          ['systemctl '
                                                                                                           'list-unit-files '
                                                                                                           '--no-legend '
@@ -216,7 +225,11 @@
                                                                                                           'firewalld.service',
                                                                                                           'systemctl '
                                                                                                           'is-enabled '
-                                                                                                          'firewalld.service'])],
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'pcscd.socket'])],
                                                                                                 'tree': [{'etc/default': (493,
                                                                                                                           None),
                                                                                                           'etc/default/grub': (420,
@@ -282,6 +295,10 @@
                                                                                                            'is-enabled '
                                                                                                            'firewalld.service',
                                                                                                            'systemctl '
+                                                                                                           'list-unit-files '
+                                                                                                           '--no-legend '
+                                                                                                           'pcscd.socket',
+                                                                                                           'systemctl '
                                                                                                            'is-enabled '
                                                                                                            'firewalld.service',
                                                                                                            'sudo -- '
@@ -383,7 +400,12 @@
                                                                                                          'ok, 0 '
                                                                                                          'skipped, 0 '
                                                                                                          'failed (txn '
-                                                                                                         '<txn>)\n',
+                                                                                                         '<txn>)\n'
+                                                                                                         'warn: '
+                                                                                                         'pcscd.socket '
+                                                                                                         'is not '
+                                                                                                         'installed; '
+                                                                                                         'skipping it\n',
                                                                                                          ['systemctl '
                                                                                                           'list-unit-files '
                                                                                                           '--no-legend '
@@ -441,7 +463,11 @@
                                                                                                           'firewalld.service',
                                                                                                           'systemctl '
                                                                                                           'is-enabled '
-                                                                                                          'firewalld.service'])],
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'pcscd.socket'])],
                                                                                                 'tree': [{'etc/default': (493,
                                                                                                                           None),
                                                                                                           'etc/default/grub': (420,

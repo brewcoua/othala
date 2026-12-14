@@ -149,6 +149,10 @@
                                                                                                           'list-unit-files '
                                                                                                           '--no-legend '
                                                                                                           'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'pcscd.socket',
                                                                                                           'sudo -- '
                                                                                                           '<bin>/dnf '
                                                                                                           'upgrade '
@@ -216,6 +220,10 @@
                                                                                                           'list-unit-files '
                                                                                                           '--no-legend '
                                                                                                           'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'pcscd.socket',
                                                                                                           'sudo -- '
                                                                                                           '<bin>/dnf '
                                                                                                           'upgrade '
@@ -282,7 +290,11 @@
                                                                                                           'systemctl '
                                                                                                           'list-unit-files '
                                                                                                           '--no-legend '
-                                                                                                          'firewalld.service']]},
+                                                                                                          'firewalld.service',
+                                                                                                          'systemctl '
+                                                                                                          'list-unit-files '
+                                                                                                          '--no-legend '
+                                                                                                          'pcscd.socket']]},
  'test_workflow_commands.Workflow.test_bootstrap_base_and_helper:0': {'calls': [['pacman -T base-devel git',
                                                                                  'pacman -T base-devel git',
                                                                                  'sudo -- <bin>/pacman -S --needed '
@@ -453,6 +465,10 @@
                                                                                                     'list-unit-files '
                                                                                                     '--no-legend '
                                                                                                     'firewalld.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'pcscd.socket',
                                                                                                     'paru --version',
                                                                                                     'paru -Syu '
                                                                                                     '--noconfirm',
@@ -513,6 +529,10 @@
                                                                                                     'list-unit-files '
                                                                                                     '--no-legend '
                                                                                                     'firewalld.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'pcscd.socket',
                                                                                                     'paru --version',
                                                                                                     'paru -Syu '
                                                                                                     '--noconfirm',
@@ -572,4 +592,8 @@
                                                                                                     'systemctl '
                                                                                                     'list-unit-files '
                                                                                                     '--no-legend '
-                                                                                                    'firewalld.service']]}}
+                                                                                                    'firewalld.service',
+                                                                                                    'systemctl '
+                                                                                                    'list-unit-files '
+                                                                                                    '--no-legend '
+                                                                                                    'pcscd.socket']]}}
