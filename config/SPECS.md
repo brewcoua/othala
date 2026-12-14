@@ -606,7 +606,7 @@ Secrets stay in `pass` backed by GPG, outside this repository. othala configures
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
 `install.sh` puts one verified binary at `~/.local/bin/othala`, with `oth` a link to it, installs

@@ -95,7 +95,7 @@ On a freshly installed Arch system:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
 That installs `git`, downloads the latest release, checks it against the release's checksum, and

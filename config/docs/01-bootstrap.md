@@ -13,7 +13,7 @@ recover when they stop halfway.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
 `install.sh` is deliberately thin. It installs one file — the `othala` binary — and hands over:

@@ -307,8 +307,9 @@ echo thurisaz > /etc/hostname      # machines are named for runes
 ```
 
 `/etc/vconsole.conf` is what makes the keymap survive the reboot — `loadkeys` in section 0 only
-applied to the ISO's session. With LUKS it is also what the passphrase prompt at boot reads, and
-mistyping a passphrase on the wrong layout is a hard failure to diagnose from the prompt alone.
+applied to the ISO's session. With LUKS it is also what the initramfs passphrase prompt at boot
+reads, and mistyping a passphrase on the wrong layout is a hard failure to diagnose from the prompt
+alone. GRUB's own unlock prompt in section 11 runs before Linux starts and still uses US QWERTY.
 
 Hostnames follow the Elder Futhark scheme — `thurisaz` is the laptop. The name goes into
 `~/.config/othala/local.toml` later, so pick it deliberately.
@@ -441,7 +442,9 @@ cryptodisk enabled* — rather than producing something that fails at boot. The 
 `/etc/default/grub` already carries the key, so this edit only covers the gap until section 14.
 
 **You will be asked for the passphrase twice**: once by GRUB, to read `/boot`, and once by
-`systemd-cryptsetup`, to mount the root filesystem. That is inherent — two separate programs
+`systemd-cryptsetup`, to mount the root filesystem. GRUB's prompt ignores `/etc/vconsole.conf` and
+uses US QWERTY by default, so on a non-US layout such as `fr` either pick a layout-safe passphrase
+or type it in QWERTY at GRUB's prompt. That double prompt is inherent — two separate programs
 unlocking the same volume, with no way for GRUB to hand a key to the initramfs. The mitigation is
 a keyfile in a second key slot, baked into the initramfs so the second prompt disappears:
 
@@ -483,7 +486,10 @@ blkid -s UUID -o value /dev/nvme0n1p2   # the LUKS superblock UUID, not the file
 ```
 
 `x-initrd.attach` is what makes the `sd-encrypt` hook read the line from inside the initramfs;
-`/etc/crypttab.initramfs` is deprecated and does not need to exist. This matters beyond tidiness:
+`/etc/crypttab.initramfs` is deprecated and does not need to exist. On an SSD where you enable
+`fstrim.timer` (section 12), change the options field to `x-initrd.attach,discard` so TRIM passes
+through LUKS; leave `discard` off if you prefer not to reveal which disk blocks are free. This
+matters beyond tidiness:
 it is what keeps `system/etc/default/grub` free of any machine-specific UUID, and therefore
 trackable in the repository at all. The older `encrypt` hook has no crypttab path — it wants
 `cryptdevice=UUID=<luks uuid>:cryptroot` in `GRUB_CMDLINE_LINUX`, which makes the command line
@@ -594,7 +600,7 @@ did not come up on its own.
 
 ```sh
 curl --proto '=https' --tlsv1.2 -fsSL \
-  https://gitlab.com/futharkd/othala/cli/-/raw/master/install.sh | sh
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
 ```
 
 That is the last manual step. It installs the `othala` binary to `~/.local/bin` and
