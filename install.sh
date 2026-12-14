@@ -44,6 +44,8 @@ set -eu
 
 OTHALA_SOURCE="${OTHALA_SOURCE:-$DEFAULT_SOURCE}"
 OTHALA_REF="${OTHALA_REF:-$DEFAULT_REF}"
+OTHALA_MODE="${OTHALA_MODE:-auto}"
+OTHALA_NO_PROMPT_NEXT="${OTHALA_NO_PROMPT_NEXT:-0}"
 
 # The same output as the binary's: coloured glyphs on a colour terminal, the
 # plain info:/warn:/error: prefixes anywhere else, decided by the same rules.
@@ -123,14 +125,6 @@ install_package() {
 
 # --- 1. refuse what cannot work --------------------------------------------
 
-[ "$(id -u)" != 0 ] ||
-    die "do not run this as root: othala lives in your \$HOME, and bootstrap refuses root too"
-
-case "${HOME:-}" in
-/*) ;;
-*) die "HOME must be an absolute path" ;;
-esac
-
 [ -n "$OTHALA_SOURCE" ] && [ -n "$OTHALA_REF" ] ||
     die "set OTHALA_SOURCE (an https Git URL or an absolute local seed) and OTHALA_REF (a branch, tag or full commit ID)"
 case "$OTHALA_SOURCE" in
@@ -139,6 +133,77 @@ https://*/* | /*) ;;
 esac
 case "$OTHALA_REF" in
 -*) die "OTHALA_REF must be a branch, tag or full commit ID (got $OTHALA_REF)" ;;
+esac
+
+mode="$OTHALA_MODE"
+case "$mode" in
+auto)
+    if [ -d /run/archiso ]; then
+        mode=iso
+    else
+        mode=tool
+    fi
+    ;;
+iso | tool) ;;
+*) die "OTHALA_MODE must be auto, iso or tool (got $OTHALA_MODE)" ;;
+esac
+
+if [ "$mode" = iso ]; then
+    dry_run=0
+    for arg in "$@"; do
+        if [ "$arg" = --dry-run ]; then
+            dry_run=1
+            break
+        fi
+    done
+    if [ "$dry_run" = 0 ]; then
+        [ -d /run/archiso ] ||
+            die "OTHALA_MODE=iso requires the Arch live ISO (/run/archiso); pass --dry-run to preview on an installed system"
+        [ "$(id -u)" = 0 ] ||
+            die "the Arch live ISO installer must run as root"
+        [ -d /sys/firmware/efi/efivars ] ||
+            die "UEFI boot is required (/sys/firmware/efi/efivars is missing)"
+    fi
+    command -v python3 >/dev/null 2>&1 || die "python3 is required"
+
+    installer_root=""
+    case "$OTHALA_SOURCE" in
+    /*)
+        if [ -d "$OTHALA_SOURCE/cli/othala/installer" ]; then
+            installer_root="$OTHALA_SOURCE"
+        fi
+        ;;
+    esac
+    if [ -z "$installer_root" ]; then
+        command -v git >/dev/null 2>&1 || die "git is required to fetch the installer"
+        installer_root=/tmp/othala-installer
+        rm -rf "$installer_root"
+        if ! git clone --quiet --depth 1 --branch "$OTHALA_REF" -- "$OTHALA_SOURCE" "$installer_root" 2>/dev/null; then
+            rm -rf "$installer_root"
+            git clone --quiet -- "$OTHALA_SOURCE" "$installer_root" ||
+                die "could not clone $OTHALA_SOURCE"
+            git -C "$installer_root" checkout --quiet "$OTHALA_REF" ||
+                die "could not check out $OTHALA_REF from $OTHALA_SOURCE"
+        fi
+    fi
+    [ -d "$installer_root/cli/othala/installer" ] ||
+        die "othala installer not found in $installer_root"
+
+    export OTHALA_SOURCE OTHALA_REF
+    PYTHONPATH="$installer_root/cli"
+    export PYTHONPATH
+    if has_tty; then
+        exec python3 -B -m othala.installer "$@" </dev/tty
+    fi
+    exec python3 -B -m othala.installer "$@"
+fi
+
+[ "$(id -u)" != 0 ] ||
+    die "do not run this as root: othala lives in your \$HOME, and bootstrap refuses root too"
+
+case "${HOME:-}" in
+/*) ;;
+*) die "HOME must be an absolute path" ;;
 esac
 
 case "${XDG_DATA_HOME:-}" in
@@ -234,7 +299,7 @@ esac
 # --- 5. hand over ----------------------------------------------------------
 
 next=bootstrap
-if has_tty && [ -t 2 ]; then
+if [ "$OTHALA_NO_PROMPT_NEXT" != 1 ] && has_tty && [ -t 2 ]; then
     printf 'run othala %s now? [Y/n] ' "$next" >&2
     read -r answer </dev/tty || answer=n
     case "$answer" in

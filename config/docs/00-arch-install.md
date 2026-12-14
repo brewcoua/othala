@@ -16,6 +16,61 @@ skippable in full; nothing later depends on them except where the text says so. 
 `/dev/nvme0n1` throughout, with `p1` the EFI system partition and `p2` the root — substitute
 what `lsblk` shows and check twice, because sections 2 to 4 destroy whatever is there.
 
+## Automated install
+
+`install.sh` detects the Arch live ISO (`/run/archiso`) and launches an interactive two-phase
+installer instead of the post-install bootstrap. It executes the same layout and defaults
+documented in sections 0 to 14 below.
+
+1. Boot the Arch ISO with Secure Boot disabled.
+2. Optionally set the console keymap and connect to Wi-Fi before starting (the installer also
+   guides both if needed):
+
+```sh
+loadkeys fr                        # optional; the installer prompts for keymap too
+iwctl station wlan0 connect <ssid> # optional; wired works out of the box
+```
+
+3. Run the installer:
+
+```sh
+curl --proto '=https' --tlsv1.2 -fsSL \
+  https://raw.githubusercontent.com/brewcoua/othala/master/install.sh | sh
+```
+
+Pass `--dry-run` (`... | sh -s -- --dry-run`) to review the generated configuration without
+modifying any disk.
+
+**Warning:** Phase 1 wipes the target disk in whole-disk mode or formats the selected root
+partition (and ESP when requested) in custom mode. Verify the device paths before confirming the
+plan summary.
+
+**Phase 1 (on the live ISO)** checks UEFI boot and configures:
+
+- Disks: whole-disk GPT (`1G` FAT32 ESP at `/boot` plus root) or custom partitions for dual-boot.
+- Encryption: optional LUKS2 root (`sd-encrypt` and `/etc/crypttab`) with a header backup saved to
+  `/root/cryptroot-header.img` and optionally copied to a USB stick.
+- Root filesystem: btrfs with the `@`, `@home`, `@snapshots`, `@var_log`, `@var_cache`, and `@swap`
+  subvolumes plus snapper initialization, or plain ext4.
+- Base system: `linux-lts` (default GRUB entry) and `linux`, CPU microcode, optional swapfile,
+  locale, keymap, hostname, user in `wheel`, and GRUB.
+- Carry-over: active `iwd` Wi-Fi credentials exported to NetworkManager, plus upfront module
+  selection written to `~/.config/othala/local.toml`.
+
+Phase 1 writes the install log to `/var/log/othala-install.log` on the target system, unmounts
+cleanly, and prompts to reboot. Remove the installation media before booting.
+
+**Phase 2 (first login on `tty1`)** starts automatically via `/etc/profile.d/99-othala-resume.sh`
+when you log in as the new user:
+
+1. Runs `install.sh` (with `OTHALA_NO_PROMPT_NEXT=1`) to install the managed `othala` checkout.
+2. Runs `othala bootstrap --yes` and `othala setup --yes` with the pre-selected modules.
+3. Regenerates `/boot/grub/grub.cfg` with `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
+4. Runs `othala doctor` to verify the system, cleans up `/etc/profile.d/99-othala-resume.sh` and
+   `/var/lib/othala/install-resume.json`, and offers to reboot into Plasma.
+
+Sections 0 to 14 below remain the manual reference and match what the installer executes.
+
 ## 0. Boot the ISO
 
 Write the current ISO to a stick and boot it with Secure Boot off. The installer drops into a

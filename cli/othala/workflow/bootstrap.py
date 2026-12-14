@@ -18,7 +18,7 @@ from . import steps as cmd_steps
 
 ORDER = ("base", "helper", "checkout", "hardware", "system")
 _PARU = "https://aur.archlinux.org/paru.git"
-_URL = "https://gitlab.com/futharkd/othala/cli.git"
+_URL = "https://github.com/brewcoua/othala.git"
 
 
 def checkout(paths: Paths, command: str, options: Options) -> Paths:
@@ -59,7 +59,7 @@ def checkout(paths: Paths, command: str, options: Options) -> Paths:
         options.log(
             "info",
             f"to push the managed checkout from this machine: git -C {show_path(dest, paths.home)} "
-            "remote set-url origin git@gitlab.com:futharkd/othala/cli.git",
+            "remote set-url origin git@github.com:brewcoua/othala.git",
             scope="repo",
         )
     compat.require(paths)

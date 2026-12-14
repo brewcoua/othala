@@ -15,7 +15,7 @@ import sys
 import termios
 import tty
 import unicodedata
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 
 from .caps import no_color
 
@@ -565,3 +565,109 @@ def multi_select(
                     continue
                 redraw |= moved != highlighted
                 highlighted = moved
+
+
+def text(
+    question: str,
+    default: str = "",
+    *,
+    validator: Callable[[str], str | None] | None = None,
+) -> str:
+    """Single-line text input; Enter takes `default` when empty."""
+    typed, cursor = "", 0
+    error = ""
+    with _session() as screen:
+        redraw = True
+        while True:
+            if redraw:
+                frame = _Frame(_terminal_width())
+                if error:
+                    frame.write("#", _RED_LIGHT)
+                    frame.write(" ")
+                    frame.write(error, _RED_LIGHT)
+                    frame.write("\n")
+                frame.write("?", _GREEN)
+                frame.write(f" {question} ")
+                if default:
+                    frame.write(f"({default}) ")
+                frame.mark_cursor(_width(typed[:cursor]))
+                frame.write(typed + " " if cursor == len(typed) else typed)
+                frame.write("\n")
+                screen.draw(frame, empty_line=False)
+                redraw = False
+            for key in _keys(_read()):
+                if key in ("enter", "ctrl-j"):
+                    value = typed if typed != "" else default
+                    if validator is not None:
+                        problem = validator(value)
+                        if problem is not None:
+                            error = problem
+                            redraw = True
+                            continue
+                    _answered(screen, question, value)
+                    return value
+                if key in ("escape", "ctrl-g", "ctrl-d"):
+                    raise _canceled(screen, question)
+                if key == "ctrl-c":
+                    raise PromptError("Operation was interrupted by the user")
+                edited = _edit(key, typed, cursor)
+                if edited is not None:
+                    redraw |= edited != (typed, cursor)
+                    typed, cursor = edited
+
+
+def _password_once(question: str, *, allow_empty: bool) -> str:
+    typed, cursor = "", 0
+    error = ""
+    with _session() as screen:
+        redraw = True
+        while True:
+            if redraw:
+                frame = _Frame(_terminal_width())
+                if error:
+                    frame.write("#", _RED_LIGHT)
+                    frame.write(" ")
+                    frame.write(error, _RED_LIGHT)
+                    frame.write("\n")
+                frame.write("?", _GREEN)
+                frame.write(f" {question} ")
+                masked = "*" * len(typed)
+                frame.mark_cursor(cursor)
+                frame.write(masked + " " if cursor == len(typed) else masked)
+                frame.write("\n")
+                screen.draw(frame, empty_line=False)
+                redraw = False
+            for key in _keys(_read()):
+                if key in ("enter", "ctrl-j"):
+                    if not typed and not allow_empty:
+                        error = "Value cannot be empty"
+                        redraw = True
+                        continue
+                    _answered(screen, question, "********" if typed else "<empty>")
+                    return typed
+                if key in ("escape", "ctrl-g", "ctrl-d"):
+                    raise _canceled(screen, question)
+                if key == "ctrl-c":
+                    raise PromptError("Operation was interrupted by the user")
+                edited = _edit(key, typed, cursor)
+                if edited is not None:
+                    redraw |= edited != (typed, cursor)
+                    typed, cursor = edited
+
+
+def password(
+    question: str,
+    *,
+    confirm_question: str | None = None,
+    allow_empty: bool = False,
+) -> str:
+    """Masked password input, optionally repeated until both entries match."""
+    while True:
+        first = _password_once(question, allow_empty=allow_empty)
+        if confirm_question is None:
+            return first
+        second = _password_once(confirm_question, allow_empty=allow_empty)
+        if first == second:
+            return first
+        sys.stderr.write("Passwords did not match, try again\n")
+        sys.stderr.flush()
