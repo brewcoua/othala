@@ -55,7 +55,7 @@ before starting; `--yes` answers for it.
 | `helper` | `makepkg -si` on `paru` | Skipped when a working AUR helper is installed. From source, not `paru-bin`: a binary package is linked against the libalpm that existed when it was built, so a pacman soname bump leaves it unable to run. `makepkg -s` pulls the `cargo` makedepend itself. A helper that is installed and will not run counts as absent, so this step is also the rebuild. A failed build warns and continues: `othala sync pkg` then skips the AUR packages and says so |
 | `checkout` | `git clone`, or `othala repo pull` | Clones `OTHALA_REPO` over https into `OTHALA_ROOT`, and prints the `git remote set-url` line for pushing over ssh |
 | `hardware` | `othala hardware` | What this machine's CPU and GPU need: the matching groups of `modules/system/hardware/hardware.json`, the two generated `/etc` drop-ins, and the session's environment fragment. Asks for a password, like the system files step |
-| `system` | `othala system` | Copies `system/` into `/` with sudo — the greeter, the boot loader, the snapshot stack — and enables the units they configure |
+| `system` | `othala system` | Copies `system/` into `/` with sudo (the greeter, the boot loader, firewall, and the snapshot stack when the `snapper` module is enabled) and enables the units they configure |
 
 The step names in the first column are what `--from` and `--only` take. Packages for the
 modules come later, from `othala setup`. The base packages and the checkout come first, because
@@ -143,17 +143,20 @@ exists, so Plasma has not started — which is why its config is hand-written an
 
 ## The boot and snapshot stack
 
-The same step installs the boot loader's configuration and the snapshot policy, and enables the
-three units that make a snapshot appear in the boot menu and expire on its own:
+`othala system` always installs the boot loader configuration and `grub-mkconfig` pacman hook.
+The four snapshot files and three snapshot units below are installed and enabled only when the
+`snapper` module is enabled (btrfs + snapper installs; skipped on plain ext4):
 
-| File | What it decides |
-|---|---|
-| `/etc/default/grub` | os-prober on, cryptodisk on, no recovery entry. `grub-mkconfig` reads only this file — there is no `grub.d/` drop-in directory on Arch — so it ends by sourcing `/etc/default/grub.hardware` (othala's, from the hardware step) and `/etc/default/grub.local` (yours, never written by othala). Append to `GRUB_CMDLINE_LINUX_DEFAULT` in either; an assignment drops `loglevel=3 quiet` |
-| `/etc/default/grub-btrfs/config` | which snapshots reach the menu, and how their entries read |
-| `/etc/snapper/configs/root` | how much history is kept: `NUMBER_LIMIT="5-10"` plus 3 hourly, 7 daily and 3 weekly |
-| `/etc/conf.d/snapper` | which snapper configs the timers act on — `root`, and only `root` |
-| `/etc/snap-pac.ini` | which packages make a pacman transaction important enough for its own retention pool |
-| `/etc/pacman.d/hooks/95-grub-mkconfig.hook` | regenerate `grub.cfg` whenever a kernel changes, so a new kernel actually appears in the menu |
+| File | Scope | What it decides |
+|---|---|---|
+| `/etc/default/grub` | always | sets `GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"` so `linux-lts` boots by default, turns `os-prober` on, and disables recovery entries. `grub-mkconfig` reads only this file (Arch has no `grub.d/` drop-in directory), so it ends by sourcing `/etc/default/grub.hardware` (from `othala hardware`) and `/etc/default/grub.local` (yours, never written by othala). Append to `GRUB_CMDLINE_LINUX_DEFAULT` in either; an assignment drops `loglevel=3 quiet` |
+| `/etc/pacman.d/hooks/95-grub-mkconfig.hook` | always | regenerates `grub.cfg` whenever a kernel changes, so a new kernel appears in the menu |
+| `/etc/default/grub-btrfs/config` | `snapper` module | which snapshots reach the menu, and how their entries read |
+| `/etc/snapper/configs/root` | `snapper` module | how much history is kept: `NUMBER_LIMIT="5-10"` plus 3 hourly, 7 daily and 3 weekly |
+| `/etc/conf.d/snapper` | `snapper` module | which snapper configs the timers act on (`root` only) |
+| `/etc/snap-pac.ini` | `snapper` module | which packages make a pacman transaction important enough for its own retention pool |
+
+When the `snapper` module is enabled, `othala system` also enables three units:
 
 | Unit | Without it |
 |---|---|
@@ -166,12 +169,12 @@ Two ordering facts, because both bite quietly:
 - **`grub.cfg` is generated, so the tracked `/etc/default/grub` changes nothing until something
   regenerates it.** Run `sudo grub-mkconfig -o /boot/grub/grub.cfg` once after this step; the
   pacman hook takes over from the next kernel update onwards.
-- **`snapper -c root create-config /` must already have run**, which
-  [`00-arch-install.md`](00-arch-install.md) does in its section 12. This step *replaces* the
+- **When `snapper` is enabled, `snapper -c root create-config /` must already have run**, which
+  [`00-arch-install.md`](00-arch-install.md) does in section 12. This step *replaces* the
   configuration that generated; it does not create `/.snapshots`. On a machine where
   `snapper -c root list` fails, `pacman` will also refuse to do anything at all, because
-  snap-pac's pre-transaction hook carries `AbortOnFail` — see
-  [`91-troubleshooting.md`](91-troubleshooting.md).
+  snap-pac's pre-transaction hook carries `AbortOnFail` (see
+  [`91-troubleshooting.md`](91-troubleshooting.md)).
 
 ## The firewall
 

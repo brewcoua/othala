@@ -9,6 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..machine.system import SNAPPER_FILES, SNAPPER_UNITS, snapper_enabled
 from ..modules import catalog as modules
 from ..paths import PathError, Paths, display_path
 from ..sysio import fsread as _fsread
@@ -276,7 +277,9 @@ _UNITS = {
 }
 
 
-def _system_files(paths: Paths) -> list[tuple[str, bool, bool]]:
+def _system_files(
+    paths: Paths, *, include_snapper: bool = True
+) -> list[tuple[str, bool, bool]]:
     repo = Path(paths.root)
     top = repo / "system"
     if _fsread.kind_of(str(top)) != "dir":
@@ -289,6 +292,8 @@ def _system_files(paths: Paths) -> list[tuple[str, bool, bool]]:
             raise PathError(
                 f"system/{relative} would install outside /etc; only /etc is managed"
             )
+        if not include_snapper and relative in SNAPPER_FILES:
+            continue
         under_etc = relative.removeprefix("etc/")
         source = _file(repo, f"system/{relative}")
         exists_there = exists(str(ROOT / "etc"), under_etc)
@@ -302,8 +307,9 @@ def _system_files(paths: Paths) -> list[tuple[str, bool, bool]]:
 
 
 def system(paths: Paths, section: Section) -> None:
+    with_snapper = snapper_enabled(paths, etc=str(ROOT / "etc"))
     try:
-        files = _system_files(paths)
+        files = _system_files(paths, include_snapper=with_snapper)
     except (OSError, PathError) as error:
         section.add("warn", f"cannot compare the system files without sudo: {error}")
     else:
@@ -323,6 +329,8 @@ def system(paths: Paths, section: Section) -> None:
     if not which("systemctl"):
         return
     for unit, missing in _UNITS.items():
+        if not with_snapper and unit in SNAPPER_UNITS:
+            continue
         listed = command("systemctl", "list-unit-files", "--no-legend", unit)
         if listed is None or not listed.stdout.strip():
             section.add("warn", f"{unit} is not installed; {missing}")
@@ -339,7 +347,12 @@ def _findmnt(target: str) -> str:
     return probe.stdout.rstrip() if probe is not None and probe.returncode == 0 else ""
 
 
-def boot(_paths: Paths, section: Section) -> None:
+def boot(paths: Paths, section: Section) -> None:
+    with_snapper = snapper_enabled(paths, etc=str(ROOT / "etc"))
+    if not with_snapper:
+        section.add("ok", "the snapper module is not enabled; skipping snapshot checks")
+        _grub(section)
+        return
     fstype = _findmnt("/")
     if not fstype:
         section.add(
@@ -353,13 +366,6 @@ def boot(_paths: Paths, section: Section) -> None:
         )
         return
     section.add("ok", "/ is btrfs")
-    boot_fs = _findmnt("/boot")
-    if boot_fs and boot_fs != "btrfs":
-        section.add(
-            "problem",
-            f"/boot is a separate {boot_fs} filesystem; it must be inside the btrfs volume, with the ESP at /efi "
-            "(docs/00-arch-install.md §4)",
-        )
 
     try:
         count = sum(stat.S_ISDIR(m.st_mode) for _, m in _entries(ROOT / ".snapshots"))

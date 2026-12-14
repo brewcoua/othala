@@ -4,8 +4,8 @@ From the ISO to a machine that can run the bootstrap. Everything here is done on
 by hand, from the installer's root shell.
 
 This is the guide for *this* setup, not a general Arch tutorial: it fixes the choices othala
-assumes — UEFI, GRUB, btrfs with snapper snapshots, a user in `wheel` — and skips the
-alternatives. The [Arch installation
+assumes (UEFI with an unencrypted `/boot` ESP, GRUB, btrfs with snapper snapshots or plain ext4,
+and a user in `wheel`) and skips the other alternatives. The [Arch installation
 guide](https://wiki.archlinux.org/title/Installation_guide) covers the rest.
 
 `archinstall` is deliberately not used. It makes different choices each release, and the point
@@ -77,32 +77,30 @@ cfdisk /dev/nvme0n1                # gpt label, then:
                                    #   rest Linux filesystem
 ```
 
-`cfdisk` writes nothing until you choose **Write** and type `yes`. 1G is more than this ESP
-needs — the kernels and initramfs images live on btrfs, not here, so all it holds is GRUB's own
-image and modules — but an ESP cannot be grown without moving everything after it, and a
-gigabyte costs nothing on any disk this decade.
+`cfdisk` writes nothing until you choose **Write** and type `yes`. The 1G FAT32 ESP mounts
+directly at `/boot` in section 4, holding the kernels (`linux-lts` and `linux`), initramfs
+images, microcode, and GRUB. An ESP cannot be grown without moving everything after it, and 1G
+leaves headroom for multiple kernels and fallback images.
 
 ## 3. Encryption (optional)
 
 Worth it on a laptop, pointless on a desktop that never leaves the room. Skip this section
 entirely to install unencrypted; everything below says which of its steps to skip with it.
 
-LUKS goes on the **root partition only**. The ESP cannot be encrypted — the firmware has to
-read it — and nothing secret belongs there.
+LUKS goes on the **root partition only**. The `/boot` ESP stays unencrypted FAT32 so the firmware
+and GRUB can read the kernel and initramfs directly without unlocking LUKS.
 
 ```sh
 cryptsetup luksFormat /dev/nvme0n1p2          # type YES in capitals, then the passphrase twice
 cryptsetup open --type luks /dev/nvme0n1p2 cryptroot
 ```
 
-`luksFormat` defaults to LUKS2 on current cryptsetup, which is what the `sd-encrypt` hook in
-section 10 expects. GRUB has read LUKS2 with Argon2 key derivation since 2.14, which is what
-Arch ships, so the defaults need no weakening. The name `cryptroot` is arbitrary but must match
-the `/etc/crypttab` line in section 11 — pick it once and use it everywhere.
-
-Read the LUKS part of section 11 before going further, because this layout puts `/boot` *inside*
-the encrypted volume and that costs a second passphrase prompt at every boot unless you set up a
-keyfile. It is a decision, not a surprise to discover later.
+`luksFormat` defaults to LUKS2 with Argon2id on current cryptsetup, which the `sd-encrypt` hook
+in section 10 unlocks directly with no weakening of the defaults. Because `/boot` is unencrypted,
+GRUB never prompts for a passphrase: Linux initramfs (`sd-vconsole` + `sd-encrypt`) prompts once
+at boot using the keymap from `/etc/vconsole.conf` (for example, AZERTY `fr`). The name
+`cryptroot` is arbitrary but must match the `/etc/crypttab` line in section 11, where you can
+also add `discard` for SSD TRIM passthrough; pick it once and use it everywhere.
 
 Back the header up **before writing a filesystem**, to a stick or another machine. A LUKS
 header is 16 MiB of metadata holding the key slots: corrupt it and the data is gone, passphrase
@@ -117,13 +115,26 @@ one: anyone with the header and the passphrase can open the disk.
 
 ## 4. Filesystems
 
-btrfs on the root, because snapshots are the whole reason for it: `snapper` takes a pre/post pair
-around every pacman transaction and `grub-btrfs` puts those snapshots in the boot menu, so a
-broken update is one reboot away from being undone ([snapshots](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots)). With LUKS the
-filesystem goes on the mapper device rather than the partition; that is the only difference.
+Format the 1G ESP as FAT32 regardless of your root filesystem choice:
 
 ```sh
 mkfs.fat -F32 /dev/nvme0n1p1
+```
+
+Choose one of two root filesystem layouts (with LUKS, substitute `/dev/mapper/cryptroot` for
+`/dev/nvme0n1p2` in every root command below):
+
+- **Option A: btrfs + snapper snapshots.** `snapper` takes a pre/post pair around every pacman
+  transaction and `grub-btrfs` adds those snapshots to the boot menu, so a broken update is one
+  reboot away from rollback ([snapshots](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots)). Enable the `snapper` module during `othala setup`.
+- **Option B: ext4 (plain root, no snapshots).** Simpler layout without subvolumes or snapshot
+  overhead. Skip the btrfs subvolume steps below, skip `btrfs-progs` and `snapper` in section 5,
+  skip the `@snapshots` fstab line in section 7, skip "Snapper, once" in section 12, and leave
+  the `snapper` module disabled during `othala setup`.
+
+### Option A: btrfs + snapper snapshots
+
+```sh
 mkfs.btrfs -L arch /dev/nvme0n1p2  # with LUKS: mkfs.btrfs -L arch /dev/mapper/cryptroot
 ```
 
@@ -152,14 +163,14 @@ umount /mnt
 | `@snapshots` | `/.snapshots` | never | it holds the snapshots. Rolling `@` back must not roll back the history you are rolling back through |
 | `@var_log` | `/var/log` | no | a rollback that rewinds the log deletes the evidence of whatever you were diagnosing |
 | `@var_cache` | `/var/cache` | no | the pacman cache is pure churn: gigabytes that change every update and that no rollback wants back |
-| `@swap` | `/swap` | no | a swapfile cannot live in a snapshotted subvolume — section 6 |
+| `@swap` | `/swap` | no | a swapfile cannot live in a snapshotted subvolume (section 6) |
 
 Those exclusions are what keep the storage numbers in
 [`90-maintenance.md`](90-maintenance.md#snapshots) true. A snapshot costs nothing when it is
 taken and then grows by whatever the live tree replaces afterwards, so the directories that churn
 hardest are exactly the ones to keep out of it.
 
-Then mount the layout the installed system will use:
+Then mount the subvolumes and the ESP at `/mnt/boot`:
 
 ```sh
 mount -o noatime,compress=zstd,subvol=@ /dev/nvme0n1p2 /mnt
@@ -167,7 +178,7 @@ mount --mkdir -o noatime,compress=zstd,subvol=@home /dev/nvme0n1p2 /mnt/home
 mount --mkdir -o noatime,compress=zstd,subvol=@var_log /dev/nvme0n1p2 /mnt/var/log
 mount --mkdir -o noatime,compress=zstd,subvol=@var_cache /dev/nvme0n1p2 /mnt/var/cache
 mount --mkdir -o noatime,subvol=@swap /dev/nvme0n1p2 /mnt/swap
-mount --mkdir /dev/nvme0n1p1 /mnt/efi
+mount --mkdir /dev/nvme0n1p1 /mnt/boot
 ```
 
 With LUKS, every `/dev/nvme0n1p2` above is `/dev/mapper/cryptroot`.
@@ -181,11 +192,22 @@ copy-on-write. Elsewhere it is worth having: measured on this package set it tak
 libraries down to 42% of their size, and does nothing at all for kernel modules, which pacman
 already ships zstd-compressed.
 
-**The ESP is mounted at `/efi`, not `/boot`.** This is the one place the layout differs visibly
-from most Arch installs, and grub-btrfs is the reason. It boots the kernel *out of the snapshot*
-— its `GRUB_BTRFS_BOOT_DIRNAME` is `/boot` — so `/boot` has to be an ordinary directory inside
-`@` that a snapshot captures. An ESP mounted there would be one shared FAT partition that no
-snapshot can contain, and every snapshot entry in the boot menu would find no kernel to load.
+### Option B: ext4 (plain root)
+
+```sh
+mkfs.ext4 -L arch /dev/nvme0n1p2   # with LUKS: mkfs.ext4 -L arch /dev/mapper/cryptroot
+mount /dev/nvme0n1p2 /mnt          # with LUKS: mount /dev/mapper/cryptroot /mnt
+mount --mkdir /dev/nvme0n1p1 /mnt/boot
+```
+
+### Why the ESP mounts at `/boot`
+
+Mount the 1G FAT32 ESP directly at `/mnt/boot` (not `/mnt/efi`) for both layouts. Leaving `/boot`
+unencrypted lets GRUB load the kernel and initramfs without unlocking LUKS, so Linux initramfs
+(`sd-vconsole` + `sd-encrypt`) handles LUKS unlock in the native keymap (for example, AZERTY
+`fr`) with a single passphrase prompt and full default Argon2id, avoiding GRUB's US-QWERTY prompt
+and initramfs keyfile hacks. On btrfs + snapper installs, `grub-btrfs` still supports a separate
+`/boot` partition.
 
 ## 5. pacstrap
 
@@ -194,21 +216,28 @@ which the installer and the bootstrap would otherwise install on first boot. Eve
 short on purpose.
 
 ```sh
-pacstrap -K /mnt base linux linux-lts linux-firmware \
-    btrfs-progs grub efibootmgr snapper \
+pacstrap -K /mnt base linux-lts linux linux-firmware \
+    grub efibootmgr \
     sudo vim networkmanager \
     git base-devel
 ```
 
-`linux-lts` alongside `linux` is one always-bootable kernel that a bad `linux` build cannot
-break. It is cheap insurance independent of snapshots, and the `base` module's `module.json` declares it too,
-so the bootstrap will not try to install it again.
+Both `linux-lts` (the default boot kernel, pinned via `GRUB_TOP_LEVEL` in section 11) and `linux`
+are installed. `linux-lts` is cheap insurance against a bad `linux` release independent of
+snapshots, and the `base` module's `module.json` declares it too, so the bootstrap will not try
+to install it again. `grub` and `efibootmgr` are needed inside this chroot by section 11.
 
-`btrfs-progs`, `grub` and `efibootmgr` are needed *in this chroot* — by sections 4, 11 and 12 —
-which is why they are here rather than left to the bootstrap. `snapper` is here for the same
-reason and one more: section 12 has to generate its configuration **before** the bootstrap
-installs `snap-pac`, because `snap-pac`'s pre-transaction hook carries `AbortOnFail` and a
-snapper config that does not work takes `pacman` down with it.
+For **btrfs + snapper snapshots** (Option A in section 4), add `btrfs-progs` and `snapper` now
+(skip this command on ext4):
+
+```sh
+pacstrap /mnt btrfs-progs snapper
+```
+
+`btrfs-progs` belongs to the `snapper` module rather than `base`, and `snapper` must generate its
+configuration in section 12 **before** `othala setup` installs `snap-pac`, because `snap-pac`'s
+pre-transaction hook carries `AbortOnFail` and a broken snapper config takes `pacman` down with
+it.
 
 Add the microcode package for the CPU — it is loaded by the boot entry in section 11 and is not
 optional on any machine made this decade:
@@ -235,14 +264,19 @@ same two commands if you change your mind. Create it before `genfstab`, so that 
 picks it up.
 
 ```sh
+# btrfs (on the @swap subvolume):
 mkswap --size 4G --file /mnt/swap/swapfile
 swapon /mnt/swap/swapfile
+
+# ext4 (plain root):
+mkswap --size 4G --file /mnt/swapfile
+swapon /mnt/swapfile
 ```
 
-It goes on `@swap`, not at `/swapfile` on `@`, and btrfs is strict about why: the kernel refuses
-to activate a swapfile whose extents are shared with a snapshot, and refuses to snapshot a
-subvolume holding an active swapfile. One subvolume of its own, which nothing snapshots, satisfies
-both.
+On btrfs, the swapfile goes on `@swap` (`/mnt/swap/swapfile`), not at `/swapfile` on `@`: the
+kernel refuses to activate a swapfile whose extents are shared with a snapshot, and refuses to
+snapshot a subvolume holding an active swapfile. On ext4, `/mnt/swapfile` sits directly on root
+and needs no special attributes.
 
 `mkswap --size … --file` creates, sizes and formats the file in one command, and on btrfs it also
 sets the no-datacow attribute the kernel requires — since util-linux 2.41, so check `mkswap
@@ -272,12 +306,13 @@ the result before rebooting; a wrong UUID is a rescue-shell boot. With LUKS, the
 names `/dev/mapper/cryptroot` — that is correct, because the mapper device is what exists by
 the time the root filesystem is mounted.
 
-`genfstab` copies each mount's options verbatim, so the `subvol=` and `compress=zstd` from
-section 4 are exactly what the installed system gets. Read them back rather than assuming: a
+On btrfs, `genfstab` copies each mount's options verbatim, so the `subvol=` and `compress=zstd`
+from section 4 are exactly what the installed system gets. Read them back rather than assuming: a
 missing `subvol=` mounts the filesystem's top level and nothing boots.
 
-Then add `@snapshots` by hand, because section 4 left it unmounted. Copy the root line, change
-the mount point to `/.snapshots` and `subvol=@` to `subvol=@snapshots`:
+**btrfs + snapper snapshots only** (skip on ext4): add `@snapshots` by hand, because section 4
+left it unmounted. Copy the root line, change the mount point to `/.snapshots` and `subvol=@` to
+`subvol=@snapshots`:
 
 ```
 UUID=<root uuid>  /.snapshots  btrfs  rw,noatime,compress=zstd,subvol=@snapshots  0 0
@@ -306,10 +341,10 @@ echo 'KEYMAP=fr' > /etc/vconsole.conf
 echo thurisaz > /etc/hostname      # machines are named for runes
 ```
 
-`/etc/vconsole.conf` is what makes the keymap survive the reboot — `loadkeys` in section 0 only
-applied to the ISO's session. With LUKS it is also what the initramfs passphrase prompt at boot
-reads, and mistyping a passphrase on the wrong layout is a hard failure to diagnose from the prompt
-alone. GRUB's own unlock prompt in section 11 runs before Linux starts and still uses US QWERTY.
+`/etc/vconsole.conf` makes the keymap survive the reboot (`loadkeys` in section 0 only applied to
+the ISO session). With LUKS, `sd-vconsole` loads this keymap in the initramfs before `sd-encrypt`
+asks for the passphrase, so the single unlock prompt at boot uses your native layout (for example,
+AZERTY `fr`).
 
 Hostnames follow the Elder Futhark scheme — `thurisaz` is the laptop. The name goes into
 `~/.config/othala/local.toml` later, so pick it deliberately.
@@ -339,10 +374,10 @@ cannot start.
 
 ## 10. initramfs
 
-**Without LUKS, skip this section** — but read the note on the `btrfs` hook at the end of it
-first. The default `HOOKS` already handle a plain btrfs root and `pacstrap` generated the
-initramfs, so there is nothing to do; the note is there because adding that hook is the obvious
-wrong guess and nothing tells you it was unnecessary.
+**Without LUKS, skip this section**, though btrfs users should read the note on the `btrfs` hook
+at the end of it first. The default `HOOKS` already handle a plain btrfs or ext4 root and
+`pacstrap` generated the initramfs, so there is nothing to do; the note is there because adding
+that hook is the obvious wrong guess and nothing tells you it was unnecessary.
 
 With LUKS, `/etc/mkinitcpio.conf` needs a hook that can open the volume before the root
 filesystem is mounted. mkinitcpio ships two, and `mkinitcpio.conf` gives both as comments —
@@ -395,18 +430,21 @@ because it looks for `\EFI\Microsoft\Boot\bootmgfw.efi` only on the ESP it was i
 from, plus an XBOOTLDR partition. A second SSD's ESP is invisible to it.
 
 ```sh
-grub-install --target=x86_64-efi --efi-directory=/efi --bootloader-id=GRUB
+grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB
+echo 'GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"' >> /etc/default/grub
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-`--efi-directory=/efi` is where section 4 mounted the ESP; `/boot/grub`, on btrfs, is where the
-generated configuration and the modules go. `grub-mkconfig` reads **only** `/etc/default/grub` —
-there is no `/etc/default/grub.d/` drop-in directory, that is Debian patching — and othala tracks
-that file, so section 14 replaces whatever is there now with the repository's copy and
-regenerates. Anything set by hand here is scaffolding for this one boot — the repository's copy
-ends by sourcing `/etc/default/grub.hardware` (othala's, written by `othala hardware`) and
-`/etc/default/grub.local` (yours, never written by othala), which is where a parameter that has
-to survive belongs.
+`--efi-directory=/boot` is where section 4 mounted the 1G FAT32 ESP; `/boot/grub` on that same
+partition holds the generated configuration and modules. Setting
+`GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"` puts `linux-lts` first in the menu (`GRUB_DEFAULT=0`)
+so it boots by default while `linux` stays available under Advanced options. `grub-mkconfig`
+reads **only** `/etc/default/grub` (Arch has no `/etc/default/grub.d/` drop-in directory), and
+othala tracks that file with `GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"` already set, so section
+14 replaces whatever is here with the repository's copy and regenerates. Anything set by hand
+here is scaffolding for this first boot: the repository's copy ends by sourcing
+`/etc/default/grub.hardware` (written by `othala hardware`) and `/etc/default/grub.local` (yours,
+never written by othala), which is where any machine-specific parameter belongs.
 
 A new kernel does not appear in the menu on its own: `grub.cfg` is generated, and pacman only
 writes `/boot/vmlinuz-linux`. othala tracks
@@ -423,58 +461,13 @@ password is not tracked, because a password in a repository is not a password.
 
 ### With LUKS
 
-This is where the snapshot layout costs something, and this doc would rather say so than let you
-find out at the prompt.
+Because `/boot` is an unencrypted FAT32 ESP, GRUB reads the kernel and initramfs without
+unlocking LUKS. Do **not** set `GRUB_ENABLE_CRYPTODISK=y` and do **not** embed a keyfile in the
+initramfs (a keyfile on an unencrypted `/boot` would sit in plaintext on the ESP). At boot, GRUB
+loads `linux-lts` and its initramfs, `sd-vconsole` loads `/etc/vconsole.conf`, and `sd-encrypt`
+prompts once for your passphrase in your native keymap with full default Argon2id.
 
-`/boot` is now *inside* the encrypted volume, so **GRUB itself** has to unlock the disk before it
-can read a kernel. That needs `GRUB_ENABLE_CRYPTODISK=y`, and it has to be set **before**
-`grub-install`, because `grub-install` is what embeds the LUKS modules and the `cryptomount` line
-into the image it writes:
-
-```sh
-sed -i 's|^#\?GRUB_ENABLE_CRYPTODISK=.*|GRUB_ENABLE_CRYPTODISK=y|' /etc/default/grub
-grub-install --target=x86_64-efi --efi-directory=/efi --bootloader-id=GRUB
-grub-mkconfig -o /boot/grub/grub.cfg
-```
-
-Left unset, `grub-install` refuses outright — *attempt to install to encrypted disk without
-cryptodisk enabled* — rather than producing something that fails at boot. The tracked
-`/etc/default/grub` already carries the key, so this edit only covers the gap until section 14.
-
-**You will be asked for the passphrase twice**: once by GRUB, to read `/boot`, and once by
-`systemd-cryptsetup`, to mount the root filesystem. GRUB's prompt ignores `/etc/vconsole.conf` and
-uses US QWERTY by default, so on a non-US layout such as `fr` either pick a layout-safe passphrase
-or type it in QWERTY at GRUB's prompt. That double prompt is inherent — two separate programs
-unlocking the same volume, with no way for GRUB to hand a key to the initramfs. The mitigation is
-a keyfile in a second key slot, baked into the initramfs so the second prompt disappears:
-
-```sh
-mkdir -p /etc/cryptsetup-keys.d
-dd if=/dev/urandom of=/etc/cryptsetup-keys.d/cryptroot.key bs=512 count=4
-chmod 000 /etc/cryptsetup-keys.d/cryptroot.key
-cryptsetup luksAddKey /dev/nvme0n1p2 /etc/cryptsetup-keys.d/cryptroot.key
-```
-
-Add it to the initramfs in `/etc/mkinitcpio.conf`:
-
-```sh
-FILES=(/etc/cryptsetup-keys.d/cryptroot.key)
-```
-
-```sh
-mkinitcpio -P
-chmod 600 /boot/initramfs-linux*.img
-```
-
-`systemd-cryptsetup` themes in `/etc/cryptsetup-keys.d/<name>.key` by itself when the crypttab
-password field is `none`, so nothing else has to name the file.
-
-This is safe *because of* this layout rather than in spite of it: the initramfs lives on `/boot`,
-inside the encrypted volume, so the key is only readable once GRUB's passphrase has already
-unlocked the disk. On the older ESP-at-`/boot` layout the same keyfile would sit in plaintext on
-an unencrypted FAT partition, which is why the technique is usually advised against.
-
-The LUKS volume is named in `/etc/crypttab`, **not** on the kernel command line:
+Name the LUKS volume in `/etc/crypttab`, **not** on the kernel command line:
 
 ```
 # <name>   <device>            <password>  <options>
@@ -485,29 +478,24 @@ cryptroot  UUID=<luks uuid>    none        x-initrd.attach
 blkid -s UUID -o value /dev/nvme0n1p2   # the LUKS superblock UUID, not the filesystem's
 ```
 
-`x-initrd.attach` is what makes the `sd-encrypt` hook read the line from inside the initramfs;
+`x-initrd.attach` makes the `sd-encrypt` hook read this line inside the initramfs;
 `/etc/crypttab.initramfs` is deprecated and does not need to exist. On an SSD where you enable
-`fstrim.timer` (section 12), change the options field to `x-initrd.attach,discard` so TRIM passes
-through LUKS; leave `discard` off if you prefer not to reveal which disk blocks are free. This
-matters beyond tidiness:
-it is what keeps `system/etc/default/grub` free of any machine-specific UUID, and therefore
-trackable in the repository at all. The older `encrypt` hook has no crypttab path — it wants
-`cryptdevice=UUID=<luks uuid>:cryptroot` in `GRUB_CMDLINE_LINUX`, which makes the command line
-machine-specific — and that is the second reason section 10 prefers `sd-encrypt`. On the older
-hook that line goes in `/etc/default/grub.local`, appended rather than assigned, because
-`othala system` replaces `/etc/default/grub` itself.
+`fstrim.timer` (section 12), set the options field to `x-initrd.attach,discard` so TRIM passes
+through LUKS; leave `discard` off if you prefer not to reveal which disk blocks are free. Keeping
+the UUID in `/etc/crypttab` also keeps `system/etc/default/grub` free of machine-specific UUIDs
+so it stays trackable in the repository. The older `encrypt` hook has no crypttab path and wants
+`cryptdevice=UUID=<luks uuid>:cryptroot` in `GRUB_CMDLINE_LINUX` (which would belong in
+`/etc/default/grub.local`, appended rather than assigned, because `othala system` replaces
+`/etc/default/grub`), which is the second reason section 10 prefers `sd-encrypt`.
 
-Finally, `grub-btrfs` has its **own** cryptodisk switch, separate from GRUB's, and othala keeps it
-off: `GRUB_BTRFS_ENABLE_CRYPTODISK="false"` in `/etc/default/grub-btrfs/config`, which othala
-tracks and section 14 installs. Leave it off. Turned on, it expects a
-`cryptdevice=UUID=<luks uuid>:cryptdev...` in `GRUB_CMDLINE_LINUX_DEFAULT`, which this layout never
-has, and `grub-mkconfig` then stops silently after `Detecting snapshots ...`. GRUB's own
-`GRUB_ENABLE_CRYPTODISK=y` already unlocks the volume before the snapshot entries run.
+On btrfs + snapper installs, keep `GRUB_BTRFS_ENABLE_CRYPTODISK="false"` in
+`/etc/default/grub-btrfs/config` (othala's tracked copy already sets it): `/boot` is unencrypted
+and `sd-encrypt` unlocks root from `/etc/crypttab`, never from a `cryptdevice=` kernel parameter.
 
 ### Dual-boot (optional)
 
-For Windows, on this disk or another one. `os-prober` is off by default — `grub-mkconfig`
-hardcodes `GRUB_DISABLE_OS_PROBER="true"` and `30_os-prober` exits unless it is `false` — and
+For Windows, on this disk or another one. `os-prober` is off by default (`grub-mkconfig`
+hardcodes `GRUB_DISABLE_OS_PROBER="true"` and `30_os-prober` exits unless it is `false`), and
 othala's tracked `/etc/default/grub` sets it to `false`, so after section 14 this is two commands:
 
 ```sh
@@ -516,9 +504,9 @@ os-prober                          # confirm it finds the other install first
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-`os-prober` is in the `base` module's `module.json`, so the bootstrap installs it anyway; the `pacman -S` above
-is only for doing this before section 14. Doing it before section 14 also means setting the key by
-hand, the same way `GRUB_ENABLE_CRYPTODISK` was set above.
+`os-prober` is in the `base` module's `module.json`, so the bootstrap installs it anyway; the
+`pacman -S` above is only for doing this before section 14. Doing it before section 14 also means
+setting `GRUB_DISABLE_OS_PROBER=false` in `/etc/default/grub` by hand.
 
 Two things actually break this, and neither is GRUB:
 
@@ -542,6 +530,8 @@ every delete and costs latency for the same result. It matters more on btrfs tha
 copy-on-write frees blocks constantly.
 
 ### Snapper, once
+
+**btrfs + snapper snapshots only** (skip this subsection on ext4).
 
 snapper's configuration for `/` has to be generated before it can be tracked, and the order here
 is the step everyone gets wrong:
@@ -572,9 +562,9 @@ retention policy. Do not tune them here; the numbers live in the repository, and
 [`90-maintenance.md`](90-maintenance.md#snapshots) explains them.
 
 `grub-btrfsd.service`, `snapper-timeline.timer` and `snapper-cleanup.timer` are **not** enabled
-here, for the same reason as the greeter below: `othala system` enables them, from the same one
-list that installs their configuration ([SPECS.md](../SPECS.md) §2.4). Enabling them by hand now
-would work and then drift.
+here, for the same reason as the greeter below: `othala system` enables them when the `snapper`
+module is enabled, from the same list that installs their configuration
+([SPECS.md](../SPECS.md) §2.4). Enabling them by hand now would work and then drift.
 
 The greeter is **not** enabled here. `othala bootstrap` installs and enables `greetd` in section
 14, from a configuration tracked in the repository — see
@@ -585,16 +575,16 @@ is exactly what section 13 needs.
 
 ```sh
 exit                               # leave the chroot
-swapoff /mnt/swap/swapfile         # only if section 6 was done
+swapoff /mnt/swap/swapfile         # or /mnt/swapfile on ext4; only if section 6 was done
 umount -R /mnt
 cryptsetup close cryptroot         # only if section 3 was done
 reboot
 ```
 
-Remove the stick. GRUB's menu comes up first — with LUKS, its passphrase prompt comes before the
-menu, and `systemd-cryptsetup` asks again afterwards unless the keyfile from section 11 is in
-place. Log in as the user created in section 9 on tty1, and bring the network up with `nmtui` if it
-did not come up on its own.
+Remove the stick. GRUB's menu comes up first with `linux-lts` selected by default. With LUKS,
+`systemd-cryptsetup` prompts once for the passphrase after the kernel starts, using the keymap
+from `/etc/vconsole.conf`. Log in as the user created in section 9 on tty1, and bring the network
+up with `nmtui` if it did not come up on its own.
 
 ## 14. Bootstrap
 
@@ -609,12 +599,14 @@ installs this machine's hardware support and the root-owned files, and ends by n
 modules the machine uses and installs them, with the Plasma Global Themes and their wallpapers. Both are
 documented step by step in [`01-bootstrap.md`](01-bootstrap.md).
 
-Bootstrap installs the tracked `/etc/default/grub`, `/etc/default/grub-btrfs/config`, the snapper
-configuration and the `grub-mkconfig` pacman hook, and enables `greetd.service`,
-`grub-btrfsd.service`, `snapper-timeline.timer` and `snapper-cleanup.timer`, as well as the
-network, Bluetooth, power-profile and time-sync units — everything section 11 and section 12
-deliberately left to it. Regenerate the menu once afterwards, because the
-tracked `/etc/default/grub` is not the one the `grub-mkconfig` in section 11 read:
+Bootstrap runs `othala system`, which installs the tracked `/etc/default/grub`, the
+`grub-mkconfig` pacman hook, greetd, firewalld, and i2c-dev configs, and enables `greetd.service`
+along with the network, Bluetooth, power-profile, time-sync, firewall, and smartcard units. When
+the `snapper` module is enabled, `othala system` also installs `/etc/default/grub-btrfs/config`,
+`/etc/snapper/configs/root`, `/etc/conf.d/snapper`, and `/etc/snap-pac.ini`, and enables
+`grub-btrfsd.service`, `snapper-timeline.timer`, and `snapper-cleanup.timer`. Regenerate the menu
+once afterwards, because the tracked `/etc/default/grub` is not the one `grub-mkconfig` read in
+section 11:
 
 ```sh
 sudo grub-mkconfig -o /boot/grub/grub.cfg

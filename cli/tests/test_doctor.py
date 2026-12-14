@@ -272,6 +272,15 @@ class DoctorTests(unittest.TestCase):
 
     def test_system_and_boot_probes_with_no_real_host_files(self):
         (self.repo / ".git").mkdir()
+        self.put(
+            "modules/system/snapper/module.json",
+            '{"label":"Snapshots","description":"d"}',
+        )
+        self.put(
+            ".config/othala/local.toml",
+            '[modules]\nenabled = ["starship", "foot", "snapper"]\n',
+            home=True,
+        )
         host = self.case.sandbox / "host"
         self.put("system/etc/othala-match", "same")
         self.put("system/etc/othala-missing", "new")
@@ -304,7 +313,7 @@ esac
         with patch.object(_doctor_host, "ROOT", host):
             sections = self.sections(1)
         self.assertEqual(
-            [f["level"] for f in sections["boot"]], ["ok", "problem", "ok", "problem"]
+            [f["level"] for f in sections["boot"]], ["ok", "ok", "problem"]
         )
         self.assertTrue(
             sections["boot"][-1]["message"].startswith("vmlinuz-test is newer")
@@ -354,10 +363,116 @@ esac
             sections["plasma"],
             [{"level": "ok", "message": "a Plasma session is running"}],
         )
+        self.put(
+            "modules/system/snapper/module.json",
+            '{"label":"Snapshots","description":"d"}',
+        )
+        self.put(
+            ".config/othala/local.toml",
+            '[modules]\nenabled = ["theme", "plasma", "snapper"]\n',
+            home=True,
+        )
         self.stub("findmnt", "exit 1")
         self.assertIn(
             "skipping the snapshot checks", self.sections(0)["boot"][0]["message"]
         )
+
+    def test_snapper_gating_for_system_and_boot(self):
+        (self.repo / ".git").mkdir()
+        self.put(
+            "modules/system/snapper/module.json",
+            '{"label":"Snapshots","description":"d"}\n',
+        )
+        self.put("system/etc/default/grub", "GRUB\n")
+        for rel in _doctor_host.SNAPPER_FILES:
+            self.put(f"system/{rel}", f"{rel}\n")
+
+        host = self.case.sandbox / "host"
+        (host / "etc/default").mkdir(parents=True)
+        (host / "etc/default/grub").write_text("GRUB\n")
+        (host / "boot/grub").mkdir(parents=True)
+        (host / ".snapshots/1").mkdir(parents=True)
+        kernel = host / "boot/vmlinuz-linux-lts"
+        kernel.touch()
+        os.utime(kernel, (1, 1))
+        cfg = host / "boot/grub/grub.cfg"
+        cfg.touch()
+        os.utime(cfg, (2, 2))
+        self.stub("grub-mkconfig", "exit 0")
+        self.stub(
+            "findmnt",
+            'case "$3" in /) printf "btrfs\\n";; /boot) printf "vfat\\n";; esac',
+        )
+        self.stub(
+            "systemctl",
+            """
+case "$*" in
+    "list-unit-files --no-legend greetd.service") printf "greetd.service enabled\\n";;
+    "is-enabled greetd.service") printf "enabled\\n";;
+esac
+""",
+        )
+
+        # snapper omitted from [modules] enabled: snapper files, units and snapshot checks skipped.
+        with patch.object(_doctor_host, "ROOT", host):
+            disabled = self.sections(0)
+        system_messages = [f["message"] for f in disabled["system"]]
+        self.assertEqual(system_messages[0], "1 system file(s) match the repository")
+        for rel in _doctor_host.SNAPPER_FILES:
+            self.assertFalse(
+                any(rel in msg for msg in system_messages), system_messages
+            )
+        for unit in _doctor_host.SNAPPER_UNITS:
+            self.assertFalse(
+                any(unit in msg for msg in system_messages), system_messages
+            )
+        self.assertEqual(
+            disabled["boot"],
+            [
+                {
+                    "level": "ok",
+                    "message": "the snapper module is not enabled; skipping snapshot checks",
+                },
+                {
+                    "level": "ok",
+                    "message": "/boot/grub/grub.cfg is newer than every kernel in /boot",
+                },
+            ],
+        )
+
+        # snapper explicitly enabled, and omitted [modules] enabled with snapper module present.
+        for local_toml_content in (
+            '[modules]\nenabled = ["starship", "snapper"]\n',
+            "",
+        ):
+            with self.subTest(local_toml=local_toml_content):
+                self.put(".config/othala/local.toml", local_toml_content, home=True)
+                with patch.object(_doctor_host, "ROOT", host):
+                    enabled = self.sections(0)
+                messages = [f["message"] for f in enabled["system"]]
+                for rel in _doctor_host.SNAPPER_FILES:
+                    self.assertIn(
+                        f"/{rel} is not installed; run othala system", messages
+                    )
+                for unit in _doctor_host.SNAPPER_UNITS:
+                    self.assertTrue(
+                        any(
+                            msg.startswith(f"{unit} is not installed;")
+                            for msg in messages
+                        ),
+                        messages,
+                    )
+                self.assertEqual(
+                    enabled["boot"],
+                    [
+                        {"level": "ok", "message": "/ is btrfs"},
+                        {"level": "ok", "message": "1 snapshot(s) in /.snapshots"},
+                        {
+                            "level": "ok",
+                            "message": "/boot/grub/grub.cfg is newer than every kernel in /boot",
+                        },
+                    ],
+                )
 
 
 if __name__ == "__main__":

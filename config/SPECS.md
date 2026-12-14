@@ -223,15 +223,26 @@ generated files under `/etc` as well, at the end of this section:
 system/etc/greetd/config.toml                   →  /etc/greetd/config.toml
 system/etc/pam.d/greetd                         →  /etc/pam.d/greetd
 system/etc/default/grub                         →  /etc/default/grub
-system/etc/default/grub-btrfs/config            →  /etc/default/grub-btrfs/config
-system/etc/snapper/configs/root                 →  /etc/snapper/configs/root
-system/etc/conf.d/snapper                       →  /etc/conf.d/snapper
-system/etc/snap-pac.ini                         →  /etc/snap-pac.ini
+system/etc/default/grub-btrfs/config            →  /etc/default/grub-btrfs/config            (snapper module only)
+system/etc/snapper/configs/root                 →  /etc/snapper/configs/root                 (snapper module only)
+system/etc/conf.d/snapper                       →  /etc/conf.d/snapper                       (snapper module only)
+system/etc/snap-pac.ini                         →  /etc/snap-pac.ini                         (snapper module only)
 system/etc/pacman.d/hooks/95-grub-mkconfig.hook →  /etc/pacman.d/hooks/95-grub-mkconfig.hook
 system/etc/modules-load.d/i2c-dev.conf          →  /etc/modules-load.d/i2c-dev.conf
 system/etc/firewalld/zones/*.xml                →  /etc/firewalld/zones/
 system/etc/firewalld/services/t3code.xml        →  /etc/firewalld/services/t3code.xml
 ```
+
+The four snapshot files (`grub-btrfs/config`, `snapper/configs/root`, `conf.d/snapper`, and
+`snap-pac.ini`) are gated on the `snapper` module: `othala system` installs them and `othala
+doctor` checks them only when `snapper` is enabled (btrfs + snapshots installs). On plain ext4
+installs with `snapper` disabled, they are skipped.
+
+The 1G FAT32 ESP mounts directly at `/boot` (unencrypted), so `/etc/default/grub` leaves
+`GRUB_ENABLE_CRYPTODISK` unset and LUKS unlock runs once inside the initramfs (`sd-vconsole` +
+`sd-encrypt`) via `/etc/crypttab` (`x-initrd.attach`) in the native keymap. `/etc/default/grub`
+sets `GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"` so `linux-lts` boots by default alongside
+`linux`, enables `os-prober`, and disables recovery entries.
 
 The tree mirrors `/`, so a file's destination is its path with `system/` removed. Files are
 **copied with sudo, never symlinked**. A root process must not take its configuration — and in
@@ -289,21 +300,23 @@ initramfs and a `grub.cfg` are generated, so a drop-in nothing has re-read chang
 next boot. `othala doctor` reports an initramfs older than the drop-in for that reason.
 
 `othala system` additionally enables the **system** units those files configure, and the daemons
-Plasma's panels drive. They have to be system units — every one of them either
-starts a session, runs when no session exists, or is a system bus service:
+Plasma's panels drive. The three snapshot units (`grub-btrfsd.service`, `snapper-timeline.timer`,
+and `snapper-cleanup.timer`) are enabled by `othala system` and checked by `othala doctor` only
+when the `snapper` module is enabled. Every unit below either starts a session, runs when no
+session exists, or is a system bus service:
 
-| Unit | Why othala enables it |
-|---|---|
-| `greetd.service` | what starts a session at all, so it cannot be left to a user instance that only exists once a session has started |
-| `grub-btrfsd.service` | watches `/.snapshots` and regenerates the snapshot submenu. Without it a snapshot exists on disk but never appears in the boot menu — the half of the feature you only find missing when you need it |
-| `snapper-timeline.timer` | creates the hourly snapshots the daily and weekly buckets in `/etc/snapper/configs/root` are filled from. snapper has no "create daily" setting; the buckets are retention, not creation |
-| `snapper-cleanup.timer` | the only thing that applies `NUMBER_LIMIT` and the timeline buckets. snap-pac creates a pair per pacman transaction and nothing else ever deletes one, so without this timer the whole retention config is decorative and the disk fills |
-| `NetworkManager.service` | brings networks up, and is what Plasma's network applet talks to |
-| `bluetooth.service` | BlueZ, which Plasma's Bluetooth applet drives over D-Bus |
-| `power-profiles-daemon.service` | the power profiles Plasma's power applet switches between |
-| `systemd-timesyncd.service` | keeps the clock on time over NTP, which is what `timedatectl set-ntp true` enables. A clock left to drift fails package signatures and TLS once it is far enough off, and a dual boot with Windows moves it by hours |
-| `firewalld.service` | the host firewall. Without it t3code, which listens on every address, is open to any network the machine joins. Zones and services are `system/etc/firewalld/`; firewalld rejects incoming traffic the zone does not allow, which is why `ssh` is allowed over NetBird only |
-| `pcscd.socket` | socket activation for the PC/SC smartcard daemon, shared between `scdaemon` (`disable-ccid`), `ykman` and browsers |
+| Unit | Scope | Why othala enables it |
+|---|---|---|
+| `greetd.service` | always | what starts a session at all, so it cannot be left to a user instance that only exists once a session has started |
+| `grub-btrfsd.service` | `snapper` module | watches `/.snapshots` and regenerates the snapshot submenu. Without it a snapshot exists on disk but never appears in the boot menu |
+| `snapper-timeline.timer` | `snapper` module | creates the hourly snapshots the daily and weekly buckets in `/etc/snapper/configs/root` are filled from. snapper has no "create daily" setting; the buckets are retention, not creation |
+| `snapper-cleanup.timer` | `snapper` module | applies `NUMBER_LIMIT` and the timeline buckets. snap-pac creates a pair per pacman transaction and nothing else ever deletes one, so without this timer the disk fills |
+| `NetworkManager.service` | always | brings networks up, and is what Plasma's network applet talks to |
+| `bluetooth.service` | always | BlueZ, which Plasma's Bluetooth applet drives over D-Bus |
+| `power-profiles-daemon.service` | always | the power profiles Plasma's power applet switches between |
+| `systemd-timesyncd.service` | always | keeps the clock on time over NTP, which is what `timedatectl set-ntp true` enables. A clock left to drift fails package signatures and TLS once it is far enough off, and a dual boot with Windows moves it by hours |
+| `firewalld.service` | always | the host firewall. Without it t3code, which listens on every address, is open to any network the machine joins. Zones and services are `system/etc/firewalld/`; firewalld rejects incoming traffic the zone does not allow, which is why `ssh` is allowed over NetBird only |
+| `pcscd.socket` | always | socket activation for the PC/SC smartcard daemon, shared between `scdaemon` (`disable-ccid`), `ykman` and browsers |
 
 Units are **enabled, not started**. Starting greetd mid-bootstrap would take away the terminal
 bootstrap is running in, and the rest have nothing to do until the next boot anyway — that boot's
@@ -324,8 +337,11 @@ unfillable — a bucket can only hold a snapshot taken in that hour.
 ### 2.5 Snapshots
 
 `othala snapshot <command…>` and the `othala update` loop are specified in the
-[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots). The snapper policy they rely on is
-`system/etc/snapper/configs/root` (§2.4).
+[CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#snapshots).
+Snapshots are optional and gated on the `snapper` module (which declares `btrfs-progs`,
+`snapper`, `snap-pac`, and `grub-btrfs`); when enabled, `othala system` installs
+`system/etc/snapper/configs/root` and the related configs and units (§2.4), and `othala doctor`
+verifies them. Plain ext4 installs leave `snapper` disabled.
 
 ## 3. Appearance
 
@@ -522,9 +538,11 @@ scripts with their systemd timers, since the AUR packages those browsers.
 A module's packages are its `install` recipes in `module.json`. A `pkg` recipe has an `arch`
 list: a name for a package in the repositories, or `{"name": "<package>", "aur": true}`
 for one from the AUR. Software outside pacman can be
-installed by the other recipe kinds (§2), `npm`, `uv`, `git` and `release`. The `base` module declares what every machine needs, `plasma` the desktop, and
-the modules under `tools` what each tool needs, so enabling a module installs only its own
-packages. paru is the AUR helper,
+installed by the other recipe kinds (§2), `npm`, `uv`, `git` and `release`. The `base` module declares what every machine needs (including `linux-lts`, `grub`, `efibootmgr`,
+`os-prober`, `firewalld`, and `openssh`), `snapper` declares the optional btrfs snapshot stack
+(`btrfs-progs`, `snapper`, `snap-pac`, `grub-btrfs`) so plain ext4 installs do not pull btrfs
+tooling, `plasma` declares the desktop, and the modules under `tools` declare what each tool
+needs, so enabling a module installs only its own packages. paru is the AUR helper,
 installed by `othala bootstrap` when no helper is; `OTHALA_AUR_HELPER` overrides which one is
 called.
 

@@ -6,7 +6,6 @@
     {
       "kind": "pkg",
       "arch": [
-        "btrfs-progs",
         "curl",
         "efibootmgr",
         "firewalld",

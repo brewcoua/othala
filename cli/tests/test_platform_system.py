@@ -5,11 +5,13 @@ from unittest.mock import patch
 
 from _twin import Machine, Side, Twins, needs_twin
 
+from othala.context import Options
 from othala.doctor import host as _doctor_host
 from othala.machine import system as _machine_system
 from othala.paths import Paths
 from othala.txn import engine as txn
 from othala.txn import fs as _txn_fs
+from othala.ui.caps import PLAIN
 
 
 @needs_twin
@@ -32,6 +34,7 @@ class SystemParity(unittest.TestCase):
 
     def test_current_file_and_units_are_independent_and_revert(self):
         entries = {
+            "home/.config/othala/local.toml": '[modules]\nenabled = ["starship", "foot", "snapper"]\n',
             "repo/system/etc/default/grub": "GRUB\n",
             "etc/default/grub": "GRUB\n",
         }
@@ -95,3 +98,78 @@ class SystemOps(unittest.TestCase):
         units = dict(_machine_system.UNITS)
         self.assertIn("pcscd.socket", units)
         self.assertEqual(units, _doctor_host._UNITS)
+
+    def test_snapper_gating_in_plan_and_run(self):
+        entries = {
+            "repo/modules/system/snapper/module.json": (
+                '{"label":"Snapshots","description":"d"}\n'
+            ),
+            "repo/system/etc/default/grub": "GRUB\n",
+            **{
+                f"repo/system/{rel}": f"{rel}\n"
+                for rel in _machine_system.SNAPPER_FILES
+            },
+        }
+        side = Side(self, [], Machine(os_id="arch", files=entries))
+        with (
+            patch.dict("os.environ", side.env, clear=True),
+            patch.object(_txn_fs, "ETC", str(side.etc)),
+        ):
+            paths = Paths.from_env()
+            fs = _txn_fs.TxnFs(paths)
+
+            self.assertFalse(_machine_system.snapper_enabled(paths, etc=str(side.etc)))
+            without = _machine_system.plan(fs, "20260101-000000", include_snapper=False)
+            self.assertEqual([f.dest.rel for f in without], ["default/grub"])
+
+            with_all = _machine_system.plan(fs, "20260101-000000", include_snapper=True)
+            self.assertEqual(
+                {f"etc/{f.dest.rel}" for f in with_all},
+                {"etc/default/grub", *_machine_system.SNAPPER_FILES},
+            )
+
+            logged: list[tuple[str, str]] = []
+            options = Options(
+                dry_run=True,
+                yes=True,
+                no_input=True,
+                caps=PLAIN,
+                log=lambda level, message, **_kw: logged.append((level, message)),
+            )
+            _machine_system.run(paths, "othala system --dry-run", options)
+            self.assertIn(("info", "1 system file(s) checked"), logged)
+            disabled_calls = side.calls()
+            for unit in _machine_system.SNAPPER_UNITS:
+                self.assertNotIn(
+                    f"systemctl list-unit-files --no-legend {unit}", disabled_calls
+                )
+            self.assertIn(
+                "systemctl list-unit-files --no-legend greetd.service", disabled_calls
+            )
+
+            side.clear_calls()
+            logged.clear()
+            side.put(
+                "home/.config/othala/local.toml",
+                '[modules]\nenabled = ["starship", "snapper"]\n',
+            )
+            self.assertTrue(_machine_system.snapper_enabled(paths, etc=str(side.etc)))
+            _machine_system.run(paths, "othala system --dry-run", options)
+            self.assertIn(("info", "5 system file(s) checked"), logged)
+            enabled_calls = side.calls()
+            for unit in _machine_system.SNAPPER_UNITS:
+                self.assertIn(
+                    f"systemctl list-unit-files --no-legend {unit}", enabled_calls
+                )
+
+            side.clear_calls()
+            logged.clear()
+            side.put("home/.config/othala/local.toml", "")
+            self.assertTrue(_machine_system.snapper_enabled(paths, etc=str(side.etc)))
+            _machine_system.run(paths, "othala system --dry-run", options)
+            self.assertIn(("info", "5 system file(s) checked"), logged)
+            default_calls = side.calls()
+            for unit in _machine_system.SNAPPER_UNITS:
+                self.assertIn(
+                    f"systemctl list-unit-files --no-legend {unit}", default_calls
+                )

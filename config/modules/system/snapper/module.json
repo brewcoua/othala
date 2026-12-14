@@ -6,6 +6,7 @@
     {
       "kind": "pkg",
       "arch": [
+        "btrfs-progs",
         "grub-btrfs",
         "snap-pac",
         "snapper"

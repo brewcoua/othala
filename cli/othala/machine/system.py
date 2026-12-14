@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from ..context import Options, confirm, interactive, mutating
 from ..link import plan as link
+from ..modules import catalog as modules
+from ..modules import local_toml, selection
 from ..paths import Paths
 from ..sysio import proc as _proc
 from ..txn import engine as txn
@@ -24,7 +26,33 @@ UNITS = (
     ("firewalld.service", "nothing will filter incoming connections"),
     ("pcscd.socket", "skipping it"),
 )
+SNAPPER_FILES = frozenset(
+    {
+        "etc/conf.d/snapper",
+        "etc/default/grub-btrfs/config",
+        "etc/snap-pac.ini",
+        "etc/snapper/configs/root",
+    }
+)
+SNAPPER_UNITS = frozenset(
+    {
+        "grub-btrfsd.service",
+        "snapper-timeline.timer",
+        "snapper-cleanup.timer",
+    }
+)
 _ROOT = Loc("repo", "system")
+
+
+def snapper_enabled(paths: Paths, *, etc: str = "/etc") -> bool:
+    document, _ = local_toml.read(paths)
+    listed = selection.listed(document)
+    all_modules = modules.load_all(paths)
+    if any(module.name == "snapper" for module in all_modules):
+        return "snapper" in modules.enabled(
+            all_modules, modules.distro(etc=etc), listed
+        )
+    return True if listed is None else "snapper" in listed
 
 
 def install_op(src: Loc, rel: str, stamp: str) -> dict[str, object]:
@@ -47,7 +75,7 @@ class SystemFile:
     differs: bool
 
 
-def plan(fs: TxnFs, stamp: str) -> list[SystemFile]:
+def plan(fs: TxnFs, stamp: str, *, include_snapper: bool = True) -> list[SystemFile]:
     meta = fs.lstat(_ROOT)
     if meta is None or not stat.S_ISDIR(meta.st_mode):
         return []
@@ -59,6 +87,8 @@ def plan(fs: TxnFs, stamp: str) -> list[SystemFile]:
             raise TxnError(
                 f"{src.rel} would install outside /etc; only /etc is managed"
             )
+        if not include_snapper and src.rel.removeprefix("system/") in SNAPPER_FILES:
+            continue
         rel = src.rel.removeprefix("system/etc/")
         op = install_op(src, rel, stamp)
         dest, backup = Loc.parse(op["dest"]), Loc.parse(op["backup"])
@@ -94,7 +124,8 @@ def run(paths: Paths, command: str, options: Options) -> int:
 
     fs = TxnFs(paths)
     with mutating(paths, options):
-        files = plan(fs, link.stamp())
+        with_snapper = snapper_enabled(paths)
+        files = plan(fs, link.stamp(), include_snapper=with_snapper)
         if not files:
             log("info", f"no system files in {fs.show(_ROOT)}")
             return 0
@@ -127,6 +158,8 @@ def run(paths: Paths, command: str, options: Options) -> int:
             log("warn", "no systemctl; enable the system units by hand")
             return 0
         for unit, missing in UNITS:
+            if not with_snapper and unit in SNAPPER_UNITS:
+                continue
             if not unit_installed(unit):
                 log("warn", f"{unit} is not installed; {missing}")
                 continue

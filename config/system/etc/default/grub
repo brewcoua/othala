@@ -22,7 +22,10 @@
 #
 #   sudo grub-mkconfig -o /boot/grub/grub.cfg
 
+# Pin linux-lts as the top-level default entry even when linux is also
+# installed.
 GRUB_DEFAULT=0
+GRUB_TOP_LEVEL="/boot/vmlinuz-linux-lts"
 GRUB_TIMEOUT=5
 GRUB_DISTRIBUTOR="Arch"
 GRUB_CMDLINE_LINUX_DEFAULT="loglevel=3 quiet"
@@ -31,19 +34,10 @@ GRUB_CMDLINE_LINUX=""
 # Preload both GPT and MBR modules so that they are not missed
 GRUB_PRELOAD_MODULES="part_gpt part_msdos"
 
-# /boot is inside the btrfs volume so that grub-btrfs can boot a kernel out of
-# a snapshot, which means GRUB itself has to unlock the root LUKS volume before
-# it can read a kernel at all. That costs a second passphrase prompt — GRUB's,
-# then systemd-cryptsetup's — and the keyfile mitigation is in
-# docs/00-arch-install.md §11.
-#
-# On an unencrypted machine this key has nothing to act on and is left set, so
-# that the file stays the same on every machine: grub-install only writes the
-# `cryptomount` line when the device it probes really is a cryptodisk
-# (util/grub-install.c, probe_cryptodisk_uuid), so setting it here is a silent
-# no-op rather than a warning. The error case is the reverse — an encrypted disk
-# with the key unset aborts grub-install outright.
-GRUB_ENABLE_CRYPTODISK=y
+# GRUB_ENABLE_CRYPTODISK is intentionally unset: /boot is an unencrypted 1G
+# FAT32 ESP mounted directly at /boot, so GRUB never unlocks LUKS. The Linux
+# initramfs (sd-vconsole + sd-encrypt) unlocks root in the native keymap with a
+# single passphrase prompt.
 
 # Set to 'countdown' or 'hidden' to change timeout behavior,
 # press ESC key to display menu.
@@ -88,7 +82,5 @@ GRUB_DISABLE_OS_PROBER=false
 if [ -r /etc/default/grub.hardware ]; then . /etc/default/grub.hardware; fi
 if [ -r /etc/default/grub.local ]; then . /etc/default/grub.local; fi
 
-# Not set, and both for the same reason: GRUB_SAVEDEFAULT (with
-# GRUB_DEFAULT=saved) needs to write its environment block back to the disk it
-# booted from, and grub cannot write to btrfs. On this layout it fails
-# silently, so the menu simply does not remember the last choice.
+# GRUB_SAVEDEFAULT (with GRUB_DEFAULT=saved) is intentionally unset so the menu
+# always defaults to GRUB_TOP_LEVEL (linux-lts) rather than the last choice.
