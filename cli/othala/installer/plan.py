@@ -318,14 +318,19 @@ def render_resume_script(plan: InstallPlan) -> str:
         "    fi\n"
         "\n"
         f"{install_cmd}\n"
-        '    "$HOME/.local/bin/othala" bootstrap --yes || return 1\n'
+        '    "$HOME/.local/bin/othala" bootstrap --yes --only base || return 1\n'
+        '    "$HOME/.local/bin/othala" bootstrap --yes --only helper || return 1\n'
+        '    "$HOME/.local/bin/othala" bootstrap --yes --only checkout || return 1\n'
+        '    "$HOME/.local/bin/othala" bootstrap --yes --only hardware || return 1\n'
         f"{setup_cmd}\n"
+        '    "$HOME/.local/bin/othala" bootstrap --yes --only system || return 1\n'
         "    sudo grub-mkconfig -o /boot/grub/grub.cfg || return 1\n"
         '    "$HOME/.local/bin/othala" doctor || true\n'
         "\n"
         "    sudo rm -f /var/lib/othala/install-resume.json \\\n"
         "        /etc/profile.d/99-othala-resume.sh \\\n"
         "        /etc/issue.d/99-othala-resume.issue || return 1\n"
+        "    sudo rm -rf /var/lib/othala/source || return 1\n"
         "\n"
         f"{checklist_block}\n"
         "\n"
@@ -402,8 +407,20 @@ def validate_plan(plan: InstallPlan) -> list[str]:
     if not plan.keymap.strip() or _has_whitespace(plan.keymap):
         errors.append("keymap must be a non-empty value without whitespace")
 
-    if not plan.timezone.strip() or _has_whitespace(plan.timezone):
-        errors.append("timezone must be a non-empty value without whitespace")
+    if (
+        not plan.timezone.strip()
+        or _has_whitespace(plan.timezone)
+        or plan.timezone.startswith("/")
+        or ".." in plan.timezone.split("/")
+    ):
+        errors.append("timezone must be a relative zoneinfo path without whitespace")
+
+    if plan.filesystem == "ext4" and (
+        plan.modules is None or "snapper" in plan.modules
+    ):
+        errors.append(
+            "snapper module requires btrfs; exclude 'snapper' from modules when filesystem is 'ext4'"
+        )
 
     if not plan.locale.strip() or _has_whitespace(plan.locale):
         errors.append("locale must be a non-empty value without whitespace")

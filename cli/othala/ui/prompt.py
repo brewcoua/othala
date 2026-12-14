@@ -235,7 +235,10 @@ def _read() -> bytes:
         ready, _, _ = _select.select([0], [], [], 0.05)
         if not ready:
             break
-        data += os.read(0, 1024)
+        chunk = os.read(0, 1024)
+        if not chunk:
+            break
+        data += chunk
     return data
 
 
@@ -281,10 +284,15 @@ def _score(typed: str, option: str) -> int | None:
 
 def _edit(key: str, typed: str, cursor: int) -> tuple[str, int] | None:
     """The text field after `key`, or None when the key is not one it handles."""
-    if key.startswith("ctrl-") and len(key) == 6 and key != "ctrl-h":
-        key = key[-1]
-    if key == "backspace" and cursor:
+    if key in ("backspace", "ctrl-h") and cursor:
         return typed[: cursor - 1] + typed[cursor:], cursor - 1
+    if key == "ctrl-u" and cursor:
+        return typed[cursor:], 0
+    if key == "ctrl-k" and cursor < len(typed):
+        return typed[:cursor], cursor
+    if key == "ctrl-w" and cursor:
+        start = _previous_word(typed, cursor)
+        return typed[:start] + typed[cursor:], start
     if key == "delete" and cursor < len(typed):
         return typed[:cursor] + typed[cursor + 1 :], cursor
     if key == "ctrl-delete":
@@ -297,9 +305,9 @@ def _edit(key: str, typed: str, cursor: int) -> tuple[str, int] | None:
         return typed, cursor + 1
     if key == "ctrl-right":
         return typed, _next_word(typed, cursor)
-    if key == "home":
+    if key in ("home", "ctrl-a"):
         return typed, 0
-    if key == "end":
+    if key in ("end", "ctrl-e"):
         return typed, len(typed)
     if len(key) == 1 and key >= " ":
         return typed[:cursor] + key + typed[cursor:], cursor + 1
@@ -310,14 +318,19 @@ def _edit(key: str, typed: str, cursor: int) -> tuple[str, int] | None:
 def _session() -> Generator[_Screen]:
     """Raw mode and bracketed paste on; the cursor left under the last frame."""
     screen = _Screen(not no_color())
-    saved = termios.tcgetattr(0)
-    tty.setraw(0, termios.TCSADRAIN)
-    screen.emit("\x1b[?2004h")
     try:
-        yield screen
+        saved = termios.tcgetattr(0)
+    except termios.error as exc:
+        raise PromptError(f"stdin is not a terminal: {exc}") from exc
+    tty.setraw(0, termios.TCSADRAIN)
+    try:
+        screen.emit("\x1b[?2004h")
+        try:
+            yield screen
+        finally:
+            screen.leave()
+            os.write(2, b"\x1b[?2004l")
     finally:
-        screen.leave()
-        os.write(2, b"\x1b[?2004l")
         termios.tcsetattr(0, termios.TCSADRAIN, saved)
 
 

@@ -77,6 +77,20 @@ def _validate_username(value: str) -> str | None:
     return None
 
 
+_MIN_ESP_BYTES = 512 * 1024 * 1024
+_ZONEINFO_DIR = Path("/usr/share/zoneinfo")
+
+
+def _validate_timezone(value: str) -> str | None:
+    if problem := _no_whitespace(value):
+        return problem
+    if value.startswith("/") or ".." in value.split("/"):
+        return "Timezone must be a relative zoneinfo path (e.g. Europe/Paris)"
+    if _ZONEINFO_DIR.is_dir() and not (_ZONEINFO_DIR / value).is_file():
+        return f"Timezone not found in {_ZONEINFO_DIR}: {value}"
+    return None
+
+
 def _validate_swap_size(value: str) -> str | None:
     if not _SWAP_RE.match(value):
         return "Use a positive size with M, G, or T suffix (e.g. 4G, 8G, 512M)"
@@ -186,7 +200,7 @@ def load_answers(
         modules: tuple[str, ...] | None = (
             None if raw_modules is None else tuple(str(m) for m in raw_modules)
         )
-    elif filesystem == "ext4" and all_modules:
+    elif filesystem == "ext4":
         modules = tuple(m.name for m in all_modules if m.name != "snapper")
     else:
         modules = None
@@ -500,13 +514,31 @@ def run_interactive(
                 pair[1].path,
             ),
         )
-        esp_idx = prompt.select(
-            "Existing EFI System Partition (/boot)?",
-            [_format_partition(part, disk) for disk, part in esp_candidates],
-        )
-        _, esp_part = esp_candidates[esp_idx]
+        while True:
+            esp_idx = prompt.select(
+                "EFI System Partition (/boot)?",
+                [_format_partition(part, disk) for disk, part in esp_candidates],
+            )
+            _, esp_part = esp_candidates[esp_idx]
+            if 0 < esp_part.size < _MIN_ESP_BYTES:
+                _warn(
+                    f"{esp_part.path} is {format_size(esp_part.size)}; mounting /boot on an ESP "
+                    "smaller than 512 MiB may run out of space with linux-lts and linux kernels."
+                )
+                if not prompt.confirm("Use this EFI partition anyway?", False):
+                    continue
+            break
         efi_partition = esp_part.path
-        format_efi = False
+        if esp_part.fstype.lower() != "vfat":
+            format_efi = prompt.confirm(
+                f"Format {esp_part.path} as FAT32 (currently {esp_part.fstype or 'unformatted'})?",
+                True,
+            )
+        else:
+            format_efi = prompt.confirm(
+                f"Format {esp_part.path} as FAT32 (No keeps existing bootloaders for dual-boot)?",
+                False,
+            )
 
         root_candidates = [
             (disk, part) for disk, part in all_parts if part.path != efi_partition
@@ -585,7 +617,7 @@ def run_interactive(
         default=0 if hw.chassis == "laptop" else 1,
     )
     profile: Literal["laptop", "desktop"] = "laptop" if profile_idx == 0 else "desktop"
-    timezone = prompt.text("Timezone", "Europe/Paris", validator=_no_whitespace)
+    timezone = prompt.text("Timezone", "Europe/Paris", validator=_validate_timezone)
     locale = prompt.text("Locale", "en_US.UTF-8", validator=_no_whitespace)
     username = prompt.text("Username", "brewen", validator=_validate_username)
     user_password = prompt.password(
@@ -618,11 +650,12 @@ def run_interactive(
 
     # 11. Othala modules
     all_modules = list(discover_modules(config_root))
-    default_names = (
-        [m.name for m in all_modules]
+    available_modules = (
+        all_modules
         if filesystem == "btrfs"
-        else [m.name for m in all_modules if m.name != "snapper"]
+        else [m for m in all_modules if m.name != "snapper"]
     )
+    default_names = [m.name for m in available_modules]
     modules_question = (
         "Enable all othala modules?"
         if filesystem == "btrfs"
@@ -633,12 +666,11 @@ def run_interactive(
             None if filesystem == "btrfs" else tuple(default_names)
         )
     else:
-        default_set = set(default_names)
-        ticked = [i for i, m in enumerate(all_modules) if m.name in default_set]
-        labels = [f"{m.name} ({m.layer})  {m.label}" for m in all_modules]
+        ticked = list(range(len(available_modules)))
+        labels = [f"{m.name} ({m.layer})  {m.label}" for m in available_modules]
         picked = prompt.multi_select("Select othala modules", labels, ticked=ticked)
-        picked_names = [all_modules[i].name for i in picked]
-        if filesystem == "btrfs" and len(picked) == len(all_modules):
+        picked_names = [available_modules[i].name for i in picked]
+        if filesystem == "btrfs" and len(picked) == len(available_modules):
             selected_modules = None
         else:
             selected_modules = tuple(picked_names)

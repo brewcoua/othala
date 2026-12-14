@@ -7,10 +7,13 @@ import shutil
 import subprocess
 import sys
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
+from .detect import WifiCredential
 from .plan import (
     InstallPlan,
     nmconnection_filename,
@@ -59,6 +62,33 @@ def _copy_private_file(src: Path, dst: Path, mode: int) -> None:
     fd = _open_private(dst, mode)
     with src.open("rb") as reader, os.fdopen(fd, "wb") as writer:
         shutil.copyfileobj(reader, writer)
+
+
+def _nmconnection_entries(
+    wifi: Sequence[WifiCredential],
+) -> list[tuple[WifiCredential, str, str]]:
+    """Return `(cred, uuid, unique_filename)` entries, disambiguating slug collisions."""
+    used: set[str] = set()
+    entries: list[tuple[WifiCredential, str, str]] = []
+    for cred in wifi:
+        conn_uuid = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"othala-wifi-{cred.ssid}"))
+        filename = nmconnection_filename(cred.ssid)
+        if filename in used:
+            stem = filename.removesuffix(".nmconnection")
+            filename = f"{stem}-{conn_uuid[:8]}.nmconnection"
+        used.add(filename)
+        entries.append((cred, conn_uuid, filename))
+    return entries
+
+
+def _usb_header_backup_path(mount_dir: Path, plan: InstallPlan) -> Path:
+    """Return a non-overwriting LUKS header backup filename on `mount_dir`."""
+    base = f"{plan.hostname}-{plan.luks_name}-header"
+    candidate = mount_dir / f"{base}.img"
+    if not candidate.exists():
+        return candidate
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    return mount_dir / f"{base}-{stamp}.img"
 
 
 def _find_root_spec(fstab_text: str) -> str:
@@ -176,10 +206,8 @@ def _render_dry_run(plan: InstallPlan) -> str:
     sections.append("")
     sections.append("NetworkManager Wi-Fi connection files:")
     if plan.wifi:
-        for cred in plan.wifi:
-            sections.append(
-                f"  /etc/NetworkManager/system-connections/{nmconnection_filename(cred.ssid)}"
-            )
+        for _, _, filename in _nmconnection_entries(plan.wifi):
+            sections.append(f"  /etc/NetworkManager/system-connections/{filename}")
     else:
         sections.append("  (none)")
 
@@ -295,28 +323,52 @@ def _run_steps(
             )
         return proc
 
-    def _teardown() -> None:
+    def _teardown(*, strict: bool = False) -> None:
+        failures: list[str] = []
+        _TEMP_HEADER_BACKUP.unlink(missing_ok=True)
+
         swap_path = state["swap_active_path"]
         if isinstance(swap_path, str):
             state["swap_active_path"] = None
             try:
-                _cmd(["swapoff", swap_path], check=False)
+                proc = _cmd(["swapoff", swap_path], check=False)
+                if proc.returncode != 0:
+                    msg = f"swapoff {swap_path} exited with {proc.returncode}"
+                    _warn(msg)
+                    failures.append(msg)
             except (InstallError, OSError) as exc:
-                _warn(f"swapoff {swap_path} failed during cleanup: {exc}")
+                msg = f"swapoff {swap_path} failed during cleanup: {exc}"
+                _warn(msg)
+                failures.append(msg)
 
         if state["mounted"]:
             state["mounted"] = False
             try:
-                _cmd(["umount", "-R", str(target_root)], check=False)
+                proc = _cmd(["umount", "-R", str(target_root)], check=False)
+                if proc.returncode != 0:
+                    msg = f"umount -R {target_root} exited with {proc.returncode}"
+                    _warn(msg)
+                    failures.append(msg)
             except (InstallError, OSError) as exc:
-                _warn(f"umount -R {target_root} failed during cleanup: {exc}")
+                msg = f"umount -R {target_root} failed during cleanup: {exc}"
+                _warn(msg)
+                failures.append(msg)
 
         if state["luks_opened"]:
             state["luks_opened"] = False
             try:
-                _cmd(["cryptsetup", "close", plan.luks_name], check=False)
+                proc = _cmd(["cryptsetup", "close", plan.luks_name], check=False)
+                if proc.returncode != 0:
+                    msg = f"cryptsetup close {plan.luks_name} exited with {proc.returncode}"
+                    _warn(msg)
+                    failures.append(msg)
             except (InstallError, OSError) as exc:
-                _warn(f"cryptsetup close {plan.luks_name} failed during cleanup: {exc}")
+                msg = f"cryptsetup close {plan.luks_name} failed during cleanup: {exc}"
+                _warn(msg)
+                failures.append(msg)
+
+        if strict and failures:
+            raise InstallError("clean unmount failed: " + "; ".join(failures))
 
     target_str = str(target_root)
 
@@ -401,6 +453,8 @@ def _run_steps(
                     str(_TEMP_HEADER_BACKUP),
                 ]
             )
+            if _TEMP_HEADER_BACKUP.exists():
+                os.chmod(_TEMP_HEADER_BACKUP, 0o600)
             _cmd(
                 [
                     "cryptsetup",
@@ -508,6 +562,11 @@ def _run_steps(
 
         # 9. System identity
         _step("Configuring timezone, locale, keymap, and hostname")
+        zoneinfo_dir = target_root / "usr/share/zoneinfo"
+        if zoneinfo_dir.is_dir() and not (zoneinfo_dir / plan.timezone).is_file():
+            raise InstallError(
+                f"timezone not found in target system: {plan.timezone!r}"
+            )
         localtime = target_root / "etc/localtime"
         localtime.parent.mkdir(parents=True, exist_ok=True)
         localtime.unlink(missing_ok=True)
@@ -602,9 +661,8 @@ def _run_steps(
                     _TEMP_USB_MOUNT.mkdir(parents=True, exist_ok=True)
                     _cmd(["mount", plan.luks_header_backup_usb, str(_TEMP_USB_MOUNT)])
                     usb_mounted = True
-                    shutil.copyfile(
-                        header_dst, _TEMP_USB_MOUNT / "cryptroot-header.img"
-                    )
+                    usb_dst = _usb_header_backup_path(_TEMP_USB_MOUNT, plan)
+                    shutil.copyfile(header_dst, usb_dst)
                     _cmd(["sync"])
                 except (InstallError, OSError) as exc:
                     _warn(
@@ -614,7 +672,13 @@ def _run_steps(
                 finally:
                     if usb_mounted:
                         try:
-                            _cmd(["umount", str(_TEMP_USB_MOUNT)], check=False)
+                            umount_usb = _cmd(
+                                ["umount", str(_TEMP_USB_MOUNT)], check=False
+                            )
+                            if umount_usb.returncode != 0:
+                                _warn(
+                                    f"umount {_TEMP_USB_MOUNT} exited with {umount_usb.returncode}"
+                                )
                         except (InstallError, OSError) as exc:
                             _warn(f"could not unmount {_TEMP_USB_MOUNT}: {exc}")
 
@@ -706,18 +770,22 @@ def _run_steps(
         if plan.wifi:
             _step(f"Writing {len(plan.wifi)} NetworkManager Wi-Fi profile(s)")
             nm_dir = target_root / "etc/NetworkManager/system-connections"
-            for cred in plan.wifi:
-                conn_uuid = str(
-                    uuid.uuid5(uuid.NAMESPACE_DNS, f"othala-wifi-{cred.ssid}")
-                )
-                conn_path = nm_dir / nmconnection_filename(cred.ssid)
+            for cred, conn_uuid, filename in _nmconnection_entries(plan.wifi):
+                conn_path = nm_dir / filename
                 _write_file(conn_path, render_nmconnection(cred, conn_uuid), 0o600)
 
         # 17. Phase 2 seeding
         _step("Seeding Phase 2 bootstrap resume files")
+        resume_plan = plan
+        if plan.othala_source.startswith("/"):
+            staged_rel = "var/lib/othala/source"
+            staged_dst = target_root / staged_rel
+            staged_dst.parent.mkdir(parents=True, exist_ok=True)
+            _cmd(["git", "clone", "--quiet", "--", plan.othala_source, str(staged_dst)])
+            resume_plan = replace(plan, othala_source=f"/{staged_rel}")
         _write_file(
             target_root / "home" / plan.username / ".config/othala/local.toml",
-            render_local_toml(plan),
+            render_local_toml(resume_plan),
             0o644,
         )
         _cmd(
@@ -732,17 +800,17 @@ def _run_steps(
         )
         _write_file(
             target_root / "var/lib/othala/install-resume.json",
-            render_resume_json(plan),
+            render_resume_json(resume_plan),
             0o644,
         )
         _write_file(
             target_root / "etc/profile.d/99-othala-resume.sh",
-            render_resume_script(plan),
+            render_resume_script(resume_plan),
             0o644,
         )
         _write_file(
             target_root / "etc/issue.d/99-othala-resume.issue",
-            render_resume_issue(plan),
+            render_resume_issue(resume_plan),
             0o644,
         )
 
@@ -750,6 +818,6 @@ def _run_steps(
         _step("Saving install log and unmounting target filesystems")
         log_file.flush()
         _copy_private_file(log_path, target_root / "var/log/othala-install.log", 0o600)
-        _teardown()
+        _teardown(strict=True)
     finally:
-        _teardown()
+        _teardown(strict=False)

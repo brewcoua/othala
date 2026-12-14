@@ -167,6 +167,7 @@ if [ "$mode" = iso ]; then
     command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
     installer_root=""
+    tmp_iso=""
     case "$OTHALA_SOURCE" in
     /*)
         if [ -d "$OTHALA_SOURCE/cli/othala/installer" ]; then
@@ -175,15 +176,33 @@ if [ "$mode" = iso ]; then
         ;;
     esac
     if [ -z "$installer_root" ]; then
-        command -v git >/dev/null 2>&1 || die "git is required to fetch the installer"
-        installer_root=/tmp/othala-installer
-        rm -rf "$installer_root"
-        if ! git clone --quiet --depth 1 --branch "$OTHALA_REF" -- "$OTHALA_SOURCE" "$installer_root" 2>/dev/null; then
-            rm -rf "$installer_root"
-            git clone --quiet -- "$OTHALA_SOURCE" "$installer_root" ||
-                die "could not clone $OTHALA_SOURCE"
-            git -C "$installer_root" checkout --quiet "$OTHALA_REF" ||
-                die "could not check out $OTHALA_REF from $OTHALA_SOURCE"
+        tmp_iso="$(mktemp -d)"
+        trap 'rm -rf "$tmp_iso"' EXIT INT TERM
+        installer_root="$tmp_iso/repo"
+        if command -v git >/dev/null 2>&1; then
+            if ! git clone --quiet --depth 1 --branch "$OTHALA_REF" -- "$OTHALA_SOURCE" "$installer_root" 2>/dev/null; then
+                rm -rf "$installer_root"
+                git clone --quiet -- "$OTHALA_SOURCE" "$installer_root" ||
+                    die "could not clone $OTHALA_SOURCE"
+                git -C "$installer_root" checkout --quiet "$OTHALA_REF" ||
+                    die "could not check out $OTHALA_REF from $OTHALA_SOURCE"
+            fi
+        else
+            case "$OTHALA_SOURCE" in
+            /*) die "git is required to check out local seed $OTHALA_SOURCE" ;;
+            esac
+            command -v curl >/dev/null 2>&1 || die "curl or git is required to fetch the installer"
+            command -v tar >/dev/null 2>&1 || die "tar or git is required to unpack the installer"
+            repo="${OTHALA_SOURCE%.git}"
+            case "$repo" in
+            https://github.com/*) archive_url="$repo/archive/$OTHALA_REF.tar.gz" ;;
+            *) archive_url="$repo/-/archive/$OTHALA_REF/${repo##*/}-$OTHALA_REF.tar.gz" ;;
+            esac
+            fetch "$archive_url" "$tmp_iso/src.tar.gz" ||
+                die "could not download archive $archive_url"
+            mkdir -p "$installer_root"
+            tar -xzf "$tmp_iso/src.tar.gz" -C "$installer_root" --strip-components=1 ||
+                die "could not unpack $archive_url"
         fi
     fi
     [ -d "$installer_root/cli/othala/installer" ] ||
@@ -192,6 +211,17 @@ if [ "$mode" = iso ]; then
     export OTHALA_SOURCE OTHALA_REF
     PYTHONPATH="$installer_root/cli"
     export PYTHONPATH
+    if [ -n "$tmp_iso" ]; then
+        status=0
+        if has_tty; then
+            python3 -B -m othala.installer "$@" </dev/tty || status=$?
+        else
+            python3 -B -m othala.installer "$@" || status=$?
+        fi
+        rm -rf "$tmp_iso"
+        trap - EXIT INT TERM
+        exit "$status"
+    fi
     if has_tty; then
         exec python3 -B -m othala.installer "$@" </dev/tty
     fi

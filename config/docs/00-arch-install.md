@@ -54,8 +54,9 @@ plan summary.
   subvolumes plus snapper initialization, or plain ext4.
 - Base system: `linux-lts` (default GRUB entry) and `linux`, CPU microcode, optional swapfile,
   locale, keymap, hostname, user in `wheel`, and GRUB.
-- Carry-over: active `iwd` Wi-Fi credentials exported to NetworkManager, plus upfront module
-  selection written to `~/.config/othala/local.toml`.
+- Carry-over: active `iwd` Wi-Fi credentials exported to NetworkManager, `hostname`/`profile`
+  written to `~/.config/othala/local.toml`, and pre-selected modules queued in
+  `/etc/profile.d/99-othala-resume.sh`.
 
 Phase 1 writes the install log to `/var/log/othala-install.log` on the target system, unmounts
 cleanly, and prompts to reboot. Remove the installation media before booting.
@@ -64,10 +65,13 @@ cleanly, and prompts to reboot. Remove the installation media before booting.
 when you log in as the new user:
 
 1. Runs `install.sh` (with `OTHALA_NO_PROMPT_NEXT=1`) to install the managed `othala` checkout.
-2. Runs `othala bootstrap --yes` and `othala setup --yes` with the pre-selected modules.
+2. Runs `othala bootstrap --yes` (`base`, `helper`, `checkout`, `hardware`), then
+   `othala setup --yes` with the pre-selected modules, then `othala bootstrap --yes --only system`
+   so system files and systemd units apply after every package is installed.
 3. Regenerates `/boot/grub/grub.cfg` with `sudo grub-mkconfig -o /boot/grub/grub.cfg`.
-4. Runs `othala doctor` to verify the system, cleans up `/etc/profile.d/99-othala-resume.sh` and
-   `/var/lib/othala/install-resume.json`, and offers to reboot into Plasma.
+4. Runs `othala doctor` to verify the system, cleans up `/etc/profile.d/99-othala-resume.sh`,
+   `/etc/issue.d/99-othala-resume.issue`, and `/var/lib/othala/install-resume.json`, and offers to
+   reboot into Plasma.
 
 Sections 0 to 14 below remain the manual reference and match what the installer executes.
 
@@ -423,8 +427,8 @@ passwd brewen
 EDITOR=vim visudo                       # uncomment %wheel ALL=(ALL:ALL) ALL
 ```
 
-The login shell stays `bash` here on purpose. `othala bootstrap` runs `chsh` once zsh and its
-configuration are both in place, so a failed bootstrap never leaves an account whose shell
+The login shell stays `bash` here on purpose. `othala setup` runs `chsh` once zsh and its
+configuration are both in place, so a failed setup never leaves an account whose shell
 cannot start.
 
 ## 10. initramfs

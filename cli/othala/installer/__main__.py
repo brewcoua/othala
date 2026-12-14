@@ -87,6 +87,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.answers is not None:
+            if not args.dry_run:
+                try:
+                    subprocess.run(["timedatectl", "set-ntp", "true"], check=False)
+                except OSError:
+                    pass
             hw = probe_hardware()
             modules = discover_modules(config_root)
             plan, secrets = load_answers(

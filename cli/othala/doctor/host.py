@@ -358,12 +358,14 @@ def boot(paths: Paths, section: Section) -> None:
         section.add(
             "warn", "cannot tell what filesystem / is on; skipping the snapshot checks"
         )
+        _grub(section)
         return
     if fstype != "btrfs":
         section.add(
             "warn",
             f"/ is {fstype}, not btrfs; snapper and grub-btrfs have nothing to snapshot (docs/00-arch-install.md §4)",
         )
+        _grub(section)
         return
     section.add("ok", "/ is btrfs")
 
