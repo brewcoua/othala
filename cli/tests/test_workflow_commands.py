@@ -2,15 +2,21 @@
 
 import json
 import shutil
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import golden
 from _guard import check_env
 from _twin import _INSTALL, _WRAPPED
 from twin import CLI, Side, Twin
 
+from othala.context import Options
 from othala.machine.hardware import Hardware, grub_dropin
+from othala.paths import Paths
+from othala.ui.caps import Caps
+from othala.workflow import bootstrap
 
 _BWRAP = shutil.which("bwrap")
 _COMMIT = "d" * 40
@@ -242,3 +248,44 @@ shift 2; case "$1" in rev-parse) printf '%s\\n' '{_COMMIT}';; esac
             ]
 
         self.assertEqual(check(self.python), check(self.recorded))
+
+
+class BootstrapHelperTests(unittest.TestCase):
+    def test_helper_builds_paru_with_rmdeps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = Paths.from_env({"HOME": tmp, "OTHALA_ROOT": f"{tmp}/repo"})
+            recorded: list[list[dict[str, object]]] = []
+
+            def fake_txn_run(
+                _paths: Paths,
+                _scope: str,
+                _command: str,
+                ops: list[dict[str, object]],
+                **_kwargs: object,
+            ) -> None:
+                recorded.append(ops)
+
+            options = Options(
+                dry_run=True,
+                yes=True,
+                no_input=True,
+                caps=Caps(False, False),
+                log=lambda *_a, **_kw: None,
+            )
+            with (
+                mock.patch.object(bootstrap.recipe, "_helper", return_value=None),
+                mock.patch.object(bootstrap._proc, "which", return_value=None),
+                mock.patch.object(bootstrap.txn, "run", side_effect=fake_txn_run),
+            ):
+                bootstrap._helper(paths, "bootstrap", options)
+
+        self.assertEqual(len(recorded), 1)
+        makepkg_op = recorded[0][1]
+        self.assertEqual(
+            makepkg_op["argv"],
+            {
+                "program": "makepkg",
+                "args": ["-sri"],
+                "cwd": str(Path(paths.cache) / "build/paru"),
+            },
+        )

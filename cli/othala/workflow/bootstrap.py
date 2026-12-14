@@ -125,7 +125,7 @@ def _helper(paths: Paths, command: str, options: Options) -> None:
                 "what": "paru",
                 "visible": True,
                 "tty": True,
-                "argv": {"program": "makepkg", "args": ["-si"], "cwd": path},
+                "argv": {"program": "makepkg", "args": ["-sri"], "cwd": path},
             },
         ],
         dry_run=options.dry_run,
