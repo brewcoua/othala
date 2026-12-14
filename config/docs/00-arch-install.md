@@ -23,13 +23,17 @@ installer instead of the post-install bootstrap. It executes the same layout and
 documented in sections 0 to 14 below.
 
 1. Boot the Arch ISO with Secure Boot disabled.
-2. Optionally set the console keymap and connect to Wi-Fi before starting (the installer also
-   guides both if needed):
+2. Set the console keymap if your keyboard is not US, and connect to Wi-Fi if you are not on
+   wired Ethernet (needed before `curl` can fetch `install.sh`; wired Ethernet connects
+   automatically):
 
 ```sh
-loadkeys fr                        # optional; the installer prompts for keymap too
-iwctl station wlan0 connect <ssid> # optional; wired works out of the box
+loadkeys fr                        # optional if US; the installer prompts for keymap too
+iwctl station wlan0 connect <ssid> # Wi-Fi only; run `iwctl device list` if not wlan0
 ```
+
+   The installer skips its built-in Wi-Fi picker when already online (the picker only runs if
+   launched offline from a local checkout).
 
 3. Run the installer:
 
@@ -54,9 +58,11 @@ plan summary.
   subvolumes plus snapper initialization, or plain ext4.
 - Base system: `linux-lts` (default GRUB entry) and `linux`, CPU microcode, optional swapfile,
   locale, keymap, hostname, user in `wheel`, and GRUB.
-- Carry-over: active `iwd` Wi-Fi credentials exported to NetworkManager, `hostname`/`profile`
-  written to `~/.config/othala/local.toml`, and pre-selected modules queued in
-  `/etc/profile.d/99-othala-resume.sh`.
+- Carry-over: active `iwd` WPA2-PSK and WPA3-SAE credentials (`/var/lib/iwd/*.psk`) exported to
+  NetworkManager (`0600` keyfiles), `hostname`/`profile` written to `~/.config/othala/local.toml`,
+  and pre-selected modules queued in `/etc/profile.d/99-othala-resume.sh`. If Wi-Fi does not
+  reconnect automatically on first boot (for example open or 802.1X networks), Phase 2 launches
+  `nmtui` before resuming.
 
 Phase 1 writes the install log to `/var/log/othala-install.log` on the target system, unmounts
 cleanly, and prompts to reboot. Remove the installation media before booting.

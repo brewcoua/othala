@@ -205,10 +205,19 @@ def load_answers(
     else:
         modules = None
 
-    wifi = tuple(
-        WifiCredential(ssid=str(entry["ssid"]), psk_hex=str(entry["psk_hex"]))
-        for entry in data.get("wifi", ())
-    )
+    wifi_entries: list[WifiCredential] = []
+    for entry in data.get("wifi", ()):
+        raw_mgmt = entry.get("key_mgmt", "wpa-psk")
+        if raw_mgmt not in ("wpa-psk", "sae"):
+            raise ValueError(f"Invalid wifi key_mgmt: {raw_mgmt!r}")
+        wifi_entries.append(
+            WifiCredential(
+                ssid=str(entry["ssid"]),
+                psk=str(entry["psk"]),
+                key_mgmt=raw_mgmt,
+            )
+        )
+    wifi = tuple(wifi_entries)
 
     plan = InstallPlan(
         disk_mode=disk_mode,

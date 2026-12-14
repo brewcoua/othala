@@ -164,7 +164,7 @@ def patch_grub_default(original: str) -> str:
 
 
 def render_nmconnection(cred: WifiCredential, conn_uuid: str) -> str:
-    """Render a NetworkManager `.nmconnection` keyfile for a WPA-PSK Wi-Fi network."""
+    """Render a NetworkManager `.nmconnection` keyfile for a WPA-PSK or WPA3-SAE Wi-Fi network."""
     return (
         "[connection]\n"
         f"id={cred.ssid}\n"
@@ -177,8 +177,8 @@ def render_nmconnection(cred: WifiCredential, conn_uuid: str) -> str:
         f"ssid={cred.ssid}\n"
         "\n"
         "[wifi-security]\n"
-        "key-mgmt=wpa-psk\n"
-        f"psk={cred.psk_hex}\n"
+        f"key-mgmt={cred.key_mgmt}\n"
+        f"psk={cred.psk}\n"
         "\n"
         "[ipv4]\n"
         "method=auto\n"

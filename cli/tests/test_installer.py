@@ -515,12 +515,26 @@ class DetectTests(unittest.TestCase):
                 f"[Security]\nPreSharedKey = {psk_b}\n",
                 encoding="utf-8",
             )
+            # WPA3-SAE network (Passphrase only, preserves exact spaces)
+            (iwd / "SaeOnly.psk").write_text(
+                "[Security]\nPassphrase=my wpa3 pass \n",
+                encoding="utf-8",
+            )
+            # WPA2/WPA3 transition (both present -> prefers PreSharedKey as wpa-psk)
+            (iwd / "Transition.psk").write_text(
+                f"[Security]\nPassphrase=clearpass\nPreSharedKey={psk_b}\n",
+                encoding="utf-8",
+            )
             # Invalid files that must be skipped
             (iwd / "ShortKey.psk").write_text(
                 "[Security]\nPreSharedKey=deadbeef\n", encoding="utf-8"
             )
+            (iwd / "EmptyPass.psk").write_text(
+                "[Security]\nPassphrase=\n", encoding="utf-8"
+            )
             (iwd / "WrongSection.psk").write_text(
-                f"[Settings]\nPreSharedKey={psk_b}\n", encoding="utf-8"
+                f"[Settings]\nPreSharedKey={psk_b}\nPassphrase=secret\n",
+                encoding="utf-8",
             )
             (iwd / "=fffe.psk").write_text(
                 f"[Security]\nPreSharedKey={psk_b}\n", encoding="utf-8"
@@ -541,10 +555,31 @@ class DetectTests(unittest.TestCase):
                 if os.geteuid() != 0:
                     unreadable.chmod(0o600)
 
-            by_ssid = {c.ssid: c.psk_hex for c in creds}
-            self.assertEqual(by_ssid["HomeNet"], psk_a.lower())
-            self.assertEqual(by_ssid["My Wi-Fi 5G"], psk_b)
+            by_ssid = {c.ssid: c for c in creds}
+            self.assertEqual(
+                by_ssid["HomeNet"],
+                detect.WifiCredential(
+                    ssid="HomeNet", psk=psk_a.lower(), key_mgmt="wpa-psk"
+                ),
+            )
+            self.assertEqual(
+                by_ssid["My Wi-Fi 5G"],
+                detect.WifiCredential(
+                    ssid="My Wi-Fi 5G", psk=psk_b, key_mgmt="wpa-psk"
+                ),
+            )
+            self.assertEqual(
+                by_ssid["SaeOnly"],
+                detect.WifiCredential(
+                    ssid="SaeOnly", psk="my wpa3 pass ", key_mgmt="sae"
+                ),
+            )
+            self.assertEqual(
+                by_ssid["Transition"],
+                detect.WifiCredential(ssid="Transition", psk=psk_b, key_mgmt="wpa-psk"),
+            )
             self.assertNotIn("ShortKey", by_ssid)
+            self.assertNotIn("EmptyPass", by_ssid)
             self.assertNotIn("WrongSection", by_ssid)
             if os.geteuid() != 0:
                 self.assertNotIn("Locked", by_ssid)
@@ -689,7 +724,7 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("GRUB_ENABLE_CRYPTODISK", out3)
 
     def test_nmconnection_render_and_filename(self) -> None:
-        cred = detect.WifiCredential(ssid="Cafe Wifi / 5G", psk_hex="a" * 64)
+        cred = detect.WifiCredential(ssid="Cafe Wifi / 5G", psk="a" * 64)
         self.assertEqual(
             plan.nmconnection_filename(cred.ssid), "Cafe-Wifi-5G.nmconnection"
         )
@@ -701,6 +736,15 @@ class PlanTests(unittest.TestCase):
         self.assertIn("ssid=Cafe Wifi / 5G\n", body)
         self.assertIn(f"psk={'a' * 64}\n", body)
         self.assertIn("key-mgmt=wpa-psk\n", body)
+
+        sae_cred = detect.WifiCredential(
+            ssid="Home WPA3", psk="wpa3-passphrase", key_mgmt="sae"
+        )
+        sae_body = plan.render_nmconnection(
+            sae_cred, "00000000-0000-0000-0000-000000000002"
+        )
+        self.assertIn("key-mgmt=sae\n", sae_body)
+        self.assertIn("psk=wpa3-passphrase\n", sae_body)
 
     def test_render_local_toml_all_module_cases(self) -> None:
         # modules=None -> omit [modules]
@@ -916,8 +960,8 @@ class ResumeOrderAndEditTests(unittest.TestCase):
 
     def test_nmconnection_entries_disambiguate_slug_collisions(self) -> None:
         creds = (
-            detect.WifiCredential(ssid="Home Wi-Fi", psk_hex="a" * 64),
-            detect.WifiCredential(ssid="Home.Wi-Fi", psk_hex="b" * 64),
+            detect.WifiCredential(ssid="Home Wi-Fi", psk="a" * 64),
+            detect.WifiCredential(ssid="Home.Wi-Fi", psk="b" * 64),
         )
         entries = execute._nmconnection_entries(creds)
         names = [name for _, _, name in entries]
@@ -1047,7 +1091,14 @@ class PromptFlowTests(unittest.TestCase):
                         "user_password": "user-secret-value",
                         "root_password_mode": "separate",
                         "root_password": "root-secret-value",
-                        "wifi": [{"ssid": "Studio", "psk_hex": "b" * 64}],
+                        "wifi": [
+                            {"ssid": "Studio", "psk": "b" * 64},
+                            {
+                                "ssid": "LabWPA3",
+                                "psk": "sae-secret",
+                                "key_mgmt": "sae",
+                            },
+                        ],
                     }
                 ),
                 encoding="utf-8",
@@ -1067,8 +1118,15 @@ class PromptFlowTests(unittest.TestCase):
         self.assertEqual(loaded_plan.filesystem, "btrfs")
         self.assertEqual(loaded_plan.cpu_vendor, "amd")
         self.assertIsNone(loaded_plan.modules)
-        self.assertEqual(len(loaded_plan.wifi), 1)
-        self.assertEqual(loaded_plan.wifi[0].ssid, "Studio")
+        self.assertEqual(len(loaded_plan.wifi), 2)
+        self.assertEqual(
+            loaded_plan.wifi[0],
+            detect.WifiCredential(ssid="Studio", psk="b" * 64, key_mgmt="wpa-psk"),
+        )
+        self.assertEqual(
+            loaded_plan.wifi[1],
+            detect.WifiCredential(ssid="LabWPA3", psk="sae-secret", key_mgmt="sae"),
+        )
         self.assertEqual(secrets.luks_passphrase, "luks-secret-value")
         self.assertEqual(secrets.user_password, "user-secret-value")
         self.assertEqual(secrets.root_password, "root-secret-value")
@@ -1133,6 +1191,7 @@ class PromptFlowTests(unittest.TestCase):
                 ("filesystem", "xfs"),
                 ("profile", "server"),
                 ("root_password_mode", "magic"),
+                ("wifi", [{"ssid": "Bad", "psk": "secret", "key_mgmt": "wep"}]),
             ):
                 with self.subTest(field=field, bad_value=bad_value):
                     path.write_text(json.dumps({field: bad_value}), encoding="utf-8")
@@ -1144,7 +1203,7 @@ class PromptFlowTests(unittest.TestCase):
     def test_format_summary_never_contains_secrets(self) -> None:
         psk_hex = "9f" * 32
         p = _sample_whole_luks_plan(
-            wifi=(detect.WifiCredential(ssid="OfficeNet", psk_hex=psk_hex),),
+            wifi=(detect.WifiCredential(ssid="OfficeNet", psk=psk_hex),),
             luks_header_backup_usb="/dev/sdc1",
         )
         summary = prompt_flow.format_summary(p)
@@ -1182,7 +1241,7 @@ class ExecuteAndCliTests(unittest.TestCase):
                     "user_password": user_secret,
                     "root_password_mode": "separate",
                     "root_password": root_secret,
-                    "wifi": [{"ssid": "DryWifi", "psk_hex": wifi_psk}],
+                    "wifi": [{"ssid": "DryWifi", "psk": wifi_psk}],
                 },
             )
             env = {
@@ -1270,7 +1329,7 @@ class ExecuteAndCliTests(unittest.TestCase):
                 root_password_mode="separate",
                 reflector_country="France",
                 luks_header_backup_usb="/dev/sdc1",
-                wifi=(detect.WifiCredential(ssid="Home 5G", psk_hex=wifi_psk),),
+                wifi=(detect.WifiCredential(ssid="Home 5G", psk=wifi_psk),),
             )
             secrets = prompt_flow.Secrets(
                 luks_passphrase=luks_secret,

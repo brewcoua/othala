@@ -58,7 +58,8 @@ class HardwareProbe:
 @dataclass(frozen=True)
 class WifiCredential:
     ssid: str
-    psk_hex: str
+    psk: str
+    key_mgmt: Literal["wpa-psk", "sae"] = "wpa-psk"
 
 
 @dataclass(frozen=True)
@@ -322,7 +323,7 @@ def _decode_iwd_ssid(stem: str) -> str | None:
 
 
 def read_iwd_credentials(iwd_dir: Path = Path("/var/lib/iwd")) -> list[WifiCredential]:
-    """Read saved WPA-PSK Wi-Fi credentials from `iwd` `.psk` files."""
+    """Read saved WPA-PSK / WPA3-SAE Wi-Fi credentials from `iwd` `.psk` files."""
     paths: list[Path] = []
     with suppress(OSError), os.scandir(iwd_dir) as it:
         for entry in it:
@@ -341,23 +342,35 @@ def read_iwd_credentials(iwd_dir: Path = Path("/var/lib/iwd")) -> list[WifiCrede
             continue
         in_security = False
         psk_hex: str | None = None
+        passphrase: str | None = None
         for raw_line in text.splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith(("#", ";")):
+            line = raw_line.rstrip("\r\n")
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("#", ";")):
                 continue
-            if line.startswith("[") and line.endswith("]"):
-                in_security = line[1:-1].strip() == "Security"
+            if stripped.startswith("[") and stripped.endswith("]"):
+                in_security = stripped[1:-1].strip() == "Security"
                 continue
             if not in_security:
                 continue
             key, sep, value = line.partition("=")
-            if sep and key.strip() == "PreSharedKey":
+            if not sep:
+                continue
+            key_name = key.strip()
+            if key_name == "PreSharedKey":
                 candidate = value.strip().lower()
                 if len(candidate) == 64 and all(ch in _HEX_LOWER for ch in candidate):
                     psk_hex = candidate
-                    break
+            elif key_name == "Passphrase" and value:
+                passphrase = value
         if psk_hex is not None:
-            credentials.append(WifiCredential(ssid=ssid, psk_hex=psk_hex))
+            credentials.append(
+                WifiCredential(ssid=ssid, psk=psk_hex, key_mgmt="wpa-psk")
+            )
+        elif passphrase is not None:
+            credentials.append(
+                WifiCredential(ssid=ssid, psk=passphrase, key_mgmt="sae")
+            )
     return credentials
 
 
