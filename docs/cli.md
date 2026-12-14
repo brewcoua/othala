@@ -49,12 +49,12 @@ The managed checkout versions the Python CLI and its config together. A separate
 
 ```toml
 cli = ">=0.24.0"  # a semver requirement on the binary
-schema = 10       # the layout of this checkout's data
+schema = 11       # the layout of this checkout's data
 ```
 
-The binary knows one schema (`CONFIG_SCHEMA = 10` in `cli/othala/compat.py`), and every command checks the checkout first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in the data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
+The binary knows one schema (`CONFIG_SCHEMA = 11` in `cli/othala/compat.py`), and every command checks the checkout first. A binary that does not meet `cli`, or reads an older schema than the checkout has, says `run othala self update`. A checkout whose schema is older than the binary reads says `run othala repo pull`. A checkout without an `othala.toml` is accepted. Raise `cli` in the data repository when it starts relying on something a release added, and `schema` (with the constant) when a data format changes in a way an older binary would misread.
 
-`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 added the `npm`, `git` and `release` recipe kinds. Config schema 7 added the KConfig merge, and schema 8 the Plasma layout: the `plasma` module replaces `hyprland` and the shell, and the `gtk` and `qt` emitters go. Config schema 9 removes the appearance engine: `module.json` has no `emit` field, modules have no `emit/` directory, and the checkout has no `presets/` or `schemes/`. Config schema 10 drops multi-distro support: `module.json` accepts Arch Linux only (`fedora` package lists, `distros`, and the `repo` recipe kind are removed). Release 0.24.0 added the `uv` recipe kind, the `{"manifest": …}` release version and the TOML merge without a schema change.
+`schema` here is the layout of a data repository. Config schema 5 is the module layout (see Modules): `modules/<layer>/<name>/` replaces `stow/`, `emit/` and `packages/`, and `local.toml` may carry `[modules]`. Config schema 6 added the `npm`, `git` and `release` recipe kinds. Config schema 7 added the KConfig merge, and schema 8 the Plasma layout: the `plasma` module replaces `hyprland` and the shell, and the `gtk` and `qt` emitters go. Config schema 9 removes the appearance engine: `module.json` has no `emit` field, modules have no `emit/` directory, and the checkout has no `presets/` or `schemes/`. Config schema 10 drops multi-distro support: `module.json` accepts Arch Linux only (`fedora` package lists, `distros`, and the `repo` recipe kind are removed). Config schema 11 adds optional pinned `pgp_keys` on AUR `pkg` entries, the user-scoped `flatpak` recipe kind, and conditional `for/<peer>/home/` overlays. Release 0.24.0 added the `uv` recipe kind, the `{"manifest": …}` release version and the TOML merge without a schema change.
 
 ## Commands
 
@@ -154,9 +154,10 @@ A directory under a layer without a `module.json` is not a module. A module may 
 
 | Kind | Fields | What it does |
 |---|---|---|
-| `pkg` | `arch`: list of a name or `{"name": "...", "aur": true}` | Installs what is missing with `pacman` (or the AUR helper for `aur` entries). The first `pkg` recipe with a non-empty `arch` list is the module's list. |
+| `pkg` | `arch`: list of a name or `{"name": "...", "aur": true, "pgp_keys": [{"url": "...", "fingerprint": "<40 hex>"}]}` | Installs what is missing with `pacman` (or the AUR helper for `aur` entries). For missing AUR packages with `pgp_keys`, each key is fetched over HTTPS, verified against its pinned 40-digit fingerprint in a temporary keyring, and imported before the AUR helper runs. The first `pkg` recipe with a non-empty `arch` list is the module's list. |
 | `npm` | `packages`, `prefix` (under `~/`, default `~/.local`; no `..`), `manager` (`npm`, the default, or `pnpm`) | `npm install --global --prefix <prefix>`, skipped when every package is already in `<prefix>/lib/node_modules`. With `pnpm`, `pnpm add --dir <prefix>` into a project of its own, skipped when every package is in `<prefix>/node_modules`; dependency build scripts are not run, and the install does not fail for skipping them, so a package that needs one is not supported. A name has no version and is lowercase. `othala update` runs `npm update --global` or `pnpm update --latest`. |
 | `uv` | `packages`, `python` (a version like `3.14`) | `uv tool install [--python <python>] <package>` for each package not yet under `~/.local/share/uv/tools/<package>`; the tool's commands land in `~/.local/bin`. A name is a plain PyPI project name, with no version or extras. `othala update` runs `uv tool upgrade` for the installed ones. Needs `uv`. |
+| `flatpak` | `packages`, `remote` (default `flathub`), `remote_url` (https, optional for `flathub`) | Ensures `remote` exists with `flatpak remote-add --user --if-not-exists` and installs missing reverse-DNS app IDs with `flatpak install --user --noninteractive`. `othala update` runs `flatpak update --user --noninteractive` for the installed ones. Needs `flatpak`. |
 | `git` | `url` (https), `dest` (under `~/`), `links` | A shallow `git clone` into `dest`. Skipped when `dest` is already a clone of `url`; blocked when it holds anything else. Undone by removing what it made. `links` maps a path under `~/` to a file in the clone, relative to `dest`, or `"~/dir/*": "sub/*"` to link each child directory of `sub`; `link` places them (see The linker). |
 | `release` | below | A binary or archive from its publisher, checked before it is placed. |
 
@@ -165,11 +166,12 @@ An example of each of the other kinds, and an `npm` with `pnpm` and a `prefix`, 
 ```json
 { "kind": "npm", "manager": "pnpm", "packages": ["@example/web"], "prefix": "~/.local/share/example" }
 { "kind": "uv", "packages": ["mistral-vibe"], "python": "3.14" }
+{ "kind": "flatpak", "remote": "flathub", "packages": ["app.eduroam.geteduroam"] }
 { "kind": "git", "url": "https://github.com/zsh-users/zsh-completions.git", "dest": "~/.local/share/zsh/zsh-completions" }
 ```
 
 - **Order.** For the modules being installed, one package-manager batch installs all the `pkg` lists, then the other recipes run in module order and list order. A recipe other than `pkg` runs inside the `GuardFiles` pair (see Transactions).
-- **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm`, `uv` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix <prefix>`, `uv tool upgrade`, `git pull --ff-only` in a clone the recipe made).
+- **Updates.** Nothing is pinned in a module. `sync pkg` and `module add` install what is missing, and `release` recipes reinstall the publisher's latest version every time. `npm`, `uv`, `flatpak` and `git` recipes, once installed, are left alone by `sync`; `othala update` brings them up to date in its recipe updates step (`npm update --global --prefix <prefix>`, `uv tool upgrade`, `flatpak update --user --noninteractive`, `git pull --ff-only` in a clone the recipe made).
 
 **`release`.**
 
@@ -237,6 +239,8 @@ On a terminal, `module add` with no names lists available disabled modules. `mod
 **Re-linking is a no-op; `unlink` removes.** A link already in place is skipped, which is what makes `othala link` idempotent. `othala unlink <package>` removes exactly the links that point into that package, which is what makes a module's removal clean. A link counts as ours only when it resolves into a checkout, and a symlinked parent directory is never followed out of `$HOME`.
 
 **Files that leave a package.** `link` removes a link into the checkout whose file is gone, in every directory of the packages it links, as stow did. It also walks the subdirectories no package has any more, so a whole subtree that left a module goes too, with the directories it empties; a directory holding a file or a link that is not ours is left, and nothing below it is read. A directory where a link now belongs, holding only such links, is replaced by the link without a backup: a skill directory of file links becomes one link into a clone.
+
+**Conditional overlays.** A module may hold `for/<peer>/home/`, whose contents mirror `$HOME` like `home/` and are linked only while both `<name>` and `<peer>` are enabled. `<peer>` must name another known module not already in `<name>`'s `requires`. `module add <peer>` links overlays targeting `<peer>` from already-enabled modules; `module rm <peer>` or `module rm <name>` unlinks them. `module show <name>` lists overlay files with `(with <peer>)`.
 
 **Links into a clone.** A module's `git` recipe can name `links`, a map from a path under `~/` to a file in its clone: `{"~/.config/opencode/AGENTS.md": "AGENTS.md"}`, and a file may be a directory: `{"~/.agents/skills/grill": "skills/grill"}`. `link`, `unlink`, `diff` and `doctor` treat each as a file of the module's `home/`, and the recipe's `dest` counts as a checkout, so a link into it is ours. The clone stays free of any othala layout; the module decides where its files go. A path that the module's `home/`, or another module, also places is refused. A file not yet in the clone, before `sync pkg` has run the recipe, is skipped with a warning. Only recipes that apply on this distribution count; on one othala does not know, only those without `distros`. Several modules may name the same clone, each with its own `links`: `sync pkg` clones it once and `update` pulls it once, and two recipes that give the same `dest` different URLs fail the sync.
 

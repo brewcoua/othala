@@ -15,12 +15,15 @@ _NOT_FULL: dict[str, Reversibility] = {
     # Only older journals hold reloads; they stay listed so rollback can pass them.
     "reload": "none",
     "exec": "none",
+    "pgp_key_import": "snapshot",
     "package_install": "snapshot",
     "system_upgrade": "snapshot",
     "npm_install": "snapshot",
     "npm_update": "snapshot",
     "uv_install": "snapshot",
     "uv_update": "snapshot",
+    "flatpak_install": "snapshot",
+    "flatpak_update": "snapshot",
     "pull_in": "snapshot",
     "clone": "snapshot",
 }

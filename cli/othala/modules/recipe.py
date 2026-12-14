@@ -175,6 +175,15 @@ def _plan_pacman(
 
     repo = missing([p.name for p in declared if not p.aur])
     aur = missing([p.name for p in declared if p.aur])
+    aur_missing = set(aur)
+    pgp_keys: list[modules.PgpKey] = []
+    seen_fps: set[str] = set()
+    for pkg in declared:
+        if pkg.aur and pkg.name in aur_missing:
+            for key in pkg.pgp_keys:
+                if key.fingerprint not in seen_fps:
+                    seen_fps.add(key.fingerprint)
+                    pgp_keys.append(key)
     extra = missing(extras(paths))
     if repo:
         plan.info.append(f"installing {len(repo)} package(s) from the repositories")
@@ -184,6 +193,14 @@ def _plan_pacman(
     if aur or extra:
         helper = _helper()
         if helper is not None:
+            for key in pgp_keys:
+                plan.ops.append(
+                    {
+                        "op": "pgp_key_import",
+                        "url": key.url,
+                        "fingerprint": key.fingerprint,
+                    }
+                )
             plan.info.append(
                 f"installing {len(aur) + len(extra)} package(s) with {helper}"
             )
@@ -231,6 +248,15 @@ def recipe_ops(
                         "op": "uv_install",
                         "packages": list(recipe.packages),
                         "python": recipe.python,
+                    }
+                )
+            case "flatpak":
+                ops.append(
+                    {
+                        "op": "flatpak_install",
+                        "remote": recipe.remote,
+                        "remote_url": recipe.remote_url,
+                        "packages": list(recipe.packages),
                     }
                 )
             case "git":
@@ -774,6 +800,8 @@ def describe(recipe: Recipe, machine: Distro) -> str:
         case "uv":
             python = f" (python {recipe.python})" if recipe.python else ""
             return f"uv tool: {' '.join(recipe.packages)}{python}"
+        case "flatpak":
+            return f"flatpak ({recipe.remote}): {' '.join(recipe.packages)}"
         case "git":
             return f"git: {recipe.url} into {recipe.dest}"
         case _:

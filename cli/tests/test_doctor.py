@@ -42,7 +42,7 @@ class DoctorTests(unittest.TestCase):
         self.case.env.update(
             PATH=str(self.commands), OTHALA_OS_ID="arch", OTHALA_HARDWARE=","
         )
-        self.put("othala.toml", 'cli = ">=0.23.0"\nschema = 10\n')
+        self.put("othala.toml", 'cli = ">=0.23.0"\nschema = 11\n')
         self.stub("git", 'printf " M modules/tools/starship/module.json\\n"')
         self.stub("findmnt", 'printf "ext4\\n"')
         self.stub("sudo", 'printf "unexpected sudo probe" > "$HOME/sudo-ran"; exit 1')

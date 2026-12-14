@@ -90,6 +90,12 @@ def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
     ]
     stow = StowDir.modules(paths, all_modules, [name], machine)
     links = sorted(rel for pkg in stow.packages() for rel in stow.tree(pkg).files)
+    overlay_links: list[str] = []
+    for peer, overlay_home in module.overlays:
+        overlay_stow = StowDir(paths, {peer: overlay_home}, {}, [], {})
+        for rel in sorted(overlay_stow.tree(peer).files):
+            overlay_links.append(f"~/{rel} (with {peer})")
+    all_links = [*(f"~/{rel}" for rel in links), *overlay_links]
     merged = merge.targets(paths, module)
 
     def key(label: str, value: str) -> str:
@@ -104,8 +110,8 @@ def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
             key("service", module.service if module.service is not None else "none"),
             key("install", "" if recipes else "none"),
             *(f"  {line}" for line in recipes),
-            key("links", "" if links else "none"),
-            *(f"  ~/{rel}" for rel in links),
+            key("links", "" if all_links else "none"),
+            *(f"  {line}" for line in all_links),
             key("merges", "" if merged else "none"),
             *(f"  ~/{rel}" for rel in merged),
             "",

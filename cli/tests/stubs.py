@@ -45,6 +45,21 @@ for p; do P="$p"; done
 mkdir -p "$HOME/.local/share/uv/tools/$P"
 exit 0
 """,
+    "flatpak": """
+case "$1" in
+  list) cat "$S/flatpak.installed" 2>/dev/null; exit 0;;
+  remote-add) exit 0;;
+  install)
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in -*) shift;; *) shift; break;; esac
+    done
+    for p; do echo "$p" >> "$S/flatpak.installed"; done
+    exit 0;;
+  update) exit 0;;
+esac
+exit 0
+""",
     "git": """
 while [ "$1" = -c ]; do shift 2; done
 case "$1" in

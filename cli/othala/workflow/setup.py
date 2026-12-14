@@ -208,7 +208,9 @@ def _summary(
             for step in module.install
             if machine is not None and step.applies(machine)
         ]
-        stow = link.StowDir.modules(paths, all_modules, [name], machine)
+        stow = link.StowDir.modules(
+            paths, all_modules, [name], machine, active=set(chosen)
+        )
         count = sum(len(stow.tree(pkg).files) for pkg in stow.packages())
         if count:
             rows.append(("link", f"{count} files"))

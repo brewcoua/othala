@@ -213,6 +213,61 @@ class ModuleTests(unittest.TestCase):
         self.assertEqual(modules.renamed(found, ["agents"]), ["agents"])
         self.assertEqual(modules.renamed(found[:1], ["pi"]), ["agents"])
 
+    def test_pgp_keys_and_flatpak_recipes_validate(self):
+        fp = "227ff3f8f829d9a9314d9eba02bb8048bbff222c"
+        self.put(
+            "tools",
+            "tud",
+            '{"label":"TUD","description":"d","install":['
+            f'{{"kind":"pkg","arch":[{{"name":"python-eduvpn-client","aur":true,"pgp_keys":[{{"url":"https://app.eduvpn.org/key.asc","fingerprint":"{fp}"}}]}}]}},'
+            '{"kind":"flatpak","packages":["app.eduroam.geteduroam"]}]}',
+        )
+        mod = modules.find(self.load(), "tud")
+        pkg = mod.packages("arch")[0]
+        self.assertEqual(pkg.pgp_keys[0].fingerprint, fp.upper())
+        self.assertEqual(mod.install[1].kind, "flatpak")
+        self.assertEqual(mod.install[1].remote, "flathub")
+        self.assertEqual(mod.install[1].remote_url, modules.FLATHUB_URL)
+
+        bad = [
+            f'{{"label":"x","description":"d","install":[{{"kind":"pkg","arch":[{{"name":"a","aur":false,"pgp_keys":[{{"url":"https://h/k","fingerprint":"{fp}"}}]}}]}}]}}',
+            '{"label":"x","description":"d","install":[{"kind":"pkg","arch":[{"name":"a","aur":true,"pgp_keys":[{"url":"http://h/k","fingerprint":"227ff3f8f829d9a9314d9eba02bb8048bbff222c"}]}]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"pkg","arch":[{"name":"a","aur":true,"pgp_keys":[{"url":"https://h/k","fingerprint":"deadbeef"}]}]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"flatpak","packages":[]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"flatpak","packages":["not-an-app-id"]}]}',
+            '{"label":"x","description":"d","install":[{"kind":"flatpak","remote":"custom","packages":["org.example.App"]}]}',
+        ]
+        for body in bad:
+            with self.subTest(body=body):
+                self.put("tools", "bad", body)
+                with self.assertRaises(ModuleError):
+                    self.load()
+
+    def test_conditional_overlays_validate_peers(self):
+        self.simple("tools", "git")
+        self.simple("tools", "tud")
+        overlay = self.root / "modules/tools/tud/for/git/home/.config/git/config.tud"
+        overlay.parent.mkdir(parents=True)
+        overlay.write_text("[user]\nemail = a@tudelft.nl\n")
+        found = self.load()
+        tud = modules.find(found, "tud")
+        self.assertEqual([p for p, _ in tud.overlays], ["git"])
+
+        ghost = self.root / "modules/tools/tud/for/ghost/home/f"
+        ghost.parent.mkdir(parents=True)
+        ghost.write_text("x\n")
+        with self.assertRaisesRegex(
+            ModuleError, "overlay peer 'ghost' is not a known module"
+        ):
+            self.load()
+        (self.root / "modules/tools/tud/for/ghost/home/f").unlink()
+        (self.root / "modules/tools/tud/for/ghost/home").rmdir()
+        (self.root / "modules/tools/tud/for/ghost").rmdir()
+
+        self.simple("tools", "tud", "git")
+        with self.assertRaisesRegex(ModuleError, "already requires git"):
+            self.load()
+
 
 if __name__ == "__main__":
     unittest.main()

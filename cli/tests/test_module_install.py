@@ -686,5 +686,150 @@ exit 1
         )
 
 
+class PgpFlatpakAndOverlays(Machine):
+    def test_aur_pgp_key_is_verified_and_imported_before_helper(self):
+        fp = "227FF3F8F829D9A9314D9EBA02BB8048BBFF222C"
+        url = "https://app.eduvpn.org/linux/v4/deb/app+linux@eduvpn.org.asc"
+        self.urls[url] = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nfake\n"
+        self.module(
+            "vpn",
+            install=[
+                {
+                    "kind": "pkg",
+                    "arch": [
+                        {
+                            "name": "python-eduvpn-client",
+                            "aur": True,
+                            "pgp_keys": [{"url": url, "fingerprint": fp}],
+                        }
+                    ],
+                }
+            ],
+        )
+        self.stubs.replace(
+            "gpg",
+            f"""case "$*" in
+  *--list-keys*)
+    [ -f "$S/gpg.imported" ] && exit 0
+    exit 2;;
+  *--status-fd*--import*)
+    echo "[GNUPG:] IMPORT_OK 1 {fp}"
+    exit 0;;
+  *--import*)
+    touch "$S/gpg.imported"
+    exit 0;;
+esac
+exit 1
+""",
+        )
+        self.run_cli("module", "add", "vpn")
+        self.assertEqual(
+            self.kinds(self.journals()[0]),
+            ["write_file", "pgp_key_import", "package_install"],
+        )
+        self.assertIn("python-eduvpn-client", self.stubs.installed())
+
+        # Mismatched fingerprint must abort before importing or running paru.
+        self.run_cli("module", "rm", "vpn")
+        self.stubs.state.joinpath("pacman.installed").unlink()
+        self.stubs.state.joinpath("gpg.imported").unlink()
+        self.stubs.replace(
+            "gpg",
+            """case "$*" in
+  *--list-keys*) exit 2;;
+  *--status-fd*--import*) echo "[GNUPG:] IMPORT_OK 1 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"; exit 0;;
+esac
+exit 1
+""",
+        )
+        err = self.run_cli("module", "add", "vpn", code=1)
+        self.assertIn("refusing to import", err)
+        self.assertNotIn("python-eduvpn-client", self.stubs.installed())
+
+    def test_flatpak_recipe_installs_after_pkg_and_skips_when_present(self):
+        self.module(
+            "eduroam",
+            install=[
+                {"kind": "pkg", "arch": ["flatpak"]},
+                {"kind": "flatpak", "packages": ["app.eduroam.geteduroam"]},
+            ],
+        )
+        self.run_cli("module", "add", "eduroam")
+        self.assertIn("app.eduroam.geteduroam", self.stubs.installed("flatpak"))
+        calls = self.stubs.calls()
+        self.assertTrue(
+            any(
+                "flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+                in c
+                for c in calls
+            )
+        )
+        self.assertTrue(
+            any(
+                "flatpak install --user --noninteractive flathub app.eduroam.geteduroam"
+                in c
+                for c in calls
+            )
+        )
+        # Re-adding via rm + add skips flatpak_install because the app is already installed.
+        self.run_cli("module", "rm", "eduroam")
+        before = len(self.stubs.calls())
+        self.run_cli("module", "add", "eduroam")
+        new_calls = self.stubs.calls()[before:]
+        self.assertFalse(any("flatpak install" in c for c in new_calls))
+
+    def test_conditional_overlay_links_only_when_both_modules_are_enabled(self):
+        git_dir = self.module("git")
+        git_cfg = git_dir / "home/.config/git/config"
+        git_cfg.parent.mkdir(parents=True)
+        git_cfg.write_text("[user]\nname = Test\n")
+
+        tud_dir = self.module("tud")
+        tud_cfg = tud_dir / "for/git/home/.config/git/config.tud"
+        tud_cfg.parent.mkdir(parents=True)
+        tud_cfg.write_text("[user]\nemail = test@tudelft.nl\n")
+
+        target_git = self.home / ".config/git/config"
+        target_tud = self.home / ".config/git/config.tud"
+
+        # 1. Enabling tud alone does NOT link config.tud.
+        self.run_cli("module", "add", "tud")
+        self.assertFalse(target_git.exists())
+        self.assertFalse(target_tud.exists())
+
+        # 2. Enabling git while tud is enabled links BOTH config and config.tud.
+        self.run_cli("module", "add", "git")
+        self.assertTrue(target_git.is_symlink())
+        self.assertTrue(target_tud.is_symlink())
+
+        # 3. Removing git while tud stays enabled unlinks config AND config.tud.
+        self.run_cli("module", "rm", "git")
+        self.assertFalse(target_git.exists())
+        self.assertFalse(target_tud.exists())
+
+        # 4. Enabling git first, then tud, links config.tud; removing tud unlinks it.
+        self.run_cli("module", "rm", "tud")
+        self.run_cli("module", "add", "git")
+        self.assertTrue(target_git.is_symlink())
+        self.assertFalse(target_tud.exists())
+        self.run_cli("module", "add", "tud")
+        self.assertTrue(target_tud.is_symlink())
+        self.run_cli("module", "rm", "tud")
+        self.assertTrue(target_git.is_symlink())
+        self.assertFalse(target_tud.exists())
+
+        # 5. module show tud lists the overlay annotated with its peer.
+        buf = io.BytesIO()
+        out = io.TextIOWrapper(buf)
+        with (
+            mock.patch.dict(os.environ, self.env, clear=True),
+            contextlib.redirect_stdout(out),
+        ):
+            code = cli.main(["module", "show", "tud"])
+        out.flush()
+        self.assertEqual(code, 0)
+        self.assertIn("~/.config/git/config.tud (with git)", buf.getvalue().decode())
+
+
 if __name__ == "__main__":
     unittest.main()

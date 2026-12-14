@@ -20,6 +20,7 @@ _DISTROS = ("arch",)
 _NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _HEX = frozenset("0123456789abcdefABCDEF")
 _NAMES = ("version", "tag", "platform")
+FLATHUB_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 
 # Modules split or renamed in the config repo, with what replaces each; a
 # module with no successor was removed.
@@ -40,17 +41,24 @@ class ModuleError(Exception):
 
 
 @dataclass(frozen=True)
+class PgpKey:
+    url: str
+    fingerprint: str
+
+
+@dataclass(frozen=True)
 class Package:
     name: str
     aur: bool = False
+    pgp_keys: tuple[PgpKey, ...] = ()
 
 
 @dataclass(frozen=True)
 class Recipe:
     """One way a module puts software on the machine.
 
-    `kind` is `pkg`, `npm`, `uv`, `git` or `release`. Only the fields of that
-    kind are set.
+    `kind` is `pkg`, `npm`, `uv`, `flatpak`, `git` or `release`. Only the fields
+    of that kind are set.
     """
 
     kind: str
@@ -59,6 +67,8 @@ class Recipe:
     prefix: str | None = None
     manager: str = "npm"
     python: str | None = None
+    remote: str = ""
+    remote_url: str | None = None
     url: str | None = None
     dest: str = ""
     links: tuple[tuple[str, str], ...] = ()
@@ -83,11 +93,19 @@ class Module:
     requires: tuple[str, ...] = ()
     install: tuple[Recipe, ...] = field(default=())
     service: str | None = None
+    overlays: tuple[tuple[str, str], ...] = ()
 
     @property
     def home(self) -> str:
         """The directory linked into `$HOME`."""
         return os.path.join(self.dir, "home")
+
+    def overlay_home(self, peer: str) -> str | None:
+        """The `for/<peer>/home` directory of this module, if it has one."""
+        for name, directory in self.overlays:
+            if name == peer:
+                return directory
+        return None
 
     def packages(self, distro: Distro) -> tuple[Package, ...]:
         """The packages of the first `pkg` recipe that lists any."""
@@ -216,6 +234,18 @@ def _str_map(value: object, what: str) -> tuple[tuple[str, str], ...]:
     return tuple(sorted((k, _str(v, what)) for k, v in value.items()))
 
 
+def _parse_pgp_key(value: object) -> PgpKey:
+    raw = _struct(value, "pgp key", ("url", "fingerprint"))
+    url = _str(raw["url"], "url")
+    fingerprint = _str(raw["fingerprint"], "fingerprint")
+    _check_https("pgp key url", url)
+    if not _is_hex(fingerprint, 40):
+        raise _Bad(
+            "pgp key fingerprint must be 40 hex digits, the key's full fingerprint"
+        )
+    return PgpKey(url, fingerprint.upper())
+
+
 def _package(value: object) -> Package:
     if isinstance(value, str):
         return Package(value)
@@ -223,7 +253,15 @@ def _package(value: object) -> Package:
         # Untagged in the Rust manifest: other keys beside these are ignored.
         name, aur = value.get("name"), value.get("aur")
         if isinstance(name, str) and isinstance(aur, bool):
-            return Package(name, aur)
+            raw_keys = value.get("pgp_keys")
+            pgp_keys: tuple[PgpKey, ...] = ()
+            if raw_keys is not None:
+                pgp_keys = tuple(_parse_pgp_key(k) for k in _list(raw_keys, "pgp_keys"))
+                if pgp_keys and not aur:
+                    raise _Bad(
+                        f"package {name!r}: pgp_keys is only valid for AUR packages"
+                    )
+            return Package(name, aur, pgp_keys)
     raise _Bad("package: expected a name or {name, aur}")
 
 
@@ -396,6 +434,44 @@ def _parse_uv(raw: _Obj) -> Recipe:
     )
 
 
+def _check_flatpak_app(name: str) -> None:
+    """A reverse-DNS Flatpak application ID such as app.eduroam.geteduroam."""
+    parts = name.split(".")
+    ok = len(parts) >= 3 and all(
+        p != ""
+        and not p.startswith("-")
+        and all(c.isascii() and (c.isalnum() or c in "-_") for c in p)
+        for p in parts
+    )
+    if not ok:
+        raise _Bad(f"flatpak app {name!r} is not a valid application ID")
+
+
+def _parse_flatpak(raw: _Obj) -> Recipe:
+    packages = _strs(raw["packages"], "packages")
+    if not packages:
+        raise _Bad("flatpak recipe lists no packages")
+    for package in packages:
+        _check_flatpak_app(package)
+    remote = _opt_str(raw.get("remote"), "remote")
+    if remote is None:
+        remote = "flathub"
+    _check_name(remote, "flatpak remote")
+    remote_url = _opt_str(raw.get("remote_url"), "remote_url")
+    if remote_url is None:
+        if remote == "flathub":
+            remote_url = FLATHUB_URL
+        else:
+            raise _Bad(f"flatpak remote {remote!r} needs a remote_url")
+    _check_https("flatpak remote_url", remote_url)
+    return Recipe(
+        "flatpak",
+        packages=packages,
+        remote=remote,
+        remote_url=remote_url,
+    )
+
+
 def _parse_git(raw: _Obj) -> Recipe:
     url = _str(raw["url"], "url")
     dest = _str(raw["dest"], "dest")
@@ -536,6 +612,7 @@ _RECIPES = {
     "pkg": (_parse_pkg, (), ("arch",)),
     "npm": (_parse_npm, ("packages",), ("prefix", "manager")),
     "uv": (_parse_uv, ("packages",), ("python",)),
+    "flatpak": (_parse_flatpak, ("packages",), ("remote", "remote_url")),
     "git": (_parse_git, ("url", "dest"), ("links",)),
     "release": (
         _parse_release,
@@ -580,6 +657,32 @@ def _manifest(text: str, name: str, layer: Layer, directory: str) -> Module:
     )
 
 
+def _discover_overlays(
+    paths: Paths, name: str, directory: str
+) -> tuple[tuple[str, str], ...]:
+    """Find `for/<peer>/home` directories inside `directory`."""
+    base = os.path.join(directory, "for")
+    if kind_of(base) != "dir":
+        return ()
+    found: list[tuple[str, str]] = []
+    for peer in sorted(listdir(base)):
+        peer_dir = os.path.join(base, peer)
+        if kind_of(peer_dir) != "dir":
+            continue
+        if not valid_name(peer):
+            raise ModuleError(
+                f"{show(peer_dir, paths.home)}: invalid overlay peer name {peer!r}"
+            )
+        if peer == name:
+            raise ModuleError(
+                f"{show(peer_dir, paths.home)}: a module cannot have a conditional overlay for itself"
+            )
+        home = os.path.join(peer_dir, "home")
+        if kind_of(home) == "dir":
+            found.append((peer, home))
+    return tuple(found)
+
+
 def _load(paths: Paths, name: str, layer: Layer, directory: str) -> Module:
     file = os.path.join(directory, "module.json")
     shown = show(file, paths.home)
@@ -591,9 +694,21 @@ def _load(paths: Paths, name: str, layer: Layer, directory: str) -> Module:
     except UnicodeDecodeError as error:
         raise ModuleError(f"decoding UTF-8 in {shown}: {error.reason}") from error
     try:
-        return _manifest(text, name, layer, directory)
+        module = _manifest(text, name, layer, directory)
     except _Bad as error:
         raise ModuleError(f"{shown} is not a module manifest: {error}") from error
+    overlays = _discover_overlays(paths, name, directory)
+    return Module(
+        name=module.name,
+        layer=module.layer,
+        dir=module.dir,
+        label=module.label,
+        description=module.description,
+        requires=module.requires,
+        install=module.install,
+        service=module.service,
+        overlays=overlays,
+    )
 
 
 def load_all(paths: Paths) -> list[Module]:
@@ -626,6 +741,18 @@ def load_all(paths: Paths) -> list[Module]:
                 )
             out.append(_load(paths, name, layer, module_dir))
     out.sort(key=lambda m: m.name)
+    known = {m.name for m in out}
+    for module in out:
+        for peer, overlay_home in module.overlays:
+            if peer not in known:
+                raise ModuleError(
+                    f"{show(overlay_home, paths.home)}: overlay peer {peer!r} is not a known module",
+                    f"modules: {' '.join(m.name for m in out)}",
+                )
+            if peer in module.requires:
+                raise ModuleError(
+                    f"{show(overlay_home, paths.home)}: {module.name} already requires {peer}; put files in home/ instead"
+                )
     return out
 
 

@@ -30,6 +30,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [24-agents.md](24-agents.md) | The agent harnesses (Claude Code, Codex, Pi, Vibe, Antigravity), Paseo, the agents repository's links, compaction and auto modes |
 | [25-gpg.md](25-gpg.md) | GnuPG and YubiKey: hardened config, SSH via `gpg-agent`, `pcscd`, touch notifications, backup swap and key rotation |
 | [26-searxng.md](26-searxng.md) | The local SearXNG behind the agents' web search: socket activation, engines, checking and stopping it |
+| [27-tud.md](27-tud.md) | TU Delft connectivity (`tud`: Mattermost, eduVPN, geteduroam, Git overlay) and academic tooling (`research`: Zotero, Okular, TeX Live) |
 
 ## Operations
 

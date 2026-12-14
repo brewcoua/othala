@@ -138,7 +138,7 @@ class Tree:
 
 @dataclass(frozen=True)
 class StowDir:
-    """The packages of the modules to link: each one's `home/` and its clones' `links`."""
+    """The packages of the modules to link: each one's `home/`, active overlays, and clones' `links`."""
 
     paths: Paths
     # Per package, its `home/`; only those that have one.
@@ -151,6 +151,8 @@ class StowDir:
     # Per package, its glob links: the directory under `$HOME` and the clone
     # directory whose children it links, absolute. Their children are in `cloned`.
     globs: dict[str, list[tuple[str, str]]]
+    # Per package, active conditional overlay `for/<peer>/home` directories.
+    overlays: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def modules(
@@ -159,20 +161,32 @@ class StowDir:
         all_modules: Sequence[Module],
         names: Iterable[str],
         distro: Distro | None,
+        *,
+        active: Container[str] | None = None,
+        all_overlays: bool = False,
+        peer_overlays_for: str | None = None,
     ) -> "StowDir":
-        """The `home/` of each of `names` that has one, as packages named after their module.
+        """The `home/` and active `for/<peer>/home` overlays of each of `names`, as packages named after their module.
 
         An unknown name is an error. On a distribution othala does not know,
         only a `git` recipe for every distribution counts.
         """
+        selected = list(names)
+        peers: Container[str] = set(selected) if active is None else active
         homes: dict[str, str] = {}
         cloned: dict[str, list[tuple[str, str]]] = {}
         clones: list[str] = []
         globs: dict[str, list[tuple[str, str]]] = {}
-        for name in names:
+        overlays: dict[str, list[str]] = {}
+        for name in selected:
             module = find(all_modules, name)
             if _fsread.kind_of(module.home) == "dir":
                 homes[name] = module.home
+            for peer, overlay_home in module.overlays:
+                if (all_overlays or peer in peers) and _fsread.kind_of(
+                    overlay_home
+                ) == "dir":
+                    overlays.setdefault(name, []).append(overlay_home)
             for recipe in module.install:
                 if recipe.kind != "git" or not recipe.links:
                     continue
@@ -194,17 +208,26 @@ class StowDir:
                         entry = (f"{home_dir}/{child}", source)
                         cloned.setdefault(name, []).append(entry)
                 clones.append(dest)
-        return cls(paths, homes, cloned, clones, globs)
+        if peer_overlays_for is not None:
+            for other in all_modules:
+                if other.name in selected or other.name not in peers:
+                    continue
+                overlay_home = other.overlay_home(peer_overlays_for)
+                if overlay_home is not None and _fsread.kind_of(overlay_home) == "dir":
+                    overlays.setdefault(other.name, []).append(overlay_home)
+        return cls(paths, homes, cloned, clones, globs, overlays)
+
+    def roots(self, pkg: str) -> list[str]:
+        """Every directory root (`home/` and active overlays) that `pkg` links from."""
+        out = [self.homes[pkg]] if pkg in self.homes else []
+        out.extend(self.overlays.get(pkg, ()))
+        return out
 
     def packages(self) -> list[str]:
         """Every package, sorted."""
-        return sorted({*self.homes, *self.cloned, *self.globs})
+        return sorted({*self.homes, *self.overlays, *self.cloned, *self.globs})
 
-    def tree(self, pkg: str) -> Tree:
-        """What `pkg` holds, less what stow ignores; empty for a module whose links all come from a clone."""
-        top = self.homes.get(pkg)
-        if top is None:
-            return Tree()
+    def _walk_root(self, top: str) -> tuple[list[str], list[str]]:
         shown = show(top, self.paths.home)
         if _fsread.lstat(os.path.join(top, ".stow-local-ignore")) is not None:
             raise LinkError(
@@ -225,11 +248,43 @@ class StowDir:
                         f"{show(os.path.join(top, rel), self.paths.home)} is a special file; "
                         "a package holds files, links and directories"
                     )
+        return files, dirs
+
+    def tree(self, pkg: str) -> Tree:
+        """What `pkg` holds, less what stow ignores; empty for a module whose links all come from a clone."""
+        roots = self.roots(pkg)
+        if not roots:
+            return Tree()
+        files: list[str] = []
+        seen_files: set[str] = set()
+        dirs: dict[str, None] = {}
+        for top in roots:
+            root_files, root_dirs = self._walk_root(top)
+            for rel in root_files:
+                if rel in seen_files:
+                    raise LinkError(
+                        f"~/{rel} appears in multiple directories of module {pkg}"
+                    )
+                seen_files.add(rel)
+                files.append(rel)
+            for directory in root_dirs:
+                dirs[directory] = None
         return Tree(tuple(files), tuple(dirs))
 
     def sources(self, pkg: str, tree: Tree) -> list[tuple[str, str]]:
         """Each link of `pkg` as a path under `$HOME` and the absolute file it is for."""
-        out = [(rel, os.path.join(self.homes[pkg], rel)) for rel in tree.files]
+        roots = self.roots(pkg)
+        if len(roots) == 1:
+            out = [(rel, os.path.join(roots[0], rel)) for rel in tree.files]
+        elif roots:
+            by_rel: dict[str, str] = {}
+            for top in roots:
+                root_files, _ = self._walk_root(top)
+                for rel in root_files:
+                    by_rel[rel] = os.path.join(top, rel)
+            out = [(rel, by_rel[rel]) for rel in tree.files]
+        else:
+            out = []
         out.extend(self.cloned.get(pkg, ()))
         return out
 
@@ -536,7 +591,7 @@ def unlink(paths: Paths, stow: StowDir, pkgs: Sequence[str]) -> Plan:
         plan.changes.extend(f.glob_stale(stow, pkg, files))
         if not tree.dirs:
             continue
-        pkg_abs = normalize(stow.homes[pkg])
+        pkg_roots = [normalize(r) for r in stow.roots(pkg)]
         for directory in tree.dirs:
             if _fsread.kind_of(f.abs(directory)) != "dir":
                 continue
@@ -545,6 +600,10 @@ def unlink(paths: Paths, stow: StowDir, pkgs: Sequence[str]) -> Plan:
                 if rel in files:
                     continue
                 at = f.points_at(rel)
-                if at is not None and _inside(at[1], pkg_abs) and f.dangling(at[1]):
+                if (
+                    at is not None
+                    and any(_inside(at[1], r) for r in pkg_roots)
+                    and f.dangling(at[1])
+                ):
                     plan.changes.append(Change("stale", rel, was=at[0]))
     return plan

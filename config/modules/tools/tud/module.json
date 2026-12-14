@@ -1,0 +1,33 @@
+{
+  "label": "TU Delft",
+  "description": "TU Delft connectivity and communication: Mattermost Desktop, eduVPN with its pinned upstream signing key, WireGuard tools, geteduroam from Flathub, and the TU Delft Git identity overlay when git is enabled.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "flatpak",
+        "mattermost-desktop",
+        "wireguard-tools",
+        {
+          "name": "python-eduvpn-client",
+          "aur": true,
+          "pgp_keys": [
+            {
+              "url": "https://app.eduvpn.org/linux/v4/deb/app+linux@eduvpn.org.asc",
+              "fingerprint": "227FF3F8F829D9A9314D9EBA02BB8048BBFF222C"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "flatpak",
+      "remote": "flathub",
+      "packages": [
+        "app.eduroam.geteduroam"
+      ]
+    }
+  ],
+  "service": null
+}

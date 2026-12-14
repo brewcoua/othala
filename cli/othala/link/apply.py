@@ -28,8 +28,20 @@ def run(
     with mutating(paths, options):
         all_modules = modules.load_all(paths)
         machine = modules.distro()
-        selected = names or selection.enabled(paths, all_modules, machine)
-        stow = link.StowDir.modules(paths, all_modules, selected, machine)
+        enabled = selection.enabled(paths, all_modules, machine)
+        selected = names or enabled
+        if unlink:
+            stow = link.StowDir.modules(
+                paths, all_modules, selected, machine, all_overlays=True
+            )
+        else:
+            stow = link.StowDir.modules(
+                paths,
+                all_modules,
+                selected,
+                machine,
+                active=set(enabled) | set(selected),
+            )
         packages = stow.packages()
         if unlink:
             scope, verb = "unlink", "unlinked"

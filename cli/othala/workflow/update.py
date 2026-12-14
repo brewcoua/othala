@@ -286,6 +286,14 @@ def _recipes(paths: Paths, command: str, options: Options) -> None:
                 )
             elif spec.kind == "uv":
                 ops.append({"op": "uv_update", "packages": list(spec.packages)})
+            elif spec.kind == "flatpak":
+                ops.append(
+                    {
+                        "op": "flatpak_update",
+                        "remote": spec.remote,
+                        "packages": list(spec.packages),
+                    }
+                )
             elif spec.kind == "git":
                 dest = recipe._home("dest", spec.dest)
                 if dest not in pulled:

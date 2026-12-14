@@ -13,7 +13,7 @@ from . import __version__ as VERSION
 from .paths import PathError, Paths, display_path
 from .version_req import VersionRequirement
 
-CONFIG_SCHEMA = 10
+CONFIG_SCHEMA = 11
 _LOG = logging.getLogger(__name__)
 _FILENAME = "othala.toml"
 

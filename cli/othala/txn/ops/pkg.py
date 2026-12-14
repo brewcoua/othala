@@ -7,12 +7,16 @@ journal written by either implementation rolls back with the other.
 import os
 import re
 import stat
+import tempfile
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ...sysio import net as _net
 from ...sysio import proc as _proc
 from ..fs import Loc, TxnFs
 from ..op import Action, TxnError, missing_dirs, path_undo
+
+_KEY_CAP = 64 * 1024
 
 Builder = Callable[[TxnFs, Mapping[str, Any]], Action]
 Reverter = Callable[
@@ -136,6 +140,79 @@ def exec_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
         lambda _id, _index: {"undo": "nothing"},
         lambda undo: apply(undo),
         lambda: None,
+    )
+
+
+# --- pgp_key_import ---------------------------------------------------------
+
+
+def _need_gpg() -> None:
+    if _proc.which("gpg") is None:
+        raise TxnError("gpg is missing", "install gnupg and run again")
+
+
+def _has_pgp_key(fingerprint: str) -> bool:
+    return _run(["gpg", "--batch", "--no-tty", "--list-keys", fingerprint]).code == 0
+
+
+def pgp_key_import_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    url = _text(spec, "url")
+    fingerprint = _text(spec, "fingerprint").upper()
+
+    def already_done() -> bool:
+        _need_gpg()
+        return _has_pgp_key(fingerprint)
+
+    def apply(_: dict[str, Any]) -> None:
+        _need_gpg()
+        try:
+            key = _net.get(url, _KEY_CAP)
+        except OSError as error:
+            raise TxnError(f"downloading pgp key {url}: {error}") from error
+        with tempfile.TemporaryDirectory(prefix="othala-pgp-") as directory:
+            key_file = os.path.join(directory, "key.asc")
+            with open(key_file, "wb") as handle:
+                handle.write(key)
+            os.chmod(key_file, 0o600)
+            out = _run(
+                [
+                    "gpg",
+                    "--batch",
+                    "--no-tty",
+                    "--status-fd",
+                    "1",
+                    "--import",
+                    key_file,
+                ],
+                env={"GNUPGHOME": directory},
+            )
+            if out.code != 0:
+                stderr = out.stderr.decode(errors="replace").strip()
+                raise TxnError(f"gpg could not read key from {url}: {stderr}")
+            imported = [
+                fields[1].upper()
+                for line in out.lines()
+                if line.startswith("[GNUPG:] IMPORT_OK ")
+                and len(fields := line.removeprefix("[GNUPG:] IMPORT_OK ").split()) > 1
+            ]
+            if not imported or any(f != fingerprint for f in imported):
+                got = ", ".join(imported) or "nothing"
+                raise TxnError(
+                    f"the key at {url} is {got}, not {fingerprint}; refusing to import"
+                )
+            _check(["gpg", "--batch", "--no-tty", "--import", key_file])
+
+    def verify() -> None:
+        if not _has_pgp_key(fingerprint):
+            raise TxnError(f"pgp key {fingerprint} is not in the keyring after import")
+
+    return Action(
+        {"op": "pgp_key_import", "url": url, "fingerprint": fingerprint},
+        lambda: f"import pgp key {fingerprint} from {url}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        verify,
     )
 
 
@@ -447,6 +524,106 @@ def uv_update_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
     )
 
 
+# --- flatpak_install and flatpak_update -------------------------------------
+
+
+def _need_flatpak() -> None:
+    if _proc.which("flatpak") is None:
+        raise TxnError(
+            "flatpak is missing", "install it (flatpak on Arch) and run again"
+        )
+
+
+def _flatpak_installed() -> set[str]:
+    out = _run(["flatpak", "list", "--user", "--app", "--columns=application"])
+    if out.code != 0:
+        return set()
+    return {line.strip() for line in out.lines() if line.strip()}
+
+
+def flatpak_install_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    remote = _text(spec, "remote")
+    remote_url = _text(spec, "remote_url")
+    packages = _strings(spec, "packages")
+
+    def already_done() -> bool:
+        if _proc.which("flatpak") is None:
+            return False
+        have = _flatpak_installed()
+        return all(p in have for p in packages)
+
+    def apply(_: dict[str, Any]) -> None:
+        _need_flatpak()
+        _check(
+            [
+                "flatpak",
+                "remote-add",
+                "--user",
+                "--if-not-exists",
+                remote,
+                remote_url,
+            ],
+            output="inherit",
+        )
+        have = _flatpak_installed()
+        todo = [p for p in packages if p not in have]
+        if todo:
+            _check(
+                ["flatpak", "install", "--user", "--noninteractive", remote, *todo],
+                output="inherit",
+            )
+
+    def verify() -> None:
+        have = _flatpak_installed()
+        if left := [p for p in packages if p not in have]:
+            raise TxnError(
+                f"{left[0]} is not installed as a user flatpak after flatpak install"
+            )
+
+    return Action(
+        {
+            "op": "flatpak_install",
+            "remote": remote,
+            "remote_url": remote_url,
+            "packages": packages,
+        },
+        lambda: f"install user flatpak from {remote}: {' '.join(packages)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        verify,
+    )
+
+
+def flatpak_update_action(_fs: TxnFs, spec: Mapping[str, Any]) -> Action:
+    remote = _text(spec, "remote")
+    packages = _strings(spec, "packages")
+
+    def already_done() -> bool:
+        if _proc.which("flatpak") is None:
+            return True
+        have = _flatpak_installed()
+        return not any(p in have for p in packages)
+
+    def apply(_: dict[str, Any]) -> None:
+        _need_flatpak()
+        have = _flatpak_installed()
+        if present := [p for p in packages if p in have]:
+            _check(
+                ["flatpak", "update", "--user", "--noninteractive", *present],
+                output="inherit",
+            )
+
+    return Action(
+        {"op": "flatpak_update", "remote": remote, "packages": packages},
+        lambda: f"update user flatpak from {remote}: {' '.join(packages)}",
+        already_done,
+        lambda _id, _index: {"undo": "nothing"},
+        apply,
+        lambda: None,
+    )
+
+
 # --- clone_into -------------------------------------------------------------
 
 
@@ -580,12 +757,15 @@ def pull_in_action(fs: TxnFs, spec: Mapping[str, Any]) -> Action:
 
 BUILDERS: dict[str, Builder] = {
     "exec": exec_action,
+    "pgp_key_import": pgp_key_import_action,
     "package_install": package_install_action,
     "system_upgrade": system_upgrade_action,
     "npm_install": npm_install_action,
     "npm_update": npm_update_action,
     "uv_install": uv_install_action,
     "uv_update": uv_update_action,
+    "flatpak_install": flatpak_install_action,
+    "flatpak_update": flatpak_update_action,
     "clone_into": clone_into_action,
     "pull_in": pull_in_action,
 }
@@ -596,12 +776,15 @@ REVERTERS: dict[str, Reverter] = {
         kind: (lambda *_args: lambda: None)
         for kind in (
             "exec",
+            "pgp_key_import",
             "package_install",
             "system_upgrade",
             "npm_install",
             "npm_update",
             "uv_install",
             "uv_update",
+            "flatpak_install",
+            "flatpak_update",
             "pull_in",
         )
     },

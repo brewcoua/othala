@@ -128,7 +128,14 @@ def _enable(
         )
     )
 
-    stow = StowDir.modules(paths, all_modules, [module.name], machine)
+    stow = StowDir.modules(
+        paths,
+        all_modules,
+        [module.name],
+        machine,
+        active=set(on),
+        peer_overlays_for=module.name,
+    )
     plan = link.link(paths, stow, stow.packages(), link.stamp())
     for message in plan.conflicts(paths, dry_run=options.dry_run):
         options.log("warn", message, scope="module")
@@ -186,7 +193,15 @@ def rm(paths: Paths, names: Sequence[str], command: str, options: Options) -> No
                     scope="module",
                 )
         on = [n for n in on if n != name]
-        stow = StowDir.modules(paths, all_modules, [name], modules.distro())
+        stow = StowDir.modules(
+            paths,
+            all_modules,
+            [name],
+            modules.distro(),
+            active=set(on),
+            all_overlays=True,
+            peer_overlays_for=name,
+        )
         ops: list[dict[str, object]] = [
             selection.enabled_op(paths, on),
             *link.unlink(paths, stow, stow.packages()).ops(),

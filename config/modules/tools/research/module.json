@@ -1,0 +1,21 @@
+{
+  "label": "Research",
+  "description": "Academic writing and reference management: Zotero, Okular, and TeX Live.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        "okular",
+        "texlive-basic",
+        "texlive-binextra",
+        "texlive-fontsrecommended",
+        "texlive-latex",
+        "texlive-latexextra",
+        "texlive-latexrecommended",
+        "zotero"
+      ]
+    }
+  ],
+  "service": null
+}

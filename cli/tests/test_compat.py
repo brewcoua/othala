@@ -23,10 +23,10 @@ class ManifestTests(unittest.TestCase):
 
     def test_schema_and_version_mismatches_point_to_the_side_to_update(self):
         for cli, schema, message, hint in [
-            (">=0.23.0", 10, None, None),
+            (">=0.23.0", 11, None, None),
             (
                 " >= 0.23.0+build , < 1 ",
-                11,
+                12,
                 "the config checkout needs othala >=0.23.0, <1; this is 0.24.0",
                 "run othala self update",
             ),
@@ -39,7 +39,7 @@ class ManifestTests(unittest.TestCase):
             (
                 "x",
                 7,
-                "the config checkout is at schema 7, and othala 0.24.0 reads schema 10",
+                "the config checkout is at schema 7, and othala 0.24.0 reads schema 11",
                 "run othala repo pull",
             ),
         ]:
@@ -84,7 +84,7 @@ class ManifestTests(unittest.TestCase):
                 self.assertIsNone(error.exception.hint)
 
     def test_utf8_bom_is_accepted_and_bad_utf8_is_reported(self):
-        self.manifest.write_bytes(b'\xef\xbb\xbfcli = "*"\nschema = 10\n')
+        self.manifest.write_bytes(b'\xef\xbb\xbfcli = "*"\nschema = 11\n')
         require(self.paths)
         self.manifest.write_bytes(b"\xff")
         with self.assertRaises(CompatError) as error:
@@ -95,7 +95,7 @@ class ManifestTests(unittest.TestCase):
         )
 
     def test_manifest_symlinks_are_confined_to_the_checkout(self):
-        content = 'cli = "*"\nschema = 10\n'
+        content = 'cli = "*"\nschema = 11\n'
         target = self.root / "subdir" / "manifest.toml"
         target.parent.mkdir()
         target.write_text(content)

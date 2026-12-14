@@ -73,6 +73,7 @@ config/                          # OTHALA_ROOT
 │   ├── module.json          # label, description, requires, install recipes, service
 │   ├── README.md            # the description, and links to the docs that cover the module
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
+│   ├── for/<peer>/home/     # conditional overlay linked into $HOME only while both <name> and <peer> are enabled
 │   └── merge/               # JSON, TOML and KConfig files merged into $HOME's, key by key, for programs that rewrite their own
 ├── assets/
 │   ├── wallpapers.json
@@ -96,7 +97,7 @@ The binary is not in the checkout and is not
 linked from it: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. The checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`, now 10); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 11); every command checks it, and the mechanics are in the
 [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 A module is one directory holding everything one piece of configuration needs. The layer is a
@@ -125,9 +126,10 @@ modules/tools/nvim/
 
 | Kind | Fields |
 |---|---|
-| `pkg` | `arch`: a list of a package name or `{"name": "…", "aur": true}`. Applies when `arch` is not empty (§9) |
+| `pkg` | `arch`: a list of a package name or `{"name": "…", "aur": true, "pgp_keys": [{"url": "…", "fingerprint": "<40 hex>"}]}`. `pgp_keys` is optional on AUR entries; each key is verified against its pinned fingerprint in a temporary keyring and imported before the AUR helper runs. Applies when `arch` is not empty (§9) |
 | `npm` | `packages`: npm package names, no version. `prefix`: where to install, under `~/`, default `~/.local`. `manager`: `npm` (the default) installs them as npm's global packages under `prefix`; `pnpm` makes `prefix` a pnpm project and installs them into its `node_modules`, without running dependency build scripts, so only a package whose native parts ship prebuilt works |
 | `uv` | `packages`: PyPI project names, no version, installed with `uv tool install`. `python`: the version to install them with, such as `3.14` |
+| `flatpak` | `packages`: reverse-DNS Flatpak app IDs installed with `flatpak install --user`. `remote`: remote name, default `flathub`. `remote_url`: https `.flatpakrepo` URL (defaults to Flathub when `remote` is `flathub`, required otherwise) |
 | `git` | `url` (https) and `dest` (under `~/`): a shallow clone |
 | `release` | A binary or archive from its publisher; fields below |
 
@@ -189,8 +191,8 @@ from `merge/` instead (§2).
 `home/` is in the module of the same name as the application: `git`, `gpg`, `zsh`, `paseo`, `searxng`,
 `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
-its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents` and the `system` layer have
-no `home/`. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`)
+its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents`, `research` and the `system` layer have
+no `home/`. `tud` links only its conditional `for/git/home/` overlay. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`)
 have none either: they link from the agents repository's clone and merge into the settings files
 their programs rewrite.
 
@@ -530,7 +532,7 @@ eza, fzf, ripgrep, fd, zoxide, yazi, bat, btop, jq, croc, task, pass.
 ### Dropped, and why
 chezmoi (replaced by a linker plus a CLI); fish, tide and fisher (replaced by zsh and starship);
 Sway, swaylock, swayidle and the nwg-* tools, waybar and rofi (replaced by KDE Plasma); the KDE and GNOME default-application scripts (no longer relevant);
-Flatpak provisioning (unused on this target); and the bespoke Helium and Zen portable-upgrade
+and the bespoke Helium and Zen portable-upgrade
 scripts with their systemd timers, since the AUR packages those browsers.
 
 ## 9. Packages and machine data
@@ -554,7 +556,8 @@ A package listed in two modules is a mistake: it installs once, and removing it 
 silently keeps it from the other.
 
 Arch official repositories come first, and the AUR only when nothing official provides the
-software. No module installs from the AUR today.
+software (`tud` installs `python-eduvpn-client` from the AUR with its pinned upstream signing key,
+and `app.eduroam.geteduroam` via a user Flatpak recipe).
 Claude Code is not one of them: `tools/claude` downloads Anthropic's own release.
 
 `modules/system/hardware/hardware.json` sits beside the `hardware` module's manifest, which has
@@ -661,6 +664,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/24-agents.md` | The agent harnesses, Paseo, and the agents repository's links. |
 | `docs/25-gpg.md` | GnuPG and YubiKey setup, SSH via `gpg-agent`, `pcscd`, touch notifications, backup swap and rotation. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
+| `docs/27-tud.md` | TU Delft connectivity (`tud`) and academic tooling (`research`). |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway mapping tables, and the move to Plasma. |
