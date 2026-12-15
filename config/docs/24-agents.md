@@ -1,6 +1,6 @@
 # Agents
 
-Five coding-agent harnesses, each in its own opt-in module, and Paseo to run them side by side:
+Six coding-agent harnesses, each in its own opt-in module, and Paseo to run them side by side:
 
 | Module | Harness | Models | Install |
 |---|---|---|---|
@@ -9,7 +9,8 @@ Five coding-agent harnesses, each in its own opt-in module, and Paseo to run the
 | `pi` | Pi | GitHub Copilot, OpenCode Go, Ollama | GitHub release, digest checked |
 | `vibe` | Mistral Vibe | Mistral (Medium 3.5) | `uv tool install mistral-vibe` |
 | `antigravity` | Antigravity CLI (`agy`) | Gemini | the updater's manifest, sha512 checked |
-| `paseo` | Paseo | runs the five above | GitHub release, digest checked |
+| `opencode` | OpenCode | OpenCode free models | Arch `extra` (`opencode`) |
+| `paseo` | Paseo | runs the six above | GitHub release, digest checked |
 
 Each requires `agents`, the shared base. The rest comes from the
 [agents repository](https://github.com/brewcoua/agents): the working rules (`AGENTS.md`) and the
@@ -27,10 +28,11 @@ Three choices run through every harness:
   `autoCompactWindow`. Codex: `model_auto_compact_token_limit`. Pi: `compaction.modelOverrides`,
   a reserve of the window minus 300k per model. Vibe: `auto_compact_threshold`, at 200k for
   Medium 3.5's 256k window. Antigravity has no
-  setting; `/compact` by hand.
+  setting; `/compact` by hand. OpenCode enables auto compaction (`keep.tokens: 15000`).
 - **An auto mode that asks only when it should.** Claude's `auto` mode and its classifier; Codex's
   `auto_review` reviewer; Pi's `guardrails` extension, written for it in the agents repository;
-  Antigravity's `auto` mode in its terminal sandbox; Vibe's `smart-approve` policy. Every harness refuses the same things: force-pushes and
+  Antigravity's `auto` mode in its terminal sandbox; Vibe's `smart-approve` policy; OpenCode's
+  `permissions` ruleset. Every harness refuses the same things: force-pushes and
   history rewrites, `sudo`, branches other than master, and a commit message that names an
   assistant (the commit rule in `AGENTS.md`).
 - **Code mode where it is built in.** Pi's `codemode` tool, which lets the model call tools from a
@@ -40,7 +42,7 @@ Three choices run through every harness:
 
 The `agents` module clones the agents repository to `~/.local/share/othala/agents` (`othala update`
 fast-forwards it), links each skill to `~/.agents/skills/<name>`, and installs the command-line
-tools agents call (`ast-grep`, `difftastic`, `ruff`, `uv`…). Codex, Pi and Vibe read
+tools agents call (`ast-grep`, `difftastic`, `ruff`, `uv`…). Codex, Pi, Vibe and OpenCode read
 `~/.agents/skills`, Claude Code `~/.claude/skills` and Antigravity `~/.gemini/config/skills`.
 Each of the three modules links its directory with one glob, `"<dir>/*": "skills/*"`, which gives
 one link per skill directory of the clone
@@ -148,6 +150,23 @@ The model is the one picked with `/model`; the file stores its label, so it is n
 Paseo's Antigravity profiles start it on `gemini-4-hydrogen` in its `auto` mode, not Paseo's
 default of full access.
 
+## OpenCode
+
+Installed from Arch's `extra` repository (`opencode`), solely to use OpenCode's built-in free
+models under Paseo without configuring any other provider or paid API key.
+
+```
+~/.config/opencode/AGENTS.md    -> AGENTS.md
+~/.config/opencode/OPENCODE.md  -> opencode/OPENCODE.md   OpenCode's harness notes
+```
+
+Skills are read directly from `~/.agents/skills`. `merge/.config/opencode/opencode.json` sets
+`autoupdate: false` (pacman manages upgrades), `enabled_providers: ["opencode"]` so only OpenCode's
+own provider is loaded, `instructions` pointing at `~/.config/opencode/OPENCODE.md`, auto compaction
+(`keep.tokens: 15000`), and the shared `permissions` deny/ask rules. Because the free model lineup
+rotates, `model` is left unset in both `opencode.json` and Paseo's `explore · opencode` profile:
+pick a live free model with `/models` or Paseo's `list_models`.
+
 ## Paseo
 
 Paseo runs agents from every harness in one place, and lets one agent start others on any provider:
@@ -169,7 +188,7 @@ modules/tools/paseo/home/
 moves the daemon to it.
 
 `merge/.paseo/config.json` enables the MCP server, sets each harness as a provider (Vibe over ACP
-with `vibe-acp`, Antigravity through Paseo's plugin, OpenCode off), and defines the agent profiles.
+with `vibe-acp`, Antigravity through Paseo's plugin, OpenCode as a native provider), and defines the agent profiles.
 There is one profile per role and provider, named `<role> · <provider>`: `orchestrate`,
 `implement`, `review`, `explore` and `local`. Each role lists its providers in order of
 preference. The `dispatch` skill tells an agent to pick a role, check `paseo usage`, and take the
@@ -193,17 +212,17 @@ paseo daemon status
 journalctl --user -u paseo
 ```
 
-## Removed: OpenCode and OpenChamber
+## Removed: OpenChamber
 
-The `agents` module no longer installs OpenCode or OpenChamber; Pi does what OpenCode did, and
-Paseo replaces the web UI. `othala update` removes the `~/.config/opencode` links,
+The `agents` module no longer installs OpenChamber; Paseo replaces the web UI (OpenCode itself
+returned as the opt-in `opencode` module for its free models). `othala update` removes
 `~/.local/bin/openchamber` and the `openchamber.service` file. Neither the unit's state nor what
 was installed goes away by itself:
 
 ```sh
 systemctl --user disable --now openchamber.service
-rm -rf ~/.local/share/openchamber ~/.config/opencode ~/.local/share/opencode
-sudo pacman -Rns opencode pnpm      # if nothing else needs pnpm
+rm -rf ~/.local/share/openchamber
+sudo pacman -Rns pnpm                # if nothing else needs pnpm
 ```
 
 A Paseo installed from the AUR (`paseo-bin`) ships its own `paseo.service` in
@@ -212,6 +231,6 @@ package once the module's release is installed.
 
 ## Removed modules
 
-`agents-common` became part of `claude`, and `opencode` was removed; `othala update` rewrites a
-`local.toml` that names them. `pi` is a module again: a `local.toml` that still names it from
-before it became `agents` now enables Pi.
+`agents-common` became part of `claude`; `othala update` rewrites a `local.toml` that names it.
+`pi` and `opencode` are modules again: a `local.toml` that still names either enables it instead of
+renaming or dropping it.

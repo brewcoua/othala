@@ -121,6 +121,12 @@
         "notes": "Explore with Gemini 4 Hydrogen."
       },
       {
+        "id": "explore-opencode",
+        "name": "explore · opencode",
+        "provider": "opencode",
+        "notes": "Explore on OpenCode's built-in free models (rotating lineup; check list_models for current opencode/* free IDs). Use when paid providers are out or to save quota on bounded reading and mechanical edits."
+      },
+      {
         "id": "local-pi",
         "name": "local · pi",
         "provider": "pi",
@@ -166,7 +172,7 @@
         "env": {}
       },
       "opencode": {
-        "enabled": false
+        "enabled": true
       }
     }
   }

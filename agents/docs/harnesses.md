@@ -28,6 +28,7 @@ each through the harness's own mechanism:
 | Pi | `pi/APPEND_SYSTEM.md` | none: Paseo | `pi/prompts/` |
 | Vibe | the `othala` main agent in `vibe/agents/` | `vibe/agents/` | none: skills |
 | Antigravity | `antigravity/GEMINI.md`, loaded beside `AGENTS.md` | none: Paseo | none: workflows became skills |
+| OpenCode | `opencode/OPENCODE.md`, loaded via `instructions` beside `AGENTS.md` | none: Paseo | none: skills |
 
 The four subagents (`review`, `implement`, `precedent`, `verify-claims`) do the same job in each
 harness that has them, written for its models: Codex's in plain GPT-style rules without capitals,
@@ -75,6 +76,13 @@ policy behind `smart_approve_available`, which the settings turn on.
 Gemini 4 Hydrogen, in `auto` mode inside the terminal sandbox, with deny and ask lists. Paseo's
 profiles set both the model and the mode. Antigravity has no compaction setting.
 
+## OpenCode
+
+Used strictly for OpenCode's built-in free models: `enabled_providers` locks it to `["opencode"]`
+with no API keys for paid providers. Because the free lineup rotates, no model ID is pinned in the
+config or the Paseo profile; pick a live free model via `/models` or Paseo's `list_models`. Auto
+compaction is on (`keep.tokens: 15000`), and `permissions` enforces the shared deny/ask rules.
+
 ## Paseo: one place for all of them
 
 Paseo runs agents from every harness, and lets one start another on any provider. Its profiles are
@@ -85,7 +93,7 @@ named `<role> · <provider>`, and each role has one per provider, in order of pr
 | `orchestrate` | Claude Opus | Codex GPT-6.2-Sol, Pi on Copilot GPT-6 Luna |
 | `implement` | Codex GPT-6.2-Sol | Claude Sonnet, Pi on Copilot Kimi K3, Vibe |
 | `review` | Codex GPT-6.2-Sol | Claude Opus, Pi on Copilot GPT-5.6 Luna, Antigravity |
-| `explore` | Pi on Copilot MAI Code 1.1 Flash | Claude Haiku, Codex GPT-6-Luna, Antigravity |
+| `explore` | Pi on Copilot MAI Code 1.1 Flash | Claude Haiku, Codex GPT-6-Luna, Antigravity, OpenCode (free models) |
 | `local` | Pi on Ollama | |
 
 When a provider runs out, the `dispatch` skill moves the work to the role's next profile, with

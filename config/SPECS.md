@@ -192,7 +192,7 @@ from `merge/` instead (§2).
 `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
 its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents`, `research` and the `system` layer have
-no `home/`. `tud` links only its conditional `for/git/home/` overlay. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`)
+no `home/`. `tud` links only its conditional `for/git/home/` overlay. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`, `opencode`)
 have none either: they link from the agents repository's clone and merge into the settings files
 their programs rewrite.
 

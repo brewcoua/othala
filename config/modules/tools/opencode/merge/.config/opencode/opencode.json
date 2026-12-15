@@ -1,0 +1,258 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "enabled_providers": [
+    "opencode"
+  ],
+  "instructions": [
+    "~/.config/opencode/OPENCODE.md"
+  ],
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 15000
+    }
+  },
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "othala link*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "othala setup*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "othala update*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "othala module add*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "othala module rm*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "pacman *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "paru *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git push*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git rebase*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git commit --amend*",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "sudo",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "sudo *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "doas *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*r* /",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*r* ~",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*r* ~/",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*r* $HOME",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rm -*r* $HOME/",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push --force*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push -f*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push * --force*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git reset --hard*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -*f*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git stash clear*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git checkout -b*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git switch -c*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*/.gnupg/*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.key",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.template",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.dist",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "/*",
+      "effect": "ask"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*/.ssh/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*/.gnupg/*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.pem",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.key",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.template",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*.env.dist",
+      "effect": "allow"
+    }
+  ]
+}

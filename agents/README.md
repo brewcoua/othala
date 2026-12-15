@@ -1,7 +1,7 @@
 # agents
 
 Rules, skills, subagents, prompts and Pi extensions for the coding agents othala installs: Claude
-Code, Codex, Pi, Mistral Vibe and Antigravity, orchestrated by [Paseo](https://paseo.sh).
+Code, Codex, Pi, Mistral Vibe, Antigravity and OpenCode, orchestrated by [Paseo](https://paseo.sh).
 
 ```text
 AGENTS.md              # the working rules, shared by every harness
@@ -15,6 +15,7 @@ pi/extensions/         # guardrails (auto mode) and failover (provider switching
 pi/prompts/            # Pi prompt templates: /simplify, /writing-skills
 vibe/agents/           # Vibe's main agent (its harness notes) and the four subagents
 antigravity/GEMINI.md  # Antigravity's harness notes
+opencode/OPENCODE.md   # OpenCode's harness notes
 docs/              # skills.md, harnesses.md
 ```
 
@@ -24,8 +25,8 @@ and each harness module links what that harness reads:
 
 | Here | Linked to |
 |---|---|
-| `skills/<id>/` | `~/.agents/skills/<id>` (Codex, Pi, Vibe), `~/.claude/skills/<id>` |
-| `AGENTS.md` | `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.vibe/AGENTS.md` |
+| `skills/<id>/` | `~/.agents/skills/<id>` (Codex, Pi, Vibe, OpenCode), `~/.claude/skills/<id>` |
+| `AGENTS.md` | `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`, `~/.vibe/AGENTS.md`, `~/.config/opencode/AGENTS.md` |
 | `claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
 | `skills/` | `~/.gemini/config/skills` |
 | `claude/agents/`, `claude/commands/` | `~/.claude/agents`, `~/.claude/commands` |
@@ -33,6 +34,7 @@ and each harness module links what that harness reads:
 | `pi/APPEND_SYSTEM.md`, `pi/prompts/` | `~/.pi/agent/APPEND_SYSTEM.md`, `~/.pi/agent/prompts` |
 | `vibe/agents/` | `~/.vibe/agents` |
 | `antigravity/GEMINI.md` | `~/.gemini/GEMINI.md` |
+| `opencode/OPENCODE.md` | `~/.config/opencode/OPENCODE.md` |
 | `pi/extensions/<name>/` | `~/.pi/agent/extensions/<name>`, where Pi finds extensions |
 
 Codex's harness notes are not here but in its settings (`developer_instructions`): it reads one

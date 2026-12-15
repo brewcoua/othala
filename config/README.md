@@ -63,7 +63,7 @@ command that fails halfway undoes what it did. Every command takes `--dry-run`.
 Linkable today: `foot`, `zsh` (with starship, no plugin
 manager), `tmux`, `git`, `gpg` (hardened GnuPG and YubiKey smartcard setup with touch notifications), `nvim` (own Lua config on lazy.nvim), `starship`, `bat`, `librewolf`, `paseo` (the Paseo daemon's user unit and desktop entry) and `searxng`
 (web access for agents: a local metasearch engine for `web_search`, chromium for `web_render`).
-`agents` and the agent harnesses `claude`, `codex`, `pi`, `vibe` and `antigravity` link from the agents repository's clone and merge their settings files; `documents` has nothing to link and `documents` installs the tools the shared `documents` skill uses for PDF, Word,
+`agents` and the agent harnesses `claude`, `codex`, `pi`, `vibe`, `antigravity` and `opencode` link from the agents repository's clone and merge their settings files; `documents` has nothing to link and `documents` installs the tools the shared `documents` skill uses for PDF, Word,
 spreadsheet and slide files.
 Each module's `module.json` lists what it needs (Arch packages across all modules, from the official repositories) and `othala sync pkg` installs the ones a machine is missing. `othala module list`
 shows the modules and which are enabled; `othala module add` and `rm` change that. No vendor install script ever runs,
