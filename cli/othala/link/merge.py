@@ -324,6 +324,19 @@ def plan(
             target = found[rel]
             shown = fs.show(target.loc)
             written = record.setdefault(rel, {})
+            normalize = kconfig.normalize_shortcut if rel == kconfig.SHORTCUTS else None
+
+            def same(
+                yours: str | None,
+                other: str,
+                *,
+                normalize: Callable[[str], str] | None = normalize,
+            ) -> bool:
+                if yours is None:
+                    return False
+                if normalize is not None:
+                    return normalize(yours) == normalize(other)
+                return yours == other
 
             def decide(
                 key: str,
@@ -333,11 +346,12 @@ def plan(
                 rel: str = rel,
                 target: _Target = target,
                 written: dict[str, str] = written,
+                same: Callable[[str | None, str], bool] = same,
             ) -> bool:
                 nonlocal keep_added
                 if key in kept(document, rel):
                     return False
-                if yours == ours or key not in written or yours == written[key]:
+                if same(yours, ours) or key not in written or same(yours, written[key]):
                     written[key] = ours
                     return True
                 edit = Edit(target.loc, key, yours, ours)
@@ -379,7 +393,9 @@ def plan(
                     for entry in ours
                     if decide(entry.id, entry.value, _current(lines, entry))
                 ]
-                target.merged = kconfig.merge(shown, target.merged, take)
+                target.merged = kconfig.merge(
+                    shown, target.merged, take, same=same if normalize else None
+                )
 
     result = Plan(edits=edits)
     record = {rel: keys for rel, keys in record.items() if keys}

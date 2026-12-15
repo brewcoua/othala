@@ -11,8 +11,6 @@ from ..sysio import rooted as _theme_files
 from ..txn.fs import Loc, TxnFs
 from . import kconfig
 
-_SHORTCUTS = ".config/kglobalshortcutsrc"
-
 
 def _scan(text: str) -> list[kconfig.Entry]:
     """Read a live rc file: ignore localized keys, and drop flags."""
@@ -32,22 +30,20 @@ def _scan(text: str) -> list[kconfig.Entry]:
 
 
 def _at_default(value: str) -> bool | None:
-    """Compare the first two fields of `current,default,label`, skipping escaped commas."""
-    start = 0
-    escaped = False
-    for i, char in enumerate(value):
-        if escaped:
-            escaped = False
-        elif char == "\\":
-            escaped = True
-        elif char == ",":
-            if start:
-                return value[: start - 1] == value[start:i]
-            start = i + 1
-    return None
+    """Compare the first two fields of `current,default,label`, ignoring `\\t` order."""
+    parts = kconfig._split_shortcut(value)
+    if len(parts) != 3:
+        return None
+    return kconfig._sort_tabs(parts[0]) == kconfig._sort_tabs(parts[1])
 
 
-def _captured(fragment: list[kconfig.Entry], live: str, saved: str | None) -> str:
+def _captured(
+    fragment: list[kconfig.Entry],
+    live: str,
+    saved: str | None,
+    *,
+    shortcuts: bool = False,
+) -> str:
     ours = {entry.id: entry.value for entry in fragment}
     before = (
         {entry.id: entry.value for entry in _scan(saved)} if saved is not None else {}
@@ -62,7 +58,12 @@ def _captured(fragment: list[kconfig.Entry], live: str, saved: str | None) -> st
         seen.add(key)
         named = ours.get(key)
         if named is not None:
-            changed = named != entry.value
+            changed = (
+                kconfig.normalize_shortcut(named)
+                != kconfig.normalize_shortcut(entry.value)
+                if shortcuts
+                else named != entry.value
+            )
         elif saved is None:
             changed = _at_default(entry.value) is False
         else:
@@ -99,10 +100,15 @@ def capture(paths: Paths) -> str:
         shown = fs.show(Loc("home", rel))
         live = _theme_files.read(paths.home, rel) or ""
         saved = _theme_files.read(paths.state, f"merged/{rel}")
-        if rel != _SHORTCUTS and saved is None:
+        if rel != kconfig.SHORTCUTS and saved is None:
             out.append(f"# {shown}: no copy from a link yet; run `othala link` first\n")
             continue
-        body = _captured(entries, live, None if rel == _SHORTCUTS else saved)
+        body = _captured(
+            entries,
+            live,
+            None if rel == kconfig.SHORTCUTS else saved,
+            shortcuts=rel == kconfig.SHORTCUTS,
+        )
         if body:
             out.append(f"# {shown}\n{body}")
     return "".join(out)

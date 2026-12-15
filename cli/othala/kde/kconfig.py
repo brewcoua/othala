@@ -3,9 +3,12 @@
 A small line-based model; values are carried as written, never interpreted.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from ..paths import PathError
+
+SHORTCUTS = ".config/kglobalshortcutsrc"
 
 
 class KconfigError(PathError):
@@ -149,7 +152,64 @@ def _locate(
     return key, after
 
 
-def merge(shown: str, target: str, ours: list[Entry]) -> str:
+def _split_shortcut(value: str) -> tuple[str, ...]:
+    """Split `current,default,label` on the first two unescaped commas."""
+    parts: list[str] = []
+    start = 0
+    escaped = False
+    for i, char in enumerate(value):
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == ",":
+            parts.append(value[start:i])
+            start = i + 1
+            if len(parts) == 2:
+                break
+    parts.append(value[start:])
+    return tuple(parts)
+
+
+def _split_tabs(field: str) -> list[str]:
+    """Split a shortcut list on KConfig `\\t` escapes, skipping `\\\\t`."""
+    parts: list[str] = []
+    start = 0
+    i = 0
+    while i < len(field):
+        if field[i] == "\\" and i + 1 < len(field):
+            if field[i + 1] == "t":
+                parts.append(field[start:i])
+                start = i + 2
+            i += 2
+        else:
+            i += 1
+    parts.append(field[start:])
+    return parts
+
+
+def _sort_tabs(field: str) -> str:
+    return r"\t".join(sorted(_split_tabs(field)))
+
+
+def normalize_shortcut(value: str) -> str:
+    """Canonical form of a `kglobalshortcutsrc` value with `\\t`-lists sorted."""
+    parts = _split_shortcut(value)
+    if len(parts) == 3:
+        current, default, label = parts
+        return f"{_sort_tabs(current)},{_sort_tabs(default)},{label}"
+    if len(parts) == 1:
+        return _sort_tabs(parts[0])
+    return value
+
+
+def merge(
+    shown: str,
+    target: str,
+    ours: list[Entry],
+    *,
+    same: Callable[[str, str], bool] | None = None,
+) -> str:
     """`target` with `ours` set in it.
 
     Existing groups and keys keep their place, new keys go at the end of their
@@ -165,7 +225,7 @@ def merge(shown: str, target: str, ours: list[Entry]) -> str:
             eq = parsed.eq if parsed else 0
             old = line[eq + 1 :]
             now = old.lstrip()
-            if now != entry.value:
+            if now != entry.value and not (same is not None and same(now, entry.value)):
                 gap = old[: len(old) - len(now)]
                 lines[key] = f"{line[: eq + 1]}{gap}{entry.value}"
                 changed = True

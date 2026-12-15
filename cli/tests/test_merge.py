@@ -6,6 +6,7 @@ from pathlib import Path
 
 import inproc
 
+from othala.kde import capture, kconfig
 from othala.link import merge
 from othala.paths import Paths
 from othala.txn import engine as txn
@@ -305,6 +306,73 @@ class MergePlan(unittest.TestCase):
         self.assertEqual(
             [(e.key, e.yours) for e in plan.edits], [("packages", '["a","b"]')]
         )
+
+    def test_kglobalshortcutsrc_ignores_shortcut_list_order(self):
+        fragment = self.root / "repo/modules/tools/app/merge" / kconfig.SHORTCUTS
+        fragment.write_text(
+            "[kwin]\n"
+            r"Window Close=Meta+Q\tAlt+F4,Alt+F4,Close Window" + "\n"
+            r"Comma=Meta+\,\tMeta+.,none,Comma" + "\n"
+            "[services][org.kde.krunner.desktop]\n"
+            r"_launch=Meta+Return\tAlt+Space\tSearch" + "\n"
+        )
+        self.apply(merge.plan(self.paths, ["app"], lambda _: "keep"))
+
+        live = self.home / kconfig.SHORTCUTS
+        reordered = (
+            "[kwin]\n"
+            r"Window Close=Alt+F4\tMeta+Q,Alt+F4,Close Window" + "\n"
+            r"Comma=Meta+.\tMeta+\,,none,Comma" + "\n"
+            r"Unmanaged=Meta+B\tMeta+A,Meta+A\tMeta+B,Same Default" + "\n"
+            "[services][org.kde.krunner.desktop]\n"
+            r"_launch=Search\tAlt+Space\tMeta+Return" + "\n"
+        )
+        live.write_text(reordered)
+
+        # Reordering alone is neither a hand edit nor a pending rewrite.
+        plan = merge.plan(self.paths, ["app"], lambda _: self.fail("asked on reorder"))
+        self.assertEqual(plan.edits, [])
+        self.assertEqual(plan.files, [])
+        self.assertIsNone(plan.record)
+        self.assertEqual(capture.capture(self.paths), "")
+
+        # A module update still applies cleanly over a reordered live value.
+        fragment.write_text(
+            "[kwin]\n"
+            r"Window Close=Meta+W\tAlt+F4,Alt+F4,Close Window" + "\n"
+            r"Comma=Meta+\,\tMeta+.,none,Comma" + "\n"
+            "[services][org.kde.krunner.desktop]\n"
+            r"_launch=Meta+Return\tAlt+Space\tSearch" + "\n"
+        )
+        plan = merge.plan(self.paths, ["app"], lambda _: self.fail("asked on update"))
+        self.assertEqual(plan.edits, [])
+        self.assertEqual(len(plan.files), 1)
+        self.apply(plan)
+        self.assertIn(
+            r"Window Close=Meta+W\tAlt+F4,Alt+F4,Close Window", live.read_text()
+        )
+
+        # An actual binding change still prompts as a hand edit and shows up in capture.
+        live.write_text(
+            live.read_text().replace(
+                r"Window Close=Meta+W\tAlt+F4,Alt+F4,Close Window",
+                r"Window Close=Meta+X\tAlt+F4,Alt+F4,Close Window",
+            )
+        )
+        plan = merge.plan(self.paths, ["app"], lambda _: "keep")
+        self.assertEqual([e.key for e in plan.edits], ["[kwin] Window Close"])
+        self.assertIn(
+            r"Window Close=Meta+X\tAlt+F4,Alt+F4,Close Window",
+            capture.capture(self.paths),
+        )
+
+    def test_other_kconfig_files_still_compare_values_verbatim(self):
+        fragment = self.root / "repo/modules/tools/app/merge" / RC
+        fragment.write_text("[General]\n" + r"Order=A\tB,A,Order" + "\n")
+        self.apply(merge.plan(self.paths, ["app"], lambda _: "keep"))
+        self.rc.write_text("[General]\n" + r"Order=B\tA,A,Order" + "\n")
+        plan = merge.plan(self.paths, ["app"], lambda _: "keep")
+        self.assertEqual([e.key for e in plan.edits], ["[General] Order"])
 
 
 if __name__ == "__main__":
