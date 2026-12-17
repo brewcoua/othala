@@ -199,6 +199,8 @@ class SystemOps(unittest.TestCase):
             patch.dict("os.environ", side.env, clear=True),
             patch.object(_txn_fs, "ETC", str(side.etc)),
             patch.object(_doctor_host, "ROOT", side.root),
+            patch.object(_machine_system, "_systemd_running", return_value=True),
+            patch.object(_machine_system, "_unit_active", return_value=False),
         ):
             paths = Paths.from_env()
             logged: list[tuple[str, str]] = []

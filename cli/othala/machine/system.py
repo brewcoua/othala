@@ -2,6 +2,7 @@
 
 import stat
 from dataclasses import dataclass
+from pathlib import Path
 
 from ..context import Options, confirm, interactive, mutating
 from ..link import plan as link
@@ -58,8 +59,13 @@ def snapper_enabled(paths: Paths, *, etc: str = "/etc") -> bool:
 def _enabled_with_options(
     paths: Paths, *, etc: str = "/etc"
 ) -> tuple[list[modules.Module], dict[str, list[str]]]:
-    document, _ = local_toml.read(paths)
     all_modules = modules.load_all(paths)
+    if not any(
+        module.system_env is not None or module.system_service is not None
+        for module in all_modules
+    ):
+        return [], {}
+    document, _ = local_toml.read(paths)
     enabled_names = modules.enabled(
         all_modules, modules.distro(etc=etc), selection.listed(document)
     )
@@ -82,16 +88,38 @@ def module_system_files(paths: Paths, *, etc: str = "/etc") -> list[tuple[str, b
     return out
 
 
-def module_system_units(paths: Paths, *, etc: str = "/etc") -> list[tuple[str, str]]:
-    """System units declared by enabled modules' `system_service`."""
+def _systemd_running() -> bool:
+    return Path("/run/systemd/system").is_dir()
+
+
+def _unit_active(unit: str) -> bool:
+    try:
+        return _proc.run(["systemctl", "is-active", "--quiet", unit]).code == 0
+    except _proc.ProcError:
+        return False
+
+
+def module_system_units_with_env(
+    paths: Paths, *, etc: str = "/etc"
+) -> list[tuple[str, str, str | None]]:
+    """System units declared by enabled modules, paired with their optional `system_env.file`."""
     enabled_mods, _ = _enabled_with_options(paths, etc=etc)
     return [
         (
             module.system_service,
             f"module {module.name} will not start until installed",
+            None if module.system_env is None else module.system_env.file,
         )
         for module in enabled_mods
         if module.system_service is not None
+    ]
+
+
+def module_system_units(paths: Paths, *, etc: str = "/etc") -> list[tuple[str, str]]:
+    """System units declared by enabled modules' `system_service`."""
+    return [
+        (unit, missing)
+        for unit, missing, _ in module_system_units_with_env(paths, etc=etc)
     ]
 
 
@@ -206,10 +234,13 @@ def run(paths: Paths, command: str, options: Options) -> int:
         stamp = link.stamp()
         files = plan(fs, stamp, include_snapper=with_snapper)
         generated = module_system_files(paths)
-        if generated:
-            files.extend(
-                plan_generated(fs, stamp, generated, {f.dest.rel for f in files})
-            )
+        generated_files = (
+            plan_generated(fs, stamp, generated, {f.dest.rel for f in files})
+            if generated
+            else []
+        )
+        changed_env = {f.dest.rel for f in generated_files if not f.current}
+        files.extend(generated_files)
         if not files:
             log("info", f"no system files in {fs.show(_ROOT)}")
             return 0
@@ -247,7 +278,9 @@ def run(paths: Paths, command: str, options: Options) -> int:
             if with_snapper or unit not in SNAPPER_UNITS
         ]
         seen = {unit for unit, _ in units}
-        for unit, missing in module_system_units(paths):
+        module_env_by_unit: dict[str, str | None] = {}
+        for unit, missing, env_file in module_system_units_with_env(paths):
+            module_env_by_unit[unit] = env_file
             if unit not in seen:
                 units.append((unit, missing))
                 seen.add(unit)
@@ -261,4 +294,38 @@ def run(paths: Paths, command: str, options: Options) -> int:
             except (OSError, TxnError) as error:
                 log("debug", str(error))
                 log("warn", f"could not enable {unit}; enable it before rebooting")
+                continue
+            if unit not in module_env_by_unit or not _systemd_running():
+                continue
+            env_file = module_env_by_unit[unit]
+            verb = (
+                "start"
+                if not _unit_active(unit)
+                else "restart"
+                if env_file is not None and env_file in changed_env
+                else None
+            )
+            if verb is None:
+                continue
+            try:
+                apply(
+                    [
+                        {
+                            "op": "exec",
+                            "what": f"{verb} {unit}",
+                            "argv": {
+                                "program": "systemctl",
+                                "args": [verb, unit],
+                                "privileged": True,
+                            },
+                            "visible": False,
+                            "tty": False,
+                        }
+                    ]
+                )
+            except (OSError, TxnError) as error:
+                log("debug", str(error))
+                log(
+                    "warn", f"could not {verb} {unit}; run sudo systemctl {verb} {unit}"
+                )
     return 0

@@ -356,6 +356,7 @@ class ModuleTests(unittest.TestCase):
         nb_gui = nb.option("gui")
         assert nb_gui is not None
         self.assertIsNotNone(nb_gui.home)
+        self.assertEqual([peer for peer, _ in nb.overlays], ["zsh"])
         rendered = nb.render_system_env(["ssh", "pq-strict", "block-inbound"])
         assert rendered is not None
         for line in (

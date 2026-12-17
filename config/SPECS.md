@@ -121,7 +121,7 @@ modules/tools/nvim/
 | `requires` | Other modules; enabling a module enables what it requires |
 | `install` | Recipes. Every one that applies on the machine runs, in list order; the kinds are below |
 | `service` | A user unit the module ships, or `null` |
-| `system_service` | Optional system unit enabled by `othala system` and checked by `othala doctor` while the module is enabled, or `null` |
+| `system_service` | Optional system unit enabled and started (or restarted when `system_env` changes) by `othala system` and checked by `othala doctor` while the module is enabled, or `null` |
 | `system_env` | Optional `{"file": "<rel under /etc>", "env": {"KEY": "VALUE"}}` generated into `/etc/<file>` by `othala system` while the module is enabled |
 | `options` | Optional map of `<option-name>` to `{"label", "default", "install", "service", "system_env"}`, prompted when enabling the module and saved under `[modules.options]` in `local.toml` |
 
@@ -196,7 +196,7 @@ from `merge/` instead (§2).
 `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
 its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents`, `research` and the `system` layer have
-no `home/`. `tud` links only its conditional `for/git/home/` overlay, and `netbird` links `options/gui/home/` when its `gui` option is enabled. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`, `opencode`)
+no `home/`. `tud` links only its conditional `for/git/home/` overlay, and `netbird` links `NB_DAEMON_ADDR` via `home/` and `for/zsh/home/` plus `options/gui/home/` when its `gui` option is enabled. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`, `opencode`)
 have none either: they link from the agents repository's clone and merge into the settings files
 their programs rewrite.
 
