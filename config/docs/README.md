@@ -31,6 +31,7 @@ The greeter — greetd and tuigreet, the one thing othala installs outside `$HOM
 | [25-gpg.md](25-gpg.md) | GnuPG and YubiKey: hardened config, SSH via `gpg-agent`, `pcscd`, touch notifications, backup swap and key rotation |
 | [26-searxng.md](26-searxng.md) | The local SearXNG behind the agents' web search: socket activation, engines, checking and stopping it |
 | [27-tud.md](27-tud.md) | TU Delft connectivity (`tud`: Mattermost, eduVPN, geteduroam, Git overlay) and academic tooling (`research`: Zotero, Okular, TeX Live) |
+| [28-netbird.md](28-netbird.md) | NetBird mesh VPN: ML-KEM post-quantum protection, selectable options (`gui`, `ssh`, `pq-strict`, `block-inbound`), and `/etc/default/netbird` |
 
 ## Operations
 

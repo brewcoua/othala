@@ -74,6 +74,7 @@ config/                          # OTHALA_ROOT
 │   ├── README.md            # the description, and links to the docs that cover the module
 │   ├── home/                # linked into $HOME, mirroring it: home/.config/foot/foot.ini
 │   ├── for/<peer>/home/     # conditional overlay linked into $HOME only while both <name> and <peer> are enabled
+│   ├── options/<opt>/home/  # optional tree linked into $HOME only while <name> and its <opt> option are enabled
 │   └── merge/               # JSON, TOML and KConfig files merged into $HOME's, key by key, for programs that rewrite their own
 ├── assets/
 │   ├── wallpapers.json
@@ -97,7 +98,7 @@ The binary is not in the checkout and is not
 linked from it: `install.sh` puts the released binary at `~/.local/bin/othala`, with `oth` a
 link to it, and `othala self update` replaces it from the next release. The checkout is data the
 binary reads. `othala.toml` here says which binary this checkout works with (`cli`) and which
-data layout it has (`schema`, now 11); every command checks it, and the mechanics are in the
+data layout it has (`schema`, now 12); every command checks it, and the mechanics are in the
 [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md).
 
 A module is one directory holding everything one piece of configuration needs. The layer is a
@@ -120,6 +121,9 @@ modules/tools/nvim/
 | `requires` | Other modules; enabling a module enables what it requires |
 | `install` | Recipes. Every one that applies on the machine runs, in list order; the kinds are below |
 | `service` | A user unit the module ships, or `null` |
+| `system_service` | Optional system unit enabled by `othala system` and checked by `othala doctor` while the module is enabled, or `null` |
+| `system_env` | Optional `{"file": "<rel under /etc>", "env": {"KEY": "VALUE"}}` generated into `/etc/<file>` by `othala system` while the module is enabled |
+| `options` | Optional map of `<option-name>` to `{"label", "default", "install", "service", "system_env"}`, prompted when enabling the module and saved under `[modules.options]` in `local.toml` |
 
 **Recipes.** An `install` entry is an object with a `kind`; unknown fields are refused. How each runs, and what is verified, is in the
 [CLI specification](https://github.com/brewcoua/othala/blob/master/docs/cli.md#recipes).
@@ -192,7 +196,7 @@ from `merge/` instead (§2).
 `wireplumber`, `foot`, `tmux`, `starship`, `nvim`, `bat`, `librewolf`, `task` and `btop`.
 `plasma` links one file, the `othala-update.desktop` launcher, merges the rest into its rc files and copies
 its Global Theme packages (Plasma refuses one made of links). `yazi`, `theme`, `documents`, `research` and the `system` layer have
-no `home/`. `tud` links only its conditional `for/git/home/` overlay. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`, `opencode`)
+no `home/`. `tud` links only its conditional `for/git/home/` overlay, and `netbird` links `options/gui/home/` when its `gui` option is enabled. `agents` and the agent harnesses (`claude`, `codex`, `pi`, `vibe`, `antigravity`, `opencode`)
 have none either: they link from the agents repository's clone and merge into the settings files
 their programs rewrite.
 
@@ -584,6 +588,9 @@ profile  = "laptop"          # laptop | desktop
 [modules]                    # absent: every module this platform runs
 enabled = ["zsh", "nvim", "theme"]
 
+[modules.options]            # optional per-module selectable options
+netbird = ["gui", "ssh"]
+
 [merge.keep]                 # merged keys changed by hand that othala leaves alone
 ".config/kglobalshortcutsrc" = ["[services][foot.desktop] _launch"]
 
@@ -665,6 +672,7 @@ The guides in `docs/` are indexed in [`docs/README.md`](docs/README.md).
 | `docs/25-gpg.md` | GnuPG and YubiKey setup, SSH via `gpg-agent`, `pcscd`, touch notifications, backup swap and rotation. |
 | `docs/26-searxng.md` | The local SearXNG: socket activation, the container, the engines, checking and stopping it. |
 | `docs/27-tud.md` | TU Delft connectivity (`tud`) and academic tooling (`research`). |
+| `docs/28-netbird.md` | NetBird mesh VPN, ML-KEM post-quantum protection, and selectable module options. |
 | `docs/90-maintenance.md` | `othala update`, `doctor`, snapshots and rollback, transactions, assets, plugins, releases, the static checks. |
 | `docs/91-troubleshooting.md` | Failure modes with symptoms and recovery. |
 | `docs/99-migration.md` | chezmoi to othala, fish to zsh, Sway mapping tables, and the move to Plasma. |

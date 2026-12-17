@@ -222,7 +222,10 @@ def _enabled(
 
 def _links(paths: Paths, section: Section) -> None:
     installed, enabled, machine = _enabled(paths)
-    stow = link.StowDir.modules(paths, installed, enabled, machine)
+    chosen_options = selection.module_options(paths, installed)
+    stow = link.StowDir.modules(
+        paths, installed, enabled, machine, options=chosen_options
+    )
     for pkg in stow.packages():
         try:
             counts = Counter(

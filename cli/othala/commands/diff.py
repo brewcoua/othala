@@ -22,7 +22,10 @@ def run(
     all_modules = modules.load_all(paths)
     machine = modules.distro()
     selected = selection.enabled(paths, all_modules, machine)
-    stow = link.StowDir.modules(paths, all_modules, selected, machine)
+    chosen_options = selection.module_options(paths, all_modules)
+    stow = link.StowDir.modules(
+        paths, all_modules, selected, machine, options=chosen_options
+    )
     plan = link.link(
         paths, stow, stow.packages(), datetime.now().strftime("%Y%m%d-%H%M%S")
     )

@@ -9,7 +9,14 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..machine.system import SNAPPER_FILES, SNAPPER_UNITS, snapper_enabled
+from ..machine.system import (
+    SNAPPER_FILES,
+    SNAPPER_UNITS,
+    module_system_files,
+    module_system_units,
+    snapper_enabled,
+    unit_file_query,
+)
 from ..modules import catalog as modules
 from ..paths import PathError, Paths, display_path
 from ..sysio import fsread as _fsread
@@ -306,10 +313,27 @@ def _system_files(
     return files
 
 
+def _unit_listed(unit: str) -> bool:
+    queries = [unit]
+    template = unit_file_query(unit)
+    if template != unit:
+        queries.append(template)
+    for query in queries:
+        listed = command("systemctl", "list-unit-files", "--no-legend", query)
+        if listed is not None and listed.stdout.strip():
+            return True
+    return False
+
+
 def system(paths: Paths, section: Section) -> None:
-    with_snapper = snapper_enabled(paths, etc=str(ROOT / "etc"))
+    etc = str(ROOT / "etc")
+    with_snapper = snapper_enabled(paths, etc=etc)
     try:
         files = _system_files(paths, include_snapper=with_snapper)
+        for under_etc, expected in module_system_files(paths, etc=etc):
+            exists_there = exists(etc, under_etc)
+            current = exists_there and _file(ROOT / "etc", under_etc) == expected
+            files.append((f"etc/{under_etc}", current, exists_there))
     except (OSError, PathError) as error:
         section.add("warn", f"cannot compare the system files without sudo: {error}")
     else:
@@ -328,11 +352,18 @@ def system(paths: Paths, section: Section) -> None:
 
     if not which("systemctl"):
         return
-    for unit, missing in _UNITS.items():
-        if not with_snapper and unit in SNAPPER_UNITS:
-            continue
-        listed = command("systemctl", "list-unit-files", "--no-legend", unit)
-        if listed is None or not listed.stdout.strip():
+    units = [
+        (unit, missing)
+        for unit, missing in _UNITS.items()
+        if with_snapper or unit not in SNAPPER_UNITS
+    ]
+    seen = {unit for unit, _ in units}
+    for unit, missing in module_system_units(paths, etc=etc):
+        if unit not in seen:
+            units.append((unit, missing))
+            seen.add(unit)
+    for unit, missing in units:
+        if not _unit_listed(unit):
             section.add("warn", f"{unit} is not installed; {missing}")
             continue
         enabled = command("systemctl", "is-enabled", unit)

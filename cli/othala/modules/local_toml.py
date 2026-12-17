@@ -53,3 +53,25 @@ def put(document: TOMLDocument, path: list[str], value: list[str]) -> None:
             table.add(name, sub)
         table = sub
     table[last] = value
+
+
+def delete(document: TOMLDocument, path: list[str]) -> bool:
+    """Remove a key at a path of tables if present, pruning empty parent tables."""
+    *tables, last = path
+    chain: list[tuple[TOMLDocument | Table, str, Table]] = []
+    table: TOMLDocument | Table = document
+    for name in tables:
+        sub = table.get(name)
+        if not isinstance(sub, Table):
+            return False
+        chain.append((table, name, sub))
+        table = sub
+    if last not in table:
+        return False
+    del table[last]
+    for parent, name, sub in reversed(chain):
+        if len(sub) == 0:
+            del parent[name]
+        else:
+            break
+    return True

@@ -268,6 +268,104 @@ class ModuleTests(unittest.TestCase):
         with self.assertRaisesRegex(ModuleError, "already requires git"):
             self.load()
 
+    def test_options_system_service_and_system_env_validate(self):
+        self.put(
+            "tools",
+            "netbird",
+            '{"label":"NetBird","description":"d",'
+            '"install":[{"kind":"pkg","arch":[{"name":"netbird-bin","aur":true}]}],'
+            '"system_service":"netbird@main.service",'
+            '"system_env":{"file":"default/netbird","env":{"NB_ENABLE_PQ_MLKEM":"true"}},'
+            '"options":{'
+            '"gui":{"label":"GUI","default":false,"install":[{"kind":"pkg","arch":[{"name":"netbird-ui-bin","aur":true}]}],"service":"netbird-ui.service"},'
+            '"ssh":{"label":"SSH","default":true,"system_env":{"NB_ALLOW_SERVER_SSH":"true"}}'
+            "}}",
+        )
+        gui_unit = (
+            self.root
+            / "modules/tools/netbird/options/gui/home/.config/systemd/user/netbird-ui.service"
+        )
+        gui_unit.parent.mkdir(parents=True)
+        gui_unit.write_text("[Unit]\nDescription=NetBird UI\n")
+
+        mod = modules.find(self.load(), "netbird")
+        self.assertEqual(mod.system_service, "netbird@main.service")
+        assert mod.system_env is not None
+        self.assertEqual(mod.system_env.file, "default/netbird")
+        self.assertEqual([o.name for o in mod.options], ["gui", "ssh"])
+        gui_opt = mod.option("gui")
+        ssh_opt = mod.option("ssh")
+        assert gui_opt is not None and ssh_opt is not None
+        self.assertIsNotNone(gui_opt.home)
+        self.assertIsNone(ssh_opt.home)
+        self.assertEqual([p.name for p in mod.packages("arch")], ["netbird-bin"])
+        self.assertEqual(
+            [p.name for p in mod.packages("arch", ["gui"])],
+            ["netbird-bin", "netbird-ui-bin"],
+        )
+        self.assertEqual(mod.user_services(), ())
+        self.assertEqual(mod.user_services(["gui"]), ("netbird-ui.service",))
+        self.assertIn("NB_ENABLE_PQ_MLKEM=true\n", mod.render_system_env() or "")
+        self.assertIn("NB_ALLOW_SERVER_SSH=true\n", mod.render_system_env() or "")
+        self.assertNotIn("NB_ALLOW_SERVER_SSH", mod.render_system_env([]) or "")
+
+        bad_opt = self.root / "modules/tools/netbird/options/unknown/home/f"
+        bad_opt.parent.mkdir(parents=True)
+        bad_opt.write_text("x\n")
+        with self.assertRaisesRegex(ModuleError, "option 'unknown' is not declared"):
+            self.load()
+        bad_opt.unlink()
+        bad_opt.parent.rmdir()
+        bad_opt.parent.parent.rmdir()
+
+        self.put(
+            "tools",
+            "other",
+            '{"label":"Other","description":"d","system_env":{"file":"default/netbird"}}',
+        )
+        with self.assertRaisesRegex(ModuleError, "both .* declare system_env"):
+            self.load()
+        (self.root / "modules/tools/other/module.json").unlink()
+        (self.root / "modules/tools/other").rmdir()
+
+        for body in (
+            '{"label":"x","description":"d","options":{"a":{"label":"A","system_env":{"K":"1"}}}}',
+            '{"label":"x","description":"d","system_env":{"file":"/etc/a"}}',
+            '{"label":"x","description":"d","system_env":{"file":"a","env":{"1BAD":"x"}}}',
+            '{"label":"x","description":"d","system_env":{"file":"a","env":{"OK":"a\\nb"}}}',
+            '{"label":"x","description":"d","options":{"a":{"label":"A","default":"yes"}}}',
+            '{"label":"x","description":"d","system_service":"-bad.service"}',
+        ):
+            with self.subTest(body=body):
+                self.put("tools", "bad", body)
+                with self.assertRaises(ModuleError):
+                    self.load()
+
+    def test_repo_config_modules_load_including_netbird(self):
+        repo_config = Path(__file__).resolve().parents[2] / "config"
+        paths = Paths.from_env(
+            {"HOME": str(self.home), "OTHALA_ROOT": str(repo_config)}
+        )
+        found = modules.load_all(paths)
+        nb = modules.find(found, "netbird")
+        self.assertEqual(nb.system_service, "netbird@main.service")
+        self.assertEqual(
+            [opt.name for opt in nb.options],
+            ["gui", "ssh", "pq-strict", "block-inbound"],
+        )
+        nb_gui = nb.option("gui")
+        assert nb_gui is not None
+        self.assertIsNotNone(nb_gui.home)
+        rendered = nb.render_system_env(["ssh", "pq-strict", "block-inbound"])
+        assert rendered is not None
+        for line in (
+            "NB_ENABLE_PQ_MLKEM=true",
+            "NB_ALLOW_SERVER_SSH=true",
+            "NB_PQ_MLKEM_STRICT=true",
+            "NB_BLOCK_INBOUND=true",
+        ):
+            self.assertIn(f"{line}\n", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

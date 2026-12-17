@@ -7,4 +7,4 @@
 # raise `schema` (with CONFIG_SCHEMA in cli/othala/compat.py) when a data format changes in
 # a way an older binary would misread.
 cli = ">=0.24.0"
-schema = 11
+schema = 12

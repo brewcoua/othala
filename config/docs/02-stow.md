@@ -9,9 +9,11 @@ nothing redone.
 ## Module layout
 
 A module is a directory `modules/<layer>/<name>/` holding a `module.json` and a `README.md`, and
-optionally a `home/`, a `merge/`, and `for/<peer>/home/` conditional overlays ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
+optionally a `home/`, a `merge/`, `for/<peer>/home/` conditional overlays, and `options/<opt>/home/`
+option trees ([SPECS.md](../SPECS.md) §2). The `home/` directory is the module's
 *package*: its contents mirror `$HOME` exactly. A `for/<peer>/home/` directory mirrors `$HOME` the same way,
-and is linked only while both `<name>` and `<peer>` are enabled (and unlinked when either is disabled). The CLI names no module, so a new directory with
+and is linked only while both `<name>` and `<peer>` are enabled (and unlinked when either is disabled).
+An `options/<opt>/home/` directory is linked only while `<name>` and its `<opt>` option are enabled. The CLI names no module, so a new directory with
 a `module.json` is a new module.
 
 ```
@@ -23,7 +25,7 @@ modules/tools/zsh/home/.config/zsh/.zshrc            →   ~/.config/zsh/.zshrc
 Modules with a `home/` today: `zsh`, `nvim`, `foot`, `tmux`,
 `git`, `gpg` ([`25-gpg.md`](25-gpg.md)), `starship`, `bat`, `librewolf`, `task`, `btop`, `paseo` (the daemon's user unit and the desktop entry; [`24-agents.md`](24-agents.md)), `searxng` ([`26-searxng.md`](26-searxng.md)) and `wireplumber` (a Bluetooth headset keeps its playback codec
 while its microphone is muted; the reason is in `50-othala-bluetooth.conf`). `plasma` links one file, the `othala-update.desktop` launcher ([`20-plasma.md`](20-plasma.md)). The others (`base`,
-`greeter`, `snapper`, `hardware`, `theme`, `yazi`, `documents`, `research`) have nothing to link, `tud` links only its conditional `for/git/home/` overlay ([`27-tud.md`](27-tud.md)), and `agents`, `claude`, `codex`, `pi`, `vibe`, `antigravity` and `opencode` link from the agents repository's clone instead.
+`greeter`, `snapper`, `hardware`, `theme`, `yazi`, `documents`, `research`) have nothing to link, `tud` links only its conditional `for/git/home/` overlay ([`27-tud.md`](27-tud.md)), `netbird` links `options/gui/home/` when its `gui` option is enabled ([`28-netbird.md`](28-netbird.md)), and `agents`, `claude`, `codex`, `pi`, `vibe`, `antigravity` and `opencode` link from the agents repository's clone instead.
 The CLI itself is not one: `install.sh` puts the binary at `~/.local/bin/othala`
 ([`01-bootstrap.md`](01-bootstrap.md)).
 

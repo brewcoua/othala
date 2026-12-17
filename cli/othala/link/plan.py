@@ -18,7 +18,7 @@ This only plans. `Plan.ops()` returns the operation specs `txn.run` takes
 
 import logging
 import os
-from collections.abc import Callable, Container, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import PurePosixPath
@@ -165,8 +165,10 @@ class StowDir:
         active: Container[str] | None = None,
         all_overlays: bool = False,
         peer_overlays_for: str | None = None,
+        options: Mapping[str, Sequence[str]] | None = None,
+        all_options: bool = False,
     ) -> "StowDir":
-        """The `home/` and active `for/<peer>/home` overlays of each of `names`, as packages named after their module.
+        """The `home/`, active `options/<opt>/home`, and active `for/<peer>/home` overlays of each of `names`, as packages named after their module.
 
         An unknown name is an error. On a distribution othala does not know,
         only a `git` recipe for every distribution counts.
@@ -180,14 +182,26 @@ class StowDir:
         overlays: dict[str, list[str]] = {}
         for name in selected:
             module = find(all_modules, name)
+            chosen = None if options is None else options.get(name)
             if _fsread.kind_of(module.home) == "dir":
                 homes[name] = module.home
+            active_opts = (
+                module.options if all_options else module.active_options(chosen)
+            )
+            for opt in active_opts:
+                if opt.home is not None and _fsread.kind_of(opt.home) == "dir":
+                    overlays.setdefault(name, []).append(opt.home)
             for peer, overlay_home in module.overlays:
                 if (all_overlays or peer in peers) and _fsread.kind_of(
                     overlay_home
                 ) == "dir":
                     overlays.setdefault(name, []).append(overlay_home)
-            for recipe in module.install:
+            recipes = (
+                (*module.install, *(r for opt in module.options for r in opt.install))
+                if all_options
+                else module.all_recipes(chosen)
+            )
+            for recipe in recipes:
                 if recipe.kind != "git" or not recipe.links:
                     continue
                 if distro is not None and not recipe.applies(distro):

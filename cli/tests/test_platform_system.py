@@ -173,3 +173,71 @@ class SystemOps(unittest.TestCase):
                 self.assertIn(
                     f"systemctl list-unit-files --no-legend {unit}", default_calls
                 )
+
+    def test_module_system_env_and_template_unit(self):
+        entries = {
+            "repo/modules/tools/netbird/module.json": (
+                '{"label":"NetBird","description":"d",'
+                '"system_service":"netbird@main.service",'
+                '"system_env":{"file":"default/netbird","env":{"NB_ENABLE_PQ_MLKEM":"true"}},'
+                '"options":{"ssh":{"label":"SSH","system_env":{"NB_ALLOW_SERVER_SSH":"true"}},'
+                '"block-inbound":{"label":"Block","system_env":{"NB_BLOCK_INBOUND":"true"}}}}\n'
+            ),
+            "repo/system/etc/default/grub": "GRUB\n",
+            "home/.config/othala/local.toml": (
+                '[modules]\nenabled = ["netbird"]\n\n'
+                '[modules.options]\nnetbird = ["ssh", "block-inbound"]\n'
+            ),
+        }
+        side = Side(
+            self,
+            [],
+            Machine(os_id="arch", units=("netbird@.service",), files=entries),
+        )
+        side.unit("netbird@main.service", "enabled")
+        with (
+            patch.dict("os.environ", side.env, clear=True),
+            patch.object(_txn_fs, "ETC", str(side.etc)),
+            patch.object(_doctor_host, "ROOT", side.root),
+        ):
+            paths = Paths.from_env()
+            logged: list[tuple[str, str]] = []
+            options = Options(
+                dry_run=True,
+                yes=True,
+                no_input=True,
+                caps=PLAIN,
+                log=lambda level, message, **_kw: logged.append((level, message)),
+            )
+            _machine_system.run(paths, "othala system --dry-run", options)
+            self.assertIn(("info", "2 system file(s) checked"), logged)
+            staged = (side.home / ".cache/othala/system/default/netbird").read_text()
+            self.assertIn("NB_ENABLE_PQ_MLKEM=true\n", staged)
+            self.assertIn("NB_ALLOW_SERVER_SSH=true\n", staged)
+            self.assertIn("NB_BLOCK_INBOUND=true\n", staged)
+            calls = side.calls()
+            self.assertIn(
+                "systemctl list-unit-files --no-legend netbird@main.service", calls
+            )
+            self.assertIn(
+                "systemctl list-unit-files --no-legend netbird@.service", calls
+            )
+
+            # Doctor checks both the generated env file and the template unit.
+            from othala.doctor.report import Section
+
+            section = Section("system")
+            _doctor_host.system(paths, section)
+            messages = [(f["level"], f["message"]) for f in section.findings]
+            self.assertIn(
+                ("warn", "/etc/default/netbird is not installed; run othala system"),
+                messages,
+            )
+            self.assertIn(("ok", "netbird@main.service is enabled"), messages)
+
+            side.put("etc/default/netbird", staged)
+            side.put("etc/default/grub", "GRUB\n")
+            section = Section("system")
+            _doctor_host.system(paths, section)
+            messages = [(f["level"], f["message"]) for f in section.findings]
+            self.assertIn(("ok", "2 system file(s) match the repository"), messages)

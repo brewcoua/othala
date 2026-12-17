@@ -55,6 +55,54 @@ def snapper_enabled(paths: Paths, *, etc: str = "/etc") -> bool:
     return True if listed is None else "snapper" in listed
 
 
+def _enabled_with_options(
+    paths: Paths, *, etc: str = "/etc"
+) -> tuple[list[modules.Module], dict[str, list[str]]]:
+    document, _ = local_toml.read(paths)
+    all_modules = modules.load_all(paths)
+    enabled_names = modules.enabled(
+        all_modules, modules.distro(etc=etc), selection.listed(document)
+    )
+    resolved = selection.resolved_options(
+        all_modules, selection.listed_options(document)
+    )
+    return [modules.find(all_modules, name) for name in enabled_names], resolved
+
+
+def module_system_files(paths: Paths, *, etc: str = "/etc") -> list[tuple[str, bytes]]:
+    """Generated `/etc/<rel>` files declared by enabled modules' `system_env`."""
+    enabled_mods, resolved = _enabled_with_options(paths, etc=etc)
+    out: list[tuple[str, bytes]] = []
+    for module in enabled_mods:
+        if module.system_env is None:
+            continue
+        rendered = module.render_system_env(resolved.get(module.name))
+        assert rendered is not None
+        out.append((module.system_env.file, rendered.encode()))
+    return out
+
+
+def module_system_units(paths: Paths, *, etc: str = "/etc") -> list[tuple[str, str]]:
+    """System units declared by enabled modules' `system_service`."""
+    enabled_mods, _ = _enabled_with_options(paths, etc=etc)
+    return [
+        (
+            module.system_service,
+            f"module {module.name} will not start until installed",
+        )
+        for module in enabled_mods
+        if module.system_service is not None
+    ]
+
+
+def unit_file_query(unit: str) -> str:
+    """The unit-file pattern `systemctl list-unit-files` matches (template for `@instance`)."""
+    head, sep, tail = unit.partition("@")
+    if sep and tail and not tail.startswith(".") and "." in tail:
+        return f"{head}@.{tail.rsplit('.', 1)[-1]}"
+    return unit
+
+
 def install_op(src: Loc, rel: str, stamp: str) -> dict[str, object]:
     dest = Loc.parse({"root": "etc", "rel": rel})
     backup = Loc.parse({"root": "state", "rel": f"backup/{stamp}/etc/{rel}"})
@@ -99,12 +147,42 @@ def plan(fs: TxnFs, stamp: str, *, include_snapper: bool = True) -> list[SystemF
     return files
 
 
+def plan_generated(
+    fs: TxnFs,
+    stamp: str,
+    generated: list[tuple[str, bytes]],
+    static_rels: set[str],
+) -> list[SystemFile]:
+    files: list[SystemFile] = []
+    for rel, content in generated:
+        if rel in static_rels:
+            raise TxnError(
+                f"/etc/{rel} is both a static file under system/ and a module system_env file"
+            )
+        src = Loc("cache", f"system/{rel}")
+        fs.write_file(src, content, 0o644, parents_mode=0o700)
+        op = install_op(src, rel, stamp)
+        dest, backup = Loc.parse(op["dest"]), Loc.parse(op["backup"])
+        current = same_content(fs, src, dest)
+        files.append(
+            SystemFile(dest, backup, op, current, not current and fs.exists(dest))
+        )
+    return files
+
+
 def unit_installed(unit: str) -> bool:
-    try:
-        out = _proc.run(["systemctl", "list-unit-files", "--no-legend", unit])
-    except _proc.ProcError:
-        return False
-    return bool(out.stdout.strip())
+    queries = [unit]
+    template = unit_file_query(unit)
+    if template != unit:
+        queries.append(template)
+    for query in queries:
+        try:
+            out = _proc.run(["systemctl", "list-unit-files", "--no-legend", query])
+        except _proc.ProcError:
+            return False
+        if out.stdout.strip():
+            return True
+    return False
 
 
 def run(paths: Paths, command: str, options: Options) -> int:
@@ -125,7 +203,13 @@ def run(paths: Paths, command: str, options: Options) -> int:
     fs = TxnFs(paths)
     with mutating(paths, options):
         with_snapper = snapper_enabled(paths)
-        files = plan(fs, link.stamp(), include_snapper=with_snapper)
+        stamp = link.stamp()
+        files = plan(fs, stamp, include_snapper=with_snapper)
+        generated = module_system_files(paths)
+        if generated:
+            files.extend(
+                plan_generated(fs, stamp, generated, {f.dest.rel for f in files})
+            )
         if not files:
             log("info", f"no system files in {fs.show(_ROOT)}")
             return 0
@@ -157,9 +241,17 @@ def run(paths: Paths, command: str, options: Options) -> int:
         if not _proc.which("systemctl"):
             log("warn", "no systemctl; enable the system units by hand")
             return 0
-        for unit, missing in UNITS:
-            if not with_snapper and unit in SNAPPER_UNITS:
-                continue
+        units: list[tuple[str, str]] = [
+            (unit, missing)
+            for unit, missing in UNITS
+            if with_snapper or unit not in SNAPPER_UNITS
+        ]
+        seen = {unit for unit, _ in units}
+        for unit, missing in module_system_units(paths):
+            if unit not in seen:
+                units.append((unit, missing))
+                seen.add(unit)
+        for unit, missing in units:
             if not unit_installed(unit):
                 log("warn", f"{unit} is not installed; {missing}")
                 continue

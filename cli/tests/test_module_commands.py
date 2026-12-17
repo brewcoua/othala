@@ -268,6 +268,100 @@ class ModuleCommands(unittest.TestCase):
         self.assertTrue(text.startswith("# othala machine configuration"))
         self.assertTrue(text.endswith('\n[modules]\nenabled = ["base"]\n'))
 
+    def test_module_options_add_show_link_and_rm(self):
+        nb = self.put_module(
+            "netbird",
+            system_service="netbird@main.service",
+            system_env={
+                "file": "default/netbird",
+                "env": {"NB_ENABLE_PQ_MLKEM": "true"},
+            },
+            options={
+                "gui": {
+                    "label": "Desktop tray GUI",
+                    "default": False,
+                    "service": "netbird-ui.service",
+                },
+                "ssh": {
+                    "label": "Built-in SSH server",
+                    "default": True,
+                    "system_env": {"NB_ALLOW_SERVER_SSH": "true"},
+                },
+            },
+        )
+        gui_file = nb / "options/gui/home/.config/systemd/user/netbird-ui.service"
+        gui_file.parent.mkdir(parents=True)
+        gui_file.write_text("[Unit]\nDescription=NetBird UI\n")
+        systemctl = self.root / "bin/systemctl"
+        systemctl.write_text(
+            '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HOME/systemctl.log"\n'
+        )
+        systemctl.chmod(0o755)
+        self.local.write_text('[modules]\nenabled = ["base"]\n')
+
+        # Non-interactive add takes defaults (ssh=on, gui=off).
+        res = self.cli("module", "add", "netbird")
+        self.assertIn(
+            "run othala system to apply netbird's system configuration", res.stderr
+        )
+        self.assertIn('[modules.options]\nnetbird = ["ssh"]\n', self.local.read_text())
+        self.assertFalse(
+            (self.home / ".config/systemd/user/netbird-ui.service").exists()
+        )
+        shown = self.cli("module", "show", "netbird").stdout
+        self.assertIn("system:    netbird@main.service\n", shown)
+        self.assertIn(
+            "env:       /etc/default/netbird (NB_ENABLE_PQ_MLKEM=true)\n", shown
+        )
+        self.assertIn("  gui [off]  Desktop tray GUI\n", shown)
+        self.assertIn("  ssh [on]  Built-in SSH server\n", shown)
+
+        # Remove cleans [modules.options] netbird.
+        self.cli("module", "rm", "netbird")
+        self.assertNotIn("netbird", self.local.read_text())
+
+        # Interactive terminal add selects gui (first item) and keeps ssh (default ticked).
+        side = Side(self, "python", PYTHON, os_id="arch")
+        shutil.copytree(self.repo, side.repo)
+        side.write(".config/othala/local.toml", '[modules]\nenabled = ["base"]\n')
+        code, out = in_terminal(side, [b" ", ENTER], ("module", "add", "netbird"))
+        self.assertEqual(code, 0, out)
+        self.assertIn(b"options for netbird?", out)
+        self.assertIn(
+            'netbird = ["gui", "ssh"]\n',
+            (side.home / ".config/othala/local.toml").read_text(),
+        )
+        self.assertTrue(
+            (side.home / ".config/systemd/user/netbird-ui.service").is_symlink()
+        )
+        self.assertIn("systemctl --user enable --now netbird-ui.service", side.calls())
+
+        # Removing unlinks option home and stops the option user service.
+        code, out = in_terminal(side, [], ("module", "rm", "netbird"))
+        self.assertEqual(code, 0, out)
+        self.assertFalse(
+            (side.home / ".config/systemd/user/netbird-ui.service").exists()
+        )
+        self.assertIn("systemctl --user disable --now netbird-ui.service", side.calls())
+        self.assertNotIn(
+            "netbird", (side.home / ".config/othala/local.toml").read_text()
+        )
+
+        # Interactive setup prompts for options once before the summary confirmation.
+        code, out = in_terminal(
+            side,
+            [DOWN, DOWN, b" ", ENTER, b" ", ENTER, ENTER],
+            ("setup", "--only", "modules"),
+        )
+        self.assertEqual(code, 0, out)
+        self.assertIn(b"options for netbird?", out)
+        self.assertIn(b"go ahead?", out)
+        self.assertIn(b"options   gui, ssh", out)
+        self.assertIn(
+            'netbird = ["gui", "ssh"]\n',
+            (side.home / ".config/othala/local.toml").read_text(),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

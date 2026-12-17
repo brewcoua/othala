@@ -1,0 +1,63 @@
+{
+  "label": "NetBird",
+  "description": "WireGuard mesh VPN with native ML-KEM post-quantum key exchange, optional tray GUI, built-in SSH server, strict post-quantum mode, and inbound traffic blocking.",
+  "requires": [],
+  "install": [
+    {
+      "kind": "pkg",
+      "arch": [
+        {
+          "name": "netbird-bin",
+          "aur": true
+        }
+      ]
+    }
+  ],
+  "service": null,
+  "system_service": "netbird@main.service",
+  "system_env": {
+    "file": "default/netbird",
+    "env": {
+      "NB_ENABLE_PQ_MLKEM": "true"
+    }
+  },
+  "options": {
+    "gui": {
+      "label": "Desktop tray GUI (netbird-ui-bin + user service)",
+      "default": false,
+      "install": [
+        {
+          "kind": "pkg",
+          "arch": [
+            {
+              "name": "netbird-ui-bin",
+              "aur": true
+            }
+          ]
+        }
+      ],
+      "service": "netbird-ui.service"
+    },
+    "ssh": {
+      "label": "NetBird built-in SSH server (--allow-server-ssh)",
+      "default": false,
+      "system_env": {
+        "NB_ALLOW_SERVER_SSH": "true"
+      }
+    },
+    "pq-strict": {
+      "label": "Strict ML-KEM mode (drop peer traffic until PQ handshake completes)",
+      "default": false,
+      "system_env": {
+        "NB_PQ_MLKEM_STRICT": "true"
+      }
+    },
+    "block-inbound": {
+      "label": "Block all inbound peer traffic, including SSH (--block-inbound)",
+      "default": false,
+      "system_env": {
+        "NB_BLOCK_INBOUND": "true"
+      }
+    }
+  }
+}

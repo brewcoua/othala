@@ -1,6 +1,6 @@
 """Choose modules and configure the desktop they make."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -179,13 +179,30 @@ def _modules(
 
     # Check the entire requested addition before writing the first enabled list.
     selection.validate_available(all_modules, adding, machine)
-    _summary(paths, all_modules, machine, chosen, adding, leaving, options)
+    configured_options = selection.listed_options(document)
+    selected_options: dict[str, list[str]] = {}
+    for name in adding:
+        module = modules.find(all_modules, name)
+        if module.options:
+            selected_options[name] = change.prompt_options(
+                module, options, configured_options.get(name)
+            )
+    _summary(
+        paths, all_modules, machine, chosen, adding, leaving, options, selected_options
+    )
     if interactive(options) and not options.yes and not confirm("go ahead?", True):
         raise PathError("setup cancelled")
     if listed is None:
         _txn(paths, "modules", command, [selection.enabled_op(paths, [])], options)
     if adding:
-        change.add(paths, adding, command, options, initial=had.copy())
+        change.add(
+            paths,
+            adding,
+            command,
+            options,
+            initial=had.copy(),
+            selected_options=selected_options,
+        )
     if leaving:
         change.rm(paths, leaving, command, options)
     return want
@@ -199,21 +216,30 @@ def _summary(
     adding: list[str],
     leaving: list[str],
     options: Options,
+    selected_options: Mapping[str, Sequence[str]] | None = None,
 ) -> None:
     width = max(map(len, adding), default=0)
     for name in adding:
         module = modules.find(all_modules, name)
+        mod_opts = None if selected_options is None else selected_options.get(name)
         rows = [
             ("install", recipe.describe(step, machine))
-            for step in module.install
+            for step in module.all_recipes(mod_opts)
             if machine is not None and step.applies(machine)
         ]
         stow = link.StowDir.modules(
-            paths, all_modules, [name], machine, active=set(chosen)
+            paths,
+            all_modules,
+            [name],
+            machine,
+            active=set(chosen),
+            options=selected_options,
         )
         count = sum(len(stow.tree(pkg).files) for pkg in stow.packages())
         if count:
             rows.append(("link", f"{count} files"))
+        if mod_opts:
+            rows.append(("options", ", ".join(mod_opts)))
         needs = [
             n
             for n in modules.closure(all_modules, [name])

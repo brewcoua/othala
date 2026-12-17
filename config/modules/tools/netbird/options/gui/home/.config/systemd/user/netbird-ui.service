@@ -1,0 +1,13 @@
+[Unit]
+Description=NetBird UI tray
+After=graphical-session.target
+Wants=graphical-session.target
+ConditionPathExists=/usr/bin/netbird-ui
+
+[Service]
+Restart=on-failure
+ExecStart=/usr/bin/netbird-ui --daemon-addr unix:///var/run/netbird/main.sock
+Slice=background-graphical.slice
+
+[Install]
+WantedBy=graphical-session.target

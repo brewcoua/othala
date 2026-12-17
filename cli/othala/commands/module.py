@@ -79,6 +79,8 @@ def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
     module = modules.find(all_modules, name)
     machine = modules.distro()
     on = selection.enabled(paths, all_modules, machine)
+    chosen_all = selection.module_options(paths, all_modules)
+    chosen = chosen_all.get(name)
     state = paint(caps, GREEN, "enabled") if name in on else "not enabled"
     if name not in on and not module.runs_here(machine):
         state += "; its layer does not run on this machine"
@@ -88,7 +90,7 @@ def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
         for step in module.install
         if machine is not None and step.applies(machine)
     ]
-    stow = StowDir.modules(paths, all_modules, [name], machine)
+    stow = StowDir.modules(paths, all_modules, [name], machine, options={name: ()})
     links = sorted(rel for pkg in stow.packages() for rel in stow.tree(pkg).files)
     overlay_links: list[str] = []
     for peer, overlay_home in module.overlays:
@@ -97,42 +99,83 @@ def show_module(paths: Paths, name: str, *, caps: Caps) -> str:
             overlay_links.append(f"~/{rel} (with {peer})")
     all_links = [*(f"~/{rel}" for rel in links), *overlay_links]
     merged = merge.targets(paths, module)
+    active_services = module.user_services(chosen)
 
     def key(label: str, value: str) -> str:
         return f"{paint(caps, BOLD, f'{label}:')}{' ' * (10 - len(label))}{value}"
 
-    return "\n".join(
+    lines = [
+        f"{paint(caps, BOLD, name)} {dim(caps, f'({module.layer})')}: {module.label}",
+        module.description,
+        key("status", state),
+        key("requires", " ".join(needs) or "none"),
+        key("service", " ".join(active_services) or "none"),
+    ]
+    if module.system_service is not None:
+        lines.append(key("system", module.system_service))
+    if module.system_env is not None:
+        base_env = " ".join(f"{k}={v}" for k, v in module.system_env.env)
+        env_text = (
+            f"/etc/{module.system_env.file} ({base_env})"
+            if base_env
+            else f"/etc/{module.system_env.file}"
+        )
+        lines.append(key("env", env_text))
+    lines.extend(
         [
-            f"{paint(caps, BOLD, name)} {dim(caps, f'({module.layer})')}: {module.label}",
-            module.description,
-            key("status", state),
-            key("requires", " ".join(needs) or "none"),
-            key("service", module.service if module.service is not None else "none"),
             key("install", "" if recipes else "none"),
             *(f"  {line}" for line in recipes),
             key("links", "" if all_links else "none"),
             *(f"  {line}" for line in all_links),
             key("merges", "" if merged else "none"),
             *(f"  ~/{rel}" for rel in merged),
-            "",
         ]
     )
+    if module.options:
+        active_names = {opt.name for opt in module.active_options(chosen)}
+        lines.append(key("options", ""))
+        for opt in module.options:
+            mark = paint(caps, GREEN, "on") if opt.name in active_names else "off"
+            lines.append(f"  {opt.name} [{mark}]  {opt.label}")
+            for step in opt.install:
+                if machine is not None and step.applies(machine):
+                    lines.append(f"    install: {recipe.describe(step, machine)}")
+            if opt.service is not None:
+                lines.append(f"    service: {opt.service}")
+            if opt.home is not None:
+                opt_stow = StowDir(paths, {opt.name: opt.home}, {}, [], {})
+                for rel in sorted(opt_stow.tree(opt.name).files):
+                    lines.append(f"    link:    ~/{rel}")
+            if opt.system_env:
+                pairs = " ".join(f"{k}={v}" for k, v in opt.system_env)
+                lines.append(f"    env:     {pairs}")
+    lines.append("")
+    return "\n".join(lines)
 
 
 def service(paths: Paths, name: str, verb: str, options: Options) -> int:
     """`systemctl --user <verb> <the module's service>`; the exit code."""
-    unit = modules.find(modules.load_all(paths), name).service
-    if unit is None:
+    all_modules = modules.load_all(paths)
+    module = modules.find(all_modules, name)
+    chosen = selection.module_options(paths, all_modules).get(name)
+    units = module.user_services(chosen)
+    if not units:
         raise ModuleError(f"module {name} has no service")
     if verb == "status":
-        out = _proc.run(["systemctl", "--user", verb, unit])
-        sys.stdout.buffer.write(out.stdout)
-        return out.code if out.code is not None and 0 <= out.code <= 255 else 1
+        status = 0
+        for unit in units:
+            out = _proc.run(["systemctl", "--user", verb, unit])
+            sys.stdout.buffer.write(out.stdout)
+            code = out.code if out.code is not None and 0 <= out.code <= 255 else 1
+            if code != 0 and status == 0:
+                status = code
+        return status
     # A unit linked since the last reload, or a quadlet's generated one, is unknown until then.
-    if verb in ("start", "enable"):
-        module_change.systemctl(options, [["daemon-reload"], [verb, unit]])
-    else:
-        module_change.systemctl(options, [[verb, unit]])
+    for unit in units:
+        if verb in ("start", "enable"):
+            module_change.systemctl(options, [["daemon-reload"], [verb, unit]])
+        else:
+            module_change.systemctl(options, [[verb, unit]])
     return 0
 
 

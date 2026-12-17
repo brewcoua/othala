@@ -29,10 +29,16 @@ def run(
         all_modules = modules.load_all(paths)
         machine = modules.distro()
         enabled = selection.enabled(paths, all_modules, machine)
+        chosen_options = selection.module_options(paths, all_modules)
         selected = names or enabled
         if unlink:
             stow = link.StowDir.modules(
-                paths, all_modules, selected, machine, all_overlays=True
+                paths,
+                all_modules,
+                selected,
+                machine,
+                all_overlays=True,
+                all_options=True,
             )
         else:
             stow = link.StowDir.modules(
@@ -41,6 +47,7 @@ def run(
                 selected,
                 machine,
                 active=set(enabled) | set(selected),
+                options=chosen_options,
             )
         packages = stow.packages()
         if unlink:

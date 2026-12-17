@@ -143,12 +143,14 @@ def package_plan(
     names: Sequence[str],
     machine: Distro,
     noconfirm: bool,
+    module_options: Mapping[str, Sequence[str]] | None = None,
 ) -> PackagePlan:
     """What the declared packages of `names` (with what they require) still need installing."""
     closure = modules.closure(all_modules, names)
     declared: list[modules.Package] = []
     for name in closure:
-        declared.extend(modules.find(all_modules, name).packages(machine))
+        chosen = None if module_options is None else module_options.get(name)
+        declared.extend(modules.find(all_modules, name).packages(machine, chosen))
     plan = PackagePlan()
     if closure:
         plan.info.append(f"modules: {' '.join(closure)}")
@@ -226,11 +228,17 @@ def _loc_wire(loc: Loc | None) -> dict[str, str] | None:
 
 
 def recipe_ops(
-    paths: Paths, module: Module, machine: Distro, log: Log, *, yes: bool
+    paths: Paths,
+    module: Module,
+    machine: Distro,
+    log: Log,
+    *,
+    yes: bool,
+    chosen: Sequence[str] | None = None,
 ) -> list[Op]:
-    """The ops of the non-`pkg` recipes of `module` that apply here, in list order."""
+    """The ops of the non-`pkg` recipes of `module` (and active options) that apply here, in list order."""
     ops: list[Op] = []
-    for recipe in (r for r in module.install if r.applies(machine)):
+    for recipe in (r for r in module.all_recipes(chosen) if r.applies(machine)):
         match recipe.kind:
             case "npm":
                 prefix = _home("prefix", recipe.prefix) if recipe.prefix else None
@@ -280,13 +288,16 @@ def install_ops(
     log: Log,
     *,
     yes: bool,
+    module_options: Mapping[str, Sequence[str]] | None = None,
 ) -> list[Op]:
     """What installing `names` (with what they require) takes, in order: the
     package batch, then the other recipes in module and list order, between a
     pair of `guard_files` so an installer's append to a shell rc file does not
     land in the config checkout."""
     noconfirm = _flag("OTHALA_NOCONFIRM") or yes
-    plan = package_plan(paths, all_modules, names, machine, noconfirm)
+    plan = package_plan(
+        paths, all_modules, names, machine, noconfirm, module_options=module_options
+    )
     for line in plan.info:
         log("info", line)
     for line in plan.warnings:
@@ -295,8 +306,14 @@ def install_ops(
     # Modules that link into the same clone each name it; it is cloned once.
     clones: dict[str, str] = {}
     for name in modules.closure(all_modules, names):
+        chosen = None if module_options is None else module_options.get(name)
         for op in recipe_ops(
-            paths, modules.find(all_modules, name), machine, log, yes=yes
+            paths,
+            modules.find(all_modules, name),
+            machine,
+            log,
+            yes=yes,
+            chosen=chosen,
         ):
             if op["op"] == "clone_into":
                 dest = json.dumps(op["dest"])

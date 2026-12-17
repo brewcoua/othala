@@ -249,6 +249,7 @@ def packages(
     if machine is None:
         raise PathError("this distribution has no package lists")
     names = names or selection.enabled(paths, all_modules, machine)
+    chosen_options = selection.module_options(paths, all_modules)
     ops = recipe.install_ops(
         paths,
         all_modules,
@@ -256,6 +257,7 @@ def packages(
         machine,
         partial(options.log, scope=scope),
         yes=options.yes,
+        module_options=chosen_options,
     )
     _txn(paths, "packages", command, ops, options)
 
@@ -265,11 +267,12 @@ def _recipes(paths: Paths, command: str, options: Options) -> None:
     if machine is None:
         return
     all_modules = modules.load_all(paths)
+    chosen_options = selection.module_options(paths, all_modules)
     ops: list[dict[str, object]] = []
     pulled: set[Loc] = set()
     for name in selection.enabled(paths, all_modules, machine):
         module = modules.find(all_modules, name)
-        for spec in module.install:
+        for spec in module.all_recipes(chosen_options.get(name)):
             if not spec.applies(machine):
                 continue
             if spec.kind == "npm":
