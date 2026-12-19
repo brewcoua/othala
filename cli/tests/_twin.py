@@ -1,9 +1,9 @@
 """Twin machines: a command run by Python on a fixture tree, beside the recording of the Rust CLI's run.
 
-`/etc`, `/proc/cpuinfo` and `/sys/bus/pci/devices` are the host's, and the CLI
-hard-codes them. Each run therefore happens inside `bwrap`, with
-the whole filesystem read-only, the sandbox directory writable, and those three
-paths replaced by directories of the sandbox. HOME and the XDG directories are
+`/etc`, `/proc/cpuinfo`, `/sys/bus/pci/devices` and `/sys/bus/acpi/devices` are the
+host's, and the CLI hard-codes them. Each run therefore happens inside `bwrap`, with
+the whole filesystem read-only, the sandbox directory writable, and those
+paths replaced by directories of the sandbox (the ACPI one empty). HOME and the XDG directories are
 temporary, `PATH` holds only stubs, and `sudo` is a stub that runs its command
 as the user inside that namespace. Nothing reaches the machine.
 
@@ -134,6 +134,7 @@ class Side:
             (device / "class").write_text(klass + "\n")
             (device / "vendor").write_text(vendor + "\n")
         (self.root / "pci").mkdir(exist_ok=True)
+        (self.root / "acpi").mkdir()
 
         self.stubs = stubs.install(self.root / "stubs")
         for name in _WRAPPED:
@@ -228,6 +229,7 @@ class Side:
             "--bind", str(self.etc), "/etc",
             "--ro-bind", str(self.root / "cpuinfo"), "/proc/cpuinfo",
             "--ro-bind", str(self.root / "pci"), "/sys/bus/pci/devices",
+            "--ro-bind", str(self.root / "acpi"), "/sys/bus/acpi/devices",
             "--chdir", str(self.root),
             *program,
             *args,

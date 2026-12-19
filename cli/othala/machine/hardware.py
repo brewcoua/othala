@@ -2,15 +2,15 @@
 
 Detection reads sysfs and `/proc/cpuinfo` rather than calling `lspci`: pciutils
 is not a declared package, and this has to work on a machine that has just been
-pacstrapped. `OTHALA_HARDWARE=amd-cpu,amd-gpu` overrides it. Everything
-generated here is a pure function of the detected vendors (Rust `src/hardware.rs`).
+pacstrapped. `OTHALA_HARDWARE=amd-cpu,amd-gpu` overrides the vendors. Everything
+generated here is a pure function of what was detected (Rust `src/hardware.rs`).
 """
 
 import logging
 import os
 import stat
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ..context import Options, env_flag, mutating
@@ -51,6 +51,7 @@ class Hardware:
 
     cpu: str | None = None
     gpus: tuple[str, ...] = field(default_factory=tuple)
+    early_gpio: tuple[str, ...] = field(default_factory=tuple)
 
     def __str__(self) -> str:
         shown = f"{_NAMES[self.cpu]} CPU" if self.cpu else "unknown CPU"
@@ -101,15 +102,16 @@ def _read(path: Path, cap: int) -> str | None:
 
 
 def detect(root: Path | None = None, *, warn=_LOG.warning) -> Hardware:
-    """`OTHALA_HARDWARE` if set, otherwise what `root` (the host's `/`) holds."""
+    """The vendors from `OTHALA_HARDWARE` if set, otherwise what `root` (the host's `/`) holds."""
+    base = ROOT if root is None else root
     override = os.environ.get("OTHALA_HARDWARE")
     if override:
-        return from_env(override, warn=warn)
-    return detect_at(ROOT if root is None else root)
+        return replace(from_env(override, warn=warn), early_gpio=early_gpio(base))
+    return detect_at(base)
 
 
 def detect_at(base: Path) -> Hardware:
-    return Hardware(_cpu(base), tuple(_gpus(base)))
+    return Hardware(_cpu(base), tuple(_gpus(base)), early_gpio(base))
 
 
 def _cpu(base: Path) -> str | None:
@@ -135,6 +137,32 @@ def _gpus(base: Path) -> list[str]:
     return out
 
 
+def early_gpio(base: Path) -> tuple[str, ...]:
+    """The loadable GPIO drivers to put in the initramfs when an I2C-HID touchpad is present.
+
+    Firmware such as HP's routes the touchpad's GPIO interrupt onto the LPSS I2C
+    controller's IRQ until the GPIO driver masks it. With LUKS, the initramfs brings up
+    that controller and then waits at the passphrase prompt, so the kernel disables the
+    IRQ as spurious ("irq N: nobody cared") and the touchpad probe fails with -110.
+    Only an enumerated device has a `physical_node`; DSDTs list touchpads that are absent.
+    """
+    touchpad = False
+    modules_ = set()
+    for device in _subdirs(base / "sys/bus/acpi/devices"):
+        node = device / "physical_node"
+        if not node.is_dir():
+            continue
+        if "PNP0C50" in (_read(device / "modalias", 256) or "").strip().split(":"):
+            touchpad = True
+        module = node / "driver/module"
+        # Built-in drivers have a /sys/module entry too, but no initstate.
+        if (module / "initstate").is_file() and any(
+            path.name.startswith("gpiochip") for path in _subdirs(node)
+        ):
+            modules_.add(module.resolve().name)
+    return tuple(sorted(modules_)) if touchpad else ()
+
+
 def _subdirs(directory: Path) -> list[Path]:
     result = []
     with suppress(OSError), os.scandir(directory) as entries:
@@ -150,8 +178,16 @@ def mkinitcpio_dropin(hw: Hardware) -> str:
     modules_ = [name for vendor in hw.gpu_vendors() for name in _KMS[vendor]]
     text = f"# {_BANNER}\n#\n# Early KMS for {hw}.\n"
     if modules_:
-        return text + f"MODULES+=({' '.join(modules_)})\n"
-    return text + "#\n# No GPU othala knows a module for, so nothing is added here.\n"
+        text += f"MODULES+=({' '.join(modules_)})\n"
+    else:
+        text += "#\n# No GPU othala knows a module for, so nothing is added here.\n"
+    if hw.early_gpio:
+        text += (
+            "\n# An I2C-HID touchpad: its GPIO driver masks the interrupt the firmware routes\n"
+            "# onto the I2C controller, before the passphrase prompt gets the IRQ disabled.\n"
+            f"MODULES+=({' '.join(hw.early_gpio)})\n"
+        )
+    return text
 
 
 def grub_dropin(hw: Hardware) -> str:

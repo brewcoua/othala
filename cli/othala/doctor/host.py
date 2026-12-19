@@ -9,6 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..machine.hardware import Hardware, early_gpio, mkinitcpio_dropin
 from ..machine.system import (
     SNAPPER_FILES,
     SNAPPER_UNITS,
@@ -76,11 +77,6 @@ def platform(_paths: Paths, section: Section) -> None:
 _VENDOR = {"amd": "AMD", "intel": "Intel", "nvidia": "NVIDIA"}
 _PCI = {"0x1002": "amd", "0x8086": "intel", "0x10de": "nvidia"}
 _CPU = {"AuthenticAMD": "amd", "GenuineIntel": "intel"}
-_MODULES = {
-    "amd": "amdgpu",
-    "intel": "i915",
-    "nvidia": "nvidia nvidia_modeset nvidia_uvm nvidia_drm",
-}
 _HARDWARE_SETS = "modules/system/hardware/hardware.json"
 _MKINITCPIO = "mkinitcpio.conf.d/00-othala-hardware.conf"
 _GRUB_HARDWARE = "default/grub.hardware"
@@ -221,14 +217,7 @@ def hardware(paths: Paths, section: Section) -> None:
                 f"missing hardware package(s) from {' '.join(packages)}; run othala hardware",
             )
 
-    kms = " ".join(_MODULES[gpu] for gpu in sorted(set(gpus)))
-    mkinitcpio = _BANNER + f"# Early KMS for {shown}.\n"
-    if kms:
-        mkinitcpio += f"MODULES+=({kms})\n"
-    else:
-        mkinitcpio += (
-            "#\n# No GPU othala knows a module for, so nothing is added here.\n"
-        )
+    mkinitcpio = mkinitcpio_dropin(Hardware(cpu, tuple(gpus), early_gpio(ROOT)))
     grub = _BANNER + f"# Kernel parameters for {shown}.\n"
     if "nvidia" in gpus:
         grub += 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nvidia_drm.modeset=1"\n'

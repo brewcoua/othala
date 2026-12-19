@@ -83,6 +83,27 @@ othala doctor            # the hardware section says what it found and what is m
 `OTHALA_HARDWARE=amd-cpu,amd-gpu othala hardware` forces the answer on a machine othala reads
 wrongly.
 
+### The touchpad is missing after boot
+
+The boot log shows `irq N: nobody cared` (often printed during the LUKS prompt as
+"Disabling IRQ #N"), then `i2c_hid_acpi ... probe failed with error -110`. The touchpad's GPIO
+driver loaded after the passphrase prompt, too late to mask the interrupt the firmware routes
+onto the I2C controller. `othala hardware` detects an I2C-HID touchpad and puts that driver in the
+initramfs; check that it did and that the initramfs was rebuilt:
+
+```sh
+grep pinctrl /etc/mkinitcpio.conf.d/00-othala-hardware.conf
+lsinitcpio /boot/initramfs-linux-lts.img | grep pinctrl
+```
+
+To get the touchpad back without rebooting, rebind the I2C controller and reload the driver:
+
+```sh
+echo i2c_designware.0 | sudo tee /sys/bus/platform/drivers/i2c_designware/unbind
+echo i2c_designware.0 | sudo tee /sys/bus/platform/drivers/i2c_designware/bind
+sudo modprobe -r i2c_hid_acpi && sudo modprobe i2c_hid_acpi
+```
+
 ### doctor says the initramfs is older than the drop-in
 
 `othala hardware` writes `/etc/mkinitcpio.conf.d/00-othala-hardware.conf` and regenerates the
