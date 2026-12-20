@@ -314,6 +314,20 @@ def _unit_listed(unit: str) -> bool:
     return False
 
 
+def _resolver(section: Section) -> None:
+    target = ""
+    with suppress(OSError):
+        target = os.readlink(ROOT / "etc/resolv.conf")
+    if target.endswith("run/systemd/resolve/stub-resolv.conf"):
+        section.add("ok", "/etc/resolv.conf links to systemd-resolved")
+    else:
+        section.add(
+            "warn",
+            "/etc/resolv.conf is not a link to systemd-resolved's stub, so NetBird breaks "
+            "DNS when another VPN connects (docs/28-netbird.md)",
+        )
+
+
 def system(paths: Paths, section: Section) -> None:
     etc = str(ROOT / "etc")
     with_snapper = snapper_enabled(paths, etc=etc)
@@ -360,6 +374,8 @@ def system(paths: Paths, section: Section) -> None:
             section.add("ok", f"{unit} is enabled")
         else:
             section.add("warn", f"{unit} is not enabled; run othala system")
+    if "netbird@main.service" in seen:
+        _resolver(section)
 
 
 def _findmnt(target: str) -> str:

@@ -236,10 +236,25 @@ class SystemOps(unittest.TestCase):
                 messages,
             )
             self.assertIn(("ok", "netbird@main.service is enabled"), messages)
+            unresolved = (
+                "warn",
+                (
+                    "/etc/resolv.conf is not a link to systemd-resolved's stub, so NetBird breaks "
+                    "DNS when another VPN connects (docs/28-netbird.md)"
+                ),
+            )
+            self.assertIn(unresolved, messages)
 
+            (side.etc / "resolv.conf").symlink_to(
+                "/run/systemd/resolve/stub-resolv.conf"
+            )
             side.put("etc/default/netbird", staged)
             side.put("etc/default/grub", "GRUB\n")
             section = Section("system")
             _doctor_host.system(paths, section)
             messages = [(f["level"], f["message"]) for f in section.findings]
             self.assertIn(("ok", "2 system file(s) match the repository"), messages)
+            self.assertNotIn(unresolved, messages)
+            self.assertIn(
+                ("ok", "/etc/resolv.conf links to systemd-resolved"), messages
+            )

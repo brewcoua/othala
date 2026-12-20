@@ -64,6 +64,27 @@ that file.
 2. The host firewall's `netbird` zone (`system/etc/firewalld/zones/netbird.xml`) already binds
    interface `wt0` and permits `ssh` and `t3code` ([`01-bootstrap.md`](01-bootstrap.md)).
 
+## Alongside another VPN
+
+Without `systemd-resolved`, NetBird replaces `/etc/resolv.conf` and forwards every other name to the
+nameservers it found there, usually the ISP's. A VPN that takes the default route, such as eduVPN,
+then carries those queries to resolvers that do not answer them: connections by address work, every
+name lookup times out. `systemd-resolved` keeps nameservers per interface instead, so NetBird's
+domain goes to `wt0` and the rest to the other VPN.
+
+`othala system` does not set this up. Disconnect the other VPN and run once:
+
+```sh
+sudo systemctl stop netbird@main
+sudo systemctl enable --now systemd-resolved
+sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+sudo systemctl restart NetworkManager
+sudo systemctl start netbird@main
+```
+
+With both connected, `resolvectl domain` lists NetBird's domain on `wt0` and `~.` on the other VPN's
+interface. `othala doctor` warns when `/etc/resolv.conf` is not that link.
+
 ## Changing options later
 
 Edit `[modules.options]` in `~/.config/othala/local.toml`, then apply package, link, and `/etc`
