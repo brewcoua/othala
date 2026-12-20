@@ -43,6 +43,12 @@ Base installation:
 | `pq-strict` | Adds `NB_PQ_MLKEM_STRICT=true` to `/etc/default/netbird`, dropping peer traffic until the ML-KEM handshake completes |
 | `block-inbound` | Adds `NB_BLOCK_INBOUND=true` to `/etc/default/netbird`, blocking all inbound peer traffic (overrides incoming SSH too) |
 
+The GUI writes its own `~/.config/autostart/netbird.desktop` on first run, without `--daemon-addr`.
+That copy would start first, look for the default `/var/run/netbird.sock`, and make
+`netbird-ui.service` exit. The `gui` option therefore links an empty
+`~/.config/systemd/user/app-netbird@autostart.service`, which masks the unit systemd generates from
+that file.
+
 ## First-time setup
 
 1. Open a new shell (or `export NB_DAEMON_ADDR=unix:///var/run/netbird/main.sock`) so the `netbird`
