@@ -94,6 +94,19 @@ othala setup --only themes
 use. The same step removes the `othala-preset-<name>.desktop` launchers an older Othala generated,
 when their content is still exactly what it generated; `othala txn rollback` restores them.
 
+## Secrets
+
+KWallet stores the secrets of every application that uses the `org.freedesktop.secrets` D-Bus
+service. `gnome-keyring` provides the same service and can be installed as a dependency
+(`proton-vpn-cli` needs the package), so the module links three files that keep it from running:
+
+- `~/.local/share/dbus-1/services/org.freedesktop.secrets.service` starts `ksecretd`, KWallet's
+  implementation.
+- Empty `gnome-keyring-daemon.socket` and `gnome-keyring-daemon.service` in
+  `~/.config/systemd/user` mask the packaged units.
+
+Secrets already in `~/.local/share/keyrings` are not moved; sign in to those applications again.
+
 ## The update launcher
 
 `othala-update.desktop` is a static file the module links into `~/.local/share/applications/`. It
