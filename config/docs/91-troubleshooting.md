@@ -86,23 +86,26 @@ wrongly.
 ### The touchpad is missing after boot
 
 The boot log shows `irq N: nobody cared` (often printed during the LUKS prompt as
-"Disabling IRQ #N"), then `i2c_hid_acpi ... probe failed with error -110`. The touchpad's GPIO
-driver loaded after the passphrase prompt, too late to mask the interrupt the firmware routes
-onto the I2C controller. `othala hardware` detects an I2C-HID touchpad and puts that driver in the
-initramfs; check that it did and that the initramfs was rebuilt:
+"Disabling IRQ #N"), then `i2c_hid_acpi ... probe failed with error -110`. The touchpad raised
+an interrupt while the passphrase prompt waited (a touch is the likely trigger), and the initramfs had no
+driver to service it, so the kernel disabled the I2C controller's IRQ. It happens on some boots
+and not others. `othala hardware` detects an I2C-HID touchpad and puts `i2c_hid_acpi` and the GPIO
+driver in the initramfs; check that it did and that the initramfs was rebuilt:
 
 ```sh
-grep pinctrl /etc/mkinitcpio.conf.d/00-othala-hardware.conf
-lsinitcpio /boot/initramfs-linux-lts.img | grep pinctrl
+grep i2c_hid_acpi /etc/mkinitcpio.conf.d/00-othala-hardware.conf
+lsinitcpio /boot/initramfs-linux-lts.img | grep i2c-hid
 ```
 
-To get the touchpad back without rebooting, rebind the I2C controller and reload the driver:
+To get the touchpad back without rebooting, rebind the I2C controller:
 
 ```sh
-echo i2c_designware.0 | sudo tee /sys/bus/platform/drivers/i2c_designware/unbind
-echo i2c_designware.0 | sudo tee /sys/bus/platform/drivers/i2c_designware/bind
-sudo modprobe -r i2c_hid_acpi && sudo modprobe i2c_hid_acpi
+echo 0000:00:15.0 | sudo tee /sys/bus/pci/drivers/intel-lpss/unbind
+echo 0000:00:15.0 | sudo tee /sys/bus/pci/drivers/intel-lpss/bind
 ```
+
+`0000:00:15.0` is the PCI device that holds the touchpad's controller (`i2c_designware.0` here);
+`ls -d /sys/bus/pci/devices/*/i2c_designware.*` finds it on another machine.
 
 ### doctor says the initramfs is older than the drop-in
 

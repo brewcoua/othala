@@ -9,7 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..machine.hardware import Hardware, early_gpio, mkinitcpio_dropin
+from ..machine.hardware import Hardware, early_touchpad, mkinitcpio_dropin
 from ..machine.system import (
     SNAPPER_FILES,
     SNAPPER_UNITS,
@@ -217,7 +217,7 @@ def hardware(paths: Paths, section: Section) -> None:
                 f"missing hardware package(s) from {' '.join(packages)}; run othala hardware",
             )
 
-    mkinitcpio = mkinitcpio_dropin(Hardware(cpu, tuple(gpus), early_gpio(ROOT)))
+    mkinitcpio = mkinitcpio_dropin(Hardware(cpu, tuple(gpus), early_touchpad(ROOT)))
     grub = _BANNER + f"# Kernel parameters for {shown}.\n"
     if "nvidia" in gpus:
         grub += 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT nvidia_drm.modeset=1"\n'

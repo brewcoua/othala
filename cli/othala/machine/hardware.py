@@ -51,7 +51,7 @@ class Hardware:
 
     cpu: str | None = None
     gpus: tuple[str, ...] = field(default_factory=tuple)
-    early_gpio: tuple[str, ...] = field(default_factory=tuple)
+    early_touchpad: tuple[str, ...] = field(default_factory=tuple)
 
     def __str__(self) -> str:
         shown = f"{_NAMES[self.cpu]} CPU" if self.cpu else "unknown CPU"
@@ -106,12 +106,14 @@ def detect(root: Path | None = None, *, warn=_LOG.warning) -> Hardware:
     base = ROOT if root is None else root
     override = os.environ.get("OTHALA_HARDWARE")
     if override:
-        return replace(from_env(override, warn=warn), early_gpio=early_gpio(base))
+        return replace(
+            from_env(override, warn=warn), early_touchpad=early_touchpad(base)
+        )
     return detect_at(base)
 
 
 def detect_at(base: Path) -> Hardware:
-    return Hardware(_cpu(base), tuple(_gpus(base)), early_gpio(base))
+    return Hardware(_cpu(base), tuple(_gpus(base)), early_touchpad(base))
 
 
 def _cpu(base: Path) -> str | None:
@@ -137,13 +139,18 @@ def _gpus(base: Path) -> list[str]:
     return out
 
 
-def early_gpio(base: Path) -> tuple[str, ...]:
-    """The loadable GPIO drivers to put in the initramfs when an I2C-HID touchpad is present.
+def early_touchpad(base: Path) -> tuple[str, ...]:
+    """The modules to put in the initramfs when an I2C-HID touchpad is present.
 
-    Firmware such as HP's routes the touchpad's GPIO interrupt onto the LPSS I2C
-    controller's IRQ until the GPIO driver masks it. With LUKS, the initramfs brings up
-    that controller and then waits at the passphrase prompt, so the kernel disables the
-    IRQ as spurious ("irq N: nobody cared") and the touchpad probe fails with -110.
+    With LUKS, the initramfs brings up the LPSS I2C controller and then waits at the
+    passphrase prompt. An interrupt the touchpad raises there (likely on a touch) is
+    delivered on that controller's IRQ, and with no driver to service the touchpad the
+    kernel disables the IRQ as spurious ("irq N: nobody cared"); the touchpad probe then
+    fails with -110. Loading the GPIO driver early is not enough: boots with
+    `pinctrl_tigerlake` loaded before the controller still got the IRQ disabled. So
+    `i2c_hid_acpi`, the kernel's driver for PNP0C50, goes in too, with every loadable GPIO
+    controller driver, which it needs for a `GpioInt`. It is named rather than read
+    from sysfs because a failed boot leaves the touchpad with no driver bound.
     Only an enumerated device has a `physical_node`; DSDTs list touchpads that are absent.
     """
     touchpad = False
@@ -160,7 +167,7 @@ def early_gpio(base: Path) -> tuple[str, ...]:
             path.name.startswith("gpiochip") for path in _subdirs(node)
         ):
             modules_.add(module.resolve().name)
-    return tuple(sorted(modules_)) if touchpad else ()
+    return (*sorted(modules_), "i2c_hid_acpi") if touchpad else ()
 
 
 def _subdirs(directory: Path) -> list[Path]:
@@ -181,11 +188,11 @@ def mkinitcpio_dropin(hw: Hardware) -> str:
         text += f"MODULES+=({' '.join(modules_)})\n"
     else:
         text += "#\n# No GPU othala knows a module for, so nothing is added here.\n"
-    if hw.early_gpio:
+    if hw.early_touchpad:
         text += (
-            "\n# An I2C-HID touchpad: its GPIO driver masks the interrupt the firmware routes\n"
-            "# onto the I2C controller, before the passphrase prompt gets the IRQ disabled.\n"
-            f"MODULES+=({' '.join(hw.early_gpio)})\n"
+            "\n# An I2C-HID touchpad: its driver, and the GPIO driver for its interrupt, so an\n"
+            "# interrupt it raises at the passphrase prompt is serviced, not disabled.\n"
+            f"MODULES+=({' '.join(hw.early_touchpad)})\n"
         )
     return text
 

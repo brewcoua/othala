@@ -576,10 +576,10 @@ Detection reads `/proc/cpuinfo` for the CPU vendor and `/sys/bus/pci/devices/*` 
 display-class device's vendor, rather than calling `lspci`, which is not a declared package.
 `OTHALA_HARDWARE=amd-cpu,amd-gpu` overrides it, as `OTHALA_OS_ID` overrides the distribution.
 It also reads `/sys/bus/acpi/devices/*`, which the override does not replace: when an I2C-HID
-touchpad (compatible ID `PNP0C50`) is present, every GPIO controller whose driver is a loadable
-module (`pinctrl_tigerlake` on Tiger Lake) goes into the initramfs. Without it the firmware's
-interrupt routing gets the I2C controller's IRQ disabled during the LUKS prompt, and the touchpad
-is missing after boot.
+touchpad (compatible ID `PNP0C50`) is present, `i2c_hid_acpi` goes into the initramfs, with every
+GPIO controller whose driver is a loadable module (`pinctrl_tigerlake` on Tiger Lake). Without the
+touchpad driver, an interrupt the touchpad raises during the LUKS prompt goes unserviced, the
+kernel disables the I2C controller's IRQ, and the touchpad is missing after boot.
 Two things follow from what it finds: those packages and the two generated `/etc` drop-ins (§2.4).
 On an AMD machine the drop-ins are comments only, and that is the right answer —
 amdgpu is in-tree, loads itself and needs no parameter; what matters there is `amd-ucode`,

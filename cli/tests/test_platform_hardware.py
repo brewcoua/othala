@@ -73,23 +73,30 @@ class HardwareFixtures(unittest.TestCase):
         (driver / "module").symlink_to(sysmodule)
         (physical / "driver").symlink_to(driver)
 
-    def test_i2c_hid_touchpad_takes_its_loadable_gpio_driver_early(self):
+    def test_i2c_hid_touchpad_takes_its_driver_and_loadable_gpio_driver_early(self):
         side = Side(self, [], Machine())
         root = side.root
         self._gpio(root, "INT34C5", "pinctrl_tigerlake", loadable=True)
         self._gpio(root, "AMDI0030", "pinctrl_amd", loadable=False)
         self._acpi(root, "TPD1:00", "acpi:TPD1:PNP0C50:", None)
-        self.assertEqual(hardware.early_gpio(root), ())
+        self.assertEqual(hardware.early_touchpad(root), ())
         self._acpi(root, "SYNA329D:00", "acpi:SYNA329D:PNP0C50:", "i2c-SYNA329D:00")
-        self.assertEqual(hardware.early_gpio(root), ("pinctrl_tigerlake",))
+        self.assertEqual(
+            hardware.early_touchpad(root), ("pinctrl_tigerlake", "i2c_hid_acpi")
+        )
         with patch.dict("os.environ", OTHALA_HARDWARE="intel-cpu,intel-gpu"):
             hw = hardware.detect(root)
         self.assertEqual(
-            hw, hardware.Hardware("intel", ("intel",), ("pinctrl_tigerlake",))
+            hw,
+            hardware.Hardware(
+                "intel", ("intel",), ("pinctrl_tigerlake", "i2c_hid_acpi")
+            ),
         )
         self.assertEqual(str(hw), "Intel CPU, Intel GPU")
         self.assertTrue(
-            hardware.mkinitcpio_dropin(hw).endswith("MODULES+=(pinctrl_tigerlake)\n")
+            hardware.mkinitcpio_dropin(hw).endswith(
+                "MODULES+=(pinctrl_tigerlake i2c_hid_acpi)\n"
+            )
         )
         self.assertIn("MODULES+=(i915)\n", hardware.mkinitcpio_dropin(hw))
         self.assertNotIn(
